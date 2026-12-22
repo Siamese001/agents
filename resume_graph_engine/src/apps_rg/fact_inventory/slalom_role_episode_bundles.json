@@ -27,30 +27,30 @@
   "approved_metric_outcome_ids": {
     "metric_slalom_production_agentic_client_engagements": "production agentic AI client engagements delivered across enterprise accounts",
     "metric_slalom_a2a_orchestration_contract_surface": "agent-to-agent orchestration contract surface across multi-agent coordination workflows",
-    "metric_slalom_delivery_cycle_compression_pct": "client delivery cycle time compressed through repeatable agentic patterns",
-    "metric_slalom_nextgen_ai_practice_pipeline_expansion": "next-generation AI practice pipeline and commercial solution expansion",
-    "metric_slalom_frontier_model_solution_patterns": "frontier model and advanced reasoning solution patterns productized for enterprise clients",
-    "metric_slalom_enterprise_ai_adoption_rate": "enterprise client AI adoption rate across strategic lines of business",
+    "metric_slalom_delivery_cycle_compression_pct": "typed contracts for inter-agent communication, context handoffs, and workflow boundary validation",
+    "metric_slalom_nextgen_ai_practice_pipeline_expansion": "practice scaling for next-generation agentic AI solutions",
+    "metric_slalom_frontier_model_solution_patterns": "standardized, verifiable delivery lifecycles across utility enterprise lines of business",
+    "metric_slalom_enterprise_ai_adoption_rate": "agentic architecture standards and shared design patterns across utility lines of business",
     "metric_slalom_governed_runtime_telemetry_coverage": "governed runtime telemetry and verification mesh coverage for deployed agents",
-    "metric_slalom_validation_gate_mesh_conformance_pct": "100% deterministic gate mesh conformance for safety-critical agent decisions",
+    "metric_slalom_validation_gate_mesh_conformance_pct": "100% deterministic gate mesh conformance for critical workflows",
     "metric_slalom_audit_grade_lineage_assurance": "audit-grade execution lineage assurance across multi-agent traces",
-    "metric_slalom_accelerator_adoption_acceleration_months_to_weeks": "client adoption compressed from months to weeks via Google Cloud Gemini Enterprise, Claude Code, and OpenAI Codex accelerators",
-    "metric_slalom_cloud_partner_cosell_initiatives": "joint AI partner co-sell and licensing expansion across Google Cloud (scaling Gemini Enterprise from 750 to 5,750+ seats toward 10,000+), Anthropic Claude ($2.4M enablement workstream and 45-day Claude Code pods), and OpenAI Codex (15 percentage point handoff reduction in 10 days)",
-    "metric_slalom_reusable_ip_asset_library_count": "reusable multi-model agentic IP asset library spanning Google Cloud Vertex AI, Claude Managed Agents, and OpenAI Frontier driving high-margin delivery motions",
-    "metric_slalom_visual_asset_intelligence_sow_delivery": "six-figure multi-modal visual asset intelligence platform delivered across utility generation sites",
+    "metric_slalom_accelerator_adoption_acceleration_months_to_weeks": "client adoption timeframes compressed from months to weeks with reusable agentic IP accelerators",
+    "metric_slalom_cloud_partner_cosell_initiatives": "joint partner co-sell initiatives and alliance solutions with Google Cloud, AWS, and Databricks",
+    "metric_slalom_reusable_ip_asset_library_count": "reusable client accelerators across AWS, Microsoft Azure, and Databricks ecosystems driving scalable high-margin delivery motions",
+    "metric_slalom_visual_asset_intelligence_sow_delivery": "six-figure multi-modal visual asset intelligence platform SOW delivered for power generation infrastructure",
     "metric_slalom_consulting_engineering_footprint_scale": "105 software engineers and data leaders directed across a leading energy and utility company, managing all client relationships, delivery execution, and sales pipeline",
-    "metric_slalom_acoustic_airgap_pcm_spooler_200ms": "privacy-isolated multimodal ingestion and low-latency speech processing for regulated enterprise advisory",
+    "metric_slalom_acoustic_airgap_pcm_spooler_200ms": "privacy-isolated multimodal ingestion and low-latency speech processing with speaker attribution",
     "metric_slalom_dual_track_copilot_flash_snap_250ms": "low-latency context prefetching and policy-gated streaming advisory responses for executive decision support",
     "metric_slalom_multimodal_3stage_self_healing_zero_loss": "multi-stage multimodal synthesis pipeline and automated reconciliation controls preserving end-to-end signal fidelity",
     "metric_slalom_hybrid_bgem3_fts5_11gate_retrieval": "hybrid semantic vector and lexical retrieval pipelines governed by production release qualification gates",
-    "metric_slalom_merkle_subgraph_cache_kv_alignment": "deterministic subgraph context caching and prompt-prefix alignment across enterprise lakehouse and knowledge-graph workloads",
-    "metric_slalom_uwg_5check_physical_disk_proof": "governed write-custody gateway enforcing automated data integrity verification and atomic dataset promotion",
-    "metric_slalom_decision_engine_18roles_6modalities_w1w7": "multi-stage enterprise decision evaluation workflows across specialized domain review lanes",
-    "metric_slalom_bayesian_hitl_20pct_ambiguity_margin": "99% policy-gate auditability across confidence-calibrated human-in-the-loop (HITL) escalation workflows",
+    "metric_slalom_merkle_subgraph_cache_kv_alignment": "deterministic subgraph context caching and prompt-prefix alignment for multi-hop knowledge-graph retrieval",
+    "metric_slalom_uwg_5check_physical_disk_proof": "governed write-custody gateway enforcing automated data integrity verification before atomic promotion",
+    "metric_slalom_decision_engine_18roles_6modalities_w1w7": "multi-stage decision evaluation workflows across specialized reasoning roles",
+    "metric_slalom_bayesian_hitl_20pct_ambiguity_margin": "human-in-the-loop (HITL) ambiguity gating with a 20% confidence margin and 65% floor",
     "metric_slalom_dialectical_judge_rubric_calibration": "independent multi-model evaluation adjudication with closed-loop rubric calibration",
-    "metric_slalom_7layer_119package_dag_architecture": "modular multi-layer cloud and agentic platform architecture enforcing strict service boundary contracts across enterprise engineering teams",
-    "metric_slalom_18agent_6stage_32gate_autonomous_sdlc": "automated multi-stage SDLC release readiness gates and governed enterprise tool integration workflows",
-    "metric_slalom_8surface_closed_loop_system_learning": "closed-loop production telemetry and continuous evaluation feedback across enterprise AI deployments"
+    "metric_slalom_7layer_119package_dag_architecture": "modular multi-layer agentic platform architecture enforcing strict boundaries between layers",
+    "metric_slalom_18agent_6stage_32gate_autonomous_sdlc": "automated multi-stage SDLC readiness gates and governed MCP tool integration workflows",
+    "metric_slalom_8surface_closed_loop_system_learning": "closed-loop system learning calibration across the agentic platform"
   },
   "bundles": [
     {
@@ -60,19 +60,19 @@
       "employer_node_id": "employment_exp_slalom_001",
       "root_capability_node_id": "agentic_client_delivery",
       "bundle_theme": "Senior Director agentic AI client delivery and A2A multi-agent orchestration",
-      "claim_text": "Architected and led production agentic AI client delivery and A2A multi-agent orchestration across enterprise transformations",
+      "claim_text": "Architected and led production agentic AI client delivery and A2A multi-agent orchestration across enterprise accounts",
       "claim_action": "Architected and led production agentic AI client delivery engagements",
-      "claim_scope": "Enterprise client engagements across Fortune 500 accounts; ownership of A2A orchestration, deterministic routing, and delivery excellence.",
+      "claim_scope": "Enterprise client engagements across Fortune 500 accounts; ownership of A2A orchestration, deterministic routing, and policy-bounded tool execution.",
       "claim_outcome": "Architected enterprise multi-agent runtime and Agent-to-Agent (A2A) orchestration protocols for a Fortune 200 utility client, migrating legacy wrappers to LangGraph and AWS Bedrock/AgentCore with typed inter-agent handoff contracts.",
       "support_level": "verified_operator_confirmed",
       "executive_scope_signals": [
         "Led Senior Director-level client delivery and A2A orchestration engagements for Fortune 500 enterprises",
-        "Established architecture standards for autonomous agent coordination, policy enforcement, and client delivery governance"
+        "Established agentic architecture standards and shared design patterns across utility lines of business"
       ],
       "architecture_scope_signals": [
         "Agent-to-agent (A2A) protocol design and multi-agent coordination contracts",
         "Deterministic route-policy dispatch and side-effect bounded tool execution",
-        "Audit-grade execution trace logging and client verification frameworks"
+        "End-to-end execution lineage across autonomous agent pipelines"
       ],
       "graph_skill_node_ids": [
         "skill_governed_agentic_systems_architecture",
@@ -116,19 +116,19 @@
       "title": "Senior Director",
       "employer_node_id": "employment_exp_slalom_001",
       "root_capability_node_id": "nextgen_ai_solutions",
-      "bundle_theme": "Next-generation AI practice architecture, commercialization, and frontier solution scaling",
-      "claim_text": "Commercialized next-generation AI practice architecture and frontier model capabilities into repeatable enterprise solutions",
-      "claim_action": "Commercialized next-gen AI practices and frontier model capabilities into enterprise solutions",
-      "claim_scope": "Firm-wide practice leadership, translating frontier reasoning models and multimodal architectures into repeatable client offerings.",
+      "bundle_theme": "Next-generation agentic AI practice scaling, AI Product Delivery Lifecycle (AI-PDLC), and agentic architecture standards",
+      "claim_text": "Spearheaded AI Product Delivery Lifecycle (AI-PDLC) framework and agentic architecture standards across utility lines of business",
+      "claim_action": "Spearheaded AI Product Delivery Lifecycle (AI-PDLC) framework and agentic architecture standards across utility lines of business, bridging divergent development cultures and establishing shared design patterns",
+      "claim_scope": "Practice scaling and systems architecture for next-generation agentic AI solutions; shared design patterns across utility lines of business.",
       "claim_outcome": "Lead client delivery, practice scaling, and systems architecture for next-generation agentic AI solutions",
       "support_level": "verified_operator_confirmed",
       "executive_scope_signals": [
-        "Directed next-generation AI practice strategy, capability roadmaps, and client solution offerings",
-        "Transformed advanced frontier model research and reasoning architectures into commercial enterprise client assets"
+        "Led client delivery, practice scaling, and systems architecture for next-generation agentic AI solutions",
+        "Unified disparate team practices into standardized, verifiable delivery lifecycles across utility lines of business"
       ],
       "architecture_scope_signals": [
-        "Frontier model capability evaluation and reasoning architecture design",
-        "Structured prompt compilation and context-window optimization standards",
+        "Agentic architecture patterns shared across utility lines of business",
+        "Standardized, verifiable AI delivery lifecycles",
         "Multimodal integration patterns and enterprise decision engine design"
       ],
       "graph_skill_node_ids": [
@@ -172,20 +172,20 @@
       "title": "Senior Director",
       "employer_node_id": "employment_exp_slalom_001",
       "root_capability_node_id": "governed_runtime_scaling",
-      "bundle_theme": "Governed runtime scaling, deterministic proof lineage, and safety validation mesh",
-      "claim_text": "Engineered governed runtime architectures, deterministic proof lineage, and a safety validation mesh enforcing 100% gate conformance for safety-critical agent decisions",
+      "bundle_theme": "Governed runtime scaling, deterministic proof lineage, and gate mesh validation",
+      "claim_text": "Engineered governed runtime architectures, deterministic proof lineage, and a validation mesh enforcing 100% gate conformance for critical workflows",
       "claim_action": "Engineered runtime governance harnesses and deterministic validation mesh for enterprise agent deployments",
-      "claim_scope": "Enterprise-wide runtime safety, sandbox boundaries, telemetry instrumentation, and forensic audit controls.",
+      "claim_scope": "Enterprise agentic systems; outcome-based evaluation, deterministic gate mesh validation, and fine-grained execution lineage.",
       "claim_outcome": "Designed and implemented an outcome-based evaluation harness for enterprise agentic systems, moving beyond turn-by-turn checks toward holistic ground-truth verification and deterministic gate mesh validation with fine-grained execution lineage.",
       "support_level": "verified_operator_confirmed",
       "executive_scope_signals": [
-        "Established enterprise governance boundaries, validation gates, and safety standards for client agentic systems",
-        "Architected proof-carrying execution frameworks ensuring forensic auditability in regulated environments"
+        "Established validation gates and outcome-based evaluation for enterprise agentic systems",
+        "Architected end-to-end execution lineage and holistic ground-truth verification for enterprise agentic systems"
       ],
       "architecture_scope_signals": [
         "Deterministic gate verification mesh (X1, X2, X3) for agentic outputs",
-        "Sandboxed tool execution and egress policy enforcement",
-        "OpenTelemetry distributed tracing and replayable audit-log lineage"
+        "Policy-bounded tool execution",
+        "OpenTelemetry forensic lineage"
       ],
       "graph_skill_node_ids": [
         "skill_audit_grade_observability",
@@ -229,21 +229,21 @@
       "title": "Senior Director",
       "employer_node_id": "employment_exp_slalom_001",
       "root_capability_node_id": "ecosystem_accelerators",
-      "bundle_theme": "Google Cloud (GCP), Anthropic Claude, and OpenAI partnership co-innovation, licensing expansion, and reusable enterprise AI accelerators",
-      "claim_text": "Directed Google Cloud (GCP), Anthropic Claude, and OpenAI partnership co-innovation, licensing expansion, and reusable enterprise AI accelerators",
-      "claim_action": "Led strategic AI partner co-sell, licensing expansion, and joint feature enablement across Google Cloud (GCP Gemini Enterprise & Vertex AI), Anthropic (Claude Code & Managed Agents), OpenAI (Codex & Frontier), AWS, Azure, and Databricks",
-      "claim_scope": "Google Cloud Gemini Enterprise seat scaling (750 to 5,750+ seats toward 10,000+ with 2,000 Plus tier, deployment vouchers, and partner rebates), Vertex AI / Agent Designer / NotebookLM / Deep Research / Model Armor enablement, Anthropic Claude $2.4M enterprise enablement workstream and 45-day Claude Code FDX pods on GCP, and OpenAI Presence + Codex continuous-improvement loops.",
-      "claim_outcome": "Scaled Google Cloud Gemini Enterprise licensing past 5,750 seats, launched a $2.4M Anthropic Claude enterprise enablement workstream with 45-day Claude Code pods, cut human handoffs 15 percentage points in 10 days (75% automated resolution) via OpenAI Codex, and compressed client adoption from months to weeks.",
+      "bundle_theme": "Joint partner co-sell with Google Cloud, AWS, and Databricks, and reusable enterprise AI accelerators",
+      "claim_text": "Championed joint partner co-sell initiatives and alliance solutions with Google Cloud, AWS, and Databricks, curating reusable agentic IP accelerators",
+      "claim_action": "Championed joint partner co-sell initiatives and alliance solutions with Google Cloud, AWS, and Databricks, curating reusable agentic IP accelerators",
+      "claim_scope": "Co-sell alliances with Google Cloud, AWS, and Databricks; reusable client accelerators across AWS, Microsoft Azure, and Databricks ecosystems.",
+      "claim_outcome": "Championed joint partner co-sell initiatives and alliance solutions with Google Cloud, AWS, and Databricks, curating reusable agentic IP accelerators that compressed client adoption timeframes from months to weeks.",
       "support_level": "verified_operator_confirmed",
       "executive_scope_signals": [
-        "Directed Google Cloud (GCP) partnership licensing and feature adoption, scaling Gemini Enterprise from 750 to 5,750+ seats toward 10,000+ (including 2,000 Plus seats), structuring partner rebates and deployment vouchers, and enabling Vertex AI, Agent Designer, NotebookLM, Deep Research, and GE 101-301 curricula",
-        "Spearheaded Anthropic partnership motions including a $2.4M ($2,376K NAV) enterprise AI enablement workstream, 45-day parallel Claude Code Forward Deployed Experience pods on shared GCP Landing Zones, and Claude Managed Agents in Slalom Traverse",
-        "Operationalized OpenAI partner solutions pairing OpenAI Presence with OpenAI Codex automated pull-request loops (cutting human handoffs 15 percentage points in 10 days and resolving 75% of inbound issues) alongside OpenAI Sol (54% higher token efficiency) and OpenAI Frontier across AWS, Azure, and Databricks"
+        "Championed joint partner co-sell initiatives and alliance solutions with Google Cloud, AWS, and Databricks",
+        "Productized core agentic workflows into reusable client accelerators across AWS, Microsoft Azure, and Databricks ecosystems",
+        "Shortened enterprise adoption timeframes from months to weeks with reusable client accelerators"
       ],
       "architecture_scope_signals": [
-        "Google Cloud Gemini Enterprise Agent Platform, Vertex AI, Model Armor guardrails, BigQuery, Apigee, and shared GCP Landing Zone security patterns",
-        "Anthropic Claude Code 45-day parallel engineering pods, Claude Managed Agents (Slalom Traverse Layer 3), and multi-model Opus / Sonnet / Haiku routing",
-        "OpenAI Presence and OpenAI Codex continuous-improvement PR automation, OpenAI Sol and Frontier evaluation harnesses, and multi-cloud accelerator packaging across GCP, AWS, Azure, and Databricks"
+        "Multi-hyperscaler partner co-sell alignment across Google Cloud, AWS, and Databricks",
+        "Reusable agentic solution accelerators for enterprise client deployment",
+        "Core agentic workflows packaged as client accelerators across AWS, Microsoft Azure, and Databricks"
       ],
       "graph_skill_node_ids": [
         "skill_p2_tech_reusable_accelerators",
@@ -267,7 +267,7 @@
       "held_metrics": [],
       "excluded_metrics": [],
       "metric_candidates": [],
-      "operating_context": "2026-present Slalom Senior Director role episode for Google Cloud, Anthropic, and OpenAI partnership co-innovation, licensing expansion, and agentic solution scaling.",
+      "operating_context": "2026-present Slalom Senior Director role episode for client delivery and agentic solution scaling.",
       "bullet_intent": "Use only role_episode_bundle_id-bound evidence; metric_outcome_nodes are the approved metric surface.",
       "section_eligibility": [
         "slalom_bullets",
@@ -294,16 +294,16 @@
       "bundle_theme": "Multi-modal visual asset intelligence pipeline and automated power generation asset extraction",
       "claim_text": "Directed technical architecture and commercial delivery of a multi-modal visual asset intelligence pipeline and automated power generation asset extraction",
       "claim_action": "Directed technical architecture and commercial delivery of multi-modal visual asset intelligence platform",
-      "claim_scope": "Power generation infrastructure, automated feature extraction, and scalable cloud ingestion under T&M NTE model.",
+      "claim_scope": "Power generation infrastructure, automated feature extraction, and scalable cloud ingestion.",
       "claim_outcome": "a six-figure visual asset intelligence platform SOW",
       "support_level": "verified_operator_confirmed",
       "executive_scope_signals": [
-        "Directed commercial SOW delivery for enterprise visual asset intelligence across generation sites",
-        "Established technical architecture standards for multi-modal computer vision and cloud ingestion"
+        "Directed commercial SOW delivery for enterprise visual asset intelligence across power generation infrastructure",
+        "Directed technical architecture for multi-modal computer vision and cloud ingestion"
       ],
       "architecture_scope_signals": [
         "Multi-modal image extraction and feature processing pipeline",
-        "Scalable cloud ingestion and visual telemetry infrastructure"
+        "Scalable cloud ingestion for power generation infrastructure"
       ],
       "graph_skill_node_ids": [
         "skill_ai_platform_commercialization",
@@ -401,15 +401,15 @@
       "bundle_theme": "Enterprise multimodal AI advisory workflows, low-latency executive decision support, and resilient synthesis pipelines",
       "claim_text": "Architected enterprise multimodal AI advisory workflows and resilient synthesis pipelines with pre-egress privacy controls for executive decision support",
       "claim_action": "Architected low-latency multimodal AI advisory workflows and multi-stage synthesis pipelines with pre-egress PII controls",
-      "claim_scope": "Privacy-preserving enterprise audio and document ingestion, low-latency context prefetching, pre-egress PII sanitization, and automated signal reconciliation.",
+      "claim_scope": "Privacy-preserving audio ingestion, low-latency context prefetching, pre-egress PII sanitization, and automated signal reconciliation.",
       "claim_outcome": "Architected a 100% local audio airgap (<200ms startup)",
       "support_level": "verified_operator_confirmed",
       "executive_scope_signals": [
-        "Architected privacy-preserving multimodal AI advisory workflows and low-latency decision support for enterprise leadership teams",
-        "Delivered multi-stage synthesis pipelines with pre-egress PII sanitization and automated quality reconciliation across client programs"
+        "Architected privacy-preserving multimodal AI advisory workflows and low-latency executive decision support",
+        "Built multi-stage synthesis pipelines with pre-egress PII sanitization and automated reconciliation"
       ],
       "architecture_scope_signals": [
-        "Privacy-isolated multimodal ingestion and domain-primed speech and document processing with speaker attribution",
+        "Privacy-isolated multimodal ingestion and domain-primed speech processing with speaker attribution",
         "Low-latency context prefetching and policy-gated streaming response synthesis for real-time advisory workflows",
         "Multi-stage synthesis pipeline (verbatim transcript, executive summary, structured signal projection) with automated self-healing"
       ],
@@ -464,19 +464,19 @@
       "title": "Senior Director",
       "employer_node_id": "employment_exp_slalom_001",
       "root_capability_node_id": "bitemporal_graphrag_uwg",
-      "bundle_theme": "Enterprise bitemporal GraphRAG knowledge-graph retrieval, hybrid semantic-lexical search, and end-to-end data lineage architecture",
-      "claim_text": "Architected enterprise bitemporal GraphRAG knowledge-graph retrieval pipelines and governed data lineage controls for regulated client workloads",
+      "bundle_theme": "Enterprise bitemporal GraphRAG knowledge-graph retrieval, hybrid semantic-lexical search, and governed write custody",
+      "claim_text": "Architected enterprise bitemporal GraphRAG knowledge-graph retrieval pipelines and governed write-custody controls",
       "claim_action": "Architected enterprise bitemporal GraphRAG knowledge-graph storage, hybrid semantic-lexical retrieval pipelines, and governed data persistence controls",
       "claim_scope": "Enterprise bitemporal knowledge-graph context grounding, multi-hop GraphRAG hybrid vector and lexical retrieval, and auditable write-custody controls.",
       "claim_outcome": "Designed a bi-temporal SQLite WAL Knowledge Graph with RFC-8785 JCS canonical digests, coupling a 1024-d BGE-M3 dense vector sidecar and SQLite FTS5 BM25 lexical fusion across 11 release qualification gates with a cryptographic Merkle subgraph cache and KV-prefix prompt alignment for sub-second multi-hop GraphRAG retrieval.",
       "support_level": "verified_operator_confirmed",
       "executive_scope_signals": [
-        "Architected enterprise bitemporal GraphRAG knowledge-graph retrieval platforms for regulated client analytics and AI transformation programs",
-        "Enforced governed data persistence, write-custody controls, and end-to-end lineage verification across mission-critical data estates"
+        "Architected enterprise bitemporal GraphRAG knowledge-graph retrieval for decision intelligence",
+        "Enforced governed data persistence and write-custody controls with integrity checks before each atomic promotion"
       ],
       "architecture_scope_signals": [
         "Enterprise bitemporal knowledge-graph storage combining dense semantic embeddings with lexical search across release qualification gates",
-        "Deterministic context-caching and schema-validated GraphRAG retrieval pipelines for low-latency enterprise AI workloads",
+        "Deterministic context caching and multi-hop GraphRAG retrieval in under a second",
         "Governed data write-custody gateway enforcing cryptographic integrity checks and atomic dataset promotion"
       ],
       "graph_skill_node_ids": [
@@ -507,7 +507,7 @@
       "held_metrics": [],
       "excluded_metrics": [],
       "metric_candidates": [],
-      "operating_context": "2026-present Slalom Senior Director role episode for enterprise lakehouse platforms, knowledge-graph retrieval, and data lineage governance.",
+      "operating_context": "2026-present Slalom Senior Director role episode for client delivery and agentic solution scaling.",
       "bullet_intent": "Use only role_episode_bundle_id-bound evidence; metric_outcome_nodes are the approved metric surface.",
       "section_eligibility": [
         "slalom_bullets",
@@ -519,7 +519,7 @@
       "external_claim_policy": "verified_provenance_required",
       "activation_status": "ACTIVE_CONFIRMED",
       "config_gate": "ENABLED_WITH_ROLE_EPISODE_BUNDLE_GUARDS",
-      "notes": "Enterprise lakehouse and knowledge-graph retrieval platform architecture attributed to Slalom.",
+      "notes": "Graph-native metric outcome IDs are approved by presence in metric_outcome_nodes.",
       "provenance_source_refs": [
         "fact_slalom_009",
         "fact_slalom_011"
@@ -531,20 +531,20 @@
       "title": "Senior Director",
       "employer_node_id": "employment_exp_slalom_001",
       "root_capability_node_id": "dialectical_decision_bayesian_hitl",
-      "bundle_theme": "Regulated data governance quality, model-risk evaluation panels, and confidence-calibrated human-in-the-loop (HITL) controls",
-      "claim_text": "Established regulated data governance quality frameworks, multi-model evaluation panels, and confidence-calibrated human-in-the-loop (HITL) escalation controls",
-      "claim_action": "Built enterprise AI model-risk evaluation frameworks, data quality guardrails, and calibrated human-in-the-loop (HITL) escalation gates",
-      "claim_scope": "Regulated enterprise data quality governance, cross-provider LLM evaluation panels, and confidence-based human review routing for high-risk decisions.",
+      "bundle_theme": "Strategic decision intelligence, model-risk evaluation panels, and confidence-calibrated human-in-the-loop (HITL) controls",
+      "claim_text": "Established strategic decision intelligence with LLM judge panels and confidence-calibrated human-in-the-loop (HITL) escalation controls",
+      "claim_action": "Built enterprise AI model-risk evaluation with LLM judge panels and calibrated human-in-the-loop (HITL) escalation gates",
+      "claim_scope": "Strategic decision support, independent LLM judge panels, and confidence-based human review routing for ambiguous decisions.",
       "claim_outcome": "Built a 7-wave (W1-W7) Strategic Decision Intelligence Engine orchestrating 18 specialized reasoning roles across 6 cognitive modalities, paired with a Dialectical Judge and Bayesian Dirichlet-Laplace conjugate-prior Human-in-the-Loop (HITL) ambiguity gate enforcing a 20% calibrated confidence margin and 65% floor.",
       "support_level": "verified_operator_confirmed",
       "executive_scope_signals": [
-        "Established regulated data governance, model-risk evaluation frameworks, and multi-stage quality review across enterprise AI programs",
-        "Implemented confidence-calibrated human-in-the-loop (HITL) ambiguity escalation gates protecting high-risk business decisions"
+        "Established model-risk evaluation and multi-stage decision review with LLM judge panels",
+        "Implemented confidence-calibrated human-in-the-loop (HITL) ambiguity escalation gates"
       ],
       "architecture_scope_signals": [
         "Multi-stage enterprise decision evaluation workflows coordinating specialized domain review across analytical modalities",
-        "Cross-family LLM evaluation panel with independent rubric calibration and audit-ready decision logs",
-        "Confidence-calibrated human-in-the-loop (HITL) escalation routing for ambiguous or high-risk operational outputs"
+        "Cross-family LLM evaluation panel with independent rubric calibration",
+        "Confidence-calibrated human-in-the-loop (HITL) escalation routing for ambiguous decisions"
       ],
       "graph_skill_node_ids": [
         "skill_hitl_escalation_architecture",
@@ -573,7 +573,7 @@
       "held_metrics": [],
       "excluded_metrics": [],
       "metric_candidates": [],
-      "operating_context": "2026-present Slalom Senior Director role episode for regulated data governance quality, model-risk evaluation, and HITL controls.",
+      "operating_context": "2026-present Slalom Senior Director role episode for client delivery and agentic solution scaling.",
       "bullet_intent": "Use only role_episode_bundle_id-bound evidence; metric_outcome_nodes are the approved metric surface.",
       "section_eligibility": [
         "slalom_bullets",
@@ -585,7 +585,7 @@
       "external_claim_policy": "verified_provenance_required",
       "activation_status": "ACTIVE_CONFIRMED",
       "config_gate": "ENABLED_WITH_ROLE_EPISODE_BUNDLE_GUARDS",
-      "notes": "Regulated data governance quality, model-risk evaluation, and HITL controls attributed to Slalom.",
+      "notes": "Graph-native metric outcome IDs are approved by presence in metric_outcome_nodes.",
       "provenance_source_refs": [
         "fact_slalom_010"
       ]
@@ -596,20 +596,20 @@
       "title": "Senior Director",
       "employer_node_id": "employment_exp_slalom_001",
       "root_capability_node_id": "autonomous_agentic_sdlc_mcp",
-      "bundle_theme": "Agentic control-plane operating model transformation, forward-deployed multi-agent SDLC engineering, and governed MCP tool delivery automation",
-      "claim_text": "Led agentic control-plane operating model transformation and forward-deployed multi-agent SDLC automation across enterprise engineering organizations",
-      "claim_action": "Directed agentic control-plane operating model transformation and forward-deployed multi-agent engineering workflows across enterprise client programs",
-      "claim_scope": "Cross-functional engineering operating models, modular multi-agent control-plane architecture, automated release-readiness gates, and governed MCP tool integration standards.",
+      "bundle_theme": "Layered agentic platform architecture, autonomous multi-agent software delivery, and governed MCP tool integration",
+      "claim_text": "Engineered a layered agentic platform and autonomous multi-agent software delivery governed by fail-closed readiness gates",
+      "claim_action": "Engineered autonomous multi-agent software delivery, release-readiness gates, and governed MCP tool integration on a layered agentic platform",
+      "claim_scope": "Modular multi-agent platform architecture, automated release-readiness gates, and governed MCP tool integration.",
       "claim_outcome": "Engineered a 7-layer (L0-L6), 119-package agentic platform governed by 32 fail-closed main readiness gates",
       "support_level": "verified_operator_confirmed",
       "executive_scope_signals": [
-        "Led agentic control-plane operating model transformation and forward-deployed multi-agent engineering governance across enterprise client organizations",
-        "Established automated release-readiness gates and modular agentic platform standards that accelerated prototype-to-production delivery"
+        "Engineered autonomous multi-agent software delivery on a layered agentic platform",
+        "Established fail-closed release-readiness gates and modular agentic platform standards"
       ],
       "architecture_scope_signals": [
-        "Layered agentic control-plane architecture enforcing service boundary contracts and automated release qualification",
-        "Forward-deployed multi-agent SDLC workflows integrating enterprise MCP tool registries, CI/CD release gates, and automated verification",
-        "Closed-loop telemetry and operational feedback pipelines optimizing deployment reliability, cost governance, and model routing"
+        "Layered agentic platform architecture enforcing boundaries between layers and automated release qualification",
+        "Autonomous multi-agent SDLC workflows integrating custom MCP servers, readiness gates, and automated verification",
+        "Closed-loop system learning calibration"
       ],
       "graph_skill_node_ids": [
         "skill_agentic_control_plane_design",
@@ -649,7 +649,7 @@
       "held_metrics": [],
       "excluded_metrics": [],
       "metric_candidates": [],
-      "operating_context": "2026-present Slalom Senior Director role episode for cloud operating model transformation and forward-deployed agentic SDLC engineering.",
+      "operating_context": "2026-present Slalom Senior Director role episode for client delivery and agentic solution scaling.",
       "bullet_intent": "Use only role_episode_bundle_id-bound evidence; metric_outcome_nodes are the approved metric surface.",
       "section_eligibility": [
         "slalom_bullets",
@@ -661,7 +661,7 @@
       "external_claim_policy": "verified_provenance_required",
       "activation_status": "ACTIVE_CONFIRMED",
       "config_gate": "ENABLED_WITH_ROLE_EPISODE_BUNDLE_GUARDS",
-      "notes": "Cloud operating model transformation and forward-deployed agentic SDLC engineering attributed to Slalom.",
+      "notes": "Graph-native metric outcome IDs are approved by presence in metric_outcome_nodes.",
       "provenance_source_refs": [
         "fact_slalom_012"
       ]
@@ -732,8 +732,8 @@
     },
     "metric_slalom_delivery_cycle_compression_pct": {
       "metric_outcome_id": "metric_slalom_delivery_cycle_compression_pct",
-      "metric": "client delivery cycle time compressed through repeatable agentic patterns",
-      "metric_type": "cycle_time_metric",
+      "metric": "typed contracts for inter-agent communication, context handoffs, and workflow boundary validation",
+      "metric_type": "orchestration_metric",
       "employer": "Slalom",
       "approved": true,
       "approval_status": "APPROVED_GRAPH_SSOT",
@@ -741,10 +741,11 @@
       "bundle_bindings": [
         "reb_slalom_agentic_client_delivery"
       ],
-      "claim_text": "Graph evidence supports client delivery cycle time compressed through repeatable agentic patterns.",
+      "claim_text": "Graph evidence supports typed contracts for inter-agent communication, context handoffs, and workflow boundary validation.",
       "surface_tokens": [
-        "delivery cycle compression",
-        "repeatable agentic patterns"
+        "typed contracts",
+        "context handoffs",
+        "workflow boundary validation"
       ],
       "section_eligibility": [
         "slalom_bullets",
@@ -762,7 +763,7 @@
     },
     "metric_slalom_nextgen_ai_practice_pipeline_expansion": {
       "metric_outcome_id": "metric_slalom_nextgen_ai_practice_pipeline_expansion",
-      "metric": "next-generation AI practice pipeline and commercial solution expansion",
+      "metric": "practice scaling for next-generation agentic AI solutions",
       "metric_type": "pipeline_expansion_metric",
       "employer": "Slalom",
       "approved": true,
@@ -771,10 +772,10 @@
       "bundle_bindings": [
         "reb_slalom_nextgen_ai_solutions"
       ],
-      "claim_text": "Graph evidence supports next-generation AI practice pipeline and commercial solution expansion.",
+      "claim_text": "Graph evidence supports practice scaling for next-generation agentic AI solutions.",
       "surface_tokens": [
-        "AI practice pipeline",
-        "commercial solution expansion"
+        "practice scaling",
+        "next-generation agentic AI"
       ],
       "section_eligibility": [
         "slalom_bullets",
@@ -792,7 +793,7 @@
     },
     "metric_slalom_frontier_model_solution_patterns": {
       "metric_outcome_id": "metric_slalom_frontier_model_solution_patterns",
-      "metric": "frontier model and advanced reasoning solution patterns productized for enterprise clients",
+      "metric": "standardized, verifiable delivery lifecycles across utility enterprise lines of business",
       "metric_type": "frontier_model_metric",
       "employer": "Slalom",
       "approved": true,
@@ -801,11 +802,10 @@
       "bundle_bindings": [
         "reb_slalom_nextgen_ai_solutions"
       ],
-      "claim_text": "Graph evidence supports frontier model and advanced reasoning solution patterns productized for enterprise clients.",
+      "claim_text": "Graph evidence supports standardized, verifiable delivery lifecycles across utility enterprise lines of business.",
       "surface_tokens": [
-        "frontier model patterns",
-        "advanced reasoning",
-        "enterprise clients"
+        "delivery lifecycles",
+        "utility lines of business"
       ],
       "section_eligibility": [
         "slalom_bullets",
@@ -823,7 +823,7 @@
     },
     "metric_slalom_enterprise_ai_adoption_rate": {
       "metric_outcome_id": "metric_slalom_enterprise_ai_adoption_rate",
-      "metric": "enterprise client AI adoption rate across strategic lines of business",
+      "metric": "agentic architecture standards and shared design patterns across utility lines of business",
       "metric_type": "adoption_metric",
       "employer": "Slalom",
       "approved": true,
@@ -832,10 +832,10 @@
       "bundle_bindings": [
         "reb_slalom_nextgen_ai_solutions"
       ],
-      "claim_text": "Graph evidence supports enterprise client AI adoption rate across strategic lines of business.",
+      "claim_text": "Graph evidence supports agentic architecture standards and shared design patterns across utility lines of business.",
       "surface_tokens": [
-        "enterprise AI adoption",
-        "strategic lines of business"
+        "agentic architecture standards",
+        "shared design patterns"
       ],
       "section_eligibility": [
         "slalom_bullets",
@@ -883,7 +883,7 @@
     },
     "metric_slalom_validation_gate_mesh_conformance_pct": {
       "metric_outcome_id": "metric_slalom_validation_gate_mesh_conformance_pct",
-      "metric": "100% deterministic gate mesh conformance for safety-critical agent decisions",
+      "metric": "100% deterministic gate mesh conformance for critical workflows",
       "metric_type": "gate_conformance_metric",
       "employer": "Slalom",
       "approved": true,
@@ -892,10 +892,10 @@
       "bundle_bindings": [
         "reb_slalom_governed_runtime_scaling"
       ],
-      "claim_text": "Graph evidence supports 100% deterministic gate mesh conformance for safety-critical agent decisions.",
+      "claim_text": "Graph evidence supports 100% deterministic gate mesh conformance for critical workflows.",
       "surface_tokens": [
         "gate mesh conformance",
-        "safety-critical agent decisions"
+        "critical workflows"
       ],
       "section_eligibility": [
         "slalom_bullets",
@@ -943,7 +943,7 @@
     },
     "metric_slalom_accelerator_adoption_acceleration_months_to_weeks": {
       "metric_outcome_id": "metric_slalom_accelerator_adoption_acceleration_months_to_weeks",
-      "metric": "client adoption compressed from months to weeks via Google Cloud Gemini Enterprise, Claude Code, and OpenAI Codex accelerators",
+      "metric": "client adoption timeframes compressed from months to weeks with reusable agentic IP accelerators",
       "metric_type": "adoption_acceleration_metric",
       "employer": "Slalom",
       "approved": true,
@@ -952,14 +952,10 @@
       "bundle_bindings": [
         "reb_slalom_ecosystem_accelerators"
       ],
-      "claim_text": "Graph evidence supports client adoption compressed from months to weeks via Google Cloud Gemini Enterprise, Claude Code, and OpenAI Codex accelerators.",
+      "claim_text": "Graph evidence supports client adoption timeframes compressed from months to weeks with reusable agentic IP accelerators.",
       "surface_tokens": [
         "months to weeks",
-        "Google Cloud",
-        "Gemini Enterprise",
-        "Claude Code",
-        "OpenAI Codex",
-        "reusable solution accelerators"
+        "reusable agentic IP accelerators"
       ],
       "section_eligibility": [
         "slalom_bullets",
@@ -976,7 +972,7 @@
     },
     "metric_slalom_cloud_partner_cosell_initiatives": {
       "metric_outcome_id": "metric_slalom_cloud_partner_cosell_initiatives",
-      "metric": "joint AI partner co-sell and licensing expansion across Google Cloud (scaling Gemini Enterprise from 750 to 5,750+ seats toward 10,000+), Anthropic Claude ($2.4M enablement workstream and 45-day Claude Code pods), and OpenAI Codex (15 percentage point handoff reduction in 10 days)",
+      "metric": "joint partner co-sell initiatives and alliance solutions with Google Cloud, AWS, and Databricks",
       "metric_type": "partner_cosell_metric",
       "employer": "Slalom",
       "approved": true,
@@ -985,16 +981,11 @@
       "bundle_bindings": [
         "reb_slalom_ecosystem_accelerators"
       ],
-      "claim_text": "Graph evidence supports joint AI partner co-sell and licensing expansion across Google Cloud (scaling Gemini Enterprise from 750 to 5,750+ seats toward 10,000+), Anthropic Claude ($2.4M enablement workstream and 45-day Claude Code pods), and OpenAI Codex (15 percentage point handoff reduction in 10 days).",
+      "claim_text": "Graph evidence supports joint partner co-sell initiatives and alliance solutions with Google Cloud, AWS, and Databricks.",
       "surface_tokens": [
         "partner co-sell",
         "Google Cloud",
-        "Gemini Enterprise",
-        "5,750+",
-        "Claude Code",
-        "OpenAI Codex",
         "AWS",
-        "Azure",
         "Databricks"
       ],
       "section_eligibility": [
@@ -1013,7 +1004,7 @@
     },
     "metric_slalom_reusable_ip_asset_library_count": {
       "metric_outcome_id": "metric_slalom_reusable_ip_asset_library_count",
-      "metric": "reusable multi-model agentic IP asset library spanning Google Cloud Vertex AI, Claude Managed Agents, and OpenAI Frontier driving high-margin delivery motions",
+      "metric": "reusable client accelerators across AWS, Microsoft Azure, and Databricks ecosystems driving scalable high-margin delivery motions",
       "metric_type": "ip_asset_metric",
       "employer": "Slalom",
       "approved": true,
@@ -1022,12 +1013,9 @@
       "bundle_bindings": [
         "reb_slalom_ecosystem_accelerators"
       ],
-      "claim_text": "Graph evidence supports reusable multi-model agentic IP asset library spanning Google Cloud Vertex AI, Claude Managed Agents, and OpenAI Frontier driving high-margin delivery motions.",
+      "claim_text": "Graph evidence supports reusable client accelerators across AWS, Microsoft Azure, and Databricks ecosystems driving scalable high-margin delivery motions.",
       "surface_tokens": [
-        "reusable agentic IP",
-        "Vertex AI",
-        "Claude Managed Agents",
-        "OpenAI Frontier",
+        "reusable client accelerators",
         "high-margin delivery"
       ],
       "section_eligibility": [
@@ -1046,7 +1034,7 @@
     },
     "metric_slalom_visual_asset_intelligence_sow_delivery": {
       "metric_outcome_id": "metric_slalom_visual_asset_intelligence_sow_delivery",
-      "metric": "six-figure multi-modal visual asset intelligence platform delivered across utility generation sites",
+      "metric": "six-figure multi-modal visual asset intelligence platform SOW delivered for power generation infrastructure",
       "metric_type": "commercial_delivery_metric",
       "employer": "Slalom",
       "approved": true,
@@ -1109,7 +1097,7 @@
     },
     "metric_slalom_acoustic_airgap_pcm_spooler_200ms": {
       "metric_outcome_id": "metric_slalom_acoustic_airgap_pcm_spooler_200ms",
-      "metric": "privacy-isolated multimodal ingestion and low-latency speech processing for regulated enterprise advisory",
+      "metric": "privacy-isolated multimodal ingestion and low-latency speech processing with speaker attribution",
       "metric_type": "latency_airgap_metric",
       "employer": "Slalom",
       "employer_node_id": "employment_exp_slalom_001",
@@ -1119,7 +1107,7 @@
       "bundle_bindings": [
         "reb_slalom_live_copilot_acoustic_airgap"
       ],
-      "claim_text": "Graph evidence supports privacy-isolated multimodal ingestion and low-latency speech processing for regulated enterprise advisory workflows.",
+      "claim_text": "Graph evidence supports privacy-isolated multimodal ingestion and low-latency speech processing with speaker attribution.",
       "surface_tokens": [
         "multimodal ingestion",
         "privacy-isolated",
@@ -1237,7 +1225,7 @@
     },
     "metric_slalom_merkle_subgraph_cache_kv_alignment": {
       "metric_outcome_id": "metric_slalom_merkle_subgraph_cache_kv_alignment",
-      "metric": "deterministic subgraph context caching and prompt-prefix alignment across enterprise lakehouse and knowledge-graph workloads",
+      "metric": "deterministic subgraph context caching and prompt-prefix alignment for multi-hop knowledge-graph retrieval",
       "metric_type": "cache_efficiency_metric",
       "employer": "Slalom",
       "employer_node_id": "employment_exp_slalom_001",
@@ -1247,12 +1235,11 @@
       "bundle_bindings": [
         "reb_slalom_bitemporal_graphrag_uwg"
       ],
-      "claim_text": "Graph evidence supports deterministic subgraph context caching and prompt-prefix alignment across enterprise lakehouse and knowledge-graph workloads.",
+      "claim_text": "Graph evidence supports deterministic subgraph context caching and prompt-prefix alignment for multi-hop knowledge-graph retrieval.",
       "surface_tokens": [
         "subgraph context caching",
         "prompt-prefix alignment",
-        "enterprise lakehouse",
-        "knowledge-graph workloads"
+        "knowledge-graph retrieval"
       ],
       "section_eligibility": [
         "slalom_bullets",
@@ -1269,7 +1256,7 @@
     },
     "metric_slalom_uwg_5check_physical_disk_proof": {
       "metric_outcome_id": "metric_slalom_uwg_5check_physical_disk_proof",
-      "metric": "governed write-custody gateway enforcing automated data integrity verification and atomic dataset promotion",
+      "metric": "governed write-custody gateway enforcing automated data integrity verification before atomic promotion",
       "metric_type": "persistence_integrity_metric",
       "employer": "Slalom",
       "employer_node_id": "employment_exp_slalom_001",
@@ -1279,12 +1266,11 @@
       "bundle_bindings": [
         "reb_slalom_bitemporal_graphrag_uwg"
       ],
-      "claim_text": "Graph evidence supports governed write-custody controls enforcing automated data integrity verification before atomic dataset promotion.",
+      "claim_text": "Graph evidence supports governed write-custody gateway enforcing automated data integrity verification before atomic promotion.",
       "surface_tokens": [
         "governed write-custody",
         "data integrity verification",
-        "atomic dataset promotion",
-        "end-to-end data lineage"
+        "atomic promotion"
       ],
       "section_eligibility": [
         "slalom_bullets",
@@ -1301,7 +1287,7 @@
     },
     "metric_slalom_decision_engine_18roles_6modalities_w1w7": {
       "metric_outcome_id": "metric_slalom_decision_engine_18roles_6modalities_w1w7",
-      "metric": "multi-stage enterprise decision evaluation workflows across specialized domain review lanes",
+      "metric": "multi-stage decision evaluation workflows across specialized reasoning roles",
       "metric_type": "decision_intelligence_metric",
       "employer": "Slalom",
       "employer_node_id": "employment_exp_slalom_001",
@@ -1311,11 +1297,10 @@
       "bundle_bindings": [
         "reb_slalom_dialectical_decision_bayesian_hitl"
       ],
-      "claim_text": "Graph evidence supports multi-stage enterprise decision evaluation workflows across specialized domain review lanes.",
+      "claim_text": "Graph evidence supports multi-stage decision evaluation workflows across specialized reasoning roles.",
       "surface_tokens": [
         "multi-stage decision evaluation",
-        "domain review lanes",
-        "regulated data governance",
+        "specialized reasoning roles",
         "model-risk evaluation"
       ],
       "section_eligibility": [
@@ -1333,7 +1318,7 @@
     },
     "metric_slalom_bayesian_hitl_20pct_ambiguity_margin": {
       "metric_outcome_id": "metric_slalom_bayesian_hitl_20pct_ambiguity_margin",
-      "metric": "99% policy-gate auditability across confidence-calibrated human-in-the-loop (HITL) escalation workflows",
+      "metric": "human-in-the-loop (HITL) ambiguity gating with a 20% confidence margin and 65% floor",
       "metric_type": "hitl_governance_metric",
       "employer": "Slalom",
       "employer_node_id": "employment_exp_slalom_001",
@@ -1343,11 +1328,10 @@
       "bundle_bindings": [
         "reb_slalom_dialectical_decision_bayesian_hitl"
       ],
-      "claim_text": "Graph evidence supports 99% policy-gate auditability across confidence-calibrated human-in-the-loop (HITL) escalation workflows.",
+      "claim_text": "Graph evidence supports human-in-the-loop (HITL) ambiguity gating with a 20% confidence margin and 65% floor.",
       "surface_tokens": [
         "confidence-calibrated HITL",
         "escalation gates",
-        "high-risk operational decisions",
         "human review routing"
       ],
       "section_eligibility": [
@@ -1397,7 +1381,7 @@
     },
     "metric_slalom_7layer_119package_dag_architecture": {
       "metric_outcome_id": "metric_slalom_7layer_119package_dag_architecture",
-      "metric": "modular multi-layer cloud and agentic platform architecture enforcing strict service boundary contracts across enterprise engineering teams",
+      "metric": "modular multi-layer agentic platform architecture enforcing strict boundaries between layers",
       "metric_type": "architecture_scale_metric",
       "employer": "Slalom",
       "employer_node_id": "employment_exp_slalom_001",
@@ -1407,12 +1391,10 @@
       "bundle_bindings": [
         "reb_slalom_autonomous_agentic_sdlc_mcp"
       ],
-      "claim_text": "Graph evidence supports modular multi-layer cloud and agentic platform architecture enforcing strict service boundary contracts across enterprise engineering teams.",
+      "claim_text": "Graph evidence supports modular multi-layer agentic platform architecture enforcing strict boundaries between layers.",
       "surface_tokens": [
-        "modular cloud architecture",
-        "service boundary contracts",
-        "operating model transformation",
-        "agentic platform architecture"
+        "agentic platform architecture",
+        "layer boundaries"
       ],
       "section_eligibility": [
         "slalom_bullets",
@@ -1429,7 +1411,7 @@
     },
     "metric_slalom_18agent_6stage_32gate_autonomous_sdlc": {
       "metric_outcome_id": "metric_slalom_18agent_6stage_32gate_autonomous_sdlc",
-      "metric": "automated multi-stage SDLC release readiness gates and governed enterprise tool integration workflows",
+      "metric": "automated multi-stage SDLC readiness gates and governed MCP tool integration workflows",
       "metric_type": "autonomous_sdlc_metric",
       "employer": "Slalom",
       "employer_node_id": "employment_exp_slalom_001",
@@ -1439,12 +1421,11 @@
       "bundle_bindings": [
         "reb_slalom_autonomous_agentic_sdlc_mcp"
       ],
-      "claim_text": "Graph evidence supports automated multi-stage SDLC release readiness gates and governed enterprise tool integration workflows.",
+      "claim_text": "Graph evidence supports automated multi-stage SDLC readiness gates and governed MCP tool integration workflows.",
       "surface_tokens": [
-        "SDLC release readiness gates",
-        "forward-deployed engineering",
-        "enterprise tool integration",
-        "governed delivery automation"
+        "SDLC readiness gates",
+        "MCP tool integration",
+        "autonomous software delivery"
       ],
       "section_eligibility": [
         "slalom_bullets",
@@ -1461,7 +1442,7 @@
     },
     "metric_slalom_8surface_closed_loop_system_learning": {
       "metric_outcome_id": "metric_slalom_8surface_closed_loop_system_learning",
-      "metric": "closed-loop production telemetry and continuous evaluation feedback across enterprise AI deployments",
+      "metric": "closed-loop system learning calibration across the agentic platform",
       "metric_type": "system_learning_metric",
       "employer": "Slalom",
       "employer_node_id": "employment_exp_slalom_001",
@@ -1471,12 +1452,10 @@
       "bundle_bindings": [
         "reb_slalom_autonomous_agentic_sdlc_mcp"
       ],
-      "claim_text": "Graph evidence supports closed-loop production telemetry and continuous evaluation feedback calibrating runtime reliability and cost-latency routing across enterprise AI deployments.",
+      "claim_text": "Graph evidence supports closed-loop system learning calibration across the agentic platform.",
       "surface_tokens": [
-        "closed-loop telemetry",
-        "continuous evaluation feedback",
-        "cost-latency routing",
-        "runtime reliability"
+        "closed-loop system learning",
+        "calibration"
       ],
       "section_eligibility": [
         "slalom_bullets",

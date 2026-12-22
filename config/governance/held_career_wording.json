@@ -178,7 +178,7 @@
       "employer": "slalom",
       "field": "executive_scope_signals[1]",
       "held_text": "Replaced ad-hoc agent prototypes with typed A2A orchestration contracts, deterministic route policies, and feature-velocity benchmarks across 11 core delivery workstreams with zero workstreams escalated as off track",
-      "text_in_use": "Established architecture standards for autonomous agent coordination, policy enforcement, and client delivery governance",
+      "text_in_use": "Established agentic architecture standards and shared design patterns across utility lines of business",
       "operator_items": [
         "S10"
       ]
@@ -188,7 +188,7 @@
       "employer": "slalom",
       "field": "executive_scope_signals[1]",
       "held_text": "Delivered production GCP regulatory compliance intelligence and automated document classification writing directly to enterprise content management (Documentum) under human-in-the-loop cost and confidence controls",
-      "text_in_use": "Transformed advanced frontier model research and reasoning architectures into commercial enterprise client assets",
+      "text_in_use": "Unified disparate team practices into standardized, verifiable delivery lifecycles across utility lines of business",
       "operator_items": [
         "S7"
       ]
@@ -198,7 +198,7 @@
       "employer": "slalom",
       "field": "executive_scope_signals[1]",
       "held_text": "Established a 100% full-plate accuracy high-confidence auto-acceptance gate into IBM Maximo while routing medium/low-confidence items to human review, preventing costly asset-data corruption",
-      "text_in_use": "Established technical architecture standards for multi-modal computer vision and cloud ingestion",
+      "text_in_use": "Directed technical architecture for multi-modal computer vision and cloud ingestion",
       "operator_items": [
         "S16"
       ]
@@ -228,7 +228,7 @@
       "employer": "slalom",
       "field": "executive_scope_signals[0]",
       "held_text": "Built a 7-wave, 18-role strategic decision intelligence engine with independent cross-provider LLM judge panels that eliminated ungrounded executive recommendations",
-      "text_in_use": "Established regulated data governance, model-risk evaluation frameworks, and multi-stage quality review across enterprise AI programs",
+      "text_in_use": "Established model-risk evaluation and multi-stage decision review with LLM judge panels",
       "operator_items": []
     },
     {
@@ -252,7 +252,7 @@
       "employer": "slalom",
       "field": "metric",
       "held_text": "autonomous governance sidecar agents, fail-closed release gates, and warm in-process MCP tool servers compressing engineering turnaround across live delivery",
-      "text_in_use": "automated multi-stage SDLC release readiness gates and governed enterprise tool integration workflows",
+      "text_in_use": "automated multi-stage SDLC readiness gates and governed MCP tool integration workflows",
       "operator_items": [
         "S28",
         "S29"
@@ -263,7 +263,7 @@
       "employer": "slalom",
       "field": "claim_text",
       "held_text": "Graph evidence supports autonomous governance sidecar agents, fail-closed release gates, and warm in-process MCP tool servers compressing engineering turnaround across live delivery.",
-      "text_in_use": "Graph evidence supports automated multi-stage SDLC release readiness gates and governed enterprise tool integration workflows.",
+      "text_in_use": "Graph evidence supports automated multi-stage SDLC readiness gates and governed MCP tool integration workflows.",
       "operator_items": [
         "S28",
         "S29"
@@ -960,7 +960,7 @@
       "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
       "audit_status": "REWRITTEN_2026-11-19",
       "held_text": "autonomous governance sidecar agents, fail-closed release gates, and warm in-process MCP tool servers compressing engineering turnaround across live delivery",
-      "text_in_use": "automated multi-stage SDLC release readiness gates and governed enterprise tool integration workflows",
+      "text_in_use": "automated multi-stage SDLC readiness gates and governed MCP tool integration workflows",
       "operator_items": [
         "S28",
         "S29"
@@ -973,7 +973,7 @@
       "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
       "audit_status": "REWRITTEN_2026-11-19",
       "held_text": "modular multi-layer agentic platform architecture and enterprise intelligence portal enforcing strict service boundary contracts with zero architecture drift",
-      "text_in_use": "modular multi-layer cloud and agentic platform architecture enforcing strict service boundary contracts across enterprise engineering teams",
+      "text_in_use": "modular multi-layer agentic platform architecture enforcing strict boundaries between layers",
       "operator_items": [
         "S18",
         "S30"
@@ -986,7 +986,7 @@
       "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
       "audit_status": "REWRITTEN_2026-11-19",
       "held_text": "closed-loop system learning across production telemetry surfaces continuously improving retrieval precision, HITL calibration, and cost-latency routing",
-      "text_in_use": "closed-loop production telemetry and continuous evaluation feedback across enterprise AI deployments",
+      "text_in_use": "closed-loop system learning calibration across the agentic platform",
       "operator_items": []
     },
     {
@@ -1009,7 +1009,7 @@
       "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
       "audit_status": "REWRITTEN_2026-11-19",
       "held_text": "local privacy-isolated acoustic capture eliminating cloud audio egress for regulated executive advisory",
-      "text_in_use": "privacy-isolated multimodal ingestion and low-latency speech processing for regulated enterprise advisory",
+      "text_in_use": "privacy-isolated multimodal ingestion and low-latency speech processing with speaker attribution",
       "operator_items": []
     },
     {
@@ -1032,7 +1032,7 @@
       "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
       "audit_status": "REWRITTEN_2026-11-19",
       "held_text": "99% policy-gate auditability and full abstention precision via confidence-calibrated Bayesian human-in-the-loop (HITL) escalation",
-      "text_in_use": "99% policy-gate auditability across confidence-calibrated human-in-the-loop (HITL) escalation workflows",
+      "text_in_use": "human-in-the-loop (HITL) ambiguity gating with a 20% confidence margin and 65% floor",
       "operator_items": [
         "S12"
       ]
@@ -1058,7 +1058,7 @@
       "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
       "audit_status": "REWRITTEN_2026-11-19",
       "held_text": "multi-role strategic decision intelligence engine producing audit-backed executive recommendations across complex enterprise portfolios",
-      "text_in_use": "multi-stage enterprise decision evaluation workflows across specialized domain review lanes",
+      "text_in_use": "multi-stage decision evaluation workflows across specialized reasoning roles",
       "operator_items": []
     },
     {
@@ -1068,7 +1068,7 @@
       "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
       "audit_status": "REWRITTEN_2026-11-19",
       "held_text": "client delivery cycle time compressed through repeatable agentic patterns and feature-velocity benchmarks with zero workstreams escalated as off track",
-      "text_in_use": "client delivery cycle time compressed through repeatable agentic patterns",
+      "text_in_use": "typed contracts for inter-agent communication, context handoffs, and workflow boundary validation",
       "operator_items": [
         "S10"
       ]
@@ -1103,7 +1103,7 @@
       "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
       "audit_status": "REWRITTEN_2026-11-19",
       "held_text": "enterprise client AI adoption scaled across power generation, grid operations, regulatory compliance, and customer service lines of business",
-      "text_in_use": "enterprise client AI adoption rate across strategic lines of business",
+      "text_in_use": "agentic architecture standards and shared design patterns across utility lines of business",
       "operator_items": [
         "S32"
       ]
@@ -1115,7 +1115,7 @@
       "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
       "audit_status": "REWRITTEN_2026-11-19",
       "held_text": "reusable multi-workflow agentic charter patterns backed by Volume-x-Price labor efficiency and NAV break-even business cases",
-      "text_in_use": "frontier model and advanced reasoning solution patterns productized for enterprise clients",
+      "text_in_use": "standardized, verifiable delivery lifecycles across utility enterprise lines of business",
       "operator_items": [
         "S8"
       ]
@@ -1153,7 +1153,7 @@
       "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
       "audit_status": "REWRITTEN_2026-11-19",
       "held_text": "cryptographic subgraph caching and prompt-prefix alignment delivering sub-second multi-hop GraphRAG retrieval and lower inference cost across enterprise workloads",
-      "text_in_use": "deterministic subgraph context caching and prompt-prefix alignment across enterprise lakehouse and knowledge-graph workloads",
+      "text_in_use": "deterministic subgraph context caching and prompt-prefix alignment for multi-hop knowledge-graph retrieval",
       "operator_items": [
         "S31"
       ]
@@ -1175,7 +1175,7 @@
       "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
       "audit_status": "REWRITTEN_2026-11-19",
       "held_text": "multi-million-dollar quarterly AI engineering delivery SOW expansion commercialized from reusable AI-PDLC charter blueprints",
-      "text_in_use": "next-generation AI practice pipeline and commercial solution expansion",
+      "text_in_use": "practice scaling for next-generation agentic AI solutions",
       "operator_items": [
         "S5",
         "S9"
@@ -1202,7 +1202,7 @@
       "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
       "audit_status": "REWRITTEN_2026-11-19",
       "held_text": "fail-closed write-custody gateway enforcing automated physical integrity verification and atomic dataset promotion with zero silent data corruption",
-      "text_in_use": "governed write-custody gateway enforcing automated data integrity verification and atomic dataset promotion",
+      "text_in_use": "governed write-custody gateway enforcing automated data integrity verification before atomic promotion",
       "operator_items": [
         "S25"
       ]
@@ -1214,7 +1214,7 @@
       "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
       "audit_status": "REWRITTEN_2026-11-19",
       "held_text": "100% deterministic gate mesh conformance across safety-critical agentic workflows and fail-closed release-readiness gates",
-      "text_in_use": "100% deterministic gate mesh conformance for safety-critical agent decisions",
+      "text_in_use": "100% deterministic gate mesh conformance for critical workflows",
       "operator_items": []
     },
     {
@@ -1224,7 +1224,7 @@
       "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
       "audit_status": "REWRITTEN_2026-11-19",
       "held_text": "six-figure multi-modal visual asset intelligence SOW achieving 90% primary-field accuracy, 92% OCR accuracy, and 100% full-plate high-confidence auto-acceptance into enterprise asset management (IBM Maximo)",
-      "text_in_use": "six-figure multi-modal visual asset intelligence platform delivered across utility generation sites",
+      "text_in_use": "six-figure multi-modal visual asset intelligence platform SOW delivered for power generation infrastructure",
       "operator_items": [
         "S14",
         "S15",
@@ -1261,7 +1261,7 @@
       "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
       "audit_status": "REWRITTEN_2026-11-19",
       "held_text": "Customer outage self-service and production care assistant integrating Salesforce write-back, escalation routing, and audit-grade execution traces",
-      "text_in_use": "Audit-grade execution trace logging and client verification frameworks",
+      "text_in_use": "End-to-end execution lineage across autonomous agent pipelines",
       "operator_items": [
         "S3"
       ]
@@ -1293,7 +1293,7 @@
       "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
       "audit_status": "REWRITTEN_2026-11-19",
       "held_text": "Enterprise AI delivery spanning a $3.5M multi-agent modernization program, dynamic fault-code grid restoration correlating SCADA and IBM Maximo history, and customer outage self-service with Salesforce escalation workflows.",
-      "text_in_use": "Enterprise client engagements across Fortune 500 accounts; ownership of A2A orchestration, deterministic routing, and delivery excellence.",
+      "text_in_use": "Enterprise client engagements across Fortune 500 accounts; ownership of A2A orchestration, deterministic routing, and policy-bounded tool execution.",
       "operator_items": [
         "S1",
         "S2",
@@ -1308,7 +1308,7 @@
       "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
       "audit_status": "REWRITTEN_2026-11-19",
       "held_text": "Architected and led production agentic AI client delivery and A2A multi-agent orchestration across enterprise transformations, advancing a $3.5M modernization program, SCADA grid-restoration intelligence, and customer outage self-service targeting 20% call-center deflection",
-      "text_in_use": "Architected and led production agentic AI client delivery and A2A multi-agent orchestration across enterprise transformations",
+      "text_in_use": "Architected and led production agentic AI client delivery and A2A multi-agent orchestration across enterprise accounts",
       "operator_items": [
         "S1",
         "S2",
@@ -1336,7 +1336,7 @@
       "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
       "audit_status": "REWRITTEN_2026-11-19",
       "held_text": "7-layer unidirectional DAG platform architecture with AST-enforced boundary linters, worktree-isolated FIFO merge locks, and memory-governed parallel test orchestration",
-      "text_in_use": "Layered agentic control-plane architecture enforcing service boundary contracts and automated release qualification",
+      "text_in_use": "Layered agentic platform architecture enforcing boundaries between layers and automated release qualification",
       "operator_items": []
     },
     {
@@ -1346,7 +1346,7 @@
       "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
       "audit_status": "REWRITTEN_2026-11-19",
       "held_text": "26 autonomous governance sidecar agents and 38 fail-closed main readiness gates spanning security, hygiene, SSOT drift remediation, and PR promotion",
-      "text_in_use": "Forward-deployed multi-agent SDLC workflows integrating enterprise MCP tool registries, CI/CD release gates, and automated verification",
+      "text_in_use": "Autonomous multi-agent SDLC workflows integrating custom MCP servers, readiness gates, and automated verification",
       "operator_items": [
         "S27",
         "S28"
@@ -1359,7 +1359,7 @@
       "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
       "audit_status": "REWRITTEN_2026-11-19",
       "held_text": "Custom Model Context Protocol (MCP) servers with warm in-process graph daemons and 8 closed-loop system learning surfaces",
-      "text_in_use": "Closed-loop telemetry and operational feedback pipelines optimizing deployment reliability, cost governance, and model routing",
+      "text_in_use": "Closed-loop system learning calibration",
       "operator_items": []
     },
     {
@@ -1369,7 +1369,7 @@
       "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
       "audit_status": "REWRITTEN_2026-11-19",
       "held_text": "Built a production 7-layer agentic software delivery platform, autonomous governance agent mesh, MCP tool servers, and 50-user intelligence portal",
-      "text_in_use": "Directed agentic control-plane operating model transformation and forward-deployed multi-agent engineering workflows across enterprise client programs",
+      "text_in_use": "Engineered autonomous multi-agent software delivery, release-readiness gates, and governed MCP tool integration on a layered agentic platform",
       "operator_items": [
         "S18"
       ]
@@ -1381,7 +1381,7 @@
       "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
       "audit_status": "REWRITTEN_2026-11-19",
       "held_text": "End-to-end autonomous engineering control plane spanning 26 governance sidecar agents, 38 fail-closed release gates, custom MCP servers, worktree-isolated merge pipelines, memory-governed test orchestration, and a 50-user enterprise portal.",
-      "text_in_use": "Cross-functional engineering operating models, modular multi-agent control-plane architecture, automated release-readiness gates, and governed MCP tool integration standards.",
+      "text_in_use": "Modular multi-agent platform architecture, automated release-readiness gates, and governed MCP tool integration.",
       "operator_items": [
         "S18",
         "S27",
@@ -1395,7 +1395,7 @@
       "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
       "audit_status": "REWRITTEN_2026-11-19",
       "held_text": "Built a production 7-layer modular agentic software delivery platform with 26 autonomous governance sidecar agents, 38 fail-closed release-readiness gates, warm in-process Model Context Protocol (MCP) tool servers, closed-loop learning across 8 telemetry surfaces, and a 50-user executive intelligence portal, compressing engineering turnaround and enforcing zero-drift governance",
-      "text_in_use": "Led agentic control-plane operating model transformation and forward-deployed multi-agent SDLC automation across enterprise engineering organizations",
+      "text_in_use": "Engineered a layered agentic platform and autonomous multi-agent software delivery governed by fail-closed readiness gates",
       "operator_items": [
         "S18",
         "S27",
@@ -1411,7 +1411,7 @@
       "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
       "audit_status": "REWRITTEN_2026-11-19",
       "held_text": "Built a production autonomous engineering control plane with 26 governance sidecar agents, 38 fail-closed release gates, and warm in-process MCP servers that compressed delivery turnaround and eliminated silent drift",
-      "text_in_use": "Led agentic control-plane operating model transformation and forward-deployed multi-agent engineering governance across enterprise client organizations",
+      "text_in_use": "Engineered autonomous multi-agent software delivery on a layered agentic platform",
       "operator_items": [
         "S27",
         "S28",
@@ -1426,7 +1426,7 @@
       "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
       "audit_status": "REWRITTEN_2026-11-19",
       "held_text": "Deployed a 50-user enterprise decision-intelligence portal backed by closed-loop system learning across 8 production telemetry surfaces (retrieval precision, HITL priors, judge rubrics, and cost-latency routing)",
-      "text_in_use": "Established automated release-readiness gates and modular agentic platform standards that accelerated prototype-to-production delivery",
+      "text_in_use": "Established fail-closed release-readiness gates and modular agentic platform standards",
       "operator_items": [
         "S18"
       ]
@@ -1448,7 +1448,7 @@
       "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
       "audit_status": "REWRITTEN_2026-11-19",
       "held_text": "Cryptographic subgraph caching and prompt-prefix alignment reducing multi-hop GraphRAG latency and token cost",
-      "text_in_use": "Deterministic context-caching and schema-validated GraphRAG retrieval pipelines for low-latency enterprise AI workloads",
+      "text_in_use": "Deterministic context caching and multi-hop GraphRAG retrieval in under a second",
       "operator_items": [
         "S31"
       ]
@@ -1470,7 +1470,7 @@
       "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
       "audit_status": "REWRITTEN_2026-11-19",
       "held_text": "Bi-temporal Knowledge Graph, hybrid GraphRAG retrieval, and fail-closed write custody with 100% provenance",
-      "text_in_use": "Enterprise bitemporal GraphRAG knowledge-graph retrieval, hybrid semantic-lexical search, and end-to-end data lineage architecture",
+      "text_in_use": "Enterprise bitemporal GraphRAG knowledge-graph retrieval, hybrid semantic-lexical search, and governed write custody",
       "operator_items": [
         "S13"
       ]
@@ -1505,7 +1505,7 @@
       "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
       "audit_status": "REWRITTEN_2026-11-19",
       "held_text": "Architected a production bi-temporal enterprise knowledge graph (3,500+ governed entities, 576 workstreams) with hybrid semantic-lexical GraphRAG retrieval, cryptographic subgraph caching, and a fail-closed write-custody gateway enforcing 5-check physical integrity proofs, achieving 100% provenance coverage, 100% currentness accuracy, and zero silent data corruption",
-      "text_in_use": "Architected enterprise bitemporal GraphRAG knowledge-graph retrieval pipelines and governed data lineage controls for regulated client workloads",
+      "text_in_use": "Architected enterprise bitemporal GraphRAG knowledge-graph retrieval pipelines and governed write-custody controls",
       "operator_items": [
         "S13",
         "S20",
@@ -1521,7 +1521,7 @@
       "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
       "audit_status": "REWRITTEN_2026-11-19",
       "held_text": "Architected a production bi-temporal enterprise knowledge graph (3,500+ governed entities, 576 workstreams) powering hybrid GraphRAG executive briefings with 100% provenance coverage and 100% currentness accuracy",
-      "text_in_use": "Architected enterprise bitemporal GraphRAG knowledge-graph retrieval platforms for regulated client analytics and AI transformation programs",
+      "text_in_use": "Architected enterprise bitemporal GraphRAG knowledge-graph retrieval for decision intelligence",
       "operator_items": [
         "S13",
         "S20",
@@ -1536,7 +1536,7 @@
       "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
       "audit_status": "REWRITTEN_2026-11-19",
       "held_text": "Enforced zero-bypass write custody with 5-check physical integrity verification and atomic generational promotion, eliminating silent data corruption across regulated knowledge stores",
-      "text_in_use": "Enforced governed data persistence, write-custody controls, and end-to-end lineage verification across mission-critical data estates",
+      "text_in_use": "Enforced governed data persistence and write-custody controls with integrity checks before each atomic promotion",
       "operator_items": [
         "S25"
       ]
@@ -1558,7 +1558,7 @@
       "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
       "audit_status": "REWRITTEN_2026-11-19",
       "held_text": "Cross-family provider-orthogonal LLM judge panels with closed-loop rubric calibration preventing self-preference bias",
-      "text_in_use": "Cross-family LLM evaluation panel with independent rubric calibration and audit-ready decision logs",
+      "text_in_use": "Cross-family LLM evaluation panel with independent rubric calibration",
       "operator_items": []
     },
     {
@@ -1568,7 +1568,7 @@
       "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
       "audit_status": "REWRITTEN_2026-11-19",
       "held_text": "Confidence-calibrated Bayesian conjugate-prior HITL ambiguity gating routing high-conviction paths autonomously and surfacing atomic executive decisions when margin <= 20%",
-      "text_in_use": "Confidence-calibrated human-in-the-loop (HITL) escalation routing for ambiguous or high-risk operational outputs",
+      "text_in_use": "Confidence-calibrated human-in-the-loop (HITL) escalation routing for ambiguous decisions",
       "operator_items": []
     },
     {
@@ -1578,7 +1578,7 @@
       "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
       "audit_status": "REWRITTEN_2026-11-19",
       "held_text": "Multi-role strategic decision engine, cross-provider LLM judge panels, and Bayesian HITL escalation with 99% auditability",
-      "text_in_use": "Regulated data governance quality, model-risk evaluation panels, and confidence-calibrated human-in-the-loop (HITL) controls",
+      "text_in_use": "Strategic decision intelligence, model-risk evaluation panels, and confidence-calibrated human-in-the-loop (HITL) controls",
       "operator_items": [
         "S24"
       ]
@@ -1590,7 +1590,7 @@
       "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
       "audit_status": "REWRITTEN_2026-11-19",
       "held_text": "Engineered a multi-role strategic decision engine, cross-provider LLM judge panels, and confidence-calibrated Bayesian HITL escalation gates",
-      "text_in_use": "Built enterprise AI model-risk evaluation frameworks, data quality guardrails, and calibrated human-in-the-loop (HITL) escalation gates",
+      "text_in_use": "Built enterprise AI model-risk evaluation with LLM judge panels and calibrated human-in-the-loop (HITL) escalation gates",
       "operator_items": []
     },
     {
@@ -1600,7 +1600,7 @@
       "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
       "audit_status": "REWRITTEN_2026-11-19",
       "held_text": "Regulated enterprise decision synthesis and model-risk governance pairing 18 specialized reasoning roles, orthogonal cross-provider evaluation judges, and Bayesian posterior ambiguity gating (20% margin, 65% floor).",
-      "text_in_use": "Regulated enterprise data quality governance, cross-provider LLM evaluation panels, and confidence-based human review routing for high-risk decisions.",
+      "text_in_use": "Strategic decision support, independent LLM judge panels, and confidence-based human review routing for ambiguous decisions.",
       "operator_items": []
     },
     {
@@ -1610,7 +1610,7 @@
       "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
       "audit_status": "REWRITTEN_2026-11-19",
       "held_text": "Engineered a multi-stage strategic decision intelligence engine orchestrating 18 specialized reasoning roles across 6 analytical modalities with independent cross-provider LLM judge panels and confidence-calibrated Bayesian human-in-the-loop (HITL) escalation, cutting executive review bottlenecks while achieving 99% policy-gate auditability and 100% abstention precision",
-      "text_in_use": "Established regulated data governance quality frameworks, multi-model evaluation panels, and confidence-calibrated human-in-the-loop (HITL) escalation controls",
+      "text_in_use": "Established strategic decision intelligence with LLM judge panels and confidence-calibrated human-in-the-loop (HITL) escalation controls",
       "operator_items": [
         "S12",
         "S23",
@@ -1624,7 +1624,7 @@
       "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
       "audit_status": "REWRITTEN_2026-11-19",
       "held_text": "Operationalized confidence-calibrated Bayesian HITL escalation (20% ambiguity margin, 65% confidence floor), cutting manual review bottlenecks while maintaining 99% policy-gate auditability and 100% abstention precision",
-      "text_in_use": "Implemented confidence-calibrated human-in-the-loop (HITL) ambiguity escalation gates protecting high-risk business decisions",
+      "text_in_use": "Implemented confidence-calibrated human-in-the-loop (HITL) ambiguity escalation gates",
       "operator_items": [
         "S12",
         "S23",
@@ -1724,7 +1724,7 @@
       "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
       "audit_status": "REWRITTEN_2026-11-19",
       "held_text": "Sandboxed tool execution, pre-egress PII/credential sanitization, and zero-bypass policy enforcement",
-      "text_in_use": "Sandboxed tool execution and egress policy enforcement",
+      "text_in_use": "Policy-bounded tool execution",
       "operator_items": []
     },
     {
@@ -1734,7 +1734,7 @@
       "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
       "audit_status": "REWRITTEN_2026-11-19",
       "held_text": "OpenTelemetry distributed tracing and replayable proof-carrying execution receipts",
-      "text_in_use": "OpenTelemetry distributed tracing and replayable audit-log lineage",
+      "text_in_use": "OpenTelemetry forensic lineage",
       "operator_items": []
     },
     {
@@ -1744,7 +1744,7 @@
       "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
       "audit_status": "REWRITTEN_2026-11-19",
       "held_text": "Outcome-based agentic evaluation mesh, fail-closed validation gates, and 100% citation and provenance assurance",
-      "text_in_use": "Governed runtime scaling, deterministic proof lineage, and safety validation mesh",
+      "text_in_use": "Governed runtime scaling, deterministic proof lineage, and gate mesh validation",
       "operator_items": [
         "S13"
       ]
@@ -1766,7 +1766,7 @@
       "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
       "audit_status": "REWRITTEN_2026-11-19",
       "held_text": "Enterprise runtime safety, sandboxed egress controls, ground-truth evaluation harnesses, and distributed telemetry across regulated energy and consulting AI platforms.",
-      "text_in_use": "Enterprise-wide runtime safety, sandbox boundaries, telemetry instrumentation, and forensic audit controls.",
+      "text_in_use": "Enterprise agentic systems; outcome-based evaluation, deterministic gate mesh validation, and fine-grained execution lineage.",
       "operator_items": []
     },
     {
@@ -1776,7 +1776,7 @@
       "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
       "audit_status": "REWRITTEN_2026-11-19",
       "held_text": "Engineered outcome-based agentic evaluation harnesses, fail-closed validation meshes, and audit-grade OpenTelemetry lineage enforcing 100% deterministic gate conformance, 100% citation accuracy, 100% abstention precision, and 100% provenance coverage across regulated enterprise AI workloads",
-      "text_in_use": "Engineered governed runtime architectures, deterministic proof lineage, and a safety validation mesh enforcing 100% gate conformance for safety-critical agent decisions",
+      "text_in_use": "Engineered governed runtime architectures, deterministic proof lineage, and a validation mesh enforcing 100% gate conformance for critical workflows",
       "operator_items": [
         "S11",
         "S12",
@@ -1790,7 +1790,7 @@
       "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
       "audit_status": "REWRITTEN_2026-11-19",
       "held_text": "Built outcome-based agentic evaluation harnesses and fail-closed validation meshes delivering 100% deterministic gate conformance, 100% citation accuracy, and 100% abstention precision in regulated enterprise environments",
-      "text_in_use": "Established enterprise governance boundaries, validation gates, and safety standards for client agentic systems",
+      "text_in_use": "Established validation gates and outcome-based evaluation for enterprise agentic systems",
       "operator_items": [
         "S11",
         "S12"
@@ -1803,7 +1803,7 @@
       "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
       "audit_status": "REWRITTEN_2026-11-19",
       "held_text": "Replaced manual turn-by-turn spot checks with automated ground-truth verification, sandboxed egress controls, and replayable OpenTelemetry audit lineage",
-      "text_in_use": "Architected proof-carrying execution frameworks ensuring forensic auditability in regulated environments",
+      "text_in_use": "Architected end-to-end execution lineage and holistic ground-truth verification for enterprise agentic systems",
       "operator_items": []
     },
     {
@@ -1813,7 +1813,7 @@
       "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
       "audit_status": "REWRITTEN_2026-11-19",
       "held_text": "100% local acoustic airgap capture (<200ms zero-drop audio spooling and domain-primed local speech recognition with speaker attribution)",
-      "text_in_use": "Privacy-isolated multimodal ingestion and domain-primed speech and document processing with speaker attribution",
+      "text_in_use": "Privacy-isolated multimodal ingestion and domain-primed speech processing with speaker attribution",
       "operator_items": []
     },
     {
@@ -1865,7 +1865,7 @@
       "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
       "audit_status": "REWRITTEN_2026-11-19",
       "held_text": "Production decision-intelligence platform serving a 50-user enterprise consulting account team with 100% local speech capture, sub-250ms speculative context prefetching, pre-egress PII/credential sanitization, and 3-stage forensic synthesis.",
-      "text_in_use": "Privacy-preserving enterprise audio and document ingestion, low-latency context prefetching, pre-egress PII sanitization, and automated signal reconciliation.",
+      "text_in_use": "Privacy-preserving audio ingestion, low-latency context prefetching, pre-egress PII sanitization, and automated signal reconciliation.",
       "operator_items": [
         "S18"
       ]
@@ -1890,7 +1890,7 @@
       "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
       "audit_status": "REWRITTEN_2026-11-19",
       "held_text": "Built and deployed a production local-first multimodal AI advisory copilot delivering sub-250ms real-time executive guidance under 100% local acoustic privacy for a 50-user enterprise consulting team",
-      "text_in_use": "Architected privacy-preserving multimodal AI advisory workflows and low-latency decision support for enterprise leadership teams",
+      "text_in_use": "Architected privacy-preserving multimodal AI advisory workflows and low-latency executive decision support",
       "operator_items": [
         "S18"
       ]
@@ -1902,7 +1902,7 @@
       "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
       "audit_status": "REWRITTEN_2026-11-19",
       "held_text": "Automated post-meeting synthesis into forensic transcripts, executive briefs, and structured knowledge-graph signals with automated self-healing and 0% silent signal loss",
-      "text_in_use": "Delivered multi-stage synthesis pipelines with pre-egress PII sanitization and automated quality reconciliation across client programs",
+      "text_in_use": "Built multi-stage synthesis pipelines with pre-egress PII sanitization and automated reconciliation",
       "operator_items": []
     },
     {
@@ -1912,7 +1912,7 @@
       "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
       "audit_status": "REWRITTEN_2026-11-19",
       "held_text": "Enterprise AI-PDLC specification-driven delivery standards, continuous context hydration, and reusable cross-charter agentic blueprints",
-      "text_in_use": "Frontier model capability evaluation and reasoning architecture design",
+      "text_in_use": "Agentic architecture patterns shared across utility lines of business",
       "operator_items": []
     },
     {
@@ -1922,7 +1922,7 @@
       "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
       "audit_status": "REWRITTEN_2026-11-19",
       "held_text": "GCP regulatory compliance and Document AI extraction pipelines comparing regulatory mandates against IBM Maximo and Documentum operational records",
-      "text_in_use": "Structured prompt compilation and context-window optimization standards",
+      "text_in_use": "Standardized, verifiable AI delivery lifecycles",
       "operator_items": [
         "S7",
         "S16"
@@ -1947,7 +1947,7 @@
       "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
       "audit_status": "REWRITTEN_2026-11-19",
       "held_text": "Next-generation AI-PDLC commercialization, value-modeled charter blueprints, and enterprise compliance and document AI",
-      "text_in_use": "Next-generation AI practice architecture, commercialization, and frontier solution scaling",
+      "text_in_use": "Next-generation agentic AI practice scaling, AI Product Delivery Lifecycle (AI-PDLC), and agentic architecture standards",
       "operator_items": [
         "S8"
       ]
@@ -1959,7 +1959,7 @@
       "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
       "audit_status": "REWRITTEN_2026-11-19",
       "held_text": "Commercialized enterprise AI-PDLC standards and value-modeled agentic charter blueprints into repeatable production offerings",
-      "text_in_use": "Commercialized next-gen AI practices and frontier model capabilities into enterprise solutions",
+      "text_in_use": "Spearheaded AI Product Delivery Lifecycle (AI-PDLC) framework and agentic architecture standards across utility lines of business, bridging divergent development cultures and establishing shared design patterns",
       "operator_items": [
         "S8",
         "S9"
@@ -1972,7 +1972,7 @@
       "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
       "audit_status": "REWRITTEN_2026-11-19",
       "held_text": "Enterprise AI-PDLC operating model, $6.77M quarterly AI engineering delivery SOW, Volume-x-Price labor efficiency and NAV break-even charter valuation, regulatory compliance automation, and production Documentum classification.",
-      "text_in_use": "Firm-wide practice leadership, translating frontier reasoning models and multimodal architectures into repeatable client offerings.",
+      "text_in_use": "Practice scaling and systems architecture for next-generation agentic AI solutions; shared design patterns across utility lines of business.",
       "operator_items": [
         "S5",
         "S7",
@@ -1986,7 +1986,7 @@
       "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
       "audit_status": "REWRITTEN_2026-11-19",
       "held_text": "Commercialized an enterprise AI Product Delivery Lifecycle (AI-PDLC) operating model and value-modeled 7-workflow agentic charter framework, expanding a $6.77M quarterly AI engineering delivery SOW and shipping production regulatory compliance and automated document classification workflows",
-      "text_in_use": "Commercialized next-generation AI practice architecture and frontier model capabilities into repeatable enterprise solutions",
+      "text_in_use": "Spearheaded AI Product Delivery Lifecycle (AI-PDLC) framework and agentic architecture standards across utility lines of business",
       "operator_items": [
         "S5",
         "S7",
@@ -2001,7 +2001,7 @@
       "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
       "audit_status": "REWRITTEN_2026-11-19",
       "held_text": "Commercialized an enterprise AI-PDLC operating model and Volume-x-Price / NAV charter valuation framework across 33 AI and analytics charters, driving $25M+ in cumulative SOW portfolio value ($6.77M quarterly AI engineering SOW)",
-      "text_in_use": "Directed next-generation AI practice strategy, capability roadmaps, and client solution offerings",
+      "text_in_use": "Led client delivery, practice scaling, and systems architecture for next-generation agentic AI solutions",
       "operator_items": [
         "S4",
         "S5",
@@ -2023,7 +2023,7 @@
       ],
       "text_in_use": [
         "Multi-modal image extraction and feature processing pipeline",
-        "Scalable cloud ingestion and visual telemetry infrastructure"
+        "Scalable cloud ingestion for power generation infrastructure"
       ],
       "operator_items": [
         "S16",
@@ -2063,7 +2063,7 @@
       "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
       "audit_status": "REWRITTEN_2026-11-19",
       "held_text": "Six-figure commercial SOW automating field-to-office turbine nameplate extraction across generation sites using single-call vision-LLM reading, deterministic Python business-rule adjudication, vendor allowlists, and IBM Maximo integration.",
-      "text_in_use": "Power generation infrastructure, automated feature extraction, and scalable cloud ingestion under T&M NTE model.",
+      "text_in_use": "Power generation infrastructure, automated feature extraction, and scalable cloud ingestion.",
       "operator_items": [
         "S16",
         "S17"
@@ -2091,7 +2091,7 @@
       "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
       "audit_status": "REWRITTEN_2026-11-19",
       "held_text": "Directed architecture and functional remediation of a six-figure visual asset intelligence SOW, reaching 90% primary-field accuracy and 92% OCR accuracy across power generation field imagery",
-      "text_in_use": "Directed commercial SOW delivery for enterprise visual asset intelligence across generation sites",
+      "text_in_use": "Directed commercial SOW delivery for enterprise visual asset intelligence across power generation infrastructure",
       "operator_items": [
         "S14",
         "S15",
@@ -2105,7 +2105,7 @@
       "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
       "audit_status": "REWRITTEN_2026-11-19",
       "held_text": "Graph evidence supports modular multi-layer agentic platform architecture and enterprise intelligence portal enforcing strict service boundary contracts with zero architecture drift.",
-      "text_in_use": "Graph evidence supports modular multi-layer cloud and agentic platform architecture enforcing strict service boundary contracts across enterprise engineering teams.",
+      "text_in_use": "Graph evidence supports modular multi-layer agentic platform architecture enforcing strict boundaries between layers.",
       "operator_items": [
         "S18",
         "S30"
@@ -2118,7 +2118,7 @@
       "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
       "audit_status": "REWRITTEN_2026-11-19",
       "held_text": "modular multi-layer agentic platform architecture and enterprise intelligence portal enforcing strict service boundary contracts with zero architecture drift",
-      "text_in_use": "modular multi-layer cloud and agentic platform architecture enforcing strict service boundary contracts across enterprise engineering teams",
+      "text_in_use": "modular multi-layer agentic platform architecture enforcing strict boundaries between layers",
       "operator_items": [
         "S18",
         "S30"
@@ -2131,7 +2131,7 @@
       "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
       "audit_status": "REWRITTEN_2026-11-19",
       "held_text": "Graph evidence supports closed-loop system learning across production telemetry surfaces continuously improving retrieval precision, HITL calibration, and cost-latency routing.",
-      "text_in_use": "Graph evidence supports closed-loop production telemetry and continuous evaluation feedback calibrating runtime reliability and cost-latency routing across enterprise AI deployments.",
+      "text_in_use": "Graph evidence supports closed-loop system learning calibration across the agentic platform.",
       "operator_items": []
     },
     {
@@ -2141,7 +2141,7 @@
       "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
       "audit_status": "REWRITTEN_2026-11-19",
       "held_text": "closed-loop system learning across production telemetry surfaces continuously improving retrieval precision, HITL calibration, and cost-latency routing",
-      "text_in_use": "closed-loop production telemetry and continuous evaluation feedback across enterprise AI deployments",
+      "text_in_use": "closed-loop system learning calibration across the agentic platform",
       "operator_items": []
     },
     {
@@ -2177,7 +2177,7 @@
       "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
       "audit_status": "REWRITTEN_2026-11-19",
       "held_text": "Graph evidence supports local privacy-isolated acoustic capture eliminating cloud audio egress for regulated executive advisory.",
-      "text_in_use": "Graph evidence supports privacy-isolated multimodal ingestion and low-latency speech processing for regulated enterprise advisory workflows.",
+      "text_in_use": "Graph evidence supports privacy-isolated multimodal ingestion and low-latency speech processing with speaker attribution.",
       "operator_items": []
     },
     {
@@ -2187,7 +2187,7 @@
       "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
       "audit_status": "REWRITTEN_2026-11-19",
       "held_text": "local privacy-isolated acoustic capture eliminating cloud audio egress for regulated executive advisory",
-      "text_in_use": "privacy-isolated multimodal ingestion and low-latency speech processing for regulated enterprise advisory",
+      "text_in_use": "privacy-isolated multimodal ingestion and low-latency speech processing with speaker attribution",
       "operator_items": []
     },
     {
@@ -2223,7 +2223,7 @@
       "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
       "audit_status": "REWRITTEN_2026-11-19",
       "held_text": "Graph evidence supports 99% policy-gate auditability and full abstention precision via confidence-calibrated Bayesian human-in-the-loop (HITL) escalation.",
-      "text_in_use": "Graph evidence supports 99% policy-gate auditability across confidence-calibrated human-in-the-loop (HITL) escalation workflows.",
+      "text_in_use": "Graph evidence supports human-in-the-loop (HITL) ambiguity gating with a 20% confidence margin and 65% floor.",
       "operator_items": [
         "S12"
       ]
@@ -2235,7 +2235,7 @@
       "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
       "audit_status": "REWRITTEN_2026-11-19",
       "held_text": "99% policy-gate auditability and full abstention precision via confidence-calibrated Bayesian human-in-the-loop (HITL) escalation",
-      "text_in_use": "99% policy-gate auditability across confidence-calibrated human-in-the-loop (HITL) escalation workflows",
+      "text_in_use": "human-in-the-loop (HITL) ambiguity gating with a 20% confidence margin and 65% floor",
       "operator_items": [
         "S12"
       ]
@@ -2275,7 +2275,7 @@
       "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
       "audit_status": "REWRITTEN_2026-11-19",
       "held_text": "Graph evidence supports multi-role strategic decision intelligence engine producing audit-backed executive recommendations across complex enterprise portfolios.",
-      "text_in_use": "Graph evidence supports multi-stage enterprise decision evaluation workflows across specialized domain review lanes.",
+      "text_in_use": "Graph evidence supports multi-stage decision evaluation workflows across specialized reasoning roles.",
       "operator_items": []
     },
     {
@@ -2285,7 +2285,7 @@
       "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
       "audit_status": "REWRITTEN_2026-11-19",
       "held_text": "multi-role strategic decision intelligence engine producing audit-backed executive recommendations across complex enterprise portfolios",
-      "text_in_use": "multi-stage enterprise decision evaluation workflows across specialized domain review lanes",
+      "text_in_use": "multi-stage decision evaluation workflows across specialized reasoning roles",
       "operator_items": []
     },
     {
@@ -2295,7 +2295,7 @@
       "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
       "audit_status": "REWRITTEN_2026-11-19",
       "held_text": "Graph evidence supports client delivery cycle time compressed through repeatable agentic patterns and feature-velocity benchmarks with zero workstreams escalated as off track.",
-      "text_in_use": "Graph evidence supports client delivery cycle time compressed through repeatable agentic patterns.",
+      "text_in_use": "Graph evidence supports typed contracts for inter-agent communication, context handoffs, and workflow boundary validation.",
       "operator_items": [
         "S10"
       ]
@@ -2307,7 +2307,7 @@
       "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
       "audit_status": "REWRITTEN_2026-11-19",
       "held_text": "client delivery cycle time compressed through repeatable agentic patterns and feature-velocity benchmarks with zero workstreams escalated as off track",
-      "text_in_use": "client delivery cycle time compressed through repeatable agentic patterns",
+      "text_in_use": "typed contracts for inter-agent communication, context handoffs, and workflow boundary validation",
       "operator_items": [
         "S10"
       ]
@@ -2345,7 +2345,7 @@
       "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
       "audit_status": "REWRITTEN_2026-11-19",
       "held_text": "Graph evidence supports enterprise client AI adoption scaled across power generation, grid operations, regulatory compliance, and customer service lines of business.",
-      "text_in_use": "Graph evidence supports enterprise client AI adoption rate across strategic lines of business.",
+      "text_in_use": "Graph evidence supports agentic architecture standards and shared design patterns across utility lines of business.",
       "operator_items": [
         "S32"
       ]
@@ -2357,7 +2357,7 @@
       "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
       "audit_status": "REWRITTEN_2026-11-19",
       "held_text": "enterprise client AI adoption scaled across power generation, grid operations, regulatory compliance, and customer service lines of business",
-      "text_in_use": "enterprise client AI adoption rate across strategic lines of business",
+      "text_in_use": "agentic architecture standards and shared design patterns across utility lines of business",
       "operator_items": [
         "S32"
       ]
@@ -2369,7 +2369,7 @@
       "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
       "audit_status": "REWRITTEN_2026-11-19",
       "held_text": "Graph evidence supports reusable multi-workflow agentic charter patterns backed by Volume-x-Price labor efficiency and NAV break-even business cases.",
-      "text_in_use": "Graph evidence supports frontier model and advanced reasoning solution patterns productized for enterprise clients.",
+      "text_in_use": "Graph evidence supports standardized, verifiable delivery lifecycles across utility enterprise lines of business.",
       "operator_items": [
         "S8"
       ]
@@ -2381,7 +2381,7 @@
       "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
       "audit_status": "REWRITTEN_2026-11-19",
       "held_text": "reusable multi-workflow agentic charter patterns backed by Volume-x-Price labor efficiency and NAV break-even business cases",
-      "text_in_use": "frontier model and advanced reasoning solution patterns productized for enterprise clients",
+      "text_in_use": "standardized, verifiable delivery lifecycles across utility enterprise lines of business",
       "operator_items": [
         "S8"
       ]
@@ -2445,7 +2445,7 @@
       "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
       "audit_status": "REWRITTEN_2026-11-19",
       "held_text": "Graph evidence supports cryptographic subgraph caching and prompt-prefix alignment delivering sub-second multi-hop GraphRAG retrieval and lower inference cost across enterprise workloads.",
-      "text_in_use": "Graph evidence supports deterministic subgraph context caching and prompt-prefix alignment across enterprise lakehouse and knowledge-graph workloads.",
+      "text_in_use": "Graph evidence supports deterministic subgraph context caching and prompt-prefix alignment for multi-hop knowledge-graph retrieval.",
       "operator_items": [
         "S31"
       ]
@@ -2457,7 +2457,7 @@
       "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
       "audit_status": "REWRITTEN_2026-11-19",
       "held_text": "cryptographic subgraph caching and prompt-prefix alignment delivering sub-second multi-hop GraphRAG retrieval and lower inference cost across enterprise workloads",
-      "text_in_use": "deterministic subgraph context caching and prompt-prefix alignment across enterprise lakehouse and knowledge-graph workloads",
+      "text_in_use": "deterministic subgraph context caching and prompt-prefix alignment for multi-hop knowledge-graph retrieval",
       "operator_items": [
         "S31"
       ]
@@ -2489,7 +2489,7 @@
       "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
       "audit_status": "REWRITTEN_2026-11-19",
       "held_text": "Graph evidence supports multi-million-dollar quarterly AI engineering delivery SOW expansion commercialized from reusable AI-PDLC charter blueprints.",
-      "text_in_use": "Graph evidence supports next-generation AI practice pipeline and commercial solution expansion.",
+      "text_in_use": "Graph evidence supports practice scaling for next-generation agentic AI solutions.",
       "operator_items": [
         "S5",
         "S9"
@@ -2502,7 +2502,7 @@
       "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
       "audit_status": "REWRITTEN_2026-11-19",
       "held_text": "multi-million-dollar quarterly AI engineering delivery SOW expansion commercialized from reusable AI-PDLC charter blueprints",
-      "text_in_use": "next-generation AI practice pipeline and commercial solution expansion",
+      "text_in_use": "practice scaling for next-generation agentic AI solutions",
       "operator_items": [
         "S5",
         "S9"
@@ -2543,7 +2543,7 @@
       "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
       "audit_status": "REWRITTEN_2026-11-19",
       "held_text": "Graph evidence supports fail-closed write-custody gateway enforcing automated physical integrity verification and atomic dataset promotion with zero silent data corruption.",
-      "text_in_use": "Graph evidence supports governed write-custody controls enforcing automated data integrity verification before atomic dataset promotion.",
+      "text_in_use": "Graph evidence supports governed write-custody gateway enforcing automated data integrity verification before atomic promotion.",
       "operator_items": [
         "S25"
       ]
@@ -2555,7 +2555,7 @@
       "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
       "audit_status": "REWRITTEN_2026-11-19",
       "held_text": "fail-closed write-custody gateway enforcing automated physical integrity verification and atomic dataset promotion with zero silent data corruption",
-      "text_in_use": "governed write-custody gateway enforcing automated data integrity verification and atomic dataset promotion",
+      "text_in_use": "governed write-custody gateway enforcing automated data integrity verification before atomic promotion",
       "operator_items": [
         "S25"
       ]
@@ -2567,7 +2567,7 @@
       "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
       "audit_status": "REWRITTEN_2026-11-19",
       "held_text": "Graph evidence supports 100% deterministic gate mesh conformance across safety-critical agentic workflows and fail-closed release-readiness gates.",
-      "text_in_use": "Graph evidence supports 100% deterministic gate mesh conformance for safety-critical agent decisions.",
+      "text_in_use": "Graph evidence supports 100% deterministic gate mesh conformance for critical workflows.",
       "operator_items": []
     },
     {
@@ -2577,7 +2577,7 @@
       "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
       "audit_status": "REWRITTEN_2026-11-19",
       "held_text": "100% deterministic gate mesh conformance across safety-critical agentic workflows and fail-closed release-readiness gates",
-      "text_in_use": "100% deterministic gate mesh conformance for safety-critical agent decisions",
+      "text_in_use": "100% deterministic gate mesh conformance for critical workflows",
       "operator_items": []
     },
     {
@@ -2601,7 +2601,7 @@
       "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
       "audit_status": "REWRITTEN_2026-11-19",
       "held_text": "six-figure multi-modal visual asset intelligence SOW achieving 90% primary-field accuracy, 92% OCR accuracy, and 100% full-plate high-confidence auto-acceptance into enterprise asset management (IBM Maximo)",
-      "text_in_use": "six-figure multi-modal visual asset intelligence platform delivered across utility generation sites",
+      "text_in_use": "six-figure multi-modal visual asset intelligence platform SOW delivered for power generation infrastructure",
       "operator_items": [
         "S14",
         "S15",
@@ -2686,7 +2686,7 @@
       "file": "resume_graph_engine/artifacts/apps_rg/slalom_extraction/slalom_graph_delta_proposal.json",
       "audit_status": "REWRITTEN_2026-11-19",
       "held_text": "six-figure multi-modal visual asset intelligence SOW achieving 90% primary-field accuracy, 92% OCR accuracy, and 100% full-plate high-confidence auto-acceptance into enterprise asset management (IBM Maximo)",
-      "text_in_use": "six-figure multi-modal visual asset intelligence platform delivered across utility generation sites",
+      "text_in_use": "six-figure multi-modal visual asset intelligence platform SOW delivered for power generation infrastructure",
       "operator_items": [
         "S14",
         "S15",
@@ -2728,6 +2728,1191 @@
       "operator_items": [
         "S6"
       ]
+    },
+    {
+      "id": "reb_slalom_agentic_client_delivery",
+      "employer": "slalom",
+      "field": "executive_scope_signals[1]",
+      "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
+      "audit_status": "OLDER_TEXT_WITH_NO_SOURCE",
+      "held_text": "Established architecture standards for autonomous agent coordination, policy enforcement, and client delivery governance",
+      "text_in_use": "Established agentic architecture standards and shared design patterns across utility lines of business",
+      "operator_items": [
+        "S48"
+      ]
+    },
+    {
+      "id": "reb_slalom_agentic_client_delivery",
+      "employer": "slalom",
+      "field": "architecture_scope_signals[2]",
+      "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
+      "audit_status": "OLDER_TEXT_WITH_NO_SOURCE",
+      "held_text": "Audit-grade execution trace logging and client verification frameworks",
+      "text_in_use": "End-to-end execution lineage across autonomous agent pipelines",
+      "operator_items": [
+        "S48"
+      ]
+    },
+    {
+      "id": "reb_slalom_nextgen_ai_solutions",
+      "employer": "slalom",
+      "field": "bundle_theme",
+      "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
+      "audit_status": "OLDER_TEXT_WITH_NO_SOURCE",
+      "held_text": "Next-generation AI practice architecture, commercialization, and frontier solution scaling",
+      "text_in_use": "Next-generation agentic AI practice scaling, AI Product Delivery Lifecycle (AI-PDLC), and agentic architecture standards",
+      "operator_items": [
+        "S35"
+      ]
+    },
+    {
+      "id": "reb_slalom_nextgen_ai_solutions",
+      "employer": "slalom",
+      "field": "claim_text",
+      "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
+      "audit_status": "OLDER_TEXT_WITH_NO_SOURCE",
+      "held_text": "Commercialized next-generation AI practice architecture and frontier model capabilities into repeatable enterprise solutions",
+      "text_in_use": "Spearheaded AI Product Delivery Lifecycle (AI-PDLC) framework and agentic architecture standards across utility lines of business",
+      "operator_items": [
+        "S35"
+      ]
+    },
+    {
+      "id": "reb_slalom_nextgen_ai_solutions",
+      "employer": "slalom",
+      "field": "claim_action",
+      "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
+      "audit_status": "OLDER_TEXT_WITH_NO_SOURCE",
+      "held_text": "Commercialized next-gen AI practices and frontier model capabilities into enterprise solutions",
+      "text_in_use": "Spearheaded AI Product Delivery Lifecycle (AI-PDLC) framework and agentic architecture standards across utility lines of business, bridging divergent development cultures and establishing shared design patterns",
+      "operator_items": [
+        "S35"
+      ]
+    },
+    {
+      "id": "reb_slalom_nextgen_ai_solutions",
+      "employer": "slalom",
+      "field": "claim_scope",
+      "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
+      "audit_status": "OLDER_TEXT_WITH_NO_SOURCE",
+      "held_text": "Firm-wide practice leadership, translating frontier reasoning models and multimodal architectures into repeatable client offerings.",
+      "text_in_use": "Practice scaling and systems architecture for next-generation agentic AI solutions; shared design patterns across utility lines of business.",
+      "operator_items": [
+        "S35",
+        "S36"
+      ]
+    },
+    {
+      "id": "reb_slalom_nextgen_ai_solutions",
+      "employer": "slalom",
+      "field": "executive_scope_signals[0]",
+      "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
+      "audit_status": "OLDER_TEXT_WITH_NO_SOURCE",
+      "held_text": "Directed next-generation AI practice strategy, capability roadmaps, and client solution offerings",
+      "text_in_use": "Led client delivery, practice scaling, and systems architecture for next-generation agentic AI solutions",
+      "operator_items": [
+        "S36"
+      ]
+    },
+    {
+      "id": "reb_slalom_nextgen_ai_solutions",
+      "employer": "slalom",
+      "field": "executive_scope_signals[1]",
+      "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
+      "audit_status": "OLDER_TEXT_WITH_NO_SOURCE",
+      "held_text": "Transformed advanced frontier model research and reasoning architectures into commercial enterprise client assets",
+      "text_in_use": "Unified disparate team practices into standardized, verifiable delivery lifecycles across utility lines of business",
+      "operator_items": [
+        "S35"
+      ]
+    },
+    {
+      "id": "reb_slalom_nextgen_ai_solutions",
+      "employer": "slalom",
+      "field": "architecture_scope_signals[0]",
+      "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
+      "audit_status": "OLDER_TEXT_WITH_NO_SOURCE",
+      "held_text": "Frontier model capability evaluation and reasoning architecture design",
+      "text_in_use": "Agentic architecture patterns shared across utility lines of business",
+      "operator_items": [
+        "S35"
+      ]
+    },
+    {
+      "id": "reb_slalom_nextgen_ai_solutions",
+      "employer": "slalom",
+      "field": "architecture_scope_signals[1]",
+      "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
+      "audit_status": "OLDER_TEXT_WITH_NO_SOURCE",
+      "held_text": "Structured prompt compilation and context-window optimization standards",
+      "text_in_use": "Standardized, verifiable AI delivery lifecycles",
+      "operator_items": [
+        "S49"
+      ]
+    },
+    {
+      "id": "reb_slalom_governed_runtime_scaling",
+      "employer": "slalom",
+      "field": "bundle_theme",
+      "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
+      "audit_status": "OLDER_TEXT_WITH_NO_SOURCE",
+      "held_text": "Governed runtime scaling, deterministic proof lineage, and safety validation mesh",
+      "text_in_use": "Governed runtime scaling, deterministic proof lineage, and gate mesh validation",
+      "operator_items": [
+        "S41"
+      ]
+    },
+    {
+      "id": "reb_slalom_governed_runtime_scaling",
+      "employer": "slalom",
+      "field": "claim_text",
+      "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
+      "audit_status": "OLDER_TEXT_WITH_NO_SOURCE",
+      "held_text": "Engineered governed runtime architectures, deterministic proof lineage, and a safety validation mesh enforcing 100% gate conformance for safety-critical agent decisions",
+      "text_in_use": "Engineered governed runtime architectures, deterministic proof lineage, and a validation mesh enforcing 100% gate conformance for critical workflows",
+      "operator_items": [
+        "S41"
+      ]
+    },
+    {
+      "id": "reb_slalom_governed_runtime_scaling",
+      "employer": "slalom",
+      "field": "claim_scope",
+      "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
+      "audit_status": "OLDER_TEXT_WITH_NO_SOURCE",
+      "held_text": "Enterprise-wide runtime safety, sandbox boundaries, telemetry instrumentation, and forensic audit controls.",
+      "text_in_use": "Enterprise agentic systems; outcome-based evaluation, deterministic gate mesh validation, and fine-grained execution lineage.",
+      "operator_items": [
+        "S45"
+      ]
+    },
+    {
+      "id": "reb_slalom_governed_runtime_scaling",
+      "employer": "slalom",
+      "field": "executive_scope_signals[0]",
+      "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
+      "audit_status": "OLDER_TEXT_WITH_NO_SOURCE",
+      "held_text": "Established enterprise governance boundaries, validation gates, and safety standards for client agentic systems",
+      "text_in_use": "Established validation gates and outcome-based evaluation for enterprise agentic systems",
+      "operator_items": [
+        "S41",
+        "S48"
+      ]
+    },
+    {
+      "id": "reb_slalom_governed_runtime_scaling",
+      "employer": "slalom",
+      "field": "executive_scope_signals[1]",
+      "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
+      "audit_status": "OLDER_TEXT_WITH_NO_SOURCE",
+      "held_text": "Architected proof-carrying execution frameworks ensuring forensic auditability in regulated environments",
+      "text_in_use": "Architected end-to-end execution lineage and holistic ground-truth verification for enterprise agentic systems",
+      "operator_items": [
+        "S39",
+        "S48"
+      ]
+    },
+    {
+      "id": "reb_slalom_governed_runtime_scaling",
+      "employer": "slalom",
+      "field": "architecture_scope_signals[1]",
+      "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
+      "audit_status": "OLDER_TEXT_WITH_NO_SOURCE",
+      "held_text": "Sandboxed tool execution and egress policy enforcement",
+      "text_in_use": "Policy-bounded tool execution",
+      "operator_items": [
+        "S45"
+      ]
+    },
+    {
+      "id": "reb_slalom_ecosystem_accelerators",
+      "employer": "slalom",
+      "field": "bundle_theme",
+      "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
+      "audit_status": "OLDER_TEXT_WITH_NO_SOURCE",
+      "held_text": "Google Cloud (GCP), Anthropic Claude, and OpenAI partnership co-innovation, licensing expansion, and reusable enterprise AI accelerators",
+      "text_in_use": "Joint partner co-sell with Google Cloud, AWS, and Databricks, and reusable enterprise AI accelerators",
+      "operator_items": [
+        "S50",
+        "S51",
+        "S52"
+      ]
+    },
+    {
+      "id": "reb_slalom_ecosystem_accelerators",
+      "employer": "slalom",
+      "field": "claim_text",
+      "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
+      "audit_status": "OLDER_TEXT_WITH_NO_SOURCE",
+      "held_text": "Directed Google Cloud (GCP), Anthropic Claude, and OpenAI partnership co-innovation, licensing expansion, and reusable enterprise AI accelerators",
+      "text_in_use": "Championed joint partner co-sell initiatives and alliance solutions with Google Cloud, AWS, and Databricks, curating reusable agentic IP accelerators",
+      "operator_items": [
+        "S50",
+        "S51",
+        "S52"
+      ]
+    },
+    {
+      "id": "reb_slalom_ecosystem_accelerators",
+      "employer": "slalom",
+      "field": "claim_action",
+      "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
+      "audit_status": "OLDER_TEXT_WITH_NO_SOURCE",
+      "held_text": "Led strategic AI partner co-sell, licensing expansion, and joint feature enablement across Google Cloud (GCP Gemini Enterprise & Vertex AI), Anthropic (Claude Code & Managed Agents), OpenAI (Codex & Frontier), AWS, Azure, and Databricks",
+      "text_in_use": "Championed joint partner co-sell initiatives and alliance solutions with Google Cloud, AWS, and Databricks, curating reusable agentic IP accelerators",
+      "operator_items": [
+        "S50",
+        "S51",
+        "S52",
+        "S53"
+      ]
+    },
+    {
+      "id": "reb_slalom_ecosystem_accelerators",
+      "employer": "slalom",
+      "field": "claim_scope",
+      "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
+      "audit_status": "OLDER_TEXT_WITH_NO_SOURCE",
+      "held_text": "Google Cloud Gemini Enterprise seat scaling (750 to 5,750+ seats toward 10,000+ with 2,000 Plus tier, deployment vouchers, and partner rebates), Vertex AI / Agent Designer / NotebookLM / Deep Research / Model Armor enablement, Anthropic Claude $2.4M enterprise enablement workstream and 45-day Claude Code FDX pods on GCP, and OpenAI Presence + Codex continuous-improvement loops.",
+      "text_in_use": "Co-sell alliances with Google Cloud, AWS, and Databricks; reusable client accelerators across AWS, Microsoft Azure, and Databricks ecosystems.",
+      "operator_items": [
+        "S50",
+        "S51",
+        "S52",
+        "S53"
+      ]
+    },
+    {
+      "id": "reb_slalom_ecosystem_accelerators",
+      "employer": "slalom",
+      "field": "claim_outcome",
+      "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
+      "audit_status": "OLDER_TEXT_WITH_NO_SOURCE",
+      "held_text": "Scaled Google Cloud Gemini Enterprise licensing past 5,750 seats, launched a $2.4M Anthropic Claude enterprise enablement workstream with 45-day Claude Code pods, cut human handoffs 15 percentage points in 10 days (75% automated resolution) via OpenAI Codex, and compressed client adoption from months to weeks.",
+      "text_in_use": "Championed joint partner co-sell initiatives and alliance solutions with Google Cloud, AWS, and Databricks, curating reusable agentic IP accelerators that compressed client adoption timeframes from months to weeks.",
+      "operator_items": [
+        "S50",
+        "S51",
+        "S52"
+      ]
+    },
+    {
+      "id": "reb_slalom_ecosystem_accelerators",
+      "employer": "slalom",
+      "field": "executive_scope_signals[0]",
+      "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
+      "audit_status": "OLDER_TEXT_WITH_NO_SOURCE",
+      "held_text": "Directed Google Cloud (GCP) partnership licensing and feature adoption, scaling Gemini Enterprise from 750 to 5,750+ seats toward 10,000+ (including 2,000 Plus seats), structuring partner rebates and deployment vouchers, and enabling Vertex AI, Agent Designer, NotebookLM, Deep Research, and GE 101-301 curricula",
+      "text_in_use": "Championed joint partner co-sell initiatives and alliance solutions with Google Cloud, AWS, and Databricks",
+      "operator_items": [
+        "S50",
+        "S53"
+      ]
+    },
+    {
+      "id": "reb_slalom_ecosystem_accelerators",
+      "employer": "slalom",
+      "field": "executive_scope_signals[1]",
+      "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
+      "audit_status": "OLDER_TEXT_WITH_NO_SOURCE",
+      "held_text": "Spearheaded Anthropic partnership motions including a $2.4M ($2,376K NAV) enterprise AI enablement workstream, 45-day parallel Claude Code Forward Deployed Experience pods on shared GCP Landing Zones, and Claude Managed Agents in Slalom Traverse",
+      "text_in_use": "Productized core agentic workflows into reusable client accelerators across AWS, Microsoft Azure, and Databricks ecosystems",
+      "operator_items": [
+        "S51"
+      ]
+    },
+    {
+      "id": "reb_slalom_ecosystem_accelerators",
+      "employer": "slalom",
+      "field": "executive_scope_signals[2]",
+      "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
+      "audit_status": "OLDER_TEXT_WITH_NO_SOURCE",
+      "held_text": "Operationalized OpenAI partner solutions pairing OpenAI Presence with OpenAI Codex automated pull-request loops (cutting human handoffs 15 percentage points in 10 days and resolving 75% of inbound issues) alongside OpenAI Sol (54% higher token efficiency) and OpenAI Frontier across AWS, Azure, and Databricks",
+      "text_in_use": "Shortened enterprise adoption timeframes from months to weeks with reusable client accelerators",
+      "operator_items": [
+        "S52"
+      ]
+    },
+    {
+      "id": "reb_slalom_ecosystem_accelerators",
+      "employer": "slalom",
+      "field": "architecture_scope_signals[0]",
+      "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
+      "audit_status": "OLDER_TEXT_WITH_NO_SOURCE",
+      "held_text": "Google Cloud Gemini Enterprise Agent Platform, Vertex AI, Model Armor guardrails, BigQuery, Apigee, and shared GCP Landing Zone security patterns",
+      "text_in_use": "Multi-hyperscaler partner co-sell alignment across Google Cloud, AWS, and Databricks",
+      "operator_items": [
+        "S53"
+      ]
+    },
+    {
+      "id": "reb_slalom_ecosystem_accelerators",
+      "employer": "slalom",
+      "field": "architecture_scope_signals[1]",
+      "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
+      "audit_status": "OLDER_TEXT_WITH_NO_SOURCE",
+      "held_text": "Anthropic Claude Code 45-day parallel engineering pods, Claude Managed Agents (Slalom Traverse Layer 3), and multi-model Opus / Sonnet / Haiku routing",
+      "text_in_use": "Reusable agentic solution accelerators for enterprise client deployment",
+      "operator_items": [
+        "S51"
+      ]
+    },
+    {
+      "id": "reb_slalom_ecosystem_accelerators",
+      "employer": "slalom",
+      "field": "architecture_scope_signals[2]",
+      "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
+      "audit_status": "OLDER_TEXT_WITH_NO_SOURCE",
+      "held_text": "OpenAI Presence and OpenAI Codex continuous-improvement PR automation, OpenAI Sol and Frontier evaluation harnesses, and multi-cloud accelerator packaging across GCP, AWS, Azure, and Databricks",
+      "text_in_use": "Core agentic workflows packaged as client accelerators across AWS, Microsoft Azure, and Databricks",
+      "operator_items": [
+        "S52"
+      ]
+    },
+    {
+      "id": "reb_slalom_visual_asset_intelligence",
+      "employer": "slalom",
+      "field": "claim_scope",
+      "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
+      "audit_status": "OLDER_TEXT_WITH_NO_SOURCE",
+      "held_text": "Power generation infrastructure, automated feature extraction, and scalable cloud ingestion under T&M NTE model.",
+      "text_in_use": "Power generation infrastructure, automated feature extraction, and scalable cloud ingestion.",
+      "operator_items": [
+        "S46"
+      ]
+    },
+    {
+      "id": "reb_slalom_visual_asset_intelligence",
+      "employer": "slalom",
+      "field": "executive_scope_signals[0]",
+      "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
+      "audit_status": "OLDER_TEXT_WITH_NO_SOURCE",
+      "held_text": "Directed commercial SOW delivery for enterprise visual asset intelligence across generation sites",
+      "text_in_use": "Directed commercial SOW delivery for enterprise visual asset intelligence across power generation infrastructure",
+      "operator_items": [
+        "S46"
+      ]
+    },
+    {
+      "id": "reb_slalom_visual_asset_intelligence",
+      "employer": "slalom",
+      "field": "architecture_scope_signals[1]",
+      "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
+      "audit_status": "OLDER_TEXT_WITH_NO_SOURCE",
+      "held_text": "Scalable cloud ingestion and visual telemetry infrastructure",
+      "text_in_use": "Scalable cloud ingestion for power generation infrastructure",
+      "operator_items": [
+        "S46"
+      ]
+    },
+    {
+      "id": "reb_slalom_live_copilot_acoustic_airgap",
+      "employer": "slalom",
+      "field": "claim_scope",
+      "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
+      "audit_status": "OLDER_TEXT_WITH_NO_SOURCE",
+      "held_text": "Privacy-preserving enterprise audio and document ingestion, low-latency context prefetching, pre-egress PII sanitization, and automated signal reconciliation.",
+      "text_in_use": "Privacy-preserving audio ingestion, low-latency context prefetching, pre-egress PII sanitization, and automated signal reconciliation.",
+      "operator_items": [
+        "S47"
+      ]
+    },
+    {
+      "id": "reb_slalom_live_copilot_acoustic_airgap",
+      "employer": "slalom",
+      "field": "executive_scope_signals[0]",
+      "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
+      "audit_status": "OLDER_TEXT_WITH_NO_SOURCE",
+      "held_text": "Architected privacy-preserving multimodal AI advisory workflows and low-latency decision support for enterprise leadership teams",
+      "text_in_use": "Architected privacy-preserving multimodal AI advisory workflows and low-latency executive decision support",
+      "operator_items": [
+        "S47"
+      ]
+    },
+    {
+      "id": "reb_slalom_live_copilot_acoustic_airgap",
+      "employer": "slalom",
+      "field": "executive_scope_signals[1]",
+      "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
+      "audit_status": "OLDER_TEXT_WITH_NO_SOURCE",
+      "held_text": "Delivered multi-stage synthesis pipelines with pre-egress PII sanitization and automated quality reconciliation across client programs",
+      "text_in_use": "Built multi-stage synthesis pipelines with pre-egress PII sanitization and automated reconciliation",
+      "operator_items": [
+        "S47"
+      ]
+    },
+    {
+      "id": "reb_slalom_live_copilot_acoustic_airgap",
+      "employer": "slalom",
+      "field": "architecture_scope_signals[0]",
+      "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
+      "audit_status": "OLDER_TEXT_WITH_NO_SOURCE",
+      "held_text": "Privacy-isolated multimodal ingestion and domain-primed speech and document processing with speaker attribution",
+      "text_in_use": "Privacy-isolated multimodal ingestion and domain-primed speech processing with speaker attribution",
+      "operator_items": [
+        "S47"
+      ]
+    },
+    {
+      "id": "reb_slalom_bitemporal_graphrag_uwg",
+      "employer": "slalom",
+      "field": "bundle_theme",
+      "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
+      "audit_status": "OLDER_TEXT_WITH_NO_SOURCE",
+      "held_text": "Enterprise bitemporal GraphRAG knowledge-graph retrieval, hybrid semantic-lexical search, and end-to-end data lineage architecture",
+      "text_in_use": "Enterprise bitemporal GraphRAG knowledge-graph retrieval, hybrid semantic-lexical search, and governed write custody",
+      "operator_items": [
+        "S42"
+      ]
+    },
+    {
+      "id": "reb_slalom_bitemporal_graphrag_uwg",
+      "employer": "slalom",
+      "field": "claim_text",
+      "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
+      "audit_status": "OLDER_TEXT_WITH_NO_SOURCE",
+      "held_text": "Architected enterprise bitemporal GraphRAG knowledge-graph retrieval pipelines and governed data lineage controls for regulated client workloads",
+      "text_in_use": "Architected enterprise bitemporal GraphRAG knowledge-graph retrieval pipelines and governed write-custody controls",
+      "operator_items": [
+        "S39",
+        "S42"
+      ]
+    },
+    {
+      "id": "reb_slalom_bitemporal_graphrag_uwg",
+      "employer": "slalom",
+      "field": "executive_scope_signals[0]",
+      "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
+      "audit_status": "OLDER_TEXT_WITH_NO_SOURCE",
+      "held_text": "Architected enterprise bitemporal GraphRAG knowledge-graph retrieval platforms for regulated client analytics and AI transformation programs",
+      "text_in_use": "Architected enterprise bitemporal GraphRAG knowledge-graph retrieval for decision intelligence",
+      "operator_items": [
+        "S39"
+      ]
+    },
+    {
+      "id": "reb_slalom_bitemporal_graphrag_uwg",
+      "employer": "slalom",
+      "field": "executive_scope_signals[1]",
+      "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
+      "audit_status": "OLDER_TEXT_WITH_NO_SOURCE",
+      "held_text": "Enforced governed data persistence, write-custody controls, and end-to-end lineage verification across mission-critical data estates",
+      "text_in_use": "Enforced governed data persistence and write-custody controls with integrity checks before each atomic promotion",
+      "operator_items": [
+        "S42"
+      ]
+    },
+    {
+      "id": "reb_slalom_dialectical_decision_bayesian_hitl",
+      "employer": "slalom",
+      "field": "bundle_theme",
+      "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
+      "audit_status": "OLDER_TEXT_WITH_NO_SOURCE",
+      "held_text": "Regulated data governance quality, model-risk evaluation panels, and confidence-calibrated human-in-the-loop (HITL) controls",
+      "text_in_use": "Strategic decision intelligence, model-risk evaluation panels, and confidence-calibrated human-in-the-loop (HITL) controls",
+      "operator_items": [
+        "S40"
+      ]
+    },
+    {
+      "id": "reb_slalom_dialectical_decision_bayesian_hitl",
+      "employer": "slalom",
+      "field": "claim_text",
+      "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
+      "audit_status": "OLDER_TEXT_WITH_NO_SOURCE",
+      "held_text": "Established regulated data governance quality frameworks, multi-model evaluation panels, and confidence-calibrated human-in-the-loop (HITL) escalation controls",
+      "text_in_use": "Established strategic decision intelligence with LLM judge panels and confidence-calibrated human-in-the-loop (HITL) escalation controls",
+      "operator_items": [
+        "S40"
+      ]
+    },
+    {
+      "id": "reb_slalom_dialectical_decision_bayesian_hitl",
+      "employer": "slalom",
+      "field": "claim_action",
+      "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
+      "audit_status": "OLDER_TEXT_WITH_NO_SOURCE",
+      "held_text": "Built enterprise AI model-risk evaluation frameworks, data quality guardrails, and calibrated human-in-the-loop (HITL) escalation gates",
+      "text_in_use": "Built enterprise AI model-risk evaluation with LLM judge panels and calibrated human-in-the-loop (HITL) escalation gates",
+      "operator_items": [
+        "S40"
+      ]
+    },
+    {
+      "id": "reb_slalom_dialectical_decision_bayesian_hitl",
+      "employer": "slalom",
+      "field": "claim_scope",
+      "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
+      "audit_status": "OLDER_TEXT_WITH_NO_SOURCE",
+      "held_text": "Regulated enterprise data quality governance, cross-provider LLM evaluation panels, and confidence-based human review routing for high-risk decisions.",
+      "text_in_use": "Strategic decision support, independent LLM judge panels, and confidence-based human review routing for ambiguous decisions.",
+      "operator_items": [
+        "S40",
+        "S41"
+      ]
+    },
+    {
+      "id": "reb_slalom_dialectical_decision_bayesian_hitl",
+      "employer": "slalom",
+      "field": "executive_scope_signals[0]",
+      "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
+      "audit_status": "OLDER_TEXT_WITH_NO_SOURCE",
+      "held_text": "Established regulated data governance, model-risk evaluation frameworks, and multi-stage quality review across enterprise AI programs",
+      "text_in_use": "Established model-risk evaluation and multi-stage decision review with LLM judge panels",
+      "operator_items": [
+        "S40"
+      ]
+    },
+    {
+      "id": "reb_slalom_dialectical_decision_bayesian_hitl",
+      "employer": "slalom",
+      "field": "executive_scope_signals[1]",
+      "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
+      "audit_status": "OLDER_TEXT_WITH_NO_SOURCE",
+      "held_text": "Implemented confidence-calibrated human-in-the-loop (HITL) ambiguity escalation gates protecting high-risk business decisions",
+      "text_in_use": "Implemented confidence-calibrated human-in-the-loop (HITL) ambiguity escalation gates",
+      "operator_items": [
+        "S41"
+      ]
+    },
+    {
+      "id": "reb_slalom_dialectical_decision_bayesian_hitl",
+      "employer": "slalom",
+      "field": "architecture_scope_signals[1]",
+      "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
+      "audit_status": "OLDER_TEXT_WITH_NO_SOURCE",
+      "held_text": "Cross-family LLM evaluation panel with independent rubric calibration and audit-ready decision logs",
+      "text_in_use": "Cross-family LLM evaluation panel with independent rubric calibration",
+      "operator_items": [
+        "S48"
+      ]
+    },
+    {
+      "id": "reb_slalom_dialectical_decision_bayesian_hitl",
+      "employer": "slalom",
+      "field": "architecture_scope_signals[2]",
+      "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
+      "audit_status": "OLDER_TEXT_WITH_NO_SOURCE",
+      "held_text": "Confidence-calibrated human-in-the-loop (HITL) escalation routing for ambiguous or high-risk operational outputs",
+      "text_in_use": "Confidence-calibrated human-in-the-loop (HITL) escalation routing for ambiguous decisions",
+      "operator_items": [
+        "S41"
+      ]
+    },
+    {
+      "id": "reb_slalom_autonomous_agentic_sdlc_mcp",
+      "employer": "slalom",
+      "field": "bundle_theme",
+      "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
+      "audit_status": "OLDER_TEXT_WITH_NO_SOURCE",
+      "held_text": "Agentic control-plane operating model transformation, forward-deployed multi-agent SDLC engineering, and governed MCP tool delivery automation",
+      "text_in_use": "Layered agentic platform architecture, autonomous multi-agent software delivery, and governed MCP tool integration",
+      "operator_items": [
+        "S43"
+      ]
+    },
+    {
+      "id": "reb_slalom_autonomous_agentic_sdlc_mcp",
+      "employer": "slalom",
+      "field": "claim_text",
+      "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
+      "audit_status": "OLDER_TEXT_WITH_NO_SOURCE",
+      "held_text": "Led agentic control-plane operating model transformation and forward-deployed multi-agent SDLC automation across enterprise engineering organizations",
+      "text_in_use": "Engineered a layered agentic platform and autonomous multi-agent software delivery governed by fail-closed readiness gates",
+      "operator_items": [
+        "S43"
+      ]
+    },
+    {
+      "id": "reb_slalom_autonomous_agentic_sdlc_mcp",
+      "employer": "slalom",
+      "field": "claim_action",
+      "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
+      "audit_status": "OLDER_TEXT_WITH_NO_SOURCE",
+      "held_text": "Directed agentic control-plane operating model transformation and forward-deployed multi-agent engineering workflows across enterprise client programs",
+      "text_in_use": "Engineered autonomous multi-agent software delivery, release-readiness gates, and governed MCP tool integration on a layered agentic platform",
+      "operator_items": [
+        "S43"
+      ]
+    },
+    {
+      "id": "reb_slalom_autonomous_agentic_sdlc_mcp",
+      "employer": "slalom",
+      "field": "claim_scope",
+      "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
+      "audit_status": "OLDER_TEXT_WITH_NO_SOURCE",
+      "held_text": "Cross-functional engineering operating models, modular multi-agent control-plane architecture, automated release-readiness gates, and governed MCP tool integration standards.",
+      "text_in_use": "Modular multi-agent platform architecture, automated release-readiness gates, and governed MCP tool integration.",
+      "operator_items": [
+        "S43"
+      ]
+    },
+    {
+      "id": "reb_slalom_autonomous_agentic_sdlc_mcp",
+      "employer": "slalom",
+      "field": "executive_scope_signals[0]",
+      "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
+      "audit_status": "OLDER_TEXT_WITH_NO_SOURCE",
+      "held_text": "Led agentic control-plane operating model transformation and forward-deployed multi-agent engineering governance across enterprise client organizations",
+      "text_in_use": "Engineered autonomous multi-agent software delivery on a layered agentic platform",
+      "operator_items": [
+        "S43"
+      ]
+    },
+    {
+      "id": "reb_slalom_autonomous_agentic_sdlc_mcp",
+      "employer": "slalom",
+      "field": "executive_scope_signals[1]",
+      "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
+      "audit_status": "OLDER_TEXT_WITH_NO_SOURCE",
+      "held_text": "Established automated release-readiness gates and modular agentic platform standards that accelerated prototype-to-production delivery",
+      "text_in_use": "Established fail-closed release-readiness gates and modular agentic platform standards",
+      "operator_items": [
+        "S33"
+      ]
+    },
+    {
+      "id": "reb_slalom_autonomous_agentic_sdlc_mcp",
+      "employer": "slalom",
+      "field": "architecture_scope_signals[1]",
+      "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
+      "audit_status": "OLDER_TEXT_WITH_NO_SOURCE",
+      "held_text": "Forward-deployed multi-agent SDLC workflows integrating enterprise MCP tool registries, CI/CD release gates, and automated verification",
+      "text_in_use": "Autonomous multi-agent SDLC workflows integrating custom MCP servers, readiness gates, and automated verification",
+      "operator_items": [
+        "S43"
+      ]
+    },
+    {
+      "id": "reb_slalom_autonomous_agentic_sdlc_mcp",
+      "employer": "slalom",
+      "field": "architecture_scope_signals[2]",
+      "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
+      "audit_status": "OLDER_TEXT_WITH_NO_SOURCE",
+      "held_text": "Closed-loop telemetry and operational feedback pipelines optimizing deployment reliability, cost governance, and model routing",
+      "text_in_use": "Closed-loop system learning calibration",
+      "operator_items": [
+        "S44"
+      ]
+    },
+    {
+      "id": "metric_slalom_delivery_cycle_compression_pct",
+      "employer": "slalom",
+      "field": "approved_metric_outcome_ids",
+      "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
+      "audit_status": "OLDER_TEXT_WITH_NO_SOURCE",
+      "held_text": "client delivery cycle time compressed through repeatable agentic patterns",
+      "text_in_use": "typed contracts for inter-agent communication, context handoffs, and workflow boundary validation",
+      "operator_items": [
+        "S34"
+      ]
+    },
+    {
+      "id": "metric_slalom_delivery_cycle_compression_pct",
+      "employer": "slalom",
+      "field": "metric",
+      "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
+      "audit_status": "OLDER_TEXT_WITH_NO_SOURCE",
+      "held_text": "client delivery cycle time compressed through repeatable agentic patterns",
+      "text_in_use": "typed contracts for inter-agent communication, context handoffs, and workflow boundary validation",
+      "operator_items": [
+        "S34"
+      ]
+    },
+    {
+      "id": "metric_slalom_delivery_cycle_compression_pct",
+      "employer": "slalom",
+      "field": "claim_text",
+      "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
+      "audit_status": "OLDER_TEXT_WITH_NO_SOURCE",
+      "held_text": "Graph evidence supports client delivery cycle time compressed through repeatable agentic patterns.",
+      "text_in_use": "Graph evidence supports typed contracts for inter-agent communication, context handoffs, and workflow boundary validation.",
+      "operator_items": [
+        "S34"
+      ]
+    },
+    {
+      "id": "metric_slalom_nextgen_ai_practice_pipeline_expansion",
+      "employer": "slalom",
+      "field": "approved_metric_outcome_ids",
+      "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
+      "audit_status": "OLDER_TEXT_WITH_NO_SOURCE",
+      "held_text": "next-generation AI practice pipeline and commercial solution expansion",
+      "text_in_use": "practice scaling for next-generation agentic AI solutions",
+      "operator_items": [
+        "S37"
+      ]
+    },
+    {
+      "id": "metric_slalom_nextgen_ai_practice_pipeline_expansion",
+      "employer": "slalom",
+      "field": "metric",
+      "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
+      "audit_status": "OLDER_TEXT_WITH_NO_SOURCE",
+      "held_text": "next-generation AI practice pipeline and commercial solution expansion",
+      "text_in_use": "practice scaling for next-generation agentic AI solutions",
+      "operator_items": [
+        "S37"
+      ]
+    },
+    {
+      "id": "metric_slalom_nextgen_ai_practice_pipeline_expansion",
+      "employer": "slalom",
+      "field": "claim_text",
+      "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
+      "audit_status": "OLDER_TEXT_WITH_NO_SOURCE",
+      "held_text": "Graph evidence supports next-generation AI practice pipeline and commercial solution expansion.",
+      "text_in_use": "Graph evidence supports practice scaling for next-generation agentic AI solutions.",
+      "operator_items": [
+        "S37"
+      ]
+    },
+    {
+      "id": "metric_slalom_frontier_model_solution_patterns",
+      "employer": "slalom",
+      "field": "approved_metric_outcome_ids",
+      "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
+      "audit_status": "OLDER_TEXT_WITH_NO_SOURCE",
+      "held_text": "frontier model and advanced reasoning solution patterns productized for enterprise clients",
+      "text_in_use": "standardized, verifiable delivery lifecycles across utility enterprise lines of business",
+      "operator_items": [
+        "S35"
+      ]
+    },
+    {
+      "id": "metric_slalom_frontier_model_solution_patterns",
+      "employer": "slalom",
+      "field": "metric",
+      "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
+      "audit_status": "OLDER_TEXT_WITH_NO_SOURCE",
+      "held_text": "frontier model and advanced reasoning solution patterns productized for enterprise clients",
+      "text_in_use": "standardized, verifiable delivery lifecycles across utility enterprise lines of business",
+      "operator_items": [
+        "S35"
+      ]
+    },
+    {
+      "id": "metric_slalom_frontier_model_solution_patterns",
+      "employer": "slalom",
+      "field": "claim_text",
+      "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
+      "audit_status": "OLDER_TEXT_WITH_NO_SOURCE",
+      "held_text": "Graph evidence supports frontier model and advanced reasoning solution patterns productized for enterprise clients.",
+      "text_in_use": "Graph evidence supports standardized, verifiable delivery lifecycles across utility enterprise lines of business.",
+      "operator_items": [
+        "S35"
+      ]
+    },
+    {
+      "id": "metric_slalom_enterprise_ai_adoption_rate",
+      "employer": "slalom",
+      "field": "approved_metric_outcome_ids",
+      "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
+      "audit_status": "OLDER_TEXT_WITH_NO_SOURCE",
+      "held_text": "enterprise client AI adoption rate across strategic lines of business",
+      "text_in_use": "agentic architecture standards and shared design patterns across utility lines of business",
+      "operator_items": [
+        "S38"
+      ]
+    },
+    {
+      "id": "metric_slalom_enterprise_ai_adoption_rate",
+      "employer": "slalom",
+      "field": "metric",
+      "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
+      "audit_status": "OLDER_TEXT_WITH_NO_SOURCE",
+      "held_text": "enterprise client AI adoption rate across strategic lines of business",
+      "text_in_use": "agentic architecture standards and shared design patterns across utility lines of business",
+      "operator_items": [
+        "S38"
+      ]
+    },
+    {
+      "id": "metric_slalom_enterprise_ai_adoption_rate",
+      "employer": "slalom",
+      "field": "claim_text",
+      "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
+      "audit_status": "OLDER_TEXT_WITH_NO_SOURCE",
+      "held_text": "Graph evidence supports enterprise client AI adoption rate across strategic lines of business.",
+      "text_in_use": "Graph evidence supports agentic architecture standards and shared design patterns across utility lines of business.",
+      "operator_items": [
+        "S38"
+      ]
+    },
+    {
+      "id": "metric_slalom_validation_gate_mesh_conformance_pct",
+      "employer": "slalom",
+      "field": "approved_metric_outcome_ids",
+      "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
+      "audit_status": "OLDER_TEXT_WITH_NO_SOURCE",
+      "held_text": "100% deterministic gate mesh conformance for safety-critical agent decisions",
+      "text_in_use": "100% deterministic gate mesh conformance for critical workflows",
+      "operator_items": [
+        "S41"
+      ]
+    },
+    {
+      "id": "metric_slalom_validation_gate_mesh_conformance_pct",
+      "employer": "slalom",
+      "field": "metric",
+      "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
+      "audit_status": "OLDER_TEXT_WITH_NO_SOURCE",
+      "held_text": "100% deterministic gate mesh conformance for safety-critical agent decisions",
+      "text_in_use": "100% deterministic gate mesh conformance for critical workflows",
+      "operator_items": [
+        "S41"
+      ]
+    },
+    {
+      "id": "metric_slalom_validation_gate_mesh_conformance_pct",
+      "employer": "slalom",
+      "field": "claim_text",
+      "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
+      "audit_status": "OLDER_TEXT_WITH_NO_SOURCE",
+      "held_text": "Graph evidence supports 100% deterministic gate mesh conformance for safety-critical agent decisions.",
+      "text_in_use": "Graph evidence supports 100% deterministic gate mesh conformance for critical workflows.",
+      "operator_items": [
+        "S41"
+      ]
+    },
+    {
+      "id": "metric_slalom_accelerator_adoption_acceleration_months_to_weeks",
+      "employer": "slalom",
+      "field": "approved_metric_outcome_ids",
+      "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
+      "audit_status": "OLDER_TEXT_WITH_NO_SOURCE",
+      "held_text": "client adoption compressed from months to weeks via Google Cloud Gemini Enterprise, Claude Code, and OpenAI Codex accelerators",
+      "text_in_use": "client adoption timeframes compressed from months to weeks with reusable agentic IP accelerators",
+      "operator_items": [
+        "S51",
+        "S52"
+      ]
+    },
+    {
+      "id": "metric_slalom_accelerator_adoption_acceleration_months_to_weeks",
+      "employer": "slalom",
+      "field": "metric",
+      "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
+      "audit_status": "OLDER_TEXT_WITH_NO_SOURCE",
+      "held_text": "client adoption compressed from months to weeks via Google Cloud Gemini Enterprise, Claude Code, and OpenAI Codex accelerators",
+      "text_in_use": "client adoption timeframes compressed from months to weeks with reusable agentic IP accelerators",
+      "operator_items": [
+        "S51",
+        "S52"
+      ]
+    },
+    {
+      "id": "metric_slalom_accelerator_adoption_acceleration_months_to_weeks",
+      "employer": "slalom",
+      "field": "claim_text",
+      "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
+      "audit_status": "OLDER_TEXT_WITH_NO_SOURCE",
+      "held_text": "Graph evidence supports client adoption compressed from months to weeks via Google Cloud Gemini Enterprise, Claude Code, and OpenAI Codex accelerators.",
+      "text_in_use": "Graph evidence supports client adoption timeframes compressed from months to weeks with reusable agentic IP accelerators.",
+      "operator_items": [
+        "S51",
+        "S52"
+      ]
+    },
+    {
+      "id": "metric_slalom_cloud_partner_cosell_initiatives",
+      "employer": "slalom",
+      "field": "approved_metric_outcome_ids",
+      "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
+      "audit_status": "OLDER_TEXT_WITH_NO_SOURCE",
+      "held_text": "joint AI partner co-sell and licensing expansion across Google Cloud (scaling Gemini Enterprise from 750 to 5,750+ seats toward 10,000+), Anthropic Claude ($2.4M enablement workstream and 45-day Claude Code pods), and OpenAI Codex (15 percentage point handoff reduction in 10 days)",
+      "text_in_use": "joint partner co-sell initiatives and alliance solutions with Google Cloud, AWS, and Databricks",
+      "operator_items": [
+        "S50",
+        "S51",
+        "S52"
+      ]
+    },
+    {
+      "id": "metric_slalom_cloud_partner_cosell_initiatives",
+      "employer": "slalom",
+      "field": "metric",
+      "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
+      "audit_status": "OLDER_TEXT_WITH_NO_SOURCE",
+      "held_text": "joint AI partner co-sell and licensing expansion across Google Cloud (scaling Gemini Enterprise from 750 to 5,750+ seats toward 10,000+), Anthropic Claude ($2.4M enablement workstream and 45-day Claude Code pods), and OpenAI Codex (15 percentage point handoff reduction in 10 days)",
+      "text_in_use": "joint partner co-sell initiatives and alliance solutions with Google Cloud, AWS, and Databricks",
+      "operator_items": [
+        "S50",
+        "S51",
+        "S52"
+      ]
+    },
+    {
+      "id": "metric_slalom_cloud_partner_cosell_initiatives",
+      "employer": "slalom",
+      "field": "claim_text",
+      "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
+      "audit_status": "OLDER_TEXT_WITH_NO_SOURCE",
+      "held_text": "Graph evidence supports joint AI partner co-sell and licensing expansion across Google Cloud (scaling Gemini Enterprise from 750 to 5,750+ seats toward 10,000+), Anthropic Claude ($2.4M enablement workstream and 45-day Claude Code pods), and OpenAI Codex (15 percentage point handoff reduction in 10 days).",
+      "text_in_use": "Graph evidence supports joint partner co-sell initiatives and alliance solutions with Google Cloud, AWS, and Databricks.",
+      "operator_items": [
+        "S50",
+        "S51",
+        "S52"
+      ]
+    },
+    {
+      "id": "metric_slalom_reusable_ip_asset_library_count",
+      "employer": "slalom",
+      "field": "approved_metric_outcome_ids",
+      "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
+      "audit_status": "OLDER_TEXT_WITH_NO_SOURCE",
+      "held_text": "reusable multi-model agentic IP asset library spanning Google Cloud Vertex AI, Claude Managed Agents, and OpenAI Frontier driving high-margin delivery motions",
+      "text_in_use": "reusable client accelerators across AWS, Microsoft Azure, and Databricks ecosystems driving scalable high-margin delivery motions",
+      "operator_items": [
+        "S51",
+        "S52",
+        "S53"
+      ]
+    },
+    {
+      "id": "metric_slalom_reusable_ip_asset_library_count",
+      "employer": "slalom",
+      "field": "metric",
+      "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
+      "audit_status": "OLDER_TEXT_WITH_NO_SOURCE",
+      "held_text": "reusable multi-model agentic IP asset library spanning Google Cloud Vertex AI, Claude Managed Agents, and OpenAI Frontier driving high-margin delivery motions",
+      "text_in_use": "reusable client accelerators across AWS, Microsoft Azure, and Databricks ecosystems driving scalable high-margin delivery motions",
+      "operator_items": [
+        "S51",
+        "S52",
+        "S53"
+      ]
+    },
+    {
+      "id": "metric_slalom_reusable_ip_asset_library_count",
+      "employer": "slalom",
+      "field": "claim_text",
+      "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
+      "audit_status": "OLDER_TEXT_WITH_NO_SOURCE",
+      "held_text": "Graph evidence supports reusable multi-model agentic IP asset library spanning Google Cloud Vertex AI, Claude Managed Agents, and OpenAI Frontier driving high-margin delivery motions.",
+      "text_in_use": "Graph evidence supports reusable client accelerators across AWS, Microsoft Azure, and Databricks ecosystems driving scalable high-margin delivery motions.",
+      "operator_items": [
+        "S51",
+        "S52",
+        "S53"
+      ]
+    },
+    {
+      "id": "metric_slalom_visual_asset_intelligence_sow_delivery",
+      "employer": "slalom",
+      "field": "approved_metric_outcome_ids",
+      "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
+      "audit_status": "OLDER_TEXT_WITH_NO_SOURCE",
+      "held_text": "six-figure multi-modal visual asset intelligence platform delivered across utility generation sites",
+      "text_in_use": "six-figure multi-modal visual asset intelligence platform SOW delivered for power generation infrastructure",
+      "operator_items": [
+        "S46"
+      ]
+    },
+    {
+      "id": "metric_slalom_visual_asset_intelligence_sow_delivery",
+      "employer": "slalom",
+      "field": "metric",
+      "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
+      "audit_status": "OLDER_TEXT_WITH_NO_SOURCE",
+      "held_text": "six-figure multi-modal visual asset intelligence platform delivered across utility generation sites",
+      "text_in_use": "six-figure multi-modal visual asset intelligence platform SOW delivered for power generation infrastructure",
+      "operator_items": [
+        "S46"
+      ]
+    },
+    {
+      "id": "metric_slalom_visual_asset_intelligence_sow_delivery",
+      "employer": "slalom",
+      "field": "label",
+      "file": "resume_graph_engine/artifacts/apps_rg/slalom_extraction/slalom_graph_delta_proposal.json",
+      "audit_status": "OLDER_TEXT_WITH_NO_SOURCE",
+      "held_text": "six-figure multi-modal visual asset intelligence platform delivered across utility generation sites",
+      "text_in_use": "six-figure multi-modal visual asset intelligence platform SOW delivered for power generation infrastructure",
+      "operator_items": [
+        "S46"
+      ]
+    },
+    {
+      "id": "metric_slalom_acoustic_airgap_pcm_spooler_200ms",
+      "employer": "slalom",
+      "field": "approved_metric_outcome_ids",
+      "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
+      "audit_status": "OLDER_TEXT_WITH_NO_SOURCE",
+      "held_text": "privacy-isolated multimodal ingestion and low-latency speech processing for regulated enterprise advisory",
+      "text_in_use": "privacy-isolated multimodal ingestion and low-latency speech processing with speaker attribution",
+      "operator_items": [
+        "S39"
+      ]
+    },
+    {
+      "id": "metric_slalom_acoustic_airgap_pcm_spooler_200ms",
+      "employer": "slalom",
+      "field": "metric",
+      "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
+      "audit_status": "OLDER_TEXT_WITH_NO_SOURCE",
+      "held_text": "privacy-isolated multimodal ingestion and low-latency speech processing for regulated enterprise advisory",
+      "text_in_use": "privacy-isolated multimodal ingestion and low-latency speech processing with speaker attribution",
+      "operator_items": [
+        "S39"
+      ]
+    },
+    {
+      "id": "metric_slalom_acoustic_airgap_pcm_spooler_200ms",
+      "employer": "slalom",
+      "field": "claim_text",
+      "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
+      "audit_status": "OLDER_TEXT_WITH_NO_SOURCE",
+      "held_text": "Graph evidence supports privacy-isolated multimodal ingestion and low-latency speech processing for regulated enterprise advisory workflows.",
+      "text_in_use": "Graph evidence supports privacy-isolated multimodal ingestion and low-latency speech processing with speaker attribution.",
+      "operator_items": [
+        "S39"
+      ]
+    },
+    {
+      "id": "metric_slalom_merkle_subgraph_cache_kv_alignment",
+      "employer": "slalom",
+      "field": "approved_metric_outcome_ids",
+      "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
+      "audit_status": "OLDER_TEXT_WITH_NO_SOURCE",
+      "held_text": "deterministic subgraph context caching and prompt-prefix alignment across enterprise lakehouse and knowledge-graph workloads",
+      "text_in_use": "deterministic subgraph context caching and prompt-prefix alignment for multi-hop knowledge-graph retrieval",
+      "operator_items": [
+        "S42"
+      ]
+    },
+    {
+      "id": "metric_slalom_merkle_subgraph_cache_kv_alignment",
+      "employer": "slalom",
+      "field": "metric",
+      "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
+      "audit_status": "OLDER_TEXT_WITH_NO_SOURCE",
+      "held_text": "deterministic subgraph context caching and prompt-prefix alignment across enterprise lakehouse and knowledge-graph workloads",
+      "text_in_use": "deterministic subgraph context caching and prompt-prefix alignment for multi-hop knowledge-graph retrieval",
+      "operator_items": [
+        "S42"
+      ]
+    },
+    {
+      "id": "metric_slalom_merkle_subgraph_cache_kv_alignment",
+      "employer": "slalom",
+      "field": "claim_text",
+      "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
+      "audit_status": "OLDER_TEXT_WITH_NO_SOURCE",
+      "held_text": "Graph evidence supports deterministic subgraph context caching and prompt-prefix alignment across enterprise lakehouse and knowledge-graph workloads.",
+      "text_in_use": "Graph evidence supports deterministic subgraph context caching and prompt-prefix alignment for multi-hop knowledge-graph retrieval.",
+      "operator_items": [
+        "S42"
+      ]
+    },
+    {
+      "id": "metric_slalom_bayesian_hitl_20pct_ambiguity_margin",
+      "employer": "slalom",
+      "field": "approved_metric_outcome_ids",
+      "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
+      "audit_status": "OLDER_TEXT_WITH_NO_SOURCE",
+      "held_text": "99% policy-gate auditability across confidence-calibrated human-in-the-loop (HITL) escalation workflows",
+      "text_in_use": "human-in-the-loop (HITL) ambiguity gating with a 20% confidence margin and 65% floor",
+      "operator_items": [
+        "S24"
+      ]
+    },
+    {
+      "id": "metric_slalom_bayesian_hitl_20pct_ambiguity_margin",
+      "employer": "slalom",
+      "field": "metric",
+      "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
+      "audit_status": "OLDER_TEXT_WITH_NO_SOURCE",
+      "held_text": "99% policy-gate auditability across confidence-calibrated human-in-the-loop (HITL) escalation workflows",
+      "text_in_use": "human-in-the-loop (HITL) ambiguity gating with a 20% confidence margin and 65% floor",
+      "operator_items": [
+        "S24"
+      ]
+    },
+    {
+      "id": "metric_slalom_bayesian_hitl_20pct_ambiguity_margin",
+      "employer": "slalom",
+      "field": "claim_text",
+      "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
+      "audit_status": "OLDER_TEXT_WITH_NO_SOURCE",
+      "held_text": "Graph evidence supports 99% policy-gate auditability across confidence-calibrated human-in-the-loop (HITL) escalation workflows.",
+      "text_in_use": "Graph evidence supports human-in-the-loop (HITL) ambiguity gating with a 20% confidence margin and 65% floor.",
+      "operator_items": [
+        "S24"
+      ]
+    },
+    {
+      "id": "metric_slalom_7layer_119package_dag_architecture",
+      "employer": "slalom",
+      "field": "approved_metric_outcome_ids",
+      "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
+      "audit_status": "OLDER_TEXT_WITH_NO_SOURCE",
+      "held_text": "modular multi-layer cloud and agentic platform architecture enforcing strict service boundary contracts across enterprise engineering teams",
+      "text_in_use": "modular multi-layer agentic platform architecture enforcing strict boundaries between layers",
+      "operator_items": [
+        "S43"
+      ]
+    },
+    {
+      "id": "metric_slalom_7layer_119package_dag_architecture",
+      "employer": "slalom",
+      "field": "metric",
+      "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
+      "audit_status": "OLDER_TEXT_WITH_NO_SOURCE",
+      "held_text": "modular multi-layer cloud and agentic platform architecture enforcing strict service boundary contracts across enterprise engineering teams",
+      "text_in_use": "modular multi-layer agentic platform architecture enforcing strict boundaries between layers",
+      "operator_items": [
+        "S43"
+      ]
+    },
+    {
+      "id": "metric_slalom_7layer_119package_dag_architecture",
+      "employer": "slalom",
+      "field": "claim_text",
+      "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
+      "audit_status": "OLDER_TEXT_WITH_NO_SOURCE",
+      "held_text": "Graph evidence supports modular multi-layer cloud and agentic platform architecture enforcing strict service boundary contracts across enterprise engineering teams.",
+      "text_in_use": "Graph evidence supports modular multi-layer agentic platform architecture enforcing strict boundaries between layers.",
+      "operator_items": [
+        "S43"
+      ]
+    },
+    {
+      "id": "metric_slalom_8surface_closed_loop_system_learning",
+      "employer": "slalom",
+      "field": "approved_metric_outcome_ids",
+      "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
+      "audit_status": "OLDER_TEXT_WITH_NO_SOURCE",
+      "held_text": "closed-loop production telemetry and continuous evaluation feedback across enterprise AI deployments",
+      "text_in_use": "closed-loop system learning calibration across the agentic platform",
+      "operator_items": [
+        "S44"
+      ]
+    },
+    {
+      "id": "metric_slalom_8surface_closed_loop_system_learning",
+      "employer": "slalom",
+      "field": "metric",
+      "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
+      "audit_status": "OLDER_TEXT_WITH_NO_SOURCE",
+      "held_text": "closed-loop production telemetry and continuous evaluation feedback across enterprise AI deployments",
+      "text_in_use": "closed-loop system learning calibration across the agentic platform",
+      "operator_items": [
+        "S44"
+      ]
+    },
+    {
+      "id": "metric_slalom_8surface_closed_loop_system_learning",
+      "employer": "slalom",
+      "field": "claim_text",
+      "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
+      "audit_status": "OLDER_TEXT_WITH_NO_SOURCE",
+      "held_text": "Graph evidence supports closed-loop production telemetry and continuous evaluation feedback calibrating runtime reliability and cost-latency routing across enterprise AI deployments.",
+      "text_in_use": "Graph evidence supports closed-loop system learning calibration across the agentic platform.",
+      "operator_items": [
+        "S44"
+      ]
     }
   ],
   "rulings": [
@@ -2745,6 +3930,11 @@
       "ruled_on": "2026-12-22",
       "ruling": "Yes, hold them all and send me the list",
       "covers": "every other Slalom figure the 11/19 rewrite added; operator_items number them S1 onward"
+    },
+    {
+      "ruled_on": "2026-12-22",
+      "ruling": "Yes, hold it all back and send me the list",
+      "covers": "older Slalom wording that no base resume line or ledger claim states; S33 onward, and S24 in the one metric that still used it"
     }
   ]
 }

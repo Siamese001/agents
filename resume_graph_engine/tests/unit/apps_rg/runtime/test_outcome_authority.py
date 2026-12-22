@@ -98,8 +98,8 @@ HELD = (
     "rto/rpo",
     "incident runbooks",
 )
-# Fragments of the Slalom figures and results one rewrite added to the ledger with no older source. The
-# operator held them all; each has a number (S1, S2, ...) in the record's ``operator_items``.
+# Fragments of the Slalom figures and results one rewrite added to the ledger with no older source, then of
+# older bundle wording with no source either. The operator held them all; each has a number (S1, S2, ...) in the record's ``operator_items``.
 HELD_SLALOM = (
     "$3.5m",
     # The bare word stays allowed: two prompt rules name it as a label never to use.
@@ -147,6 +147,50 @@ HELD_SLALOM = (
     "zero governance drift",
     "eliminated silent drift",
     "lower inference cost",
+    # Older bundle wording that no base resume line or ledger claim states (S33 onward, and S24).
+    "99% policy-gate",
+    "accelerated prototype-to-production",
+    "client delivery cycle time",
+    "frontier model capabilities",
+    "advanced reasoning solution patterns",
+    "firm-wide practice leadership",
+    "capability roadmaps",
+    "ai practice pipeline",
+    "ai adoption rate",
+    "regulated client workloads",
+    "regulated client analytics",
+    "auditability in regulated environments",
+    "regulated enterprise advisory",
+    "regulated data governance",
+    "data quality guardrails",
+    "high-risk business decisions",
+    "safety-critical agent",
+    "mission-critical data estates",
+    "enterprise lakehouse and",
+    "agentic control-plane operating model",
+    "forward-deployed multi-agent",
+    "cost governance, and model routing",
+    "evaluation feedback across enterprise ai deployments",
+    "sandboxed tool execution and egress",
+    "t&m nte",
+    "utility generation sites",
+    "across client programs",
+    "enterprise leadership teams",
+    "audio and document ingestion",
+    "client verification frameworks",
+    "audit-ready decision logs",
+    "structured prompt compilation and",
+    "5,750",
+    "partner rebates",
+    "$2.4m anthropic",
+    "$2,376k",
+    "claude code",
+    "claude managed agents",
+    "human handoffs",
+    "openai codex",
+    "openai frontier",
+    "notebooklm",
+    "model armor",
 )
 _ROLE = "Chief AI Officer"
 _JD = (
@@ -338,13 +382,13 @@ def test_the_slalom_facts_are_the_text_the_operator_went_back_to() -> None:
     slalom = [f for k, f in ledger.items() if k.startswith("fact_slalom_")]
     assert _refused_in(json.dumps(slalom)) == []
     numbers = {n for row in _held_rows() for n in row.get("operator_items", ())}
-    assert numbers == {f"S{n}" for n in range(1, 33)}
+    assert numbers == {f"S{n}" for n in range(1, 54)}
 
 
 def test_the_held_record_keeps_every_row_and_matches_the_career_data() -> None:
     """The operator restores a row by putting ``held_text`` back; the record then drops that row."""
     outcomes = [row for row in _held_rows() if row["field"] == "claim_outcome"]
-    assert len(outcomes) == 26
+    assert len(outcomes) == 27
     docs: dict[Path, Any] = {}
     for row in _held_rows():
         home = RGE_ROOT.parent / row["file"] if "file" in row else INVENTORY / f"{row['employer']}_role_episode_bundles.json"
@@ -425,7 +469,6 @@ _WAITING_FOR_A_DECISION = {
     "reb_ibm_customer_success_value_realization": "434ecb007a77",
     "reb_ibm_aws_alliance_partner_cosell_gtm": "36115682af50",
     "reb_ibm_devsecops_release_resilience": "19c00eb4b4da",
-    "reb_slalom_ecosystem_accelerators": "7aa894e68f09",
     "reb_unify_production_adoption_lifecycle": "2f32b042e580",
     "reb_unify_platform_commercialization_leadership": "378df4aacc0e",
     "reb_unify_enterprise_adoption_revenue": "77773109d628",
