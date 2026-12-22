@@ -55,13 +55,18 @@ def test_mandate_differentiation_failure_blocks_even_when_weighted_score_reaches
     )
     # All checks YES except unified_mandate_arc = NO (weight 0.2 -> raw score 0.80 >= 0.80 threshold).
     # Must STILL FAIL CLOSED due to blocking differentiation veto!
+    supported_yes = {
+        "reason": "The draft states this directly.",
+        "verdict": "YES",
+        "evidence_span": "leading cloud modernization",
+    }
     raw_full_resume = {
         "cold_read_takeaway": "Omits FSA actuarial and insurance underwriting differentiation for insurer CTO role.",
         "checks": {
-            "end_to_end_factual_consistency": {"verdict": "YES", "evidence_span": ""},
-            "zero_cross_section_metric_echo": {"verdict": "YES", "evidence_span": ""},
+            "end_to_end_factual_consistency": supported_yes,
+            "zero_cross_section_metric_echo": supported_yes,
             "unified_mandate_arc": {"verdict": "NO", "evidence_span": "across utility clients"},
-            "consistent_executive_voice": {"verdict": "YES", "evidence_span": ""},
+            "consistent_executive_voice": supported_yes,
         },
         "failure_tags": ["OMITTED_CONSTRAINT"],
     }
@@ -75,14 +80,16 @@ def test_mandate_differentiation_failure_blocks_even_when_weighted_score_reaches
     assert res["decisive_failure"] is True
     assert res["dimension_verdicts"]["unified_mandate_arc"]["critical"] is True
 
+    # The same veto on the summary: mandate_fit_without_clutter = NO (weight 0.15) leaves exactly the 0.85 pass mark.
     raw_exec = {
         "cold_read_takeaway": "Generic summary drops actuarial and insurance proof for digital insurer CTO.",
         "checks": {
-            "verified_claim_entailment": {"verdict": "YES", "evidence_span": ""},
-            "proof_boundary_integrity": {"verdict": "YES", "evidence_span": ""},
+            "verified_claim_entailment": supported_yes,
+            "proof_boundary_integrity": supported_yes,
+            "executive_altitude_and_scope": supported_yes,
             "mandate_fit_without_clutter": {"verdict": "NO", "evidence_span": "across utility clients"},
-            "authentic_human_voice": {"verdict": "YES", "evidence_span": ""},
-            "distinct_mechanism_to_outcome": {"verdict": "YES", "evidence_span": ""},
+            "authentic_human_voice": supported_yes,
+            "distinct_mechanism_to_outcome": supported_yes,
         },
         "failure_tags": ["OMITTED_CONSTRAINT"],
     }
@@ -91,7 +98,7 @@ def test_mandate_differentiation_failure_blocks_even_when_weighted_score_reaches
         section_id="executive_summary",
         candidate_text=candidate_text,
     )
-    assert res_exec["score"] == 0.8
+    assert res_exec["score"] == res_exec["threshold"] == 0.85
     assert res_exec["pass"] is False
     assert res_exec["decisive_failure"] is True
 

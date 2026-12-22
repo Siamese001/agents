@@ -58,7 +58,14 @@ def test_product_entry_default_baseline_uses_the_source_package_layout(
         / "anthropic_partnership.v1.json"
     )
 
-    assert product_entry._baseline_ref(tmp_path) == expected
+    # A checkout without the contract (a slim worktree) falls back to the running package's own copy.
+    packaged = Path(product_entry.__file__).resolve().parents[1] / "config" / "e2e_baselines" / expected.name
+    assert packaged.is_file()
+    assert product_entry._baseline_ref(tmp_path) == packaged
+
+    expected.parent.mkdir(parents=True)
+    expected.write_text("{}\n", encoding="utf-8")
+    assert product_entry._baseline_ref(tmp_path) == expected.resolve()
 
 
 def test_product_entry_mints_preflight_before_whole_run(

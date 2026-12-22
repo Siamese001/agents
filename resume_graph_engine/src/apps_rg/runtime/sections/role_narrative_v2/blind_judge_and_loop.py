@@ -10,6 +10,7 @@ from apps_rg.runtime.judges.unify_narrative_x1d import JUDGE_RUBRIC_VERSION as U
 from apps_rg.runtime.providers.section_provider_call import call_section_model_provider
 from apps_rg.runtime.section_judge_policy import get_section_judge_policy
 from apps_rg.runtime.section_repair_ledger import KIND_REGEN_LLM, load_ledger, record_repair, set_authoritative_attempt
+from apps_rg.runtime.sections.ibm_narrative_pa import ibm_remit_focus
 from apps_rg.runtime.sections.lane_perf_sync_helpers import build_blocked_pre_judge_rows
 from apps_rg.runtime.sections.section_generation import generate_section, tag_reasoning_lane
 from .evidence_firewall import write_json
@@ -217,9 +218,8 @@ def apply_ibm_narrative_judge_feedback_rewrite(
             f"Suggestions: {cur_suggestions[:5]}\n"
             f"Companion echo diagnostic: {cosine_echo_diagnostic_summary(cur_narr, companion_bullets_as_list(companion_text))}\n"
             f"Revise narrative_sentence: change only the words the findings quote, plus what a missing item needs, and keep its other wording, facts and figures; update claim_ledger to match. It stays ONE crisp, natural executive sentence ({narrative_length_rule()}) "
-            "framing the IBM client-account operating remit across regulated banking and insurance accounts (executive workshops, "
-            "commercial pilot validation, reusable AWS/AI accelerators, and enterprise value realization / client adoption grounded in C0 IBM "
-            "evidence and supported companion mechanisms like AWS/cloud). NEVER write the literal word 'Partner'/'partner' (no 'Lead Client Partner "
+            f"framing the IBM regulated banking and insurance remit ({ibm_remit_focus(runtime_payload)}), using only supported companion "
+            "mechanisms like AWS/cloud. NEVER write the literal word 'Partner'/'partner' (no 'Lead Client Partner "
             "remit' or 'Partner remit'), 'client leadership', 'guide compliant enterprise decisions', 'AWS and cloud architecture', or literal "
             "'BI'/'streaming' tokens absent from ACCEPTED_IBM_BULLETS. "
             "Do NOT force robotic ', establishing ... that converted ...' clause pileups, do NOT open with 'Operationalized' or duplicate companion "

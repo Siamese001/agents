@@ -436,11 +436,21 @@ def _is_partner_alliance_target(runtime_payload: dict[str, Any] | None) -> bool:
     return any(tok in title_low for tok in ("partner", "alliance", "ecosystem", "channel", "gtm"))
 
 
+def ibm_remit_focus(runtime_payload: dict[str, Any] | None) -> str:
+    """The IBM remit the narrative foregrounds for this target role, read by the first draft and by the judge rewrite."""
+    if _is_partner_alliance_target(runtime_payload):
+        return "executive workshops, commercial pilot validation, and reusable AWS/AI accelerators grounded in C0 IBM role-episode evidence"
+    return (
+        "enterprise AWS/cloud modernization, governed data and regulatory auditability foundations, and ML risk-analytics / "
+        "decision-support delivery grounded in C0 IBM role-episode evidence (do NOT frame around pre-sales workshops, pilot "
+        "validation, or generic 'advance adoption and enterprise value' filler)"
+    )
+
+
 def _u0(companion_text: str, runtime_payload: dict[str, Any] | None = None) -> str:
     companion_nonempty = bool(str(companion_text or "").strip())
     mech_terms = _companion_mechanism_terms(companion_text)
     used_openers = _companion_opening_verbs(companion_text)
-    is_partner = _is_partner_alliance_target(runtime_payload)
     mech_clause = (
         f" (using ONLY supported companion mechanisms from [{', '.join(mech_terms)}] — NEVER invent "
         "absent tokens such as 'BI', 'NLP', or 'cloud modernization' if not in the finalized bullets)"
@@ -452,14 +462,9 @@ def _u0(companion_text: str, runtime_payload: dict[str, Any] | None = None) -> s
         if used_openers
         else ""
     )
-    remit_focus = (
-        "executive workshops, commercial pilot validation, and reusable AWS/AI accelerators grounded in C0 IBM role-episode evidence"
-        if is_partner
-        else "enterprise AWS/cloud modernization, governed data and regulatory auditability foundations, and ML risk-analytics / decision-support delivery grounded in C0 IBM role-episode evidence (do NOT frame around pre-sales workshops, pilot validation, or generic 'advance adoption and enterprise value' filler)"
-    )
     closing = (
         "Write exactly one crisp narrative_sentence: frame the IBM regulated banking and insurance "
-        f"architecture and delivery remit ({remit_focus}){mech_clause}, polished SVP-level "
+        f"architecture and delivery remit ({ibm_remit_focus(runtime_payload)}){mech_clause}, polished SVP-level "
         "executive prose readable on first pass, third person or implied subject, "
         f"IBM as employer anchor once, one period, {narrative_length_rule()}."
         f"{opener_clause} "

@@ -402,8 +402,7 @@ def _saved_apps_rg_run(root: Path, producer: Path) -> Path:
 def test_run_status_files_say_the_judges_were_skipped(
     store: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from apps_rg.integrations.frozen_research_brief import research_brief_state_for_run_dir
-    from apps_rg.integrations.managed_research_delegation import research_brief_freeze_state
+    from apps_rg.integrations.frozen_research_brief import research_brief_freeze_state, research_brief_state_for_run_dir
     from apps_rg.runtime.c0.allocation.plan_input_provenance import research_brief_provenance
 
     fb.freeze_brief_from_producer_run(judged_producer_run(tmp_path), operator_briefing_text=OPERATOR)
