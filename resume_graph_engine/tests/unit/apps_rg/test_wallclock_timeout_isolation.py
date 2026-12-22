@@ -27,6 +27,7 @@ from apps_rg.runtime.providers.wallclock_http_guard import (
     clear_cancelled_artifact_dirs,
     is_lane_or_dir_cancelled,
 )
+from apps_rg.runtime.runtime_proof_layout import MODULAR_R4_SECTIONS_ROOT_ENV
 from apps_rg.runtime.sections.ExecutiveVoiceRepairAgent import (
     repair_section_with_executive_voice_agent,
 )
@@ -37,6 +38,14 @@ def _reset_cancelled_dirs() -> Any:
     clear_cancelled_artifact_dirs()
     yield
     clear_cancelled_artifact_dirs()
+
+
+@pytest.fixture(autouse=True)
+def _restore_sections_root_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The dispatcher points this process at its sections root and leaves it so; a later test file in the
+    same process would then read this file's temporary folder as the run's."""
+    monkeypatch.setenv(MODULAR_R4_SECTIONS_ROOT_ENV, "")  # records the value to put back
+    monkeypatch.delenv(MODULAR_R4_SECTIONS_ROOT_ENV)
 
 
 class _TrickleFakeResponse:
