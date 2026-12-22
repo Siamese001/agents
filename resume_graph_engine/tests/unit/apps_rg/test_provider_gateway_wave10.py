@@ -55,19 +55,19 @@ def test_provider_profiles_config_uses_external_claude_default() -> None:
     assert profiles["external_claude_generator"]["default"] is True
     assert "default_model" not in profiles["external_claude_generator"]
     assert profiles["external_claude_generator"]["model_by_section"] == {
-        "competencies": "claude-sonnet-5-5",
-        "slalom_bullets": "claude-sonnet-5-5",
-        "unify_bullets": "claude-sonnet-5-5",
-        "ibm_bullets": "claude-sonnet-5-5",
-        "insurtech_bullets": "claude-sonnet-5-5",
-        "ey_bullets": "claude-sonnet-5-5",
-        "headline": "claude-sonnet-5-5",
-        "executive_summary": "claude-opus-5-5",
-        "slalom_narrative": "claude-sonnet-5-5",
-        "unify_narrative": "claude-sonnet-5-5",
-        "ibm_narrative": "claude-sonnet-5-5",
-        "insurtech_narrative": "claude-sonnet-5-5",
-        "ey_narrative": "claude-sonnet-5-5",
+        "competencies": "claude-opus-5-6",
+        "slalom_bullets": "claude-sonnet-5-6",
+        "unify_bullets": "claude-sonnet-5-6",
+        "ibm_bullets": "claude-sonnet-5-6",
+        "insurtech_bullets": "claude-sonnet-5-6",
+        "ey_bullets": "claude-sonnet-5-6",
+        "headline": "claude-sonnet-5-6",
+        "executive_summary": "claude-opus-5-6",
+        "slalom_narrative": "claude-sonnet-5-6",
+        "unify_narrative": "claude-sonnet-5-6",
+        "ibm_narrative": "claude-sonnet-5-6",
+        "insurtech_narrative": "claude-sonnet-5-6",
+        "ey_narrative": "claude-sonnet-5-6",
     }
     assert profiles["external_claude_generator"]["api_key_env_var"] is None
     assert profiles["external_openai_generator"]["api_key_env_var"] is None
@@ -76,18 +76,18 @@ def test_provider_profiles_config_uses_external_claude_default() -> None:
 
 def test_external_claude_competencies_pin_is_sonnet() -> None:
     assert external_claude_generation_model(section_id="competencies") == DEFAULT_EXTERNAL_CLAUDE_MODEL
-    assert DEFAULT_EXTERNAL_CLAUDE_MODEL == "claude-sonnet-5-5"
+    assert DEFAULT_EXTERNAL_CLAUDE_MODEL == "claude-opus-5-6"
     assert "haiku" not in DEFAULT_EXTERNAL_CLAUDE_MODEL
 
 
 def test_external_openai_narrative_pin_is_keyless_claude_sonnet() -> None:
     assert external_openai_generation_model(section_id="unify_narrative") == DEFAULT_EXTERNAL_OPENAI_MODEL
-    assert DEFAULT_EXTERNAL_OPENAI_MODEL == "claude-sonnet-5-5"
+    assert DEFAULT_EXTERNAL_OPENAI_MODEL == "claude-sonnet-5-6"
 
 
 def test_competencies_primary_model_survives_anthropic_limit_signal(monkeypatch) -> None:
-    assert resolve_section_generation_model("competencies") == "claude-sonnet-5-5"
-    assert external_openai_generation_model(section_id="competencies") == "claude-sonnet-5-5"
+    assert resolve_section_generation_model("competencies") == "claude-opus-5-6"
+    assert external_openai_generation_model(section_id="competencies") == "claude-opus-5-6"
     with pytest.raises(SectionModelSSOTError):
         external_openai_generation_model(section_id="unknown_section")
     monkeypatch.setenv(
@@ -95,7 +95,7 @@ def test_competencies_primary_model_survives_anthropic_limit_signal(monkeypatch)
         "credit balance too low",
     )
     # No keyed OpenAI backup exists any more: the limit signal keeps the Claude CLI drafting pin.
-    assert external_openai_generation_model(section_id="competencies") == "claude-sonnet-5-5"
+    assert external_openai_generation_model(section_id="competencies") == "claude-opus-5-6"
 
 
 def test_section_request_uses_external_claude_section_pin() -> None:

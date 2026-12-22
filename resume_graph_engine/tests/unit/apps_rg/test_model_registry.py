@@ -56,9 +56,9 @@ def test_resolve_generation_roles() -> None:
     resolved = resolve("generation.slalom_bullets")
     assert isinstance(resolved, ResolvedModel)
     assert resolved.role == "generation.slalom_bullets"
-    assert resolved.model == "claude-sonnet-5-5"
+    assert resolved.model == "claude-sonnet-5-6"
     assert resolved.provider == "external_claude"
-    assert resolved.snapshot_id == "claude-sonnet-5-5"
+    assert resolved.snapshot_id == "claude-sonnet-5-6"
     assert resolved.tier == "frontier"
     assert resolved.proof_eligible is True
     assert resolved.params.get("effort") == "medium"
@@ -66,17 +66,19 @@ def test_resolve_generation_roles() -> None:
     # Keyless subscription drafting through the headless Claude CLI: no per-token API spend.
     assert resolved.pricing["input_cost_per_mtok"] == 0
     assert resolved.pricing["output_cost_per_mtok"] == 0
-    assert resolve("generation.executive_summary").model == "claude-opus-5-5"
+    assert resolve("generation.executive_summary").model == "claude-opus-5-6"
+    assert resolve("generation.competencies").model == "claude-opus-5-6"
+    assert resolve("repair.executive_voice").model == "claude-sonnet-5-6"
 
 
 def test_resolve_shorthand_role_lookup() -> None:
     resolved = resolve("slalom_bullets")
     assert resolved.role == "generation.slalom_bullets"
-    assert resolved.model == "claude-sonnet-5-5"
+    assert resolved.model == "claude-sonnet-5-6"
 
     narrative = resolve("ibm_narrative")
     assert narrative.role == "generation.ibm_narrative"
-    assert narrative.model == "claude-sonnet-5-5"
+    assert narrative.model == "claude-sonnet-5-6"
     assert narrative.provider == "external_claude"
     assert narrative.params.get("effort") == "high"
 

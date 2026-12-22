@@ -47,7 +47,7 @@ cli_routing_policy:
     - repair.executive_voice
     - reasoning.l1_post_l2_reviewer
   external_api_retained_only_for: []
-  frontier_external_retention_defense: "No external retention: every section is drafted by an approved Claude model through the operator's signed-in headless Claude CLI (executive_summary on Claude Opus 5.5, every other section on Claude Sonnet 5.5), and every judge, selector and reviewer runs on the headless OpenAI CLI on the operator's ChatGPT sign-in; both are keyless subprocesses at $0.00 marginal API cost, and ide_cli_generation.forbid_external_api fails closed on every keyed HTTP path."
+  frontier_external_retention_defense: "No external retention: every section is drafted by an approved Claude model through the operator's signed-in headless Claude CLI (executive_summary and competencies on Claude Opus 5.6, every other section on Claude Sonnet 5.6), and every judge, selector and reviewer runs on the headless OpenAI CLI on the operator's ChatGPT sign-in; both are keyless subprocesses at $0.00 marginal API cost, and ide_cli_generation.forbid_external_api fails closed on every keyed HTTP path."
   executive_summary_synthesis_calibration:
     prompt_assembler_ref: apps_rg/runtime/sections/executive_summary_pa.py#compile_executive_summary_prompt
     template_ref: apps_rg/prompt_assembly/templates/executive_summary.generate_scratch_v1.yaml
@@ -99,22 +99,22 @@ profiles:
     pin_review_after: "2027-02-25"
     # Explicit per-section Claude drafting pins served by the headless Claude CLI (approved
     # drafting models only: Claude Haiku 4.5, Haiku 5.5, Sonnet 5.5, Sonnet 5.6, Opus 5.5, Opus 5.6; no other vendor drafts).
-    # executive_summary drafts on Claude Opus 5.5; every other section on Claude Sonnet 5.5.
+    # executive_summary and competencies draft on Claude Opus 5.6; every other section on Claude Sonnet 5.6.
     # Reasoning effort per section is preserved through the CLI --effort flag (effort_by_section).
     model_by_section:
-      competencies: claude-sonnet-5-5
-      slalom_bullets: claude-sonnet-5-5
-      unify_bullets: claude-sonnet-5-5
-      ibm_bullets: claude-sonnet-5-5
-      insurtech_bullets: claude-sonnet-5-5
-      ey_bullets: claude-sonnet-5-5
-      headline: claude-sonnet-5-5
-      executive_summary: claude-opus-5-5
-      slalom_narrative: claude-sonnet-5-5
-      unify_narrative: claude-sonnet-5-5
-      ibm_narrative: claude-sonnet-5-5
-      insurtech_narrative: claude-sonnet-5-5
-      ey_narrative: claude-sonnet-5-5
+      competencies: claude-opus-5-6
+      slalom_bullets: claude-sonnet-5-6
+      unify_bullets: claude-sonnet-5-6
+      ibm_bullets: claude-sonnet-5-6
+      insurtech_bullets: claude-sonnet-5-6
+      ey_bullets: claude-sonnet-5-6
+      headline: claude-sonnet-5-6
+      executive_summary: claude-opus-5-6
+      slalom_narrative: claude-sonnet-5-6
+      unify_narrative: claude-sonnet-5-6
+      ibm_narrative: claude-sonnet-5-6
+      insurtech_narrative: claude-sonnet-5-6
+      ey_narrative: claude-sonnet-5-6
     effort_by_section:
       competencies: medium
       slalom_bullets: medium
@@ -288,19 +288,19 @@ ide_cli_generation:
     - *openai_cli_selector
   model_map: null
   expected_models_by_section:
-    executive_summary: claude-opus-5-5
-    headline: claude-sonnet-5-5
-    competencies: claude-sonnet-5-5
-    slalom_bullets: claude-sonnet-5-5
-    unify_bullets: claude-sonnet-5-5
-    ibm_bullets: claude-sonnet-5-5
-    insurtech_bullets: claude-sonnet-5-5
-    ey_bullets: claude-sonnet-5-5
-    slalom_narrative: claude-sonnet-5-5
-    unify_narrative: claude-sonnet-5-5
-    ibm_narrative: claude-sonnet-5-5
-    insurtech_narrative: claude-sonnet-5-5
-    ey_narrative: claude-sonnet-5-5
+    executive_summary: claude-opus-5-6
+    headline: claude-sonnet-5-6
+    competencies: claude-opus-5-6
+    slalom_bullets: claude-sonnet-5-6
+    unify_bullets: claude-sonnet-5-6
+    ibm_bullets: claude-sonnet-5-6
+    insurtech_bullets: claude-sonnet-5-6
+    ey_bullets: claude-sonnet-5-6
+    slalom_narrative: claude-sonnet-5-6
+    unify_narrative: claude-sonnet-5-6
+    ibm_narrative: claude-sonnet-5-6
+    insurtech_narrative: claude-sonnet-5-6
+    ey_narrative: claude-sonnet-5-6
   # OpenAI CLI quota backup for the non-drafting reasoning roles only (Claude drafting has no OpenAI CLI or keyed
   # fallback).
   quota_backup_models:
