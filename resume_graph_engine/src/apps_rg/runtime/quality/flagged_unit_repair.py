@@ -6,7 +6,7 @@ for those units alone, and the splice functions put them into the judged draft, 
 draft byte for byte. Whatever else a reply contains is ignored, so an unflagged unit cannot get worse.
 
 An omission quotes nothing in the draft. Exactly one unit may change for it (``omission_unit_id``): the unit that
-already cites the fact behind the missing need, else the last unit that serves no listed need, else the last unit.
+cites the fact behind the missing need and the fewest others, else the last unit that serves no listed need, else the last unit.
 A quote that cannot be found in the draft, or that repeats the whole section, places nothing either and is treated
 the same way, never as leave to rewrite the section.
 """
@@ -61,9 +61,10 @@ def omission_unit_id(units: Sequence[RepairUnit], span: str, role_needs: Sequenc
     number = _NEED_NUMBER_RE.search(str(span or ""))
     if number and 0 < int(number.group(1)) <= len(roots):
         root = roots[int(number.group(1)) - 1]
-        for unit in units:
-            if _cites(unit, root):
-                return unit.unit_id
+        # An opening unit may cite every fact of the section; the unit about this work cites little else.
+        citing = [u for u in units if _cites(u, root)]
+        if citing:
+            return min(citing, key=lambda u: len(u.fact_ids)).unit_id
     idle = [u for u in units if not any(_cites(u, r) for r in roots)] if any(roots) else []
     return (idle or list(units))[-1].unit_id
 

@@ -44,6 +44,14 @@ def init_ledger(
     section_id: str,
     run_id: str,
 ) -> dict[str, Any]:
+    # A recovery round writes into the first pass's folder: what that pass repaired, or tried to, is kept.
+    earlier = load_ledger(artifact_dir)
+    prior_runs: list[dict[str, Any]] = []
+    if earlier and earlier.get("section_id") == section_id:
+        prior_runs = [
+            *(earlier.get("prior_runs") or []),
+            {key: earlier.get(key) for key in ("run_id", "repairs", "x2_runs", "authoritative_attempt_number")},
+        ]
     ledger: dict[str, Any] = {
         "schema_version": SCHEMA_VERSION,
         "section_id": section_id,
@@ -56,6 +64,7 @@ def init_ledger(
         "attempt_1_x2_failed_gate_ids": [],
         "repairs": [],
         "x2_runs": [],
+        **({"prior_runs": prior_runs} if prior_runs else {}),
     }
     write_ledger(artifact_dir, ledger)
     return ledger

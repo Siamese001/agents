@@ -337,6 +337,7 @@ def build_headline_assembly_input(
         role_needs_block=render_writer_role_needs_block(
             "headline", section_role_needs("headline", plan_for_judges if isinstance(plan_for_judges, dict) else None)
         ),
+        citable_fact_ids={str(x) for x in runtime_payload.get("allowed_fact_ids") or []},
     )
     if judge_block:
         positioning_block += "\n" + judge_block + "\n"

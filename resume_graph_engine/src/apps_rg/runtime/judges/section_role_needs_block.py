@@ -108,6 +108,13 @@ _NARRATIVE_WRITER_RULE = (
 )
 
 
+# A headline is four short labels: a need whose words are split between two of them is read in neither.
+_HEADLINE_WRITER_RULE = (
+    "- Show each need inside one segment: put the words of the part named (or a plain equivalent) together in that "
+    "segment. A part split across two segments, one word here and one there, is read as missing."
+)
+
+
 def _has_tier(needs: Sequence[Mapping[str, Any]], tier: str) -> bool:
     return any(need.get("match_tier") == tier for need in needs)
 
@@ -117,6 +124,7 @@ def _tier_rules(section_id: str, needs: Sequence[Mapping[str, Any]], *, judge: b
         (_has_tier(needs, CLOSEST_TIER), _CLOSEST_ASK_JUDGE_RULE, _CLOSEST_ASK_WRITER_RULE),
         (_has_tier(needs, OWN_WORK_TIER), _OWN_WORK_JUDGE_RULE, _OWN_WORK_WRITER_RULE),
         (is_narrative_section(section_id), _NARRATIVE_JUDGE_RULE, _NARRATIVE_WRITER_RULE),
+        (section_id == "headline" and not judge, "", _HEADLINE_WRITER_RULE),
     )
     return [for_judge if judge else for_writer for applies, for_judge, for_writer in rules if applies]
 

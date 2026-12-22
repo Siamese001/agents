@@ -279,6 +279,11 @@ with the text:
     "fixed_prefix": true, "no_metrics": true, "no_employer_names": true, "no_company_names": true}}
 }}
 """
+    if citable := diagnostic.get("citable_fact_ids"):
+        prompt += (
+            f"\nCITABLE_FACT_IDS (source_fact_ids and the fact of every {HEADLINE_PILLAR_STATEMENT_KEY} come from this list "
+            f"only; a statement of any other fact is background and is refused): {json.dumps(sorted(citable))}\n"
+        )
     if scope_block := str(diagnostic.get("repair_scope_block") or "").strip():
         prompt += f"""
 {scope_block}
@@ -873,6 +878,7 @@ def repair_section_with_executive_voice_agent(
     updated_data = dict(candidate_data)
     ok = False
     mech = "llm_repair_agent"
+    failure = ""
 
     if sec == "executive_summary":
         prompt = _build_executive_summary_repair_prompt(
@@ -947,6 +953,13 @@ def repair_section_with_executive_voice_agent(
                 if isinstance(resp.get("self_check"), dict):
                     updated_data["self_check"] = dict(resp["self_check"])
                 ok = True
+            else:
+                failure = (
+                    f"the reply {hl!r} is not a valid headline: {len(parts)} segments (4 needed), {wc} words "
+                    f"({HEADLINE_WORD_MIN} to {HEADLINE_WORD_MAX} needed), or an opening segment that is not accepted"
+                )
+        else:
+            failure = "the writer gave no usable reply"
 
     elif sec == "competencies":
         comps_in = list(candidate_data.get("competencies") or [])
@@ -1243,7 +1256,7 @@ def repair_section_with_executive_voice_agent(
         diagnostic_summary=diagnostic,
         repaired_fields=(("resume_display_text",) if sec == "executive_summary" else ("headline_line",) if sec == "headline" else ("competencies",)),
         original_snippet=original_snippet, repaired_snippet=repaired_snippet,
-        notes="LLM repair pass executed" if mech == "llm_repair_agent" else "Fallback repair executed",
+        notes=failure or ("LLM repair pass executed" if mech == "llm_repair_agent" else "Fallback repair executed"),
     )
     from apps_rg.runtime.providers.wallclock_http_guard import is_lane_or_dir_cancelled
     if artifact_dir and not is_lane_or_dir_cancelled(artifact_dir):

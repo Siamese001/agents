@@ -99,7 +99,26 @@ def _pillar_statement_state(hl: str, parsed: dict[str, Any] | None, runtime_payl
     return ok, reason
 
 
-def _content_signal_emphasis(trigger_arm: str, families_matched_pre: list[str], narrowing_labels_pre: list[str] | None = None, missing_abstraction_pre: list[str] | None = None, grounding_failure_pre: str | None = None, clarity_report_pre: dict[str, Any] | None = None, graph_binding_context_pre: list[dict[str, Any]] | None = None, all_graph_allocations: list[dict[str, Any]] | None = None) -> str:
+def _role_need_state(hl: str, runtime_payload: dict[str, Any]) -> list[dict[str, Any]]:
+    """The listed role needs no one segment words, each with its number. A recovery round has none: its judged
+    draft may change only where a judge flagged it, and that repair answers a missing need."""
+    from apps_rg.runtime.c0.allocation.section_role_needs import needs_not_shown
+    from apps_rg.runtime.judges.section_role_needs_block import section_role_needs
+    from apps_rg.runtime.quality.recovery_base import recovery_source_dir
+
+    if recovery_source_dir(LANE_KEY) is not None:
+        return []
+    sfp = runtime_payload.get("selected_fact_plan")
+    needs = section_role_needs(LANE_KEY, sfp if isinstance(sfp, dict) else None)
+    return [{"number": n, **needs[n - 1]} for n in needs_not_shown([p for p in hl.split(" | ") if p.strip()], needs)]
+
+
+def _role_need_emphasis(missing: list[dict[str, Any]]) -> str:
+    named = " ".join(f"Need {n['number']}: the part to show is '{'; '.join(n.get('answered_part') or ())}'; the verified work is: {n.get('statement')}" for n in missing)
+    return f"ROLE_NEED_REVISION (reviewers grade each listed need): no single segment shows the need(s) below. {named} Revise one segment for each so that segment alone names that work as an answer to the part named, and keep every need the other segments already show."
+
+
+def _content_signal_emphasis(trigger_arm: str, families_matched_pre: list[str], narrowing_labels_pre: list[str] | None = None, missing_abstraction_pre: list[str] | None = None, grounding_failure_pre: str | None = None, clarity_report_pre: dict[str, Any] | None = None, graph_binding_context_pre: list[dict[str, Any]] | None = None, all_graph_allocations: list[dict[str, Any]] | None = None, role_needs_pre: list[dict[str, Any]] | None = None) -> str:
     arms = _content_signal_arms(trigger_arm)
     parts: list[str] = []
     if "platform_runtime_signal" in arms:
@@ -121,6 +140,8 @@ def _content_signal_emphasis(trigger_arm: str, families_matched_pre: list[str], 
     if "graph_claim_binding" in arms:
         all_txt = f" All mandatory 1-to-1 headline allocations: {json.dumps(list(all_graph_allocations), ensure_ascii=False, sort_keys=True)}." if all_graph_allocations else ""
         parts.append(f"CONTENT_SIGNAL_REVISION (x2_resume_graph_claim_binding): Unbound allocation authority: {json.dumps(list(graph_binding_context_pre or []), ensure_ascii=False, sort_keys=True)}.{all_txt}")
+    if "role_need" in arms and role_needs_pre:
+        parts.append(_role_need_emphasis(role_needs_pre))
     parts.append(headline_pillar_revision_rule())
     if "pillar_statement" not in arms:
         parts.append(f"{HEADLINE_PILLAR_STATEMENT_RULE}.")
@@ -135,7 +156,8 @@ def retry_headline_content_signal(
     graph_binding_context_pre: list[dict[str, Any]] | None = None, trigger_reason: str = "x2_headline_governance_or_regulated_ai_signal_required:none",
     artifact_dir: Path | None = None, run_id: str = "", attempt_index: int = 1,
 ) -> tuple[str, dict[str, Any], dict[str, Any] | None, str | None, dict[str, Any]]:
-    emphasis = _content_signal_emphasis(trigger_arm, list(families_matched_pre or []), list(narrowing_labels_pre or []), list(missing_abstraction_pre or []), grounding_failure_pre, clarity_report_pre, graph_binding_context_pre, extract_all_headline_graph_allocations(parsed, runtime_payload))
+    needs_pre = _role_need_state(str(parsed.get("headline_line") or "").strip(), runtime_payload)
+    emphasis = _content_signal_emphasis(trigger_arm, list(families_matched_pre or []), list(narrowing_labels_pre or []), list(missing_abstraction_pre or []), grounding_failure_pre, clarity_report_pre, graph_binding_context_pre, extract_all_headline_graph_allocations(parsed, runtime_payload), needs_pre)
     res = _call_headline_generate_section(tag_reasoning_lane({**provider_payload, "messages": [*messages, {"role": "assistant", "content": _compact_headline_repair_anchor(parsed, fallback_raw=raw_output)}, {"role": "user", "content": emphasis}], "max_tokens": HEADLINE_MAX_OUTPUT_TOKENS, "anthropic_workload_kind": "REPAIR"}, LANE_KEY), artifact_dir=artifact_dir, run_id=run_id)
     prov_res = {"runtime_generation_status": str(res.runtime_generation_status or ""), "provider_requested": str(res.provider_requested or ""), "provider_attempted": bool(res.provider_attempted), "provider_available": bool(res.provider_available), "model": str(res.model or ""), "exact_provider_error": str(res.exact_provider_error or ""), "provider_response_ref": f"headline_content_signal_repair_provider_response_attempt_{int(attempt_index)}.json"}
     if artifact_dir is not None:
@@ -203,7 +225,9 @@ def _evaluate_content_signal_state(hl: str, parsed: dict[str, Any] | None, runti
         arms.append("resume_native_clarity"); gates.append("headline_pre_x1d_resume_native_clarity"); reasons.append(format_headline_clarity_reason(clarity))
     if graph_active and gb_gate is not None and gb_gate.get("pass") is not True:
         arms.append("graph_claim_binding"); gates.append("x2_resume_graph_claim_binding"); reasons.append("x2_resume_graph_claim_binding:orphan_allocation")
-    return {"pr": pr, "gov": gov, "spec": spec, "narrow": narrow, "missing_abs": missing_abs, "g_ok": g_ok, "g_obs": g_obs, "g_fail": g_fail, "gb_gate": gb_gate, "gb_ctx": gb_ctx, "clarity": clarity, "arms": arms, "gates": gates, "reasons": reasons}
+    if missing_needs := _role_need_state(hl, runtime_payload):
+        arms.append("role_need"); gates.append("headline_pre_x1d_role_needs"); reasons.append("headline_pre_x1d_role_needs:need_" + "_".join(str(n["number"]) for n in missing_needs))
+    return {"missing_needs": missing_needs, "pr": pr, "gov": gov, "spec": spec, "narrow": narrow, "missing_abs": missing_abs, "g_ok": g_ok, "g_obs": g_obs, "g_fail": g_fail, "gb_gate": gb_gate, "gb_ctx": gb_ctx, "clarity": clarity, "arms": arms, "gates": gates, "reasons": reasons}
 
 def apply_headline_content_signal_repair(*, messages: list[dict[str, str]], provider_payload: dict[str, Any], raw_output: str, parsed: dict[str, Any] | None, runtime_payload: dict[str, Any], allowed_fact_ids: set[str], artifact_dir: Path, runtime_generation_status: str, prior_repair_provider_call_made: bool, companion_nonempty: bool, employer_names_lower: list[str]) -> tuple[str, dict[str, Any] | None, dict[str, Any] | None, bool]:
     if not isinstance(parsed, dict):
@@ -220,7 +244,7 @@ def apply_headline_content_signal_repair(*, messages: list[dict[str, str]], prov
     replaced_regens = [r for r in (ledger.get("repairs") or []) if r.get("kind") == KIND_REGEN_LLM and r.get("replaced_l2")]
     only_proof_shape = bool(replaced_regens) and all(str(r.get("operation") or "") == "headline_proof_shape_retry" for r in replaced_regens)
     budget_consumed = any(str(r.get("operation") or "") != "headline_proof_shape_retry" for r in replaced_regens) or (prior_repair_provider_call_made and not only_proof_shape)
-    receipt: dict[str, Any] = {"section_id": "headline", "run_id": str(runtime_payload.get("run_id") or ""), "gate_id": "+".join(st["gates"]), "trigger_arm": trigger_arm, "trigger": {"required_families": list(GOVERNANCE_SIGNAL_FAMILIES), "specificity_floor": POSITIONING_FAMILY_FLOOR, "families_matched_pre": {"governance_signal": st["gov"], "specificity_floor": st["spec"], "narrowing_labels": st["narrow"], "segments_missing_executive_abstraction": st["missing_abs"], "literal_grounding": st["g_obs"], "resume_native_clarity": st["clarity"], "resume_graph_claim_binding": st["gb_gate"], "unbound_graph_allocations": st["gb_ctx"]}, "headline_pre": hl_pre}, "attempted": False, "regen_call_made": False, "accepted": False, "headline_post": hl_pre, "families_matched_post": {"governance_signal": [], "specificity_floor": [], "narrowing_labels": [], "segments_missing_executive_abstraction": [], "literal_grounding": {}, "resume_native_clarity": {}, "resume_graph_claim_binding": {}}, "rejected_reason": None, "bounded": {"max_attempts": resolve_content_signal_repair_max_attempts(), "attempts_used": 0}, "env_kill_switch_state": content_signal_repair_env_state()}
+    receipt: dict[str, Any] = {"section_id": "headline", "run_id": str(runtime_payload.get("run_id") or ""), "gate_id": "+".join(st["gates"]), "trigger_arm": trigger_arm, "trigger": {"required_families": list(GOVERNANCE_SIGNAL_FAMILIES), "specificity_floor": POSITIONING_FAMILY_FLOOR, "families_matched_pre": {"governance_signal": st["gov"], "specificity_floor": st["spec"], "narrowing_labels": st["narrow"], "segments_missing_executive_abstraction": st["missing_abs"], "literal_grounding": st["g_obs"], "resume_native_clarity": st["clarity"], "resume_graph_claim_binding": st["gb_gate"], "unbound_graph_allocations": st["gb_ctx"], "role_needs_not_in_one_segment": [n["number"] for n in st["missing_needs"]]}, "headline_pre": hl_pre}, "attempted": False, "regen_call_made": False, "accepted": False, "headline_post": hl_pre, "families_matched_post": {"governance_signal": [], "specificity_floor": [], "narrowing_labels": [], "segments_missing_executive_abstraction": [], "literal_grounding": {}, "resume_native_clarity": {}, "resume_graph_claim_binding": {}}, "rejected_reason": None, "bounded": {"max_attempts": resolve_content_signal_repair_max_attempts(), "attempts_used": 0}, "env_kill_switch_state": content_signal_repair_env_state()}
     accepted, snap = False, None
     if not content_signal_repair_enabled():
         receipt["rejected_reason"] = "kill_switch_off"
@@ -234,6 +258,10 @@ def apply_headline_content_signal_repair(*, messages: list[dict[str, str]], prov
         for attempt_idx in range(1, int(receipt["bounded"]["max_attempts"]) + 1):
             receipt["bounded"]["attempts_used"] = attempt_idx
             new_raw, new_p, new_snap, rej, prov_res = retry_headline_content_signal(messages, provider_payload, cur_raw, cur_p, runtime_payload, allowed_fact_ids, companion_nonempty=companion_nonempty, employer_names_lower=employer_names_lower, trigger_arm=cur_arm, families_matched_pre=cur_st["spec"], narrowing_labels_pre=cur_st["narrow"], missing_abstraction_pre=cur_st["missing_abs"], grounding_failure_pre=cur_st["g_fail"], clarity_report_pre=cur_st["clarity"], graph_binding_context_pre=cur_st["gb_ctx"], trigger_reason=cur_reason, artifact_dir=artifact_dir, run_id=str(runtime_payload.get("run_id") or ""), attempt_index=attempt_idx)
+            # A draft sent back only for a missing need stands unless its revision words more of the needs; a draft
+            # sent back for a failed check is never refused over a need, which other wording can also show.
+            if rej is None and trigger_arm == "role_need" and len(_role_need_state(str((new_p or {}).get("headline_line") or "").strip(), runtime_payload)) >= len(st["missing_needs"]):
+                rej = "role_need_still_missing"
             rows.append({"attempt": attempt_idx, "headline": str((new_p or {}).get("headline_line") or ""), "trigger_arm": cur_arm, "trigger_reason": cur_reason, "rejected_reason": rej, "provider_result": prov_res})
             if (rej is None and new_snap is not None) or rej not in remediable:
                 break

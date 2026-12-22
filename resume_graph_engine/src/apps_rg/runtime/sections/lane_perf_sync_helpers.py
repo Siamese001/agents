@@ -430,6 +430,21 @@ def execute_headline_judges_with_final_display_gate(
         )
     ]
     hl_diag = extract_x1d_diagnostic(x1d, "headline")
+    from apps_rg.runtime.section_repair_ledger import KIND_REGEN_LLM, record_repair
+
+    def _not_used(reason: str, **detail: Any) -> None:
+        """A repair try that did not replace the draft still leaves a record, with why."""
+        pre_gate["voice_repair_rejected"] = {"reason": reason, **detail}
+        write_json_fn(artifact_dir / "headline_final_display_pre_judge_gate.json", pre_gate)
+        record_repair(
+            artifact_dir,
+            kind=KIND_REGEN_LLM,
+            operation="headline_x1d_voice_repair",
+            reason=reason,
+            replaced_l2=False,
+            detail={"section_id": "headline", **detail},
+        )
+
     if hl_diag.get("repair_needed"):
         hl_allowed_facts = (
             list(allowed_fact_packet)
@@ -445,6 +460,7 @@ def execute_headline_judges_with_final_display_gate(
             role_needs_block=render_writer_role_needs_block(
                 "headline", section_role_needs("headline", sfp if isinstance(sfp, dict) else None)
             ),
+            citable_fact_ids=allowed_fact_ids,
         )
         from apps_rg.runtime.quality.flagged_unit_repair import (
             repair_scope,
@@ -459,9 +475,15 @@ def execute_headline_judges_with_final_display_gate(
         hl_scope = repair_scope(
             hl_units, x1d, role_needs=section_role_needs("headline", sfp if isinstance(sfp, dict) else None)
         )
-        hl_diag = {**hl_diag, "repair_scope_block": repair_scope_block(hl_scope, hl_units, unit_noun="segment")}
+        hl_diag = {
+            **hl_diag,
+            "repair_scope_block": repair_scope_block(hl_scope, hl_units, unit_noun="segment"),
+            "citable_fact_ids": sorted(allowed_fact_ids),
+        }
         pre_gate["voice_repair_scope"] = hl_scope.to_receipt()
         cur_diag = dict(hl_diag)
+        if not hl_scope.open_ids:
+            _not_used("no judge verdict names a part of the headline to repair")
         for _hl_rep_attempt in range(2 if hl_scope.open_ids else 0):
             repaired_data, hl_repair_receipt = repair_section_with_executive_voice_agent(
                 section_id="headline",
@@ -481,7 +503,17 @@ def execute_headline_judges_with_final_display_gate(
                 hl_scope.open_ids,
             )
             if not (hl_repair_receipt.repair_succeeded and cand_hl and cand_hl != headline_line):
-                break
+                why = (
+                    "the reply changed none of the listed segments"
+                    if hl_repair_receipt.repair_succeeded
+                    else str(hl_repair_receipt.notes or "the writer gave no usable reply")
+                )
+                _not_used(why)
+                cur_diag = {
+                    **hl_diag,
+                    "findings": [*(hl_diag.get("findings") or []), f"Your last reply was not used: {why}"],
+                }
+                continue
             all_ids = [
                 str(fid)
                 for row in claim_ledger
@@ -489,13 +521,24 @@ def execute_headline_judges_with_final_display_gate(
                 for fid in (row.get("source_fact_ids") or [])
                 if str(fid) in allowed_fact_ids
             ]
-            # The rewrite's own rows, on allowed facts only; a segment it left out cites the draft's facts and
-            # declares no statement, which the statement check below refuses.
+            # The rewrite's own rows, on allowed facts only; a segment it left out, or cited nothing allowed for,
+            # cites the draft's facts. A declared statement stays on its row, so the checks below read what the
+            # writer declared, and a pillar resting on a fact this headline may not cite is refused as that.
             reply_rows = [
-                {**row, "source_fact_ids": [str(f) for f in row.get("source_fact_ids") or [] if str(f) in allowed_fact_ids]}
+                {
+                    **row,
+                    "source_fact_ids": [str(f) for f in row.get("source_fact_ids") or [] if str(f) in allowed_fact_ids]
+                    or list(all_ids),
+                }
                 for row in cand_rows
             ]
-            cand_ledger = coerce_segment_ledger_fn(cand_hl, all_ids, [r for r in reply_rows if r["source_fact_ids"]])
+            citation_issues = [
+                f"{row.get('claim_text')!r} rests on {fact}, a fact this headline may not cite; use a statement of a "
+                "citable fact"
+                for row in cand_rows
+                if (fact := str(row.get("statement_id") or "").partition("#")[0]) and fact not in allowed_fact_ids
+            ]
+            cand_ledger = coerce_segment_ledger_fn(cand_hl, all_ids, reply_rows)
             # A replaced headline carries the repair's own self_check; the draft's described different text.
             cand_self_check = repaired_data.get("self_check") if isinstance(repaired_data.get("self_check"), dict) else None
             cand_parsed = {
@@ -543,6 +586,9 @@ def execute_headline_judges_with_final_display_gate(
                 evaluate_grounding_fn=evaluate_grounding_fn,
                 rewrite_evidence={"allowed_fact_packet": allowed_fact_packet, "selected_fact_plan": sfp},
             )
+            if citation_issues:
+                rep_gate["issues"] = [*citation_issues, *rep_gate["issues"]]
+                rep_gate["pass"] = False
             if rep_gate["pass"]:
                 hl_packet_path = artifact_dir / "headline_judge_packet.json"
                 hl_packet_snap = hl_packet_path.read_bytes() if hl_packet_path.is_file() else None
@@ -569,8 +615,6 @@ def execute_headline_judges_with_final_display_gate(
                     min((float(j.get("score") or 0.0) for j in cand_x1d), default=0.0),
                 )
                 if new_rank > old_rank:
-                    from apps_rg.runtime.section_repair_ledger import KIND_REGEN_LLM, record_repair
-
                     headline_line = cand_hl
                     claim_ledger = cand_ledger
                     if isinstance(parsed, dict):
@@ -606,19 +650,19 @@ def execute_headline_judges_with_final_display_gate(
                 else:
                     if hl_packet_snap is not None:
                         hl_packet_path.write_bytes(hl_packet_snap)
-                    pre_gate["voice_repair_rejected"] = {
-                        "candidate_headline": cand_hl,
-                        "reason": "rejudge_not_improved",
-                        "old_rank": list(old_rank),
-                        "new_rank": list(new_rank),
-                    }
-                    write_json_fn(artifact_dir / "headline_final_display_pre_judge_gate.json", pre_gate)
+                    _not_used(
+                        "rejudge_not_improved",
+                        candidate_headline=cand_hl,
+                        old_rank=list(old_rank),
+                        new_rank=list(new_rank),
+                    )
                 break
-            pre_gate["voice_repair_rejected"] = {
-                "candidate_headline": cand_hl,
-                "issues": rep_gate["issues"],
-            }
-            write_json_fn(artifact_dir / "headline_final_display_pre_judge_gate.json", pre_gate)
+            _not_used(
+                "refused before judging",
+                candidate_headline=cand_hl,
+                issues=list(rep_gate["issues"]),
+                reply_claim_rows=[dict(r) for r in cand_rows],
+            )
             if _hl_rep_attempt == 0:
                 cur_diag = {
                     **hl_diag,

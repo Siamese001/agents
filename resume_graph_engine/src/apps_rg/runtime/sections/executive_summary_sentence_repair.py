@@ -11,7 +11,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field, is_dataclass, replace
 from typing import Any
 
-from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import executive_summary_number_rewrite_rule
+from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import executive_summary_number_rewrite_rule, judge_quoted_failure_spans
 from apps_rg.runtime.judges.section_role_needs_block import section_role_needs
 from apps_rg.runtime.quality.flagged_unit_repair import (
     RepairScope,
@@ -21,6 +21,7 @@ from apps_rg.runtime.quality.flagged_unit_repair import (
     splice_ledger,
     splice_text,
     text_units,
+    units_holding,
 )
 
 SECTION_ID = "executive_summary"
@@ -137,6 +138,23 @@ class SentenceRepair:
             role_needs=section_role_needs(SECTION_ID, self.selected_fact_plan),
         )
         return self.scope.to_receipt()
+
+    def improves_on_base(self, turn: Any, x1d_rows: Sequence[Mapping[str, Any]], passes: Callable[[Mapping[str, Any]], bool]) -> bool:
+        """True when a repaired draft that did not score better is still the one to repair next.
+
+        Its judges found nothing in the sentences the repair changed, and every finding sits in a sentence the
+        base draft has word for word. The base then holds those same faults and its own as well, so repairing
+        the base again would answer findings already answered and leave the new ones unread.
+        """
+        if self.judged is None:
+            return False
+        before = {u.text for u in self._units()}
+        units = text_units(turn.resume_display_text, self.split, turn.claim_ledger)
+        rows = [{**row, "pass": passes(row)} for row in x1d_rows]
+        spans = [str(r["span"]) for r in judge_quoted_failure_spans([r for r in rows if not r["pass"]])]
+        held = [units_holding(span, units) for span in spans]
+        same = {u.unit_id for u in units if u.text in before}
+        return bool(held) and len(same) < len(units) and all(h and set(h) <= same for h in held)
 
     def block(self) -> str:
         return repair_scope_block(self.scope, self._units(), unit_noun="sentence")

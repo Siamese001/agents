@@ -830,16 +830,27 @@ def _exec_summary_role_nouns_shown() -> str:
     return ", ".join(n.upper() if n in {"vp", "svp", "cto"} else n for n in EXEC_SUMMARY_HUMAN_ROLE_NOUNS)
 
 
+# The opener used to be asked for in the present tense, so a platform one past role built became work the
+# candidate "owns" today on several platforms.
+EXEC_SUMMARY_TENSE_AND_NUMBER_RULE: str = (
+    "TENSE AND NUMBER: write work in the tense its statement gives it. Work a statement reports as done ('Owned', "
+    "'Architected', 'Delivered') is written as done, also after the role noun ('an executive who owned ...'), never as "
+    "work the candidate does today ('who owns ...'). What a statement gives once stays one: one platform, program or "
+    "client is never written as several."
+)
+
+
 def executive_summary_s1_opener_rule() -> str:
     """S1 instruction: the opener shape the agency gate accepts for the identity sentence."""
     return (
         "S1 OPENER (deterministic X2 gate x2_v2_no_inanimate_subject_openers): S1 names the candidate as a person "
         f"before it names the work. Put a role noun ({_exec_summary_role_nouns_shown()}) among the first {EXEC_SUMMARY_ROLE_NOUN_WINDOW_WORDS} "
-        "words, in the shape '<capability area> <role noun> who <present-tense verb> ...', or open S1 with an accepted "
+        "words, in the shape '<capability area> <role noun> who <verb> ...', or open S1 with an accepted "
         "opening verb from SENTENCE OPENERS below. The capability area before the role noun must not begin with one of "
         "the inanimate datasheet subjects listed there. An S1 that opens on the work itself (a noun phrase such as "
         "'Agentic AI systems that ...' or 'Production AI platforms ...') with no role noun in its first "
-        f"{EXEC_SUMMARY_ROLE_NOUN_WINDOW_WORDS} words, or with a verb outside the accepted list, is sent back."
+        f"{EXEC_SUMMARY_ROLE_NOUN_WINDOW_WORDS} words, or with a verb outside the accepted list, is sent back. "
+        f"{EXEC_SUMMARY_TENSE_AND_NUMBER_RULE}"
     )
 
 
@@ -852,7 +863,7 @@ def executive_summary_sentence_opener_rule() -> str:
         "SENTENCE OPENERS (deterministic X2 gate x2_v2_no_inanimate_subject_openers checks every sentence): each "
         "sentence opens in one of three ways. (a) Its first word is an accepted opening verb: "
         f"{_exec_summary_shown_verbs_past()}; the present-tense form of each listed verb is equally accepted "
-        f"(Builds, Leads, Combines, Grounds, Scales). (b) A role noun ({_exec_summary_role_nouns_shown()}) appears "
+        f"(Builds, Leads, Combines, Grounds, Scales) where the tense rule of S1 allows it. (b) A role noun ({_exec_summary_role_nouns_shown()}) appears "
         f"among its first {EXEC_SUMMARY_ROLE_NOUN_WINDOW_WORDS} words. (c) It opens with a short lead "
         f"phrase starting with {starters}, then a comma, and the words after the comma start with an accepted opening "
         f"verb or carry a role noun among their first {EXEC_SUMMARY_LEAD_PHRASE_ROLE_NOUN_WINDOW_WORDS} words. "

@@ -603,6 +603,20 @@ def build_section_role_needs(
     return out
 
 
+def needs_not_shown(units: Sequence[str], needs: Sequence[Mapping[str, Any]]) -> list[int]:
+    """The numbers (from 1) of the needs no single unit words: for each part named, some unit must hold the
+    share of its content words that ``MIN_CLAUSE_WORD_SHARE`` asks of a statement. Another wording can still
+    show a need, so this is a reason to ask the writer to look again, never a reason to refuse a draft."""
+    unit_stems = [frozenset(_content_stems(unit)) for unit in units]
+    missing = []
+    for number, need in enumerate(needs, start=1):
+        parts = [stems for part in need.get("answered_part") or () if (stems := frozenset(_content_stems(part)))]
+        shown = any(len(part & held) / len(part) >= MIN_CLAUSE_WORD_SHARE for part in parts for held in unit_stems)
+        if parts and not shown:
+            missing.append(number)
+    return missing
+
+
 def role_needs_for_section(plan: Mapping[str, Any], section_id: str) -> list[dict[str, Any]]:
     """One section's list from a sealed plan ([] when the plan holds none for it)."""
     record = plan.get(SECTION_ROLE_NEEDS_KEY)
@@ -625,6 +639,7 @@ __all__ = [
     "build_section_role_needs",
     "is_narrative_section",
     "judged_need_sections",
+    "needs_not_shown",
     "role_needs_for_section",
     "takes_role_needs",
 ]

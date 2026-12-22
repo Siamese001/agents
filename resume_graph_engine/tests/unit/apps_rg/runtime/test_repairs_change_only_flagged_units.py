@@ -67,6 +67,11 @@ def test_an_omission_or_unplaced_finding_opens_exactly_one_unit(finding: str, op
     assert fur.repair_scope(UNITS, [_row([finding])], role_needs=NEEDS).open_ids == (opened,)
 
 
+def test_an_omission_opens_the_unit_about_that_work_not_the_one_that_cites_everything() -> None:
+    units = [fur.RepairUnit("1", "Leader", ("reb_a", "reb_b", "reb_c")), fur.RepairUnit("2", "X", ("reb_b",)), fur.RepairUnit("3", "Y", ("reb_a",))]
+    assert fur.omission_unit_id(units, "OMISSION: need 1", [{"root_id": "reb_a"}]) == "3"
+
+
 def test_passing_advisory_and_blocked_judges_open_nothing() -> None:
     quote = ["voice [X]: Advised boards on model risk"]
     rows = [_row(quote, passed=True), {**_row(quote), "advisory_only": True}, {**_row(quote), "provider_blocked": True}]
@@ -159,6 +164,25 @@ def test_summary_repairs_restart_from_the_best_judged_draft_and_ties_do_not_repl
     assert outcome.final_turn.resume_display_text == SUMMARY and outcome.winning_attempt == 1
     assert all("Not asked for." not in text for text in judged)
     assert calls[2]["prior_draft"] == SUMMARY and "Same score sentence." in calls[2]["rejection_feedback"]
+
+
+def test_a_repair_the_judges_accept_stays_when_their_new_finding_was_already_in_the_draft(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Run 48: the second draft fixed sentence 1 for both judges and was refused over an unchanged sentence. The
+    third turn went back to the first draft and its answered findings; the new finding was never repaired."""
+    other = SUMMARY.split(". ")[1]
+    fixed = {"repaired_sentences": [{"sentence": 3, "text": "Guided twenty engineers to production.", "source_fact_ids": ["reb_c"]}]}
+    second = [_row([], score=1.0, passed=True), _row([f"entailment [UNSUPPORTED]: {other}"], score=0.6, key="openai_chatgpt")]
+    outcome, calls, judged = _run_summary(
+        monkeypatch, tmp_path,
+        [FULL, fixed, {"repaired_sentences": [{"sentence": 2, "text": "Built the claims software.", "source_fact_ids": ["reb_b"]}]}],
+        [[_row(["voice [FLAT]: Led a team of twenty engineers"], score=0.75)] * 2, second, PASS_ALL],
+    )
+    assert "Guided twenty engineers to production." in calls[2]["prior_draft"]
+    assert "- sentence 2:" in calls[2]["repair_block"] and "- sentence 3:" not in calls[2]["repair_block"]
+    assert other in calls[2]["rejection_feedback"] and "Led a team of twenty engineers" not in calls[2]["rejection_feedback"]
+    assert "Guided twenty engineers to production." in judged[2] and outcome.final_turn.resume_display_text == judged[2]
 
 
 def test_summary_repair_that_changes_no_flagged_sentence_is_not_judged_again(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
