@@ -49,7 +49,8 @@ def test_allocation_authority_block_and_repairs_forbid_backoffice_labels() -> No
         ]
     }
     block = _format_allocation_authority_block(plan, prefix="Enterprise AI Platform Leader")
-    assert "Agentic AI Platforms" in block
+    # Only generic capability words: the pillar statement gate refuses it, so the prompt never recommends it.
+    assert "Agentic AI Platforms" not in block
     assert "Cloud Data Modernization" in block
     assert "Regulated Insurance Governance" in block
     assert "Three Lines Governance" in block
