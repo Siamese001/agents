@@ -20,7 +20,7 @@ from apps_rg.runtime.offline_contract_status import OFFLINE_CONTRACT_STUB_RUNTIM
 from apps_rg.runtime.section_model_limits import external_openai_generation_model, resolve_section_generation_model
 from apps_rg.runtime.sections.executive_summary_context_limits import resolve_scratch_max_output_tokens
 from apps_rg.runtime.sections.section_generation import build_section_request, generate_section, tag_reasoning_lane
-
+from apps_rg.runtime.judges.judge_evidence_statements import rows_with_authorized_figures
 from apps_rg.runtime.sections.executive_summary_allocated_claims import allocated_claim_prompt_fields
 from .evidence_firewall import APPS_RG_SRC_ROOT, LANE_KEY, sha16
 
@@ -83,7 +83,7 @@ def build_v2_prompt_messages(
     prior_draft: str = "", rejection_feedback: str = "", diagnostic_focus: str = "",
     credential_elevation_ids: Sequence[str] = (), selected_fact_plan: Mapping[str, Any] | None = None,
 ) -> list[dict[str, str]]:
-    tpl = load_v2_prompt_template()
+    tpl, compact_verified_facts = load_v2_prompt_template(), rows_with_authorized_figures(compact_verified_facts, selected_fact_plan)
     citable_ids: list[str] = []
     for row in compact_verified_facts:
         for cid in row.get("citable_ids") or [row.get("fact_id")]:

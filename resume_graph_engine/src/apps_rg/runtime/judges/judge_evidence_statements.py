@@ -20,7 +20,7 @@ from __future__ import annotations
 
 import html
 import re
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from typing import Any
 
@@ -250,10 +250,54 @@ def mask_unallocated_figures(text: str, allowed: frozenset[str]) -> str:
     return _FIGURE_RE.sub(_swap, str(text or ""))
 
 
+# The fields of a fact row the summary judges are told are authorized proof (GRADE_ONLY_INSTRUCTION:
+# "the union of claim_text and display_override_text"). A figure that sits only in the raw notes, or only
+# in the metric the plan allocated, was accepted by one judge and refused by the other on the same draft.
+_FIGURE_AUTHORITY_FIELDS: tuple[str, ...] = ("claim_text", "display_override_text")
+
+
+def authorized_figures_by_fact(rows: Any) -> dict[str, frozenset[str]]:
+    """fact id -> the figures its own claim or display override states."""
+    from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import bullet_proof_figures
+
+    found: dict[str, frozenset[str]] = {}
+    for fact_id, row in _rows(rows):
+        if isinstance(row, Mapping):
+            texts = [text for key in _FIGURE_AUTHORITY_FIELDS for _, text in _texts(row.get(key), key)]
+            found[fact_id] = found.get(fact_id, frozenset()) | set(bullet_proof_figures(" ; ".join(texts)))
+    return found
+
+
+def rows_with_authorized_figures(
+    rows: Iterable[Mapping[str, Any]], selected_fact_plan: Mapping[str, Any] | None
+) -> list[dict[str, Any]]:
+    """The summary writer's compact fact rows without a metric whose figure the fact's claim or display
+    override does not state. A row that loses a metric also stops offering metric ids (they spell figures)."""
+    from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import bullet_proof_figures
+    from apps_rg.runtime.judges.executive_summary_judge_packet import enrich_allowed_fact_packet_for_judges
+
+    facts = [dict(f) for f in ((selected_fact_plan or {}).get("facts") or ()) if isinstance(f, Mapping)]
+    by_fact = authorized_figures_by_fact(enrich_allowed_fact_packet_for_judges(facts))
+    out: list[dict[str, Any]] = []
+    for row in rows:
+        fact_id, metrics = str(row.get("fact_id") or ""), list(row.get("verified_metrics") or ())
+        allowed = by_fact.get(fact_id)
+        kept = metrics if allowed is None else [m for m in metrics if set(bullet_proof_figures(str(m))) <= allowed]
+        out.append(dict(row) if len(kept) == len(metrics) else {**row, "verified_metrics": kept, "citable_ids": [fact_id]})
+    return out
+
+
 def section_redactor(section_id: str, selected_fact_plan: Mapping[str, Any] | None = None) -> Redactor | None:
     """The figure mask a section's writer view uses. The IBM bullets writer may state only the figures
     its slots were allocated and never a held figure (its evidence pack always hid them), so both are
-    masked in its view of the judge rows; other sections are shown the rows unmasked."""
+    masked in its view of the judge rows. The executive summary writer is shown a figure only where the
+    fact's claim or display override states it, the text its judges are told is authorized. Other sections are shown the rows unmasked."""
+    if section_id == "executive_summary":
+        from apps_rg.runtime.judges.executive_summary_judge_packet import enrich_allowed_fact_packet_for_judges
+
+        rows = [dict(f) for f in ((selected_fact_plan or {}).get("facts") or ()) if isinstance(f, Mapping)]
+        by_fact = authorized_figures_by_fact(enrich_allowed_fact_packet_for_judges(rows))
+        return lambda fact_id, text: mask_unallocated_figures(text, by_fact.get(fact_id, frozenset()))
     if section_id != "ibm_bullets":
         return None
     from apps_rg.runtime.contracts.metric_lexical_primitives import redact_ibm_held_figures
@@ -282,6 +326,8 @@ __all__ = [
     "render_judge_evidence_block",
     "FIGURE_NOT_ALLOCATED_PLACEHOLDER",
     "allocated_figures",
+    "authorized_figures_by_fact",
+    "rows_with_authorized_figures",
     "mask_unallocated_figures",
     "section_redactor",
     "without_judge_evidence_blocks",

@@ -275,3 +275,60 @@ def test_result_binding_accepts_a_chain_each_statement_states() -> None:
         "driving $10M in net-new revenue.",
     }
     assert [v.bullet_id for v in result_binding_violations([chained, joined], statements)] == ["b2"]
+
+
+def _summary_plan() -> dict[str, Any]:
+    return {
+        "facts": [
+            {
+                "fact_id": "f_claims",
+                "claim_text": "Set up claims review controls for 12 regional insurers.",
+                "raw_chunk": "Set up claims review controls for 12 regional insurers. Cut audit findings by 35% and sped filings by 40%.",
+                "metric_values": ["40% faster filings"],
+            },
+            {
+                "fact_id": "f_team",
+                "claim_text": "Led 30 engineers and cut rework by 35%.",
+                "raw_chunk": "Led 30 engineers and cut rework by 35%.",
+            },
+        ]
+    }
+
+
+def test_the_summary_writer_sees_only_figures_its_judges_are_told_are_authorized() -> None:
+    from apps_rg.runtime.judges.executive_summary_judge_packet import GRADE_ONLY_INSTRUCTION
+    from apps_rg.runtime.judges.writer_taught_judge_checks import executive_summary_judge_evidence_block
+
+    assert "union of claim_text and display_override_text as authorized proof" in GRADE_ONLY_INSTRUCTION
+    block = executive_summary_judge_evidence_block(_summary_plan(), ["f_claims", "f_team"])
+    claims, team = block.split("[f_team]")
+    # Neither the raw-note figure nor the allocated metric is authorized by the claim, so both are masked.
+    assert "35%" not in claims.split("[f_claims]")[1] and "40%" not in claims
+    assert "12 regional insurers" in claims
+    # Authority is per fact: the same figure stays where the fact's own claim states it.
+    assert "35%" in team
+
+
+def test_a_metric_the_claim_does_not_state_leaves_the_summary_fact_row_with_its_id() -> None:
+    from apps_rg.runtime.judges.judge_evidence_statements import rows_with_authorized_figures
+
+    rows = [
+        {"fact_id": "f_claims", "citable_ids": ["f_claims", "metric_40pct"], "verified_metrics": ["40% faster filings"]},
+        {"fact_id": "f_team", "citable_ids": ["f_team", "metric_rework"], "verified_metrics": ["35% less rework"]},
+    ]
+    claims, team = rows_with_authorized_figures(rows, _summary_plan())
+    assert claims["verified_metrics"] == [] and claims["citable_ids"] == ["f_claims"]
+    assert team == rows[1]
+    assert rows[0]["verified_metrics"] == ["40% faster filings"]  # the caller's rows are not changed
+
+
+def test_the_summary_prompt_carries_no_unauthorized_figure_anywhere() -> None:
+    from apps_rg.runtime.sections.executive_summary_v2.prompt_and_generate import build_v2_prompt_messages
+
+    rows = [{"fact_id": "f_claims", "citable_ids": ["f_claims", "metric_40pct"], "employer": "Example Co",
+             "claim": "Set up claims review controls for 12 regional insurers.", "verified_metrics": ["40% faster filings"]}]
+    user = build_v2_prompt_messages(
+        target_company="Example Co", target_title="CTO", jd_text="Lead claims technology.", briefing_text="",
+        allowed_fact_ids_ordered=["f_claims"], compact_verified_facts=rows, selected_fact_plan=_summary_plan(),
+    )[1]["content"]
+    assert "40%" not in user and "40pct" not in user and "12 regional insurers" in user

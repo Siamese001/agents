@@ -134,6 +134,9 @@ def render_writer_role_needs_block(section_id: str, needs: Sequence[Mapping[str,
             f"in check {omission_check_id(section_id)}):",
             f"- Show every numbered need: {_HOW_SHOWN.get(section_id, _HOW_SHOWN_DEFAULT)}. State it from the "
             "verified work named with it, in plain words, and never stretch that work to fit the ask.",
+            "- When a need is to own, lead or set something and a statement of the named work says the candidate owned, "
+            "led or set it, say that: naming only what was built does not show who owned it. A need about strategy is shown by "
+            "the roadmap, direction or standards the statement says the candidate owned or set, named as such.",
             *([_CLOSEST_ASK_WRITER_RULE] if _has_closest_ask(needs) else []),
             "- Leaving out a fact that answers no listed need is not an omission. Add one only when it strengthens "
             "the section for this role.",
