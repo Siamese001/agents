@@ -5,7 +5,7 @@ Deterministic, hermetic. Guards the dependency-root invariants for the two new e
 1. Both bundle JSONs are well-formed and mirror the IBM/Unify role-episode schema.
 2. Identity (employer, node_id, dates) is taken from the static employment spine — not invented.
 3. Every graph_skill_node_id resolves to a real node in the master skills graph (grounding rule).
-4. section_eligibility targets only the matching employer's generated lanes.
+4. section_eligibility targets only the matching employer's lanes and the sections every employer shares.
 5. Metric outcome nodes are graph-native, approved by presence, and bundle-linked.
 """
 from __future__ import annotations
@@ -15,6 +15,7 @@ from pathlib import Path
 
 from apps_rg.repository_layout import apps_rg_package_root
 from apps_rg.runtime.base_resume_employment import employment_time_window
+from apps_rg.runtime.sections.role_episode_bundle_registry import DEFAULT_SHARED_SECTIONS
 
 REPO = Path(__file__).resolve().parents[3]
 APP_ROOT = apps_rg_package_root(REPO)
@@ -153,7 +154,7 @@ def test_bundle_required_fields_and_employer_consistency() -> None:
             assert not missing, f"{b.get('role_episode_bundle_id')} missing {missing}"
             assert b["employer"] == c["employer"]
             assert b["employer_node_id"] == c["node_id"]
-            assert set(b["section_eligibility"]) <= c["lanes"]
+            assert set(b["section_eligibility"]) <= c["lanes"] | DEFAULT_SHARED_SECTIONS
             assert c["source_fact"] in b["linked_source_fact_ids"]
 
 
@@ -221,6 +222,10 @@ def test_role_episode_bundle_metric_depth_has_no_singleton_outliers() -> None:
             for b in doc["bundles"]
         }
         counts_by_file[path.name] = counts
+        assert all(counts.values()), f"{path.name} has bundle(s) with no metric"
+        if path.name == "early_career_role_episode_bundles.json":
+            # The combined early-career entry holds one verified outcome per theme; padding it would invent facts.
+            continue
         singletons = sorted(bid for bid, count in counts.items() if count == 1)
         assert not singletons, f"{path.name} has singleton metric bundle(s): {singletons}"
 

@@ -7,6 +7,7 @@ from types import SimpleNamespace
 import pytest
 
 from apps_rg.runtime.proof_pool_resolver import SectionProofPool, resolve_section_proof_pool
+from apps_rg.runtime.c0.resume_graph_proof_pool import bound_whole_resume_graph_allocation
 from apps_rg.runtime.c0.resume_graph_allocation import ResumeGraphAllocationError
 from apps_rg.runtime.section_graph_skills_proof_pool import (
     GraphSkillSelectorBindingError,
@@ -39,7 +40,7 @@ def _patch_spine_c0(monkeypatch: pytest.MonkeyPatch) -> None:
         "APPS_RG_SECTION_FINAL_GRAPH_EVIDENCE_CONTRACTS",
     ):
         monkeypatch.delenv(name, raising=False)
-    from apps_rg_runtime.runtime.contracts.final_evidence_contract import (
+    from apps_rg.runtime.spine_contracts import (
         FinalEvidenceContract,
         SUPPORT_STATUS_PASS,
     )
@@ -176,9 +177,10 @@ def test_d7_all_lanes_contract() -> None:
 
 
 def test_resolve_pool_product_visible_false() -> None:
-    pool = resolve_section_proof_pool(
-        section="competencies",
-        repo_root=REPO,
-        product_visible=False,
-    )
+    with bound_whole_resume_graph_allocation(repo_root=REPO, target_role=None, jd_text="", briefing_text=""):
+        pool = resolve_section_proof_pool(
+            section="competencies",
+            repo_root=REPO,
+            product_visible=False,
+        )
     assert pool.proof_source == "augmented_skills_graph"

@@ -2,8 +2,7 @@
 
 Covers:
   W1: E0 metric transposition + single current positive on SVP lane
-  W2: SRFS_BASE_RESUME_STYLE_ONESHOT_EXEMPLAR removed + stock-bridge rule stated once
-  W3: S4 non-stock opener directive in I0 judge_alignment_contract
+  W2: SRFS_BASE_RESUME_STYLE_ONESHOT_EXEMPLAR removed + stock bridge openers banned (W3 folded in)
   W4: self_check reduced to 5 fields + JUDGE_REGEN_MAX_ATTEMPTS default = 3
   W5: exec_summary_gold_base_resume_001 converted to negative
 """
@@ -138,7 +137,7 @@ class TestW1SVPLaneSinglePositive:
 
 
 # ---------------------------------------------------------------------------
-# W2 — Dead constant removed + stock-bridge rule stated once
+# W2 — Dead constant removed + stock bridge openers banned
 # ---------------------------------------------------------------------------
 
 class TestW2SRFSConstantRemoved:
@@ -150,78 +149,43 @@ class TestW2SRFSConstantRemoved:
             "SRFS_BASE_RESUME_STYLE_ONESHOT_EXEMPLAR must be removed from executive_summary_pa."
         )
 
-    def test_constant_not_in_dispatch_shim(self):
-        import apps_rg.runtime.dispatch.executive_summary_pa as dispatch
-        assert not hasattr(dispatch, "SRFS_BASE_RESUME_STYLE_ONESHOT_EXEMPLAR"), (
-            "SRFS_BASE_RESUME_STYLE_ONESHOT_EXEMPLAR must be removed from dispatch shim."
-        )
-
     def test_constant_not_in_pa_all(self):
         import apps_rg.runtime.sections.executive_summary_pa as pa
         assert "SRFS_BASE_RESUME_STYLE_ONESHOT_EXEMPLAR" not in pa.__all__, (
             "SRFS_BASE_RESUME_STYLE_ONESHOT_EXEMPLAR must be removed from executive_summary_pa.__all__."
         )
 
-    def test_constant_not_in_dispatch_all(self):
-        import apps_rg.runtime.dispatch.executive_summary_pa as dispatch
-        assert "SRFS_BASE_RESUME_STYLE_ONESHOT_EXEMPLAR" not in dispatch.__all__, (
-            "SRFS_BASE_RESUME_STYLE_ONESHOT_EXEMPLAR must be removed from dispatch __all__."
-        )
 
 
-class TestW2StockBridgeRuleStatedOnce:
-    """W2: I0 must state the stock-bridge count limit exactly once."""
+class TestW2StockBridgesBanned:
+    """W2/W3: stock bridge openers were once capped at two; since 11/20/2026 the prompt bans them."""
 
-    def test_stock_bridge_limit_stated_once_in_i0(self):
+    @staticmethod
+    def _bridge_ban(i0: str) -> str:
+        lines = [line for line in i0.splitlines() if "FORBIDDEN AI bridge crutches" in line]
+        assert len(lines) == 1, f"I0 must state the bridge ban exactly once; found {len(lines)}"
+        return lines[0]
+
+    def test_former_stock_openers_are_on_the_ban_list(self):
+        ban = self._bridge_ban(_load_template_i0())
+        for opener in (
+            "In parallel,",
+            "From that commercial base",
+            "The same platform discipline",
+            "That platform productization discipline",
+            "That operating foundation",
+            "Across enterprise programs,",
+        ):
+            assert f'"{opener}"' in ban
+
+    def test_no_allowance_or_example_of_a_stock_opener_remains(self):
         i0 = _load_template_i0()
-        # Count authoritative phrasings of the max-two stock bridge constraint
-        patterns = [
-            r"At most \*\*two\*\* stock",
-            r"max two stock bridges",
-            r"maximum.*two.*stock",
-        ]
-        count = 0
-        for pat in patterns:
-            count += len(re.findall(pat, i0, re.IGNORECASE))
-        assert count == 1, (
-            f"I0 stock-bridge count limit must appear exactly once; found {count} occurrences. "
-            "Remove redundant restatements from six_sentence_period_contract and approved_non_stock_openers."
-        )
+        rest = i0.replace(self._bridge_ban(i0), "")
+        assert "In parallel," not in rest
+        assert "That operating foundation" not in rest
+        assert not re.search(r"(?:at most|max(?:imum)?)\W+two\W+stock", rest, re.IGNORECASE)
 
-    def test_approved_non_stock_openers_list_present(self):
-        """The approved opener list must still exist — only the count was removed."""
-        i0 = _load_template_i0()
-        assert "In parallel," in i0, "approved_non_stock_openers list must still contain 'In parallel,'"
-        assert "That operating foundation also," in i0
-
-
-# ---------------------------------------------------------------------------
-# W3 — S4 non-stock opener directive in I0
-# ---------------------------------------------------------------------------
-
-class TestW3S4DirectiveInI0:
-    """W3: I0 judge_alignment_contract S4 clause must include the non-stock opener directive."""
-
-    def test_s4_non_stock_opener_directive_in_i0(self):
-        i0 = _load_template_i0()
-        assert "non-stock opener" in i0, (
-            "I0 S4 clause must include 'non-stock opener' directive for SVP strategy lanes."
-        )
-
-    def test_s4_directive_mentions_brushstrokes(self):
-        i0 = _load_template_i0()
-        assert "brushstrokes" in i0 or "3 brushstrokes" in i0 or "\u22653 brushstrokes" in i0 or ">=3" in i0, (
-            "I0 S4 directive must mention the brushstroke threshold condition."
-        )
-
-    def test_s4_directive_gives_example_openers(self):
-        i0 = _load_template_i0()
-        assert "In parallel," in i0 or "That operating foundation" in i0, (
-            "I0 S4 directive must give example non-stock openers."
-        )
-
-    def test_composition_plan_s4_directive_still_fires(self):
-        """Runtime composition plan S4 directive (from previous session) must still be present."""
+    def test_composition_plan_repeats_the_ban(self):
         from apps_rg.runtime.sections.executive_summary_composition import format_composition_plan_for_pa
         plan = {
             "strategy_executive": True,
@@ -231,9 +195,9 @@ class TestW3S4DirectiveInI0:
             ],
         }
         result = format_composition_plan_for_pa(plan)
-        assert "s4_opener_directive" in result or "non-stock opener" in result.lower(), (
-            "format_composition_plan_for_pa must still emit s4_opener_directive for SVP >=3 brushstrokes."
-        )
+        naming = [line for line in result.splitlines() if "In parallel" in line or "That operating foundation" in line]
+        assert len(naming) == 1
+        assert re.search(r"(?:never|no|not|ban\w*|forbid\w*|avoid)\b[^.]*bridge crutches \(\"In parallel,", naming[0], re.IGNORECASE), naming[0]
 
 
 # ---------------------------------------------------------------------------
@@ -265,8 +229,8 @@ class TestW4SelfCheckFields:
         required = [
             "executive_strategy_thesis_present",
             "jd_used_as_proof_false",
-            "s6_forward_synthesis_not_recap",
-            "material_metrics_surfaced_in_display_rows_3_4_5",
+            "forward_synthesis_not_recap",
+            "material_metrics_surfaced_in_display",
             "every_material_claim_in_claim_ledger",
         ]
         for field in required:

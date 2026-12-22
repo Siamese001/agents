@@ -68,10 +68,11 @@ def test_metric_outcome_edge_types_disjoint_from_existing_taxonomy() -> None:
 
 
 def test_discover_role_episode_bundle_files(repo_root: Path) -> None:
-    """W2.0: all 4 per-employer role_episode_bundle JSONs are discovered."""
+    """W2.0: every role_episode_bundle JSON are discovered."""
     files = discover_role_episode_bundle_files(repo_root)
     names = sorted(p.name for p in files)
     assert names == [
+        "early_career_role_episode_bundles.json",
         "ey_role_episode_bundles.json",
         "ibm_role_episode_bundles.json",
         "insurtech_role_episode_bundles.json",

@@ -96,23 +96,6 @@ def test_exit_artifacts_scope_x1_x2_and_canonical_exit(tmp_path: Path) -> None:
     assert edr["section_x3_authority_scope"] == subject.LANE_X3_MIRROR_AUTHORITY_SCOPE
 
 
-def test_prompt_assembly_projection_names_are_canonical_with_legacy_aliases() -> None:
-    from apps_rg_runtime.prompt_governance.prompt_assembly import input_contracts as ic
-
-    assert ic.L1PlanContract is ic.PAL1PlanProjection
-    assert ic.L0RouteContract is ic.PAL0RouteProjection
-    assert ic.C0EvidenceContract is ic.PAC0EvidenceProjection
-
-    bundle = ic.upstream_bundle_from_dicts(
-        plan_contract={"plan_id": "p", "l5_certification_ref": "cert"},
-        route_contract={"route_id": "r", "l5_certification_ref": "cert"},
-        evidence_contract={"status": "PASS"},
-    )
-    assert isinstance(bundle.plan, ic.PAL1PlanProjection)
-    assert isinstance(bundle.route, ic.PAL0RouteProjection)
-    assert isinstance(bundle.evidence, ic.PAC0EvidenceProjection)
-
-
 def test_l2_envelope_receipts_are_not_canonical_sealed_l2_authority() -> None:
     from apps_rg.runtime.bindings import l2_envelope_contracts as c
 

@@ -46,9 +46,12 @@ def test_run_llm_judges_grade_only_dispatches_to_panel_bridge(monkeypatch: pytes
     )
 
     packet = build_brown_brown_six_sentence_packet()
+    # A live judge call is refused without the section's fixed role-needs list.
+    needs = [{"source": "job_posting", "ask": "Lead AI.", "answered_part": ["Lead AI"], "statement": "Led AI."}]
+    packet["section_role_needs"] = needs
     run_llm_judges(
         resume_display_text=packet["candidate_output"]["resume_display_text"],
-        claim_ledger=packet["candidate_output"]["claim_ledger"],
+        claim_ledger=packet["claim_ledger"],
         judge_keys=["slot1_judge"],
         judge_packet=packet,
     )

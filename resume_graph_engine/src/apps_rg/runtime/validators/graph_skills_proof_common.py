@@ -215,9 +215,13 @@ def assert_c03_bound_claim_valid(*, section_id: str, meta: dict[str, Any]) -> No
 
 
 def assert_skill_rows_graph_supported(skill_rows: list[dict[str, Any]]) -> None:
+    """Every row names the facts behind it and its path in the graph.
+
+    A whole-resume allocation row names them as ``source_refs`` and the role episode it was allocated from.
+    """
     for row in skill_rows:
-        links = row.get("fact_id_links") or []
-        hop = row.get("graph_hop_path") or []
+        links = row.get("fact_id_links") or row.get("source_refs") or []
+        hop = row.get("graph_hop_path") or row.get("role_episode_bundle_id") or []
         if not links:
             raise GraphSkillsProofError(f"skill {row.get('skill_id')!r} missing fact_id_links")
         if not hop:

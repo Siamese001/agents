@@ -35,52 +35,16 @@ from tests.unit.apps_rg.test_one_spine_fec_bridge_w5a import (
     _args,
     _minimal_pool,
 )
+from tests.unit.apps_rg.test_one_spine_fec_bridge_w5a import (  # noqa: F401 -- autouse C0 stand-in
+    _patch_spine_c0_retrieve,
+)
 
 REPO = Path(__file__).resolve().parents[3]
 
 
 @pytest.fixture(autouse=True)
-def _patch_spine_c0_for_w6_chain(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Avoid live Chroma in full L2→Exit chain tests."""
-    from apps_rg.runtime.spine_contracts import (
-        FinalEvidenceContract,
-        SUPPORT_STATUS_PASS,
-    )
-    from apps_rg.runtime.bindings.c0_binding import C0_GRAPH_LANE_NA_REF
-
+def _test_harness(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("APPS_RG_TEST_HARNESS", "1")
-
-    def _fake_c0_retrieve(**_: object) -> FinalEvidenceContract:
-        return FinalEvidenceContract(
-            request_id="req-w6-exit-chain",
-            run_id="run-w6-exit-chain",
-            app_id="apps_rg",
-            trace_id="trace-w6-exit-chain",
-            l5_certification_ref="test:valid:w6",
-            support_status=SUPPORT_STATUS_PASS,
-            support_target_met=True,
-            final_evidence_digest="digest-w6-exit-chain",
-            graph_expansion_refs=(C0_GRAPH_LANE_NA_REF,),
-        )
-
-    monkeypatch.setattr(
-        "apps_rg.runtime.spine.section_c0_retrieve.c0_retrieve_apps_rg",
-        _fake_c0_retrieve,
-    )
-
-    def _fake_evidence_room(**kwargs: object):
-        from apps_rg.runtime.spine.c0_fec_compose import build_spine_c0_fec_artifact
-
-        return build_spine_c0_fec_artifact(
-            section_id=str(kwargs.get("section_id") or ""),
-            front_spine=kwargs["front_spine"],
-            pool=kwargs["pool"],
-        )
-
-    monkeypatch.setattr(
-        "apps_rg.runtime.c0.evidence_room.run_section_c0_evidence_room",
-        _fake_evidence_room,
-    )
 
 
 def _write_json(path: Path, doc: dict) -> None:

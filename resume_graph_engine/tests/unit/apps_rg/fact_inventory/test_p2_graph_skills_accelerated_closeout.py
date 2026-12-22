@@ -54,7 +54,6 @@ _CLOSEOUT_OUTPUT_NAMES = (
 
 _TEST_ONLY_RECEIPT_MODE = "TEST_ONLY_NONCANONICAL_OUTPUT"
 _EXPECTED_SELECTOR_BLOCKED = frozenset({"unify_bullets", "ibm_bullets"})
-_EXPECTED_RECEIPT_BLOCKED = _EXPECTED_SELECTOR_BLOCKED
 _EXPECTED_SELECTOR_CONSTRAINT = {
     "unify_bullets": "section_fact_role_episode_root_coverage",
     "ibm_bullets": "selector_root_section_fact_parity",
@@ -155,26 +154,9 @@ def frozen_allocation_refs(tmp_path_factory: pytest.TempPathFactory) -> dict[str
     return freeze_whole_resume_allocation(tmp_path_factory.mktemp("frozen_allocation"), repo_root=REPO)
 
 
-# The frozen whole-resume Skills pool carries the role-episode selector's skill rows (proof in
-# ``source_refs``), not the multi-track expansion rows this audit validator reads
-# (``fact_id_links`` / ``graph_hop_path``). It met only the retired section-only pool.
-_FROZEN_COMPETENCIES_ROW_SHAPE_GAP = pytest.mark.xfail(
-    strict=True,
-    raises=GraphSkillsProofError,
-    reason=(
-        "audit validator expects multi-track skill rows; the frozen whole-resume competencies "
-        "pool lanes draft from carries selector rows with source_refs"
-    ),
-)
-
-
 @pytest.mark.parametrize(
     "section_id",
-    tuple(
-        pytest.param(s, marks=_FROZEN_COMPETENCIES_ROW_SHAPE_GAP) if s == "competencies" else s
-        for s in SECTION_KEYS
-        if s != "executive_summary"
-    ),
+    tuple(s for s in SECTION_KEYS if s != "executive_summary"),
 )
 def test_all_sections_default_graph_pool(
     section_id: str, monkeypatch: pytest.MonkeyPatch, frozen_allocation_refs: dict[str, str]
@@ -226,21 +208,13 @@ def test_p2_rebaseline_artifact() -> None:
 
 
 def test_p2_w1a_all_sections_receipt() -> None:
+    # Every section draws on one frozen whole-resume allocation, so none stops in its own selection.
     doc = write_p2_w1a_all_sections(repo_root=REPO)
-    assert doc["status"] == "BLOCKED"
-    assert doc["all_sections_default_to_augmented_skills_graph"] is False
-    assert set(doc["blocked_sections"]) == _EXPECTED_RECEIPT_BLOCKED
+    assert {section: row["status"] for section, row in doc["sections"].items()} == dict.fromkeys(ALL_SECTIONS, "PASS")
+    assert doc["status"] == "PASS"
+    assert doc["all_sections_default_to_augmented_skills_graph"] is True
+    assert not doc["blocked_sections"]
     assert doc["broad_skills_ledger_used_as_authority_anywhere"] is False
-    assert {
-        section
-        for section, row in doc["sections"].items()
-        if row.get("status") == "BLOCKED"
-    } == _EXPECTED_RECEIPT_BLOCKED
-    for section, constraint in _EXPECTED_SELECTOR_CONSTRAINT.items():
-        row = doc["sections"][section]
-        assert row["blocker_type"] == "GraphSkillSelectorBindingError"
-        assert row["failure_receipt"]["unsatisfied_constraints"] == [constraint]
-        assert row["failure_receipt"]["fail_closed"] is True
     _assert_test_only_output(closeout_module.W1A_JSON)
     _assert_test_only_output(closeout_module.W1A_MD)
 
@@ -256,7 +230,8 @@ def test_accelerated_closeout_skip_live(tmp_path: Path) -> None:
         p1_w5_projection_path=p1_w5,
     )
     assert out["status"] == "BLOCKED"
-    assert set(out["blocked_authority_sections"]) == _EXPECTED_RECEIPT_BLOCKED
+    # Skipping the live wave is what blocks the closeout; no section does.
+    assert not out["blocked_authority_sections"]
     assert set(out["wave_receipt_bindings"]) == set(closeout_module._WAVE_SCHEMAS)
     for name in _CLOSEOUT_OUTPUT_NAMES:
         _assert_test_only_output(Path(getattr(closeout_module, name)))

@@ -36,38 +36,16 @@ from apps_rg.runtime.section_runtime_exhaust_spine_receipt import (
     runtime_exhaust_kill_switch_enabled,
 )
 from tests.unit.apps_rg.test_one_spine_fec_bridge_w5a import W5A_SECTIONS, _args, _minimal_pool
+from tests.unit.apps_rg.test_one_spine_fec_bridge_w5a import (  # noqa: F401 -- autouse C0 stand-in
+    _patch_spine_c0_retrieve,
+)
 
 REPO = Path(__file__).resolve().parents[3]
 
 
 @pytest.fixture(autouse=True)
-def _patch_spine_c0_for_w7_chain(monkeypatch: pytest.MonkeyPatch) -> None:
-    from apps_rg_runtime.runtime.contracts.final_evidence_contract import (
-        FinalEvidenceContract,
-        SUPPORT_STATUS_PASS,
-    )
-    from apps_rg.runtime.bindings.c0_binding import C0_GRAPH_LANE_NA_REF
-
+def _test_harness(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("APPS_RG_TEST_HARNESS", "1")
-    monkeypatch.setenv("APPS_RG_C0_EVIDENCE_ROOM", "0")
-
-    def _fake_c0_retrieve(**_: object) -> FinalEvidenceContract:
-        return FinalEvidenceContract(
-            request_id="req-w7-exhaust-chain",
-            run_id="run-w7-exhaust-chain",
-            app_id="apps_rg",
-            trace_id="trace-w7-exhaust-chain",
-            l5_certification_ref="test:valid:w6",
-            support_status=SUPPORT_STATUS_PASS,
-            support_target_met=True,
-            final_evidence_digest="digest-w7-exhaust-chain",
-            graph_expansion_refs=(C0_GRAPH_LANE_NA_REF,),
-        )
-
-    monkeypatch.setattr(
-        "apps_rg.runtime.spine.section_c0_retrieve.c0_retrieve_apps_rg",
-        _fake_c0_retrieve,
-    )
 
 
 def _write_json(path: Path, doc: dict) -> None:

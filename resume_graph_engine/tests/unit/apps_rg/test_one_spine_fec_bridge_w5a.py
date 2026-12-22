@@ -29,7 +29,7 @@ def _patch_spine_c0_retrieve(monkeypatch: pytest.MonkeyPatch) -> None:
     """Unit FEC bridge tests use minimal pools — mock spine C0 retrieve and skip evidence room."""
     deactivate_fixture_dev_bypass()
     monkeypatch.setenv("APPS_RG_C0_EVIDENCE_ROOM", "0")
-    from apps_rg_runtime.runtime.contracts.final_evidence_contract import (
+    from apps_rg.runtime.spine_contracts import (
         FinalEvidenceContract,
         SUPPORT_STATUS_PASS,
     )

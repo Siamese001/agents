@@ -95,7 +95,6 @@ def validate_bundle(bundle: dict[str, Any]) -> tuple[bool, list[str]]:
         employer_id=EY_EMPLOYER_ID,
         employer_node_id=EY_EMPLOYER_NODE_ID,
         valid_sections=VALID_SECTIONS,
-        shared_sections={"competencies", "executive_summary"},
         require_linked_metric_outcome_ids=True,
     )
 
