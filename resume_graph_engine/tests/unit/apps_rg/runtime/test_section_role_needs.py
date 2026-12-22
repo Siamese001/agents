@@ -113,8 +113,18 @@ def test_a_backed_posting_need_on_no_list_fails_the_plan() -> None:
 
 def test_a_judged_section_with_no_need_fails_the_plan() -> None:
     with pytest.raises(ResumeGraphAllocationError) as err:
-        _build([_row("headline", *SHRINK), _row("slalom_bullets", "r_x", "Wrote limericks.")])
-    assert err.value.receipt["empty_sections"] == ["slalom_bullets"]
+        _build([_row("headline", "r_x", "Wrote limericks."), _row("slalom_bullets", *SHRINK)])
+    assert err.value.receipt["empty_sections"] == ["headline"]
+
+
+def test_an_employers_bullets_that_share_no_word_with_the_posting_list_its_own_work() -> None:
+    """A short posting about other work stopped the whole run at one early employer's bullets (12/22/2026)."""
+    record = _build([_row("headline", *SHRINK), _row("slalom_bullets", "r_x", "Wrote limericks.")])
+    (need,) = record["sections"]["slalom_bullets"]
+    assert (need["match_tier"], need["root_id"], need["statement"]) == (OWN_WORK_TIER, "r_x", "Wrote limericks.")
+    judge = render_judge_role_needs_block("slalom_bullets", [need])
+    assert "The section shows it by stating" in judge and "is off-role, and is a NO" in judge
+    assert "Answer NO on mandate_relevant_selection when any listed need is absent" in judge
 
 
 def test_a_section_no_clause_matches_gets_the_closest_ask_and_says_so() -> None:

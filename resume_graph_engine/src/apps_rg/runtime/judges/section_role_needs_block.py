@@ -87,10 +87,10 @@ _CLOSEST_ASK_WRITER_RULE = (
 )
 
 
-# A narrative whose role answers no ask still has one need: to say what that role itself was.
+# A role section whose work answers no ask still has one need: to say what that role itself was.
 _OWN_WORK_JUDGE_RULE = (
     "- This role's verified work answers no part of the posting, so its one need is the role's own work named "
-    "below. The narrative shows it by stating that work and its setting plainly. Not doing the posting's work in "
+    "below. The section shows it by stating that work and its setting plainly. Not doing the posting's work in "
     "this role is not an omission; wording that presents this role as having done it is off-role, and is a NO."
 )
 _OWN_WORK_WRITER_RULE = (

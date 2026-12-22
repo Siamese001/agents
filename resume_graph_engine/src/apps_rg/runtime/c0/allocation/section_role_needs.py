@@ -19,7 +19,9 @@ How a list is built, for any posting:
   (and at most ``SECTION_NEED_LIMITS``). A further ask the same statement answers is recorded on that
   need as ``also_answers``.
 - A section no clause matches lists one need: the posting ask that shares the most words with one
-  of its statements, non-generic words first. A judged section still without a need fails the plan.
+  of its statements, non-generic words first. An employer's bullet section that shares no word with the
+  posting lists that employer's own work instead (``OWN_WORK_TIER``, as a narrative does). Any other
+  judged section still without a need fails the plan.
 
 The role narratives get their lists in a second step (``add_narrative_role_needs``), once their rows are
 derived from the solved plan. A narrative is one sentence about one employer, so its list differs in
@@ -372,7 +374,7 @@ def _need_entry(ask_ref: Mapping[str, Any], statement: _Statement, text: str, ti
 
 
 def _own_work_need(statements: Sequence[_Statement], posting: Sequence[_Ask]) -> dict[str, Any] | None:
-    """The one need of a narrative whose work answers no ask: the role's own work that shares the most
+    """The one need of a role section whose work answers no ask: the role's own work that shares the most
     non-generic words with the posting; the allocation's own order breaks ties."""
     if not statements:
         return None
@@ -517,6 +519,9 @@ def build_section_role_needs(
                     "also_answers": [],
                 }
             )
+        if not listed and posting and section_id.endswith("_bullets"):
+            own = _own_work_need(statements[section_id], posting)
+            listed, tiers[section_id] = [own] if own else [], OWN_WORK_TIER
         needs[section_id] = listed
 
     on_list = {e["source_id"] for listed in needs.values() for e in listed if e["source"] == POSTING_SOURCE}
