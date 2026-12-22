@@ -13,6 +13,7 @@ from __future__ import annotations
 import hashlib
 import json
 from collections.abc import Iterator
+from dataclasses import asdict
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -39,6 +40,7 @@ from apps_rg.runtime.internal.generated_lane_contract import GENERATED_LANES
 from apps_rg.runtime.judges.executive_summary_judge_packet import enrich_allowed_fact_packet_for_judges
 from apps_rg.runtime.model_free_preflight.prompt_replay import replay_lane_prompt
 from apps_rg.runtime.model_free_preflight.transport_guard import guard_attempts, model_free_guard
+from apps_rg.runtime.reasoning.CareerThesisAlignmentAgent import execute_career_thesis_alignment
 from apps_rg.runtime.sections.competencies_judge_fact_packet import competencies_judge_fact_packet
 from apps_rg.runtime.sections.headline_v2.evidence_firewall import build_headline_allowed_fact_packet
 from apps_rg.runtime.sections.ibm_bullets.metric_repairs import ibm_bullets_judge_fact_packet
@@ -174,11 +176,21 @@ def section_inputs(tmp_path_factory: pytest.TempPathFactory) -> Iterator[dict[st
     )
     out: dict[str, dict[str, str]] = {}
     with model_free_guard() as guard, pytest.MonkeyPatch.context() as patch:
-        refs = write_whole_resume_graph_allocation_bundle(
-            build_whole_resume_graph_allocation(
-                repo_root=RGE_ROOT, target_role=_ROLE, jd_text=_JD, briefing_text=_JD
-            ),
-            output_dir=run_dir / "modular_r4" / "resume_graph_allocation",
+        bundle = build_whole_resume_graph_allocation(
+            repo_root=RGE_ROOT, target_role=_ROLE, jd_text=_JD, briefing_text=_JD
+        )
+        allocation_dir = run_dir / "modular_r4" / "resume_graph_allocation"
+        refs = write_whole_resume_graph_allocation_bundle(bundle, output_dir=allocation_dir)
+        # The career plan every writer prompt quotes, built from the bundle themes as a live run builds it.
+        career_plan = asdict(
+            execute_career_thesis_alignment(
+                allocation_dir,
+                target_company="Example Co",
+                target_role=_ROLE,
+                c0_evidence_items=bundle["allocation_plan"]["assignments"],
+                job_description_text=_JD,
+                mandate_route=bundle["allocation_plan"].get("mandate_route"),
+            )
         )
         patch.setenv(ALLOCATION_PLAN_ENV, refs["allocation_plan"])
         patch.setenv(ALLOCATION_USAGE_LEDGER_ENV, refs["usage_ledger"])
@@ -188,14 +200,16 @@ def section_inputs(tmp_path_factory: pytest.TempPathFactory) -> Iterator[dict[st
         for section in GENERATED_LANES:
             pool, *_ = load_section_proof_for_lane(section_id=section, args=args, repo_root=RGE_ROOT)
             out[section] = {
-                "writer": _writer_prompt(section, pool, run_dir, tmp_path_factory),
+                "writer": _writer_prompt(section, pool, run_dir, tmp_path_factory, career_plan),
                 "judge": json.dumps(_judge_packet(section, pool), default=str),
             }
         assert sum(guard_attempts(guard).values()) == 0
     yield out
 
 
-def _writer_prompt(section: str, pool: Any, run_dir: Path, tmp: pytest.TempPathFactory) -> str:
+def _writer_prompt(
+    section: str, pool: Any, run_dir: Path, tmp: pytest.TempPathFactory, career_plan: dict[str, Any]
+) -> str:
     plan = _plain(pool.selected_fact_plan)
     metadata = {**_plain(pool.proof_pool_metadata), "frozen_allocation_materialized": True}
     allowed = sorted(pool.allowed_fact_ids)
@@ -213,6 +227,7 @@ def _writer_prompt(section: str, pool: Any, run_dir: Path, tmp: pytest.TempPathF
         "allowed_fact_ids": allowed,
         "allowed_graph_evidence_ids": allowed,
         "proof_pool_metadata": metadata,
+        "career_thesis_plan": career_plan,
         # The bridge the lane reads its bundles through; a live lane composes it from the same pool.
         "section_fec_bridge": {
             "route_contract_ref": "test:outcome-authority",
@@ -272,6 +287,8 @@ def test_no_section_shows_a_refused_or_held_statement(
     section_inputs: dict[str, dict[str, str]], section: str, reader: str
 ) -> None:
     text = section_inputs[section][reader]
+    if reader == "writer":  # every writer but the summary's quotes the career plan
+        assert ("CAREER_THESIS_GUIDANCE" in text) is (section != "executive_summary")
     assert "reb_" in text, "the section carries its bundle evidence, so the check is not vacuous"
     assert _refused_in(text) == []
 
