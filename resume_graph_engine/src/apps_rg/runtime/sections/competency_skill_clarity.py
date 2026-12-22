@@ -13,9 +13,9 @@ The rule reads only what the skills graph already carries, never a list of names
   (``repo_evidence_files``);
 - a coined internal name is a code identifier (CamelCase such as ``GateMesh``, a letter-digit code
   such as ``X2`` or ``L0``) that an engine-derived row lists among its ``source_concepts`` or writes
-  in its own label, and that the candidate's resume vocabulary never uses: no candidate fact
-  (``claim_text``, ``proof_text``) and no skill row learned from resume sources writes it, and no
-  evidence prose in the graph (``source_snippets``, ``description``) spells it out as plain words
+  in its own label, and that the candidate's resume vocabulary never uses: neither the base resume
+  nor a skill row learned from resume sources writes it (the fact ledger is no test of that: its
+  approved claims also quote the engine's own names, "gate mesh validation"), and no evidence prose in the graph (``source_snippets``, ``description``) spells it out as plain words
   ("GraphRAG" is resume vocabulary; "GateMesh" exists only in the engine's code);
 - a skill's label is cold-reader clear unless it spells one of its own coined internal names.
 
@@ -29,9 +29,13 @@ check and the producer's rule are the same rule.
 
 from __future__ import annotations
 
+import json
 import re
 from functools import lru_cache
-from typing import Any, Iterable, Mapping
+from pathlib import Path
+from typing import Any, Iterable, Iterator, Mapping
+
+_BASE_RESUME_PATH = Path(__file__).resolve().parents[2] / "resume" / "base" / "amit_ayer_base_resume_v1.json"
 
 _RAW_TOKEN_RE = re.compile(r"[A-Za-z0-9_]+")
 _CAMEL_PART_RE = re.compile(r"[A-Z]+(?=[A-Z][a-z]|\d|$)|[A-Z]?[a-z]+|[A-Z]+|\d+")
@@ -128,8 +132,8 @@ def coined_internal_names_from_rows(
     """Coined internal names (name key -> identifier as written) the skill rows carry.
 
     A candidate name is a code identifier an engine-derived row lists in ``source_concepts`` or
-    writes in its label. It is resume vocabulary, never coined, when ``resume_texts`` (the candidate
-    facts) or a skill row learned from resume sources writes it in any form, or when any row's
+    writes in its label. It is resume vocabulary, never coined, when ``resume_texts`` (the base
+    resume) or a skill row learned from resume sources writes it in any form, or when any row's
     evidence prose spells its words as plain words.
     """
     skill_rows = [row for row in rows if isinstance(row, Mapping)]
@@ -162,20 +166,22 @@ def _skill_rows() -> list[dict[str, Any]]:
     return [row for row in load_augmented_skills_graph().get("skill_rows") or () if isinstance(row, dict) and row.get("skill_id")]
 
 
-def _candidate_fact_texts() -> list[str]:
-    from apps_rg.fact_inventory.candidate_fact_ledger import load_master_candidate_fact_ledger
+def _strings(value: Any) -> Iterator[str]:
+    if isinstance(value, str):
+        yield value
+    elif isinstance(value, (dict, list)):
+        for item in value.values() if isinstance(value, dict) else value:
+            yield from _strings(item)
 
-    return [
-        " ".join(str(fact.get(key) or "") for key in ("claim_text", "proof_text"))
-        for fact in load_master_candidate_fact_ledger().get("candidate_facts") or ()
-        if isinstance(fact, Mapping)
-    ]
+
+def _base_resume_texts() -> list[str]:
+    return list(_strings(json.loads(_BASE_RESUME_PATH.read_text(encoding="utf-8"))))
 
 
 @lru_cache(maxsize=1)
 def coined_internal_names() -> dict[str, str]:
     """Coined internal names in the live skills graph (name key -> identifier as written)."""
-    return coined_internal_names_from_rows(_skill_rows(), _candidate_fact_texts())
+    return coined_internal_names_from_rows(_skill_rows(), _base_resume_texts())
 
 
 def _names_in(text: str, table: Mapping[str, str]) -> list[str]:
