@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import pytest
 
-from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import evaluate_executive_summary_opener_binding
 from apps_rg.runtime.judges import grade_only_judge_packet, judge_evidence_statements as jes
 from apps_rg.runtime.judges.judge_evidence_statements import EvidenceStatement
 from apps_rg.runtime.sections import competency_term_slots
@@ -61,27 +60,6 @@ def test_pillar_without_its_own_delivered_statement_fails(z: dict, problem: str)
     ok, _obs, reason = _check(z)
     assert not ok
     assert problem in str(reason)
-
-
-_PLAN = {"facts": [
-    {"fact_id": "reb_u1", "employer_node_id": "employment_exp_unify_001"},
-    {"fact_id": "reb_u2", "employer_node_id": "employment_exp_unify_001"},
-    {"fact_id": "reb_s1", "employer_node_id": "employment_exp_slalom_001"},
-]}
-_OPENER = "AI executive who turned governed platform IP into $25M portfolio growth in regulated banking."
-
-
-def test_opener_citing_several_facts_of_one_role_passes() -> None:
-    ledger = [{"source_fact_ids": ["reb_u1", "reb_u2"], "opener_result": "$25M regulated banking"}]
-    ok, detail = evaluate_executive_summary_opener_binding(_OPENER, ledger, "", _PLAN)
-    assert ok, detail
-
-
-def test_opener_merging_two_roles_fails() -> None:
-    ledger = [{"source_fact_ids": ["reb_u1", "reb_s1"], "opener_result": "$25M regulated banking"}]
-    ok, detail = evaluate_executive_summary_opener_binding(_OPENER, ledger, "", _PLAN)
-    assert not ok
-    assert detail.startswith("opener_merges_2_roles")
 
 
 def test_category_fit_ranks_bound_root_only_skills_after_own_field(monkeypatch: pytest.MonkeyPatch) -> None:

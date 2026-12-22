@@ -69,7 +69,7 @@ RGE_ROOT = Path(__file__).resolve().parents[5]
 _GENERIC_GATE = "x2_competencies_generic_category_blocked_without_graph"
 _TARGETING = {
     "target_role": "Chief AI Officer",
-    "jd_text": "Chief AI Officer. Lead enterprise AI strategy and agentic platforms.",
+    "jd_text": "Chief AI Officer. Lead enterprise AI strategy, agentic platforms, cloud modernization and engineering teams in regulated insurance.",
 }
 
 

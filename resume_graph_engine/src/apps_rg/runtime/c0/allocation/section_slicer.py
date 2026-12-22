@@ -19,6 +19,7 @@ from apps_rg.runtime.c0.allocation.detail_ownership import (
     DETAIL_OWNERSHIP_KEY,
     section_detail_ownership,
 )
+from apps_rg.runtime.c0.allocation.section_role_needs import SECTION_ROLE_NEEDS_KEY, role_needs_for_section
 from apps_rg.runtime.c0.c0_fact_anchor import build_fact_anchor
 from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     BULLET_PROOF_KIND_KEY,
@@ -532,4 +533,8 @@ def slice_section_plan_for_allocation(
     ownership = section_detail_ownership(allocation_plan, section_id=section_id)
     if ownership is not None:
         out[DETAIL_OWNERSHIP_KEY] = ownership
+    # The section's fixed role needs, sealed with the allocation: its prompt and judges read this list.
+    needs = role_needs_for_section(allocation_plan, section_id)
+    if needs:
+        out[SECTION_ROLE_NEEDS_KEY] = needs
     return finalize_canonical_section_plan(out)

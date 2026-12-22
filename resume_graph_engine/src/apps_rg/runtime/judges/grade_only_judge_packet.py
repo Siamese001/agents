@@ -7,6 +7,8 @@ import json
 from pathlib import Path
 from typing import Any, Mapping
 
+from apps_rg.runtime.c0.allocation.section_role_needs import SECTION_ROLE_NEEDS_KEY
+from apps_rg.runtime.judges.section_role_needs_block import render_judge_role_needs_block, section_role_needs
 from apps_rg.runtime.section_judge_policy import get_section_judge_policy, normalize_section_id
 from apps_rg.runtime.sections.section_product_shape_ssot import JD_ALIGNMENT_PROOF_FIELDS
 
@@ -315,6 +317,7 @@ def build_grade_only_judge_packet(
             "briefing": targeting.get("briefing", ""),
             **({"companion_context": companion} if companion else {}),
         },
+        SECTION_ROLE_NEEDS_KEY: section_role_needs(sid, targeting),
         "proof_boundary": dict(PROOF_BOUNDARY),
         "graph_binding_materiality_summary": materiality,
         "deterministic_gate_summary": packet_gate_summary,
@@ -370,12 +373,16 @@ def render_judge_prompt_from_packet(packet: dict[str, Any]) -> str:
     evaluate candidate text blind to deterministic pass/fail flags.
     """
     candidate = packet.get("candidate_output") or {}
+    needs_block = render_judge_role_needs_block(
+        str(packet.get("section") or ""), packet.get(SECTION_ROLE_NEEDS_KEY) or ()
+    )
     return "\n\n".join(
         [
             packet.get("grading_only_instructions") or GRADE_ONLY_INSTRUCTION,
             f"SECTION: {packet.get('section')}",
             f"RUBRIC_REF: {packet.get('rubric_ref')}",
             (packet.get("section_specific_rubric") or "").strip(),
+            *([needs_block] if needs_block else []),
             (packet.get("required_judge_output_schema") or REQUIRED_JUDGE_OUTPUT_SCHEMA).strip(),
             "CANDIDATE_OUTPUT:\n" + json.dumps(candidate, ensure_ascii=False, indent=2),
             "ALLOWED_FACT_PACKET:\n"

@@ -29,6 +29,7 @@ from apps_rg.runtime.contracts.writer_limits_ssot import (
 )
 from apps_rg.runtime.dispatch.input_authority_prompt_block import finalize_section_compiled_with_proof_pool
 from apps_rg.runtime.judges.writer_taught_judge_checks import judge_check_questions
+from apps_rg.runtime.judges.section_role_needs_block import render_writer_role_needs_block, section_role_needs
 from apps_rg.runtime.sections.executive_summary_pa import (
     _ordered_allowed_source_fact_ids,
     format_allowed_source_fact_ids_contract,
@@ -123,6 +124,9 @@ def _legacy_i0(
         f"{', '.join(reserved_terms)}."
         if reserved_terms
         else ""
+    )
+    needs_block = render_writer_role_needs_block(
+        "unify_bullets", section_role_needs("unify_bullets", runtime_payload.get("selected_fact_plan"))
     )
     return (
         "<!-- UNIFY_IBM_PROMPT_CORE_LAW_V3 — section I0; X2 gate IDs in PRODUCT_SHAPE only -->\n\n"
@@ -226,6 +230,7 @@ def _legacy_i0(
         "SKILL_PHRASE_CAPSULE is lexical guidance only — supplements bound_skills, not proof. "
         "Upstream for unify_position_narrative — bullets only."
         + reserved_details_prompt_block(runtime_payload.get("selected_fact_plan"))
+        + (f"\n\n{needs_block}" if needs_block else "")
     )
 
 

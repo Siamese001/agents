@@ -12,6 +12,8 @@ from pathlib import Path
 from typing import Any, Mapping
 
 from apps_rg.runtime.judges.grade_only_judge_packet import PROOF_BOUNDARY, render_proof_boundary
+from apps_rg.runtime.c0.allocation.section_role_needs import SECTION_ROLE_NEEDS_KEY
+from apps_rg.runtime.judges.section_role_needs_block import render_judge_role_needs_block, section_role_needs
 from apps_rg.runtime.judges.v3_section_judge import render_section_v3_rubric
 
 JUDGE_PACKET_VERSION = "executive_summary_judge_packet_v3_blind"
@@ -151,6 +153,12 @@ def build_executive_summary_judge_packet(
     if isinstance(_extra.get("graph_targeting_capsule"), Mapping) and "graph_targeting_capsule" not in targeting:
         targeting["graph_targeting_capsule"] = dict(_extra["graph_targeting_capsule"])
 
+    # The section's fixed role needs: the plan's list, or the one a rehearsal hands in as targeting.
+    role_needs = section_role_needs(
+        "executive_summary",
+        selected_fact_plan if (selected_fact_plan or {}).get(SECTION_ROLE_NEEDS_KEY) else targeting,
+    )
+    targeting.pop(SECTION_ROLE_NEEDS_KEY, None)
     differentiators: dict[str, Any] = {}
     t_role = str(targeting.get("target_role") or targeting.get("target_title") or "").strip()
     t_jd = str(targeting.get("jd_text") or targeting.get("jd") or "").strip()
@@ -185,6 +193,7 @@ def build_executive_summary_judge_packet(
         "allowed_fact_packet": enriched_facts,
         "targeting_context": targeting,
         "candidate_mandate_differentiators": differentiators,
+        SECTION_ROLE_NEEDS_KEY: role_needs,
         "deterministic_gate_summary": gate_summary,
         # The summary judge reads the same PROOF_BOUNDARY the other section judges do (JD, briefing and
         # companion sections are targeting context only; claims need the allowed fact packet). It is
@@ -216,6 +225,7 @@ def judge_contract_hash(packet: Mapping[str, Any]) -> str:
         "candidate_output": packet.get("candidate_output"),
         "allowed_fact_packet": packet.get("allowed_fact_packet"),
         "targeting_context": packet.get("targeting_context"),
+        SECTION_ROLE_NEEDS_KEY: packet.get(SECTION_ROLE_NEEDS_KEY),
     }
     encoded = json.dumps(clean, sort_keys=True, separators=(",", ":"), default=str).encode("utf-8")
     return hashlib.sha256(encoded).hexdigest()
@@ -231,6 +241,8 @@ def render_judge_prompt_from_packet(packet: Mapping[str, Any]) -> str:
     rubric = str(packet.get("section_rubric") or "").strip() or render_section_v3_rubric(
         str(packet.get("section") or "executive_summary")
     )
+    needs_block = render_judge_role_needs_block("executive_summary", packet.get(SECTION_ROLE_NEEDS_KEY) or ())
+    needs_block = f"{needs_block}\n\n" if needs_block else ""
     blind_payload = {
         "candidate_output": packet.get("candidate_output"),
         "claim_ledger": packet.get("claim_ledger"),
@@ -243,7 +255,7 @@ def render_judge_prompt_from_packet(packet: Mapping[str, Any]) -> str:
         ),
     }
     return (
-        f"{GRADE_ONLY_INSTRUCTION}\n\n{rubric}\n\n"
+        f"{GRADE_ONLY_INSTRUCTION}\n\n{rubric}\n\n{needs_block}"
         f"BLIND_EVALUATION_PACKET:\n{json.dumps(blind_payload, ensure_ascii=False, sort_keys=True)}"
         f"\n\n{render_proof_boundary(packet.get('proof_boundary'))}"
     )

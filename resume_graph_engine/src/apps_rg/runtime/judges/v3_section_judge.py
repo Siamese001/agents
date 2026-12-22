@@ -38,8 +38,9 @@ BLOCKING_DIFFERENTIATION_CHECK_IDS: frozenset[str] = _load_blocking_differentiat
 V3_JUDGE_SYSTEM_PROMPT = (
     "You are an independent blind hiring-committee judge. Answer cold_read_takeaway first, "
     "then answer each atomic check as the rubric directs. "
-    "Omitting mandate-critical candidate differentiators (e.g., actuarial/FSA depth on insurance CTO roles, "
-    "model risk on banking CAIO roles, or biostatistics on healthcare payer CDAO roles) MUST fail the mandate differentiation check."
+    "Omitting a need on the packet's FIXED ROLE NEEDS list, or with no list a mandate-critical differentiator "
+    "(e.g., actuarial/FSA depth on insurance CTO roles, model risk on banking CAIO roles, or biostatistics on "
+    "healthcare payer CDAO roles), MUST fail the mandate differentiation check."
 )
 
 

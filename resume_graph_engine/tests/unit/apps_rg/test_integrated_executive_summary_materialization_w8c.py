@@ -178,7 +178,7 @@ def test_phase1_attempts_executive_summary_under_modular_sections_root() -> None
     targeting = ModularLaneTargeting(
         target_company="Brown & Brown",
         target_title="SVP Agentic Engineering and Platform",
-        jd_text="agentic platform governance revenue growth margin",
+        jd_text="agentic platform governance, cloud modernization, regulated insurance data, revenue growth margin",
         briefing_text=inline_brief,
     )
 

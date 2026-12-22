@@ -15,6 +15,13 @@ stop it, so the link is checked here, by structure rather than a phrase list:
    supports under ``CAUSE_MIN_OWN_SUPPORT`` of the cause clause's content words while another
    statement supports at least ``CAUSE_MIN_OTHER_SUPPORT`` of them: the cause comes from elsewhere.
    Any statement that states the figure and supports the cause passes (benefit of the doubt).
+4. A result one statement credits to several pieces of work together stays credited to them together.
+   "Councils, checkpoints, and document review that cut findings 35%" gives the 35% to the review
+   alone; it is a violation when every statement of the figure credits a list and none credits that
+   one item. A bullet that names two or more of the listed works passes. The executive summary does
+   not: its judges read "that" as binding the nearest noun, so it must say "together cutting".
+
+The executive summary is read the same way, one sentence at a time (``summary_result_binding_gate_row``).
 
 A bullet with no figure, or whose figure no statement states (other gates own that), is not judged.
 """
@@ -108,8 +115,54 @@ def _cause_clauses(text: str) -> list[str]:
     return clauses
 
 
+_RELATIVE_LINK_RE = re.compile(r"\b(?:that|which)\b", re.I)
+
+
+def _relative_credit(text: str, figure: str) -> list[str] | None:
+    """The listed work a relative clause ("A, B, and C that cut X 35%") credits ``figure`` to, in
+    order; None when no relative clause of its sentence leads to the figure."""
+    for sentence in re.split(r"(?<=[.;!?])\s+", text):
+        at = next((m.start() for m in _NUMBER_RE.finditer(sentence) if figure in _figures(m.group(0))), -1)
+        links = [m for m in _RELATIVE_LINK_RE.finditer(sentence) if m.start() < at]
+        if not links:
+            continue
+        head = _LINK_RE.split(sentence[: links[-1].start()])[-1]
+        return [seg.strip() for seg in re.split(r",\s+(?:and\s+)?|\s+and\s+", head) if _content(seg)]
+    return None
+
+
+def _covers(segment: str, item: str) -> bool:
+    words = _content(segment)
+    return len(words & _content(item)) / len(words) >= CAUSE_MIN_OWN_SUPPORT
+
+
+def _narrowed_shared_result(
+    text: str, figures: Sequence[str], statements: tuple[EvidenceStatement, ...], *, nearest_noun: bool
+) -> tuple[str, EvidenceStatement] | None:
+    """(the one piece of work the text credits, the statement) when the text gives a figure to one item
+    of a list and every statement of that figure credits it to the whole list. With ``nearest_noun``
+    "A, B, and C that cut X" credits C alone, as the summary's judges read it; else it credits all."""
+    for figure in figures:
+        credited = _relative_credit(text, figure)
+        stating = [st for st in statements if figure in _figures(st.text)]
+        if not credited or not stating:
+            continue
+        shared = None
+        for statement in stating:
+            listed = _relative_credit(statement.text, figure)
+            if not listed or len(listed) < 2:
+                shared = None
+                break
+            named = [item for item in listed if any(_covers(segment, item) for segment in credited)]
+            if (nearest_noun or len(named) == 1) and any(_covers(credited[-1], item) for item in named):
+                shared = statement
+        if shared is not None:
+            return credited[-1], shared
+    return None
+
+
 def result_binding_violations(
-    bullets: Sequence[Mapping[str, Any]], statements: tuple[EvidenceStatement, ...]
+    bullets: Sequence[Mapping[str, Any]], statements: tuple[EvidenceStatement, ...], *, nearest_noun: bool = False
 ) -> list[ResultBindingViolation]:
     """The bullets whose figure is tied to work its own statement does not credit it to."""
     by_id = statement_ids(statements)
@@ -132,6 +185,18 @@ def result_binding_violations(
             stating = [st for st in statements if set(figures) <= set(_figures(st.text))]
             if not stating:
                 continue
+        narrowed = _narrowed_shared_result(text, figures, statements, nearest_noun=nearest_noun)
+        if narrowed is not None:
+            found.append(
+                ResultBindingViolation(
+                    bullet_id,
+                    "a result the statement credits to several pieces of work together is given to one of them",
+                    ids[id(narrowed[1])],
+                    narrowed[0],
+                    ids[id(narrowed[1])],
+                )
+            )
+            continue
         # Walk the causal chain from the figure back: each link's cause clause must be supported by a
         # statement that supports the clause it causes (for the nearest link, a statement stating the
         # figure). "A, which secured B driving $10M" holds when one statement ties A to B; "re-hosted A,
@@ -179,19 +244,41 @@ def result_binding_failure_reason(violations: Sequence[ResultBindingViolation]) 
     ]
     return (
         "a figure must stay with the work its own statement credits it to; give work from another statement "
-        "as a separate fact joined with 'and', never as the cause: " + "; ".join(parts)
+        "as a separate fact joined with 'and', never as the cause, and keep a result shared by several pieces of "
+        "work credited to all of them: " + "; ".join(parts)
     )
 
 
 def result_binding_gate_row(
-    section_id: str, bullets: Sequence[Mapping[str, Any]], allowed_fact_packet: Any
+    section_id: str, bullets: Sequence[Mapping[str, Any]], allowed_fact_packet: Any, *, nearest_noun: bool = False
 ) -> dict[str, Any]:
     """The X2 gate row for ``bullets`` against the statements the section's judges read."""
     from apps_rg.runtime.judges.grade_only_judge_packet import attach_episode_evidence
     from apps_rg.runtime.judges.judge_evidence_statements import judge_evidence_statements
 
     statements = judge_evidence_statements(attach_episode_evidence(allowed_fact_packet))
-    violations = result_binding_violations([b for b in bullets if isinstance(b, Mapping)], statements)
+    rows = [b for b in bullets if isinstance(b, Mapping)]
+    return _gate_row(section_id, result_binding_violations(rows, statements, nearest_noun=nearest_noun))
+
+
+def summary_result_binding_gate_row(
+    sentences: Sequence[str], selected_fact_plan: Mapping[str, Any] | None, allowed_fact_ids: Any = None
+) -> dict[str, Any]:
+    """The same check for the executive summary, one sentence at a time, against the fact rows its
+    judges read (the plan's facts with their display overrides)."""
+    from apps_rg.runtime.judges.executive_summary_judge_packet import enrich_allowed_fact_packet_for_judges
+
+    facts = [dict(f) for f in ((selected_fact_plan or {}).get("facts") or []) if isinstance(f, Mapping)]
+    rows = enrich_allowed_fact_packet_for_judges(facts, allowed_fact_ids)
+    return result_binding_gate_row(
+        "executive_summary",
+        [{"bullet_id": f"S{n}", "bullet_text": sentence} for n, sentence in enumerate(sentences, start=1)],
+        rows,
+        nearest_noun=True,
+    )
+
+
+def _gate_row(section_id: str, violations: Sequence[ResultBindingViolation]) -> dict[str, Any]:
     return {
         "gate_id": f"x2_{section_id}_{RESULT_BINDING_GATE_SUFFIX}",
         "pass": not violations,
@@ -203,6 +290,7 @@ def result_binding_gate_row(
 
 __all__ = [
     "result_binding_gate_row",
+    "summary_result_binding_gate_row",
     "CAUSAL_LINKS",
     "RESULT_BINDING_GATE_SUFFIX",
     "RESULT_STATEMENT_KEY",

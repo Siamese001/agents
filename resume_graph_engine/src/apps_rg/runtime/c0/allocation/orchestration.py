@@ -26,6 +26,7 @@ from apps_rg.runtime.c0.allocation.role_scope_coverage import (
     ROLE_SCOPE_COVERAGE_KEY,
     cover_role_scope_requirements,
 )
+from apps_rg.runtime.c0.allocation.section_role_needs import SECTION_ROLE_NEEDS_KEY, build_section_role_needs
 from apps_rg.runtime.c0.allocation.slot_candidates import (
     _bind_assignment_embedding_scores,
     _bind_embedding_candidates,
@@ -245,6 +246,10 @@ def build_whole_resume_graph_allocation(
         "briefing_sha256": hashlib.sha256(str(briefing_text or "").encode("utf-8")).hexdigest() if briefing_text else "",
         "brief_source_facts_digest": brief_source_facts_digest(coerce_brief_source_facts(brief_source_facts)),
     }
+    # The role needs each judged section must show, fixed here so the digest below seals them.
+    plan[SECTION_ROLE_NEEDS_KEY] = build_section_role_needs(
+        plan.get("assignments") or [], jd_text=jd_text, brief_source_facts=brief_source_facts
+    )
     from apps_rg.runtime.c0.allocation.plan_input_provenance import build_plan_input_provenance
 
     plan["plan_input_provenance"] = build_plan_input_provenance(Path(repo_root))

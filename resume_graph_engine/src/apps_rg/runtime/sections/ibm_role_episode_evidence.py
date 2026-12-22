@@ -723,6 +723,7 @@ def format_ibm_role_episode_evidence_pack(
         section_redactor,
     )
     from apps_rg.runtime.judges.grade_only_judge_packet import attach_episode_evidence
+    from apps_rg.runtime.judges.section_role_needs_block import render_writer_role_needs_block, section_role_needs
     from apps_rg.runtime.sections.ibm_bullets.metric_repairs import ibm_bullets_judge_fact_packet
 
     header_row = runtime_payload.get("ibm_header")
@@ -743,7 +744,10 @@ def format_ibm_role_episode_evidence_pack(
         st for st in statements
         if not (corpus and any(tok in st.text.lower() and tok not in corpus for tok in IBM_UNANCHORED_JARGON))
     )
-    judge_block = render_judge_evidence_block(statements)
+    judge_block = render_judge_evidence_block(
+        statements,
+        role_needs_block=render_writer_role_needs_block(section_id, section_role_needs(section_id, plan)),
+    )
     out = header + "\n\n" + "\n\n".join(slot_blocks) + (f"\n\n{judge_block}" if judge_block else "")
     assert_ibm_role_episode_evidence_pack_has_no_forbidden_leaks(out)
     return out

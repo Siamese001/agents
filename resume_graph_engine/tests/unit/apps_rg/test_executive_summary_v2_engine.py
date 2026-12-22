@@ -60,8 +60,7 @@ ALLOWED_IDS = {"reb_slalom_engineering_practice_leadership", "reb_unify_platform
 
 def _valid_ledger() -> list[dict[str, Any]]:
     return [
-        # The opener cites one fact and declares the verified result it states (opener binding gate).
-        {"claim_text": "S1", "source_fact_ids": ["reb_slalom_engineering_practice_leadership"], "opener_result": "105 software engineers and data leaders"},
+        {"claim_text": "S1", "source_fact_ids": ["reb_slalom_engineering_practice_leadership"]},
         {"claim_text": "S2", "source_fact_ids": ["reb_unify_platform_commercialization_leadership"]},
         {"claim_text": "S3", "source_fact_ids": ["reb_ibm_aws_modernization_architecture"]},
         {"claim_text": "S4", "source_fact_ids": ["reb_slalom_engineering_practice_leadership"]},

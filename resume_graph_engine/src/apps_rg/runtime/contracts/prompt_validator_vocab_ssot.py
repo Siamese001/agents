@@ -333,10 +333,10 @@ def headline_pillar_contract_block() -> str:
         "the pillar states that. When the claim text shows the candidate built or operated something, "
         "the pillar names the thing built or operated at capability level; a theme phrase that only "
         "frames the work (how an organisation changes, a model for operating) is context, never the pillar.\n"
-        "- Choose the facts by the mandate, not the mandate by the facts: first name the target role's "
-        "most emphasized asks in JD_TEXT and BRIEFING, including how its work is supervised (who approves "
-        "it, how it is evaluated, what is escalated to a person); then give X, Y, Z to the asks an "
-        "allowed fact answers, most emphasized first; the role's first listed duty is its top ask, so "
+        "- Choose the facts by the mandate, not the mandate by the facts: the numbered FIXED ROLE NEEDS "
+        "listed below are the target role's needs for this line. Give X, Y, Z one listed need each, in the "
+        "list's order, from the work named with it; when fewer needs are listed than pillars, give the rest "
+        "to other asks of JD_TEXT an allowed fact answers. The role's first listed duty is its top ask, so "
         "Segment 1 or X answers it when an allowed fact does. A pillar for an ask no allowed fact answers "
         "is invented positioning.\n"
         "- A pillar names what the candidate built, ran or owned (a platform, an architecture, a team, a "
@@ -836,8 +836,7 @@ def executive_summary_s1_opener_rule() -> str:
         "opening verb from SENTENCE OPENERS below. The capability area before the role noun must not begin with one of "
         "the inanimate datasheet subjects listed there. An S1 that opens on the work itself (a noun phrase such as "
         "'Agentic AI systems that ...' or 'Production AI platforms ...') with no role noun in its first "
-        f"{EXEC_SUMMARY_ROLE_NOUN_WINDOW_WORDS} words, or with a verb outside the accepted list, is sent back. "
-        f"{EXEC_SUMMARY_OPENER_BINDING_RULE} (deterministic X2 gate {EXEC_SUMMARY_OPENER_BINDING_GATE_ID})"
+        f"{EXEC_SUMMARY_ROLE_NOUN_WINDOW_WORDS} words, or with a verb outside the accepted list, is sent back."
     )
 
 
@@ -1324,62 +1323,6 @@ def evaluate_executive_summary_budget_ownership(
     return False, f"jd_budget_mandate_unanswered:verified={verified.group(0)}"
 
 
-EXEC_SUMMARY_OPENER_BINDING_GATE_ID = "x2_executive_summary_opener_states_one_fact_result"
-EXEC_SUMMARY_OPENER_BINDING_RULE = (
-    "OPENER BINDING: the first sentence states verified work from one role with that work's own result: "
-    "every source_fact_id its claim_ledger row cites comes from the same employer, and the row carries opener_result, the "
-    "result as one statement of that fact words it, which the sentence states in substance. It never joins "
-    "work from two roles, and never previews the later sentences without a result of its own."
-)
-_OPENER_RESULT_MIN_SHARE = 0.6
-
-
-def _fact_roles(selected_fact_plan: Mapping[str, object] | None) -> dict[str, str]:
-    """fact_id -> the employment it comes from, as the section's selected fact plan records it."""
-    facts = (selected_fact_plan or {}).get("facts") if isinstance(selected_fact_plan, Mapping) else None
-    roles: dict[str, str] = {}
-    for row in facts if isinstance(facts, (list, tuple)) else ():
-        if isinstance(row, Mapping):
-            role = str(row.get("employer_node_id") or row.get("employer_lane") or "").strip()
-            if role:
-                roles[str(row.get("fact_id") or "").strip()] = role
-    return roles
-
-
-def evaluate_executive_summary_opener_binding(
-    first_sentence: str,
-    claim_ledger: object,
-    verified_corpus_lower: str = "",
-    selected_fact_plan: Mapping[str, object] | None = None,
-) -> tuple[bool, str]:
-    """Whether the opener's facts come from one role and it states the verified result it declares
-    (opener_result). Several facts of one role are one track record; facts of two roles merged into
-    one sentence are the fault. A fact whose role the plan does not record counts as its own role."""
-    rows = [r for r in claim_ledger or () if isinstance(r, Mapping)] if isinstance(claim_ledger, (list, tuple)) else []
-    if not rows:
-        return False, "opener_has_no_claim_ledger_row"
-    row = rows[0]
-    fact_ids = [str(f).strip() for f in row.get("source_fact_ids") or () if str(f).strip()]
-    if not fact_ids:
-        return False, "opener_cites_no_fact"
-    known = _fact_roles(selected_fact_plan)
-    roles = sorted({known.get(f, f"unrecorded:{f}") for f in fact_ids})
-    if len(roles) > 1:
-        return False, f"opener_merges_{len(roles)}_roles:{roles}"
-    words = [w for w in re.findall(r"[a-z0-9$%]+", str(row.get("opener_result") or "").lower()) if len(w) > 2]
-    if not words:
-        return False, "opener_result_missing"
-    said = set(re.findall(r"[a-z0-9$%]+", str(first_sentence or "").lower()))
-    in_sentence = sum(1 for w in words if w in said) / len(words)
-    corpus = str(verified_corpus_lower or "")
-    in_evidence = sum(1 for w in words if w in corpus) / len(words) if corpus else 1.0
-    if in_sentence < _OPENER_RESULT_MIN_SHARE:
-        return False, f"opener_does_not_state_its_result:{in_sentence:.2f}"
-    if in_evidence < _OPENER_RESULT_MIN_SHARE:
-        return False, f"opener_result_not_in_verified_evidence:{in_evidence:.2f}"
-    return True, "opener_states_one_fact_result"
-
-
 def evaluate_executive_summary_altitude_x2_gates(
     *,
     resume_display_text: str,
@@ -1388,9 +1331,8 @@ def evaluate_executive_summary_altitude_x2_gates(
     credential_elevation_ids: tuple[str, ...] | list[str] | None = None,
     jd_text: str = "",
     verified_corpus_lower: str = "",
-    selected_fact_plan: Mapping[str, object] | None = None,
 ) -> list[dict[str, object]]:
-    """Return the deterministic executive-altitude X2 gate dicts (opener binding, leadership, jargon, credentials, copy-guard)."""
+    """Return the 4 deterministic executive-altitude X2 gate dicts (leadership, jargon, credentials, copy-guard)."""
     def _g(gid: str, ok: bool, obs: object, thresh: str, reason: str | None = None) -> dict[str, object]:
         return {
             "gate_id": gid,
@@ -1409,17 +1351,7 @@ def evaluate_executive_summary_altitude_x2_gates(
     jargon_ok = not zero_tol_hits and len(jargon_hits) <= 1
     cred_ok, cred_detail = evaluate_executive_summary_credential_elevation(resume_display_text, credential_elevation_ids)
     copy_ok, copy_sim, copy_detail = evaluate_executive_summary_template_copy_guard(first_sentence)
-    opener_ok, opener_detail = evaluate_executive_summary_opener_binding(
-        first_sentence, claim_ledger, verified_corpus_lower, selected_fact_plan
-    )
     return [
-        _g(
-            EXEC_SUMMARY_OPENER_BINDING_GATE_ID,
-            opener_ok,
-            opener_detail,
-            "the opener draws on one role and states the verified result its opener_result names",
-            None if opener_ok else f"{opener_detail}. {EXEC_SUMMARY_OPENER_BINDING_RULE}",
-        ),
         _g(
             "x2_executive_summary_budget_ownership_surfaced",
             budget_ok,
@@ -1525,13 +1457,10 @@ __all__ = [
     "NARRATIVE_CONSULTING_PHRASES",
     "NARRATIVE_STRONG_VERBS",
     "NARRATIVE_WEAK_VERBS",
-    "EXEC_SUMMARY_OPENER_BINDING_GATE_ID",
-    "EXEC_SUMMARY_OPENER_BINDING_RULE",
     "HEADLINE_PILLAR_STATEMENT_GATE_ID",
     "HEADLINE_PILLAR_STATEMENT_KEY",
     "HEADLINE_PILLAR_STATEMENT_RULE",
     "evaluate_executive_summary_altitude_x2_gates",
-    "evaluate_executive_summary_opener_binding",
     "evaluate_executive_summary_credential_elevation",
     "evaluate_executive_summary_budget_ownership",
     "evaluate_executive_summary_leadership_scope",

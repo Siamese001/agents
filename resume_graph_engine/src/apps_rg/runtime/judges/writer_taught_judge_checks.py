@@ -81,10 +81,14 @@ def executive_summary_judge_evidence_block(selected_fact_plan: Mapping[str, Any]
     prompt section; "" when the plan has no facts."""
     from apps_rg.runtime.judges.executive_summary_judge_packet import enrich_allowed_fact_packet_for_judges
     from apps_rg.runtime.judges.judge_evidence_statements import judge_evidence_block
+    from apps_rg.runtime.judges.section_role_needs_block import render_writer_role_needs_block, section_role_needs
 
     plan_facts = [dict(f) for f in ((selected_fact_plan or {}).get("facts") or []) if isinstance(f, Mapping)]
     block = judge_evidence_block(
-        enrich_allowed_fact_packet_for_judges(plan_facts, {str(x) for x in allowed_fact_ids or ()})
+        enrich_allowed_fact_packet_for_judges(plan_facts, {str(x) for x in allowed_fact_ids or ()}),
+        role_needs_block=render_writer_role_needs_block(
+            "executive_summary", section_role_needs("executive_summary", selected_fact_plan)
+        ),
     )
     return f"\n\n{block}\n" if block else ""
 

@@ -320,6 +320,7 @@ def build_headline_assembly_input(
     # The writer is shown, word for word, every statement the headline judges read (the same
     # allowed-fact packet the lane builds for them).
     from apps_rg.runtime.judges.judge_evidence_statements import judge_evidence_block
+    from apps_rg.runtime.judges.section_role_needs_block import render_writer_role_needs_block, section_role_needs
     from apps_rg.runtime.sections.headline_v2.evidence_firewall import build_headline_allowed_fact_packet
 
     plan_for_judges = runtime_payload.get("selected_fact_plan")
@@ -330,7 +331,10 @@ def build_headline_assembly_input(
             proof_pool_digest="",
             allowed_fact_ids=[str(x) for x in runtime_payload.get("allowed_fact_ids") or []],
             proof_pool_metadata=pp_meta,
-        )
+        ),
+        role_needs_block=render_writer_role_needs_block(
+            "headline", section_role_needs("headline", plan_for_judges if isinstance(plan_for_judges, dict) else None)
+        ),
     )
     if judge_block:
         positioning_block += "\n" + judge_block + "\n"

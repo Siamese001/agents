@@ -103,6 +103,14 @@ def _format_allowed_facts_for_prompt(
     return facts_summary
 
 
+def _role_needs_text(section_id: str) -> str:
+    """The section's fixed role needs, so a repair keeps what the judges' omission check asks for."""
+    from apps_rg.runtime.judges.section_role_needs_block import render_writer_role_needs_block, section_role_needs
+
+    block = render_writer_role_needs_block(section_id, section_role_needs(section_id))
+    return f"\n{block}\n" if block else ""
+
+
 def _build_executive_summary_repair_prompt(
     current_text: str,
     diagnostic: dict[str, Any],
@@ -158,7 +166,7 @@ Return a JSON object with this exact schema:
   ]
 }}
 """
-    return prompt
+    return prompt + _role_needs_text("executive_summary")
 
 
 def _build_headline_repair_prompt(
@@ -221,7 +229,7 @@ with the text:
     "fixed_prefix": true, "no_metrics": true, "no_employer_names": true, "no_company_names": true}}
 }}
 """
-    return prompt
+    return prompt + _role_needs_text("headline")
 
 
 def _build_competencies_repair_prompt(
@@ -310,7 +318,7 @@ Return a JSON object:
   "rationale": "Explanation of fixes"
 }}
 """
-    return prompt
+    return prompt + _role_needs_text("competencies")
 
 
 def _build_competency_unit_rewrite_prompt(

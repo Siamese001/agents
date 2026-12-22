@@ -35,6 +35,7 @@ from apps_rg.runtime.contracts.writer_limits_ssot import (
     narrative_length_rule,
 )
 from apps_rg.runtime.judges.judge_evidence_statements import judge_evidence_block
+from apps_rg.runtime.judges.section_role_needs_block import render_writer_role_needs_block, section_role_needs
 from apps_rg.runtime.judges.writer_taught_judge_checks import judge_check_questions
 from apps_rg.runtime.providers.provider_contract import ProviderResult
 from apps_rg.runtime.reasoning.employment_bullet_pool import (
@@ -209,7 +210,10 @@ def _compiled_prompt(cfg: RoleEpisodeLaneConfig, runtime_payload: dict[str, Any]
             runtime_payload.get("selected_fact_plan") or {},
             [str(x) for x in runtime_payload.get("allowed_fact_ids") or []],
             header_for_judges if isinstance(header_for_judges, Mapping) else None,
-        )
+        ),
+        role_needs_block=render_writer_role_needs_block(
+            cfg.section_id, section_role_needs(cfg.section_id, runtime_payload.get("selected_fact_plan"))
+        ),
     )
     fact_lines = [
         *(f"- {f.get('fact_id')}: cite this id for the statements listed under [{f.get('fact_id')}] below" for f in facts),

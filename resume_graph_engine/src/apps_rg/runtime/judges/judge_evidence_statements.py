@@ -139,7 +139,8 @@ RESULT_BINDING_RULE = (
     "result, purpose or effect that no statement states. A figure keeps the work its own statement credits "
     "with it: name that work beside the figure, and join work from another statement only with 'and' in its "
     "own clause, never with a linking word that makes it the cause ('which', 'enabling', 'establishing', "
-    "'driving', 'by'). Each statement below carries an id (fact_id#n); a sentence or bullet that states a "
+    "'driving', 'by'). A result a statement credits to several pieces of work together stays credited to all of "
+    "them, never to the last one alone ('A, B and C, together cutting X', not 'A, B and C that cut X'). Each statement below carries an id (fact_id#n); a sentence or bullet that states a "
     "figure names, in its result_statement_id field when its output has one, the one statement that figure "
     "comes from."
 )
@@ -180,16 +181,17 @@ def is_capability_label(statement: EvidenceStatement) -> bool:
     return statement.field.startswith("skill_") or statement.field in CAPABILITY_LABEL_FIELDS
 
 
-def render_judge_evidence_block(statements: tuple[EvidenceStatement, ...]) -> str:
+def render_judge_evidence_block(statements: tuple[EvidenceStatement, ...], *, role_needs_block: str = "") -> str:
     """The writer's copy of the judge-visible statements, grouped by the fact that states them, each
-    with its ``fact_id#n`` id. The writing rules come before the block marker: they are instructions,
+    with its ``fact_id#n`` id. ``role_needs_block`` (the section's fixed list, when it has one) takes the
+    place of the open role-ask rule: the reviewers grade omissions against that list. The writing rules come before the block marker: they are instructions,
     the block itself is source data."""
     if not statements:
         return ""
     ids = {id(st): sid for sid, st in statement_ids(statements).items()}
     lines = [
         RESULT_BINDING_RULE,
-        ROLE_ASK_COVERAGE_RULE,
+        role_needs_block or ROLE_ASK_COVERAGE_RULE,
         *([CAPABILITY_LABEL_RULE] if any(is_capability_label(st) for st in statements) else []),
         f"{JUDGE_EVIDENCE_BLOCK_MARKER} (the reviewers grade this section against exactly these verified "
         "statements and nothing else; choose what to say from them, in the order the target role needs it):",
@@ -260,11 +262,14 @@ def section_redactor(section_id: str, selected_fact_plan: Mapping[str, Any] | No
     return lambda fact_id, text: mask_unallocated_figures(redact_ibm_held_figures(text, slot_id=fact_id), allowed)
 
 
-def judge_evidence_block(allowed_fact_packet: Any, *, redact: Redactor | None = None) -> str:
+def judge_evidence_block(allowed_fact_packet: Any, *, redact: Redactor | None = None, role_needs_block: str = "") -> str:
     """The writer block for a packet exactly as the judge will read it (episode evidence attached)."""
     from apps_rg.runtime.judges.grade_only_judge_packet import attach_episode_evidence
 
-    return render_judge_evidence_block(judge_evidence_statements(attach_episode_evidence(allowed_fact_packet), redact=redact))
+    return render_judge_evidence_block(
+        judge_evidence_statements(attach_episode_evidence(allowed_fact_packet), redact=redact),
+        role_needs_block=role_needs_block,
+    )
 
 
 __all__ = [

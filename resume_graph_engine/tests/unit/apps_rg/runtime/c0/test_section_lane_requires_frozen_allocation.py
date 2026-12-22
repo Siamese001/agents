@@ -48,7 +48,7 @@ RGE_ROOT = Path(__file__).resolve().parents[5]
 _PROFILES: dict[str, dict[str, str]] = {
     "caio": {
         "target_role": "Chief AI Officer",
-        "jd_text": "Chief AI Officer. Lead enterprise AI strategy and agentic platforms.",
+        "jd_text": "Chief AI Officer. Lead enterprise AI strategy, agentic platforms, cloud modernization and engineering teams in regulated insurance.",
     },
     "insurance": {
         "target_role": "SVP IT Strategy & Innovation",

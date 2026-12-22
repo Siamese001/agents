@@ -64,7 +64,10 @@ def _frozen_allocation_source() -> Path:
         refs = freeze_whole_resume_allocation(
             _FROZEN_ALLOCATION["scratch"] / "resume_graph_allocation",
             target_role="VP Global Head of Agentic AI Solutions",
-            jd_text="VP Global Head of Agentic AI Solutions JD body",
+            jd_text=(
+                "Lead engineers who build agentic AI platforms. "
+                "Own cloud modernization and data products for regulated insurance clients."
+            ),
             briefing_text="AIG targeting brief",
         )
         built = Path(refs["allocation_plan"]).parent

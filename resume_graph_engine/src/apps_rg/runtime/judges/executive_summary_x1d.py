@@ -291,6 +291,10 @@ def run_llm_judges(*, resume_display_text: str, claim_ledger: list[dict[str, Any
         is_exec = "executive_summary" in str(judge_packet.get("judge_packet_version", ""))
         input_hash, prompt = (_exec_h if is_exec else _gen_h)(judge_packet), (_exec_r if is_exec else _gen_r)(judge_packet)
         if mode != "mocked":
+            from apps_rg.runtime.c0.allocation.section_role_needs import SECTION_ROLE_NEEDS_KEY
+            from apps_rg.runtime.judges.section_role_needs_block import require_section_role_needs
+
+            require_section_role_needs(sid, judge_packet.get(SECTION_ROLE_NEEDS_KEY) or ())
             from apps_rg.runtime.judges.x1d_panel_bridge import run_grade_only_judges_via_core_panel
             return run_grade_only_judges_via_core_panel(judge_keys=judge_keys, judge_packet=judge_packet, user_prompt=prompt, input_hash=input_hash, section_id=sid, mode=mode, artifact_base=artifact_base, judge_packet_ref=judge_packet_ref, contract_hash=_exec_contract(judge_packet) if is_exec else None)
     else:

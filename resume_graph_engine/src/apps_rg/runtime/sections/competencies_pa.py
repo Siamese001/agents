@@ -702,6 +702,7 @@ def compile_competencies_prompt(
     # The writer is shown, word for word, every statement the competencies judges read (the lane's
     # judge packet built from the allocation alone, before any category is rendered).
     from apps_rg.runtime.judges.judge_evidence_statements import judge_evidence_block
+    from apps_rg.runtime.judges.section_role_needs_block import render_writer_role_needs_block, section_role_needs
     from apps_rg.runtime.sections.competencies_judge_fact_packet import competencies_judge_fact_packet
 
     plan = runtime_payload.get("selected_fact_plan") if isinstance(runtime_payload.get("selected_fact_plan"), dict) else {}
@@ -711,7 +712,8 @@ def compile_competencies_prompt(
             plan_facts=[f for f in plan.get("facts") or [] if isinstance(f, dict)],
             allowed_fact_ids=[str(x) for x in runtime_payload.get("allowed_fact_ids") or []],
             proof_pool_metadata=ppm,
-        )
+        ),
+        role_needs_block=render_writer_role_needs_block("competencies", section_role_needs("competencies", plan)),
     )
     if judge_block:
         fact_lines = f"{fact_lines.rstrip()}\n\n{judge_block}"

@@ -24,6 +24,7 @@ x1d_ide_cli = rh.x1d_ide_cli
 
 SPAN = "Built the shared evaluation platform"
 SECTIONS = ("headline", "executive_summary", "ibm_bullets", "unify_narrative")
+NEEDS_SECTIONS = ("headline", "executive_summary", "ibm_bullets")
 
 # A fake OpenAI CLI: answers --version, logs every call, and answers the judge's own output schema: every
 # check YES quoting SPAN, except the check named by "no_check", which it answers NO with SPAN. The transport
@@ -83,6 +84,22 @@ def _targeting() -> dict[str, str]:
     }
 
 
+def _role_needs(section: str) -> list[dict[str, Any]]:
+    return [
+        {
+            "need_id": f"{section}#need1",
+            "source": "job_posting",
+            "source_id": "jdreq:1",
+            "ask": _targeting()["jd_text"],
+            "answered_part": ["The role leads applied AI platforms"],
+            "statement": f"{SPAN} used by twelve product teams.",
+            "root_id": "fact_platform",
+            "match_tier": "clause",
+            "also_answers": [],
+        }
+    ]
+
+
 def _grade_only_packet(section: str, candidate: dict[str, Any], rubric: str = "old rubric") -> dict[str, Any]:
     return {
         "judge_packet_version": "apps_rg_grade_only_judge_packet_v2",
@@ -93,6 +110,7 @@ def _grade_only_packet(section: str, candidate: dict[str, Any], rubric: str = "o
         "targeting_context": _targeting(),
         "deterministic_gate_summary": {"x2_judge_snapshot_pending": {"pass": True}, "x2_overlap_engine": {}},
         "section_specific_rubric": rubric,
+        **({"section_role_needs": _role_needs(section)} if section in NEEDS_SECTIONS else {}),
     }
 
 
@@ -134,6 +152,7 @@ def saved_run(tmp_path: Path) -> Path:
         "allowed_fact_packet": _facts(),
         "targeting_context": _targeting(),
         "section_rubric": "old rubric",
+        "section_role_needs": _role_needs("executive_summary"),
     })
     _write(lanes / "executive_summary" / "selected_fact_plan.json", {"facts": _facts()})
     for section in SECTIONS:
