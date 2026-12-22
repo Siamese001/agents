@@ -523,7 +523,7 @@ def test_real_graph_allocation_slices_bind_for_all_eleven_lanes(tmp_path: Path) 
     bundle = build_whole_resume_graph_allocation(
         repo_root=repo_root,
         target_role="SVP Agentic Engineering",
-        jd_text="agentic platform governance revenue growth margin",
+        jd_text="agentic platform governance, cloud modernization, regulated insurance data, revenue growth margin",
         briefing_text="enterprise platform operating model",
     )
     plan = bundle["allocation_plan"]

@@ -504,6 +504,12 @@ def build_competencies_assembly_input(
     )
 
 
+def _competencies_taught_checks_rule() -> str:
+    from apps_rg.runtime.judges.writer_taught_judge_checks import competencies_taught_checks_rule
+
+    return competencies_taught_checks_rule()
+
+
 def _allocated_skills_header(forbidden_cred_list: str) -> str:
     """The allocated-only MANDATORY_ALLOCATED_GRAPH_SKILLS line: binding and wording bans only."""
     return (
@@ -525,7 +531,11 @@ def _allocated_only_u0() -> str:
         "Every emitted competency term must cite its row's ids from ALLOWED_SOURCE_FACT_IDS; source_skill_ids are "
         "the row's graph skill.\n\n"
         "DISPLAY PATTERN (resume-facing intent): Category Label: compact phrase, compact phrase, compact phrase\n"
-        "Do NOT use full sentences, impact narratives, metrics, counts (team sizes, head counts, growth from one number to another), or accomplishment prose inside terms.\n\n"
+        "Do NOT use full sentences, impact narratives, metrics, counts (team sizes, head counts, growth from one number to another), or accomplishment prose inside terms.\n"
+        "NO HEADING ECHO: a term never restates its own category label. When a skill's wording shares most of its "
+        "words with the label above it (an architecture skill under an architecture heading), phrase the term as what "
+        "that skill adds beyond the label: the mechanism, control or scope its JUDGE_VISIBLE_EVIDENCE statements name.\n"
+        f"{_competencies_taught_checks_rule()}\n\n"
         "Return RAW JSON only: first character {, last character }. No ``` fences.\n\n"
         "OUTPUT CONTRACT (top-level object):\n"
         f"- Skills shape: the shape ALLOCATED_TERM_TABLE states (each term one {competencies_term_word_rule()} "
@@ -689,6 +699,24 @@ def compile_competencies_prompt(
     fact_lines: str,
     run_id: str,
 ) -> SectionCompiledPrompt:
+    # The writer is shown, word for word, every statement the competencies judges read (the lane's
+    # judge packet built from the allocation alone, before any category is rendered).
+    from apps_rg.runtime.judges.judge_evidence_statements import judge_evidence_block
+    from apps_rg.runtime.judges.section_role_needs_block import render_writer_role_needs_block, section_role_needs
+    from apps_rg.runtime.sections.competencies_judge_fact_packet import competencies_judge_fact_packet
+
+    plan = runtime_payload.get("selected_fact_plan") if isinstance(runtime_payload.get("selected_fact_plan"), dict) else {}
+    ppm = runtime_payload.get("proof_pool_metadata") if isinstance(runtime_payload.get("proof_pool_metadata"), dict) else {}
+    judge_block = judge_evidence_block(
+        competencies_judge_fact_packet(
+            plan_facts=[f for f in plan.get("facts") or [] if isinstance(f, dict)],
+            allowed_fact_ids=[str(x) for x in runtime_payload.get("allowed_fact_ids") or []],
+            proof_pool_metadata=ppm,
+        ),
+        role_needs_block=render_writer_role_needs_block("competencies", section_role_needs("competencies", plan)),
+    )
+    if judge_block:
+        fact_lines = f"{fact_lines.rstrip()}\n\n{judge_block}"
     assembly = build_competencies_assembly_input(
         runtime_payload,
         fact_lines,

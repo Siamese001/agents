@@ -61,6 +61,7 @@ from .lane_constants import (
 from .metric_repairs import (
     align_ibm_claim_ledger_from_canonical_facts,
     build_ibm_bullets_allowed_fact_packet,
+    ibm_bullets_judge_fact_packet,
     demote_gated_ibm_metrics,
     demote_hold_metrics,
     inject_ibm_locked_metric_anchors,
@@ -333,9 +334,6 @@ def run_ibm_generation_and_x2_stage(
     judge_mode = "mocked" if getattr(args, "mock_judges", False) else "blocked_if_unavailable"
     from apps_rg.runtime.judges.ibm_bullets_x1d import JUDGE_RUBRIC_VERSION as _IBM_BULLETS_RUBRIC_VERSION
     from apps_rg.runtime.section_judge_policy import get_section_judge_policy
-    from apps_rg.runtime.sections.ibm_role_episode_evidence import (
-        approved_promotable_metric_evidence,
-    )
     from apps_rg.runtime.sections.lane_perf_sync_helpers import build_blocked_pre_judge_rows
 
     pp_x2 = runtime_payload.get("proof_pool_metadata") or {}
@@ -371,12 +369,11 @@ def run_ibm_generation_and_x2_stage(
         and str(g.get("gate_id") or "") not in {"x2_x1d_required_judges_present", "x2_x1d_schema_valid"}
     ]
 
-    allowed_fact_packet = parent_attr("build_ibm_bullets_allowed_fact_packet", build_ibm_bullets_allowed_fact_packet)(
+    allowed_fact_packet = parent_attr("ibm_bullets_judge_fact_packet", ibm_bullets_judge_fact_packet)(
         ibm_facts=ibm_facts,
         ibm_header=ibm_header,
         proof_pool_ref=str(pool.proof_pool_ref or ""),
         proof_pool_digest=str(pool.proof_pool_digest or ""),
-        approved_metric_evidence=approved_promotable_metric_evidence("ibm_bullets"),
     )
     # Variance-class alignment (2026-06): on the employment-pool path the Claude pool
     # SELECTOR has already model-scored every slot, but that selector is advisory-only. The

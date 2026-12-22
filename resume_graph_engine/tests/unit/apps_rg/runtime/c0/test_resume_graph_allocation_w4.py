@@ -310,7 +310,7 @@ def test_allocation_slices_keep_exact_selected_authority_paths() -> None:
     bundle = build_whole_resume_graph_allocation(
         repo_root=repo,
         target_role="SVP Agentic Engineering and Platform",
-        jd_text="agentic platform governance revenue growth margin",
+        jd_text="agentic platform governance, cloud modernization, regulated insurance data, revenue growth margin",
         briefing_text="enterprise platform operating model",
     )
     allocation = bundle["allocation_plan"]
@@ -360,7 +360,7 @@ def test_whole_resume_bullet_lanes_use_frozen_root_plans_and_keep_visible_slots(
 
     repo = Path(__file__).resolve().parents[5]
     target_role = "SVP Agentic Engineering and Platform"
-    jd_text = "agentic platform governance revenue growth margin"
+    jd_text = "agentic platform governance, cloud modernization, regulated insurance data, revenue growth margin"
     briefing_text = "enterprise platform operating model"
     bundle = build_whole_resume_graph_allocation(
         repo_root=repo,

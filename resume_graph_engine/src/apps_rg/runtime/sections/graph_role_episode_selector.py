@@ -5,7 +5,7 @@ import json
 import math
 from collections import Counter
 from pathlib import Path
-from typing import Any
+from typing import Any, Mapping, Sequence
 
 from apps_rg.fact_inventory.augmented_skills_graph import (
     graph_payload_digest,
@@ -613,9 +613,9 @@ def _alignment_score(target_blob: str, candidate_blob: str) -> float:
     return score_domain_aware_target_alignment(_normalized_text(target_blob), _normalized_text(candidate_blob), _TARGET_TERMS)
 
 
-def _bundle_target_score(bundle: dict[str, Any], *, target_blob: str) -> float:
-    """Job-fit score of a root against the plan targeting text (role + job description)."""
-    bundle_blob = " ".join(
+def _bundle_target_blob(bundle: Mapping[str, Any]) -> str:
+    """The words of a root the plan targeting text is scored against."""
+    return " ".join(
         [
             str(bundle.get("role_episode_bundle_id") or ""),
             str(bundle.get("bundle_theme") or ""),
@@ -625,7 +625,11 @@ def _bundle_target_score(bundle: dict[str, Any], *, target_blob: str) -> float:
             str(bundle.get("operating_context") or ""),
         ]
     )
-    return round(_alignment_score(target_blob, bundle_blob), 6)
+
+
+def _bundle_target_score(bundle: dict[str, Any], *, target_blob: str) -> float:
+    """Job-fit score of a root against the plan targeting text (role + job description)."""
+    return round(_alignment_score(target_blob, _bundle_target_blob(bundle)), 6)
 
 
 def _confidence_score(value: str) -> float:
@@ -639,8 +643,8 @@ def _skill_proof_strength(row: dict[str, Any]) -> float:
     return round(_confidence_score(str(row.get("confidence_grade") or row.get("confidence") or "")) + min(source_count, 4) * 0.1, 6)
 
 
-def _skill_target_score(row: dict[str, Any], skill_id: str, target_blob: str) -> float:
-    candidate_blob = " ".join(
+def _skill_target_blob(row: Mapping[str, Any], skill_id: str) -> str:
+    return " ".join(
         [
             skill_id,
             str(row.get("label") or row.get("skill_name") or ""),
@@ -649,11 +653,14 @@ def _skill_target_score(row: dict[str, Any], skill_id: str, target_blob: str) ->
             " ".join(str(value) for value in row.get("allowed_phrases") or []),
         ]
     )
-    return _alignment_score(target_blob, candidate_blob)
 
 
-def _metric_target_score(node: dict[str, Any], metric_id: str, target_blob: str) -> float:
-    candidate_blob = " ".join(
+def _skill_target_score(row: dict[str, Any], skill_id: str, target_blob: str) -> float:
+    return _alignment_score(target_blob, _skill_target_blob(row, skill_id))
+
+
+def _metric_target_blob(node: Mapping[str, Any], metric_id: str) -> str:
+    return " ".join(
         [
             metric_id,
             str(node.get("metric") or ""),
@@ -662,7 +669,10 @@ def _metric_target_score(node: dict[str, Any], metric_id: str, target_blob: str)
             " ".join(str(value) for value in node.get("surface_tokens") or []),
         ]
     )
-    return _alignment_score(target_blob, candidate_blob)
+
+
+def _metric_target_score(node: dict[str, Any], metric_id: str, target_blob: str) -> float:
+    return _alignment_score(target_blob, _metric_target_blob(node, metric_id))
 
 
 def _claim_text(bundle: dict[str, Any]) -> str:
@@ -839,8 +849,13 @@ def build_selected_graph_evidence_plan_for_section(
     jd_text: str = "",
     briefing_text: str = "",
     limit: int | None = None,
+    brief_source_facts: Sequence[Any] = (),
 ) -> tuple[dict[str, Any], list[str], set[str]]:
-    """Traverse, authority-filter, rank, and terminally decision graph evidence."""
+    """Traverse, authority-filter, rank, and terminally decision graph evidence.
+
+    ``brief_source_facts`` are the research brief's numbered source facts (word for word from a cited
+    page, ``apps_rg.runtime.c0.brief_source_facts``). They add asks ranked below the posting's; the
+    brief's other text never scores a candidate."""
     if briefing_text and ("\n" not in briefing_text) and len(briefing_text) < 500:
         try:
             _bp = Path(briefing_text)
@@ -1072,6 +1087,37 @@ def build_selected_graph_evidence_plan_for_section(
     # same job must give the same plan. It is recorded below and reaches the writers' prompts.
     target_blob = plan_targeting_text(target_role=target_role, jd_text=jd_text)
     jd_role_blob = target_blob.lower()
+    from apps_rg.runtime.c0.brief_source_facts import (
+        BRIEF_FACT_ASK_SCHEMA,
+        BriefFactAsks,
+        brief_source_facts_digest,
+        coerce_brief_source_facts,
+        delivered_work_text,
+    )
+
+    plan_brief_facts = coerce_brief_source_facts(brief_source_facts)
+    fact_asks = BriefFactAsks(
+        plan_brief_facts,
+        target_blob,
+        [
+            text
+            for root in prepared_roots
+            for text in (
+                _bundle_target_blob(root["bundle"]),
+                *(_skill_target_blob(sk["row"], sk["candidate_id"]) for sk in root["skills"]),
+                *(_metric_target_blob(m["node"], m["candidate_id"]) for m in root["metrics"]),
+            )
+        ],
+    )
+    fact_raises: list[dict[str, Any]] = []
+
+    def _apply_fact_ask(record: dict[str, Any], kind: str, candidate_id: str, candidate_text: str, delivered: str) -> float:
+        raised = fact_asks.raise_for(candidate_text, delivered)
+        if raised is None:
+            return 0.0
+        record["brief_fact_ask"] = raised.as_dict()
+        fact_raises.append({"candidate_type": kind, "candidate_id": candidate_id, **raised.as_dict()})
+        return raised.bonus
     has_explicit_cosell = any(
         k in jd_role_blob
         for k in ("co-sell", "cosell", "hyperscaler alliance", "partner gtm", "channel partner", "joint gtm", "joint go-to-market")
@@ -1142,6 +1188,12 @@ def build_selected_graph_evidence_plan_for_section(
             root_alignment = max(0.1, round(root_alignment - 0.65, 6))
         elif fde_context and bundle_id_str in _FDE_CORE_ROOT_IDS:
             root_alignment = round(root_alignment + 1.25, 6)
+        root_delivered = delivered_work_text(root["bundle"])
+        root_alignment = round(
+            root_alignment
+            + _apply_fact_ask(root, "root", bundle_id_str, _bundle_target_blob(root["bundle"]), root_delivered),
+            6,
+        )
         root["target_alignment_score"] = root_alignment
         # Employer affinity must never reserve a root slot ahead of a more
         # relevant graph-approved candidate.  Keep it as a small deterministic
@@ -1151,6 +1203,13 @@ def build_selected_graph_evidence_plan_for_section(
         for skill in authorized_skills:
             proof = _skill_proof_strength(skill["row"])
             alignment = _skill_target_score(skill["row"], skill["candidate_id"], target_blob)
+            alignment = round(
+                alignment
+                + _apply_fact_ask(
+                    skill, "skill", str(skill["candidate_id"]), _skill_target_blob(skill["row"], skill["candidate_id"]), root_delivered
+                ),
+                6,
+            )
             skill["proof_strength_raw"] = proof
             skill["target_alignment_score"] = alignment
             skill["ranking_score"] = round(proof + alignment, 6)
@@ -1159,6 +1218,18 @@ def build_selected_graph_evidence_plan_for_section(
                 continue
             proof = 1.0 if metric["node"].get("approved", True) else 0.0
             alignment = _metric_target_score(metric["node"], metric["candidate_id"], target_blob)
+            metric_blob = _metric_target_blob(metric["node"], metric["candidate_id"])
+            alignment = round(
+                alignment
+                + _apply_fact_ask(
+                    metric,
+                    "metric",
+                    str(metric["candidate_id"]),
+                    metric_blob,
+                    f"{root_delivered} {metric['node'].get('claim_text') or ''}",
+                ),
+                6,
+            )
             metric["proof_strength_raw"] = proof
             metric["target_alignment_score"] = alignment
             metric["ranking_score"] = round(proof + alignment, 6)
@@ -1778,6 +1849,13 @@ def build_selected_graph_evidence_plan_for_section(
         "selected_headline_positioning_families": list(_HEADLINE_FAMILIES_BY_PROFILE.get(target_role_profile, ())),
         "selected_competency_families": list(_COMPETENCY_FAMILIES_BY_PROFILE.get(target_role_profile, ())),
         "briefing_signal_packet": briefing_signal_packet,
+        # Which numbered brief fact raised which candidate (empty when the run held no such facts).
+        "brief_source_fact_asks": {
+            "schema_version": BRIEF_FACT_ASK_SCHEMA,
+            "facts_digest": brief_source_facts_digest(plan_brief_facts),
+            "fact_ids": [fact.fact_id for fact in plan_brief_facts],
+            "raised": sorted(fact_raises, key=lambda r: (r["candidate_type"], r["candidate_id"])),
+        },
         "concentration_policy": concentration_policy,
         "excluded_due_to_root_cap": excluded_due_to_root_cap,
         "excluded_due_to_metric_cap": excluded_due_to_metric_cap,

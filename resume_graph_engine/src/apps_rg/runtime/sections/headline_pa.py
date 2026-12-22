@@ -93,6 +93,10 @@ _HEADLINE_OUTPUT_SCHEMA_JSON = json.dumps(
                     "additionalProperties": True,
                     "properties": {
                         "claim_text": {"type": "string", "minLength": 1},
+                        "statement_id": {
+                            "type": "string",
+                            "description": "For an X, Y or Z row: the fact_id#n of the one verified statement the pillar names.",
+                        },
                         "source_fact_ids": {
                             "type": "array",
                             "minItems": 1,
@@ -312,6 +316,28 @@ def build_headline_assembly_input(
     positioning_block = (
         "\n\n" + format_headline_positioning_evidence_pack(runtime_payload, section_id="headline") + "\n"
     )
+
+    # The writer is shown, word for word, every statement the headline judges read (the same
+    # allowed-fact packet the lane builds for them).
+    from apps_rg.runtime.judges.judge_evidence_statements import judge_evidence_block
+    from apps_rg.runtime.judges.section_role_needs_block import render_writer_role_needs_block, section_role_needs
+    from apps_rg.runtime.sections.headline_v2.evidence_firewall import build_headline_allowed_fact_packet
+
+    plan_for_judges = runtime_payload.get("selected_fact_plan")
+    judge_block = judge_evidence_block(
+        build_headline_allowed_fact_packet(
+            selected_fact_plan=plan_for_judges if isinstance(plan_for_judges, dict) else {},
+            proof_pool_ref="",
+            proof_pool_digest="",
+            allowed_fact_ids=[str(x) for x in runtime_payload.get("allowed_fact_ids") or []],
+            proof_pool_metadata=pp_meta,
+        ),
+        role_needs_block=render_writer_role_needs_block(
+            "headline", section_role_needs("headline", plan_for_judges if isinstance(plan_for_judges, dict) else None)
+        ),
+    )
+    if judge_block:
+        positioning_block += "\n" + judge_block + "\n"
 
     c0_block = (
         "CANONICAL_EMPLOYMENT_BULLETS (proof only; do not paste verbatim into headline_line):\n"

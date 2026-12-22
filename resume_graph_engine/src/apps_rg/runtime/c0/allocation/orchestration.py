@@ -11,6 +11,8 @@ import json
 from pathlib import Path
 from typing import Any, Mapping, Sequence
 
+from apps_rg.runtime.c0.brief_source_facts import brief_source_facts_digest, coerce_brief_source_facts
+
 from apps_rg.runtime.c0.allocation.contracts_and_validation import (
     ALL_CLAIM_BEARING_SECTIONS,
     LEGACY_CLAIM_BEARING_SECTIONS,
@@ -24,6 +26,7 @@ from apps_rg.runtime.c0.allocation.role_scope_coverage import (
     ROLE_SCOPE_COVERAGE_KEY,
     cover_role_scope_requirements,
 )
+from apps_rg.runtime.c0.allocation.section_role_needs import SECTION_ROLE_NEEDS_KEY, build_section_role_needs
 from apps_rg.runtime.c0.allocation.slot_candidates import (
     _bind_assignment_embedding_scores,
     _bind_embedding_candidates,
@@ -46,8 +49,12 @@ def build_whole_resume_graph_allocation(
     briefing_text: str = "",
     section_order: Sequence[str] | None = None,
     embedding_skill_scores_by_section: Mapping[str, Mapping[str, float]] | None = None,
+    brief_source_facts: Sequence[Any] = (),
 ) -> dict[str, Any]:
-    """Traverse all claim-bearing lanes, allocate once, and freeze section slices."""
+    """Traverse all claim-bearing lanes, allocate once, and freeze section slices.
+
+    ``brief_source_facts``: the research brief's numbered source facts (word for word from cited
+    pages), which add asks ranked below the posting's (``apps_rg.runtime.c0.brief_source_facts``)."""
     if briefing_text and ("\n" not in briefing_text) and len(briefing_text) < 500:
         try:
             _bp = Path(briefing_text)
@@ -88,6 +95,7 @@ def build_whole_resume_graph_allocation(
             target_role=target_role,
             jd_text=jd_text,
             briefing_text=briefing_text,
+            brief_source_facts=brief_source_facts,
         )
         section_plans[section_id] = plan
     graph_digests = {
@@ -236,7 +244,12 @@ def build_whole_resume_graph_allocation(
         "target_role": str(target_role or "").strip(),
         "jd_sha256": hashlib.sha256(str(jd_text or "").encode("utf-8")).hexdigest() if jd_text else "",
         "briefing_sha256": hashlib.sha256(str(briefing_text or "").encode("utf-8")).hexdigest() if briefing_text else "",
+        "brief_source_facts_digest": brief_source_facts_digest(coerce_brief_source_facts(brief_source_facts)),
     }
+    # The role needs each judged section must show, fixed here so the digest below seals them.
+    plan[SECTION_ROLE_NEEDS_KEY] = build_section_role_needs(
+        plan.get("assignments") or [], jd_text=jd_text, brief_source_facts=brief_source_facts
+    )
     from apps_rg.runtime.c0.allocation.plan_input_provenance import build_plan_input_provenance
 
     plan["plan_input_provenance"] = build_plan_input_provenance(Path(repo_root))

@@ -307,6 +307,17 @@ def headline_pillar_revision_rule() -> str:
     )
 
 
+HEADLINE_PILLAR_STATEMENT_KEY = "statement_id"
+HEADLINE_PILLAR_STATEMENT_GATE_ID = "x2_headline_pillar_names_its_statement"
+HEADLINE_PILLAR_STATEMENT_RULE = (
+    "PILLAR STATEMENT: each X, Y and Z claim_ledger row carries statement_id, the one statement id "
+    "(fact_id#n) from the verified statements below that the pillar comes from. That statement must "
+    "state delivered work (never one marked as a capability label), its fact must be among the row's "
+    "source_fact_ids, and most of the pillar's content words must be words of that statement: the pillar "
+    "names the thing that statement says was built, run or owned"
+)
+
+
 def headline_pillar_contract_block() -> str:
     """Writer-prompt block that defines a headline pillar (rendered into I0 by headline_pa)."""
     return (
@@ -322,6 +333,16 @@ def headline_pillar_contract_block() -> str:
         "the pillar states that. When the claim text shows the candidate built or operated something, "
         "the pillar names the thing built or operated at capability level; a theme phrase that only "
         "frames the work (how an organisation changes, a model for operating) is context, never the pillar.\n"
+        "- Choose the facts by the mandate, not the mandate by the facts: the numbered FIXED ROLE NEEDS "
+        "listed below are the target role's needs for this line. Give X, Y, Z one listed need each, in the "
+        "list's order, from the work named with it; when fewer needs are listed than pillars, give the rest "
+        "to other asks of JD_TEXT an allowed fact answers. The role's first listed duty is its top ask, so "
+        "Segment 1 or X answers it when an allowed fact does. A pillar for an ask no allowed fact answers "
+        "is invented positioning.\n"
+        "- A pillar names what the candidate built, ran or owned (a platform, an architecture, a team, a "
+        "control) in words a cold reader can picture. Modifiers before an abstract noun (a qualifier, an "
+        "adjective and 'governance', 'systems' or 'advisory') leave the reader guessing what was built; "
+        "name the thing itself and who it served.\n"
         "- For each cited fact, decide which requirement of the target mandate it answers (TARGET_TITLE "
         "and JD_TEXT say what the role must own; they are targeting only, never proof), then name the "
         "capability area in the plain words a reader of that job description would use for it.\n"
@@ -329,6 +350,7 @@ def headline_pillar_contract_block() -> str:
         "every pillar without the fact beside it and be able to say which mandate requirement it "
         "answers. A pillar that needs its fact to be understood, or that would be read as an internal "
         "tool, component or method, is renamed at capability level.\n"
+        f"- {HEADLINE_PILLAR_STATEMENT_RULE}.\n"
         f"- Length: {headline_pillar_word_range_rule()}.\n"
         f"- Grounding: {HEADLINE_PILLAR_GROUNDING_RULE}. Generic capability words: "
         f"{', '.join(HEADLINE_PILLAR_GENERIC_WORDS_SHOWN)}. If the cited evidence has no capability-level word for the theme "
@@ -1335,7 +1357,7 @@ def evaluate_executive_summary_altitude_x2_gates(
             budget_ok,
             budget_detail,
             "verified dollar stewardship surfaced when the JD asks for budget/P&L ownership",
-            None if budget_ok else f"{budget_detail}. The JD asks for budget ownership: state the verified dollar figure once in plain words (e.g. 'a $[X]M+ client portfolio'), never 'SOW' or charter counts.",
+            None if budget_ok else f"{budget_detail}. The JD asks for budget ownership: state the verified dollar figure once in plain words that keep what it measures (e.g. 'stewarded $[X]M+ in contracted client work' for statement-of-work value), never 'SOW' or charter counts.",
         ),
         _g(
             "x2_executive_summary_leadership_scope_present",
@@ -1435,6 +1457,9 @@ __all__ = [
     "NARRATIVE_CONSULTING_PHRASES",
     "NARRATIVE_STRONG_VERBS",
     "NARRATIVE_WEAK_VERBS",
+    "HEADLINE_PILLAR_STATEMENT_GATE_ID",
+    "HEADLINE_PILLAR_STATEMENT_KEY",
+    "HEADLINE_PILLAR_STATEMENT_RULE",
     "evaluate_executive_summary_altitude_x2_gates",
     "evaluate_executive_summary_credential_elevation",
     "evaluate_executive_summary_budget_ownership",
@@ -2593,10 +2618,41 @@ class WriterTaughtJudgeCheck(NamedTuple):
 # mechanism no IBM fact names. A deterministic check of either was measured and is not reliable (the
 # figure-to-antecedent test flagged 16 of 24 figure bullets of runs 42 and 44; novel mechanism bigrams
 # appear in 33 of 34), so the writer is told the rule it was graded on.
+# Run 46: both judges failed voice checks on phrases copied from our own source statements (a coined
+# label, a chain of modifiers before one noun, an unexplained acronym). The source wording is the
+# candidate's verified record and stays as it is; every writer whose judges grade a cold-reader voice
+# check (pillar ``cold_reader_clarity``) is taught to restate it plainly (writer_taught_judge_checks
+# refuses a voice check taught without this rule).
+SOURCE_WORDING_RESTATEMENT_RULE: str = (
+    "RESTATE SOURCE WORDING PLAINLY: the source statements often use insider wording: a coined label, a "
+    "chain of three or more modifiers before one noun, or an unexplained acronym. Say what such wording "
+    "means in plain words a first-time reader can picture (what was built, run or sold, for whom, and with "
+    "what result), keeping its meaning, scope and figures exactly; never copy the phrase as it stands, "
+    "never stack three or more modifiers before a noun, and spell out an acronym or leave it out."
+)
+# Judge-packet fields that name a capability rather than state work (judges/judge_evidence_statements.py
+# marks their statements as capability labels; "skill_*" keys are labels too).
+CAPABILITY_LABEL_FIELDS: tuple[str, ...] = (
+    "architecture_scope_signals", "executive_scope_signals", "domain", "bundle_theme", "surface_tokens",
+)
+
+# Result binding (runtime/quality/result_binding.py): the words that make the clause before them the
+# cause of the figure clause after them, and the irregular past-tense verbs that open an action clause.
+RESULT_BINDING_CAUSAL_LINKS: tuple[str, ...] = (
+    "establishing", "enabling", "driving", "resulting in", "leading to", "which", "thereby",
+    "that drove", "that enabled", "that produced", "that converted", "producing", "yielding",
+    "that",
+)
+RESULT_BINDING_IRREGULAR_PAST_VERBS: tuple[str, ...] = (
+    "led", "built", "drove", "grew", "ran", "set", "cut", "oversaw", "won", "made", "took",
+)
+
 BULLET_FIGURE_ATTRIBUTION_RULE: str = (
     "Keep every figure attached to the work its fact credits it to: a metric is the result only of the "
     "action its own fact sentence names, never of another claim placed beside it; and name each mechanism "
-    "in its fact's own words, never a new noun for what was built, run, or migrated."
+    "in its fact's own words, never a new noun for what was built, run, or migrated. "
+    + "Keep the ownership its statement gives the candidate: a statement that says the candidate enabled, "
+    "supported, guided or contributed to work is never written as built, led, owned or directed it."
 )
 BULLET_EPISODE_GROUNDING_CHECK = WriterTaughtJudgeCheck(
     check_id="episode_fact_grounding",
@@ -2619,7 +2675,8 @@ BULLET_NATURAL_VOICE_CHECK = WriterTaughtJudgeCheck(
         "NATURAL VOICE: write every bullet in plain, natural executive English a reader understands on "
         "the first pass. Open with a past-tense action verb for what the candidate did or achieved (direct "
         "ownership, as in 'Built' or 'Cut'), and never use robotic boilerplate, buzzword filler, or a "
-        "noun-soup string of keywords."
+        "noun-soup string of keywords. "
+        + SOURCE_WORDING_RESTATEMENT_RULE
     ),
 )
 BULLET_DISTINCT_MECHANISM_CHECK = WriterTaughtJudgeCheck(
@@ -2667,7 +2724,7 @@ NARRATIVE_MANDATE_RULE: str = (
 )
 NARRATIVE_NATURAL_FLOW_CHECK = WriterTaughtJudgeCheck(
     check_id="natural_narrative_flow",
-    rule=NARRATIVE_MANDATE_RULE,
+    rule=NARRATIVE_MANDATE_RULE + " " + SOURCE_WORDING_RESTATEMENT_RULE,
 )
 ROLE_NARRATIVE_TAUGHT_JUDGE_CHECKS: tuple[WriterTaughtJudgeCheck, ...] = (
     NARRATIVE_EPISODE_GROUNDING_CHECK,
@@ -2694,16 +2751,37 @@ EXEC_SUMMARY_DISTINCT_MECHANISM_CHECK = WriterTaughtJudgeCheck(
         "ties to that mechanism; no two sentences repeat a mechanism, an outcome, or a metric."
     ),
 )
-EXECUTIVE_SUMMARY_TAUGHT_JUDGE_CHECKS: tuple[WriterTaughtJudgeCheck, ...] = (EXEC_SUMMARY_DISTINCT_MECHANISM_CHECK,)
+EXEC_SUMMARY_NATURAL_VOICE_CHECK = WriterTaughtJudgeCheck(
+    check_id="authentic_human_voice",
+    rule=(
+        "SPOKEN EXECUTIVE VOICE: write each sentence as a person would say it about concrete work, never as "
+        "a template formula over abstract nouns (an opener that 'turns' one abstraction 'into' another). "
+        + SOURCE_WORDING_RESTATEMENT_RULE
+    ),
+)
+EXECUTIVE_SUMMARY_TAUGHT_JUDGE_CHECKS: tuple[WriterTaughtJudgeCheck, ...] = (
+    EXEC_SUMMARY_DISTINCT_MECHANISM_CHECK,
+    EXEC_SUMMARY_NATURAL_VOICE_CHECK,
+)
 HEADLINE_NATURAL_CLARITY_CHECK = WriterTaughtJudgeCheck(
     check_id="natural_executive_clarity",
     rule=(
         "PLAIN, CRISP SEGMENTS: name each segment as a capability an executive reader understands on the "
         "first pass, in plain English; never opaque jargon, an internal system name, or keyword stuffing "
-        "(no segment is a keyword list, and no word repeats across segments to pad them)."
+        "(no segment is a keyword list, and no word repeats across segments to pad them). "
+        + SOURCE_WORDING_RESTATEMENT_RULE
     ),
 )
 HEADLINE_TAUGHT_JUDGE_CHECKS: tuple[WriterTaughtJudgeCheck, ...] = (HEADLINE_NATURAL_CLARITY_CHECK,)
+COMPETENCIES_CLARITY_CHECK = WriterTaughtJudgeCheck(
+    check_id="non_redundant_category_clarity",
+    rule=(
+        "CLEAR, DISTINCT TERMS: each competency term names one capability a reader understands on the first "
+        "pass, and no two terms of the grid say the same thing. "
+        + SOURCE_WORDING_RESTATEMENT_RULE
+    ),
+)
+COMPETENCIES_TAUGHT_JUDGE_CHECKS: tuple[WriterTaughtJudgeCheck, ...] = (COMPETENCIES_CLARITY_CHECK,)
 
 # Run 44's summary ended a sentence with "so autonomous agents act only within defined boundaries":
 # a purpose clause no cited fact states (the judge scored verified_claim_entailment NO). The writer is
@@ -2798,6 +2876,11 @@ def experience_bullet_mandatory_proof(row: Any) -> tuple[str, str]:
 # (text_units.extract_normalized_number_units). Run 2186a600ca45 handed bul_slalom_001 and
 # bul_slalom_002 stated results that both carried "100%", and the first draft failed that check.
 BULLET_SIBLING_FIGURES_KEY = "bullet_sibling_owned_figures"
+
+
+def bullet_result_figures(text: str) -> tuple[str, ...]:
+    """The result figures ``text`` states: its normalized proof figures, calendar years left out."""
+    return tuple(f for f in bullet_proof_figures(text) if not re.fullmatch(r"(?:19|20)\d\d", f.strip("$+")))
 
 
 def bullet_proof_figures(text: str) -> list[str]:
@@ -2930,7 +3013,9 @@ def bullet_business_outcome_proof_rule(outcome: str) -> str:
         f"such as {results} (', which {_named_or_first(result_verbs, 'compressed')} ...'), never as a "
         "'to <verb>' purpose clause. "
         "Drop figures beyond the figure stacking cap and any detail the executive summary owns, never the "
-        "result itself; a bullet that only describes what was built is invalid.)"
+        "result itself; a bullet that only describes what was built is invalid. State the result in plain "
+        "words with its meaning unchanged: a coined label in it is restated, never copied (RESTATE SOURCE "
+        "WORDING PLAINLY).)"
     )
 
 

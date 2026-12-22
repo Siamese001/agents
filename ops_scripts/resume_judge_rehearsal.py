@@ -83,6 +83,9 @@ from apps_rg.runtime.judges.v3_section_judge import (  # noqa: E402
     V3_JUDGE_SYSTEM_PROMPT,
     build_section_v3_response_schema,
 )
+from apps_rg.runtime.c0.allocation.section_role_needs import SECTION_ROLE_NEEDS_KEY, role_needs_for_section  # noqa: E402
+from apps_rg.runtime.judges.section_role_needs_block import takes_role_needs  # noqa: E402
+from apps_rg.runtime.model_free_preflight.plan_replay import rederive_recorded_bundle  # noqa: E402
 from apps_rg.runtime.model_free_preflight.saved_run import (  # noqa: E402
     SavedRun,
     SavedRunInputError,
@@ -293,7 +296,11 @@ def _lane_json(run: SavedRun, section_id: str, name: str) -> dict[str, Any]:
 
 def _targeting(saved: Mapping[str, Any]) -> dict[str, Any]:
     tc = saved.get("targeting_context") or {}
-    return {k: tc.get(k, "") for k in ("target_title", "target_company", "jd_text", "briefing")}
+    needs = saved.get(SECTION_ROLE_NEEDS_KEY)
+    return {
+        **{k: tc.get(k, "") for k in ("target_title", "target_company", "jd_text", "briefing")},
+        **({SECTION_ROLE_NEEDS_KEY: needs} if needs else {}),
+    }
 
 
 def _gate_summary(saved: Mapping[str, Any]) -> dict[str, Any] | None:
@@ -321,6 +328,11 @@ def build_section_job(run: SavedRun, section_id: str, out_dir: Path) -> JudgeJob
     candidate = dict(saved.get("candidate_output") or {})
     claim_ledger = list(saved.get("claim_ledger") or [])
     allowed = copy.deepcopy(saved.get("allowed_fact_packet"))
+    if takes_role_needs(section_id) and not saved.get(SECTION_ROLE_NEEDS_KEY):
+        # A run saved before the plan fixed role needs: this checkout's list for the run's own picks,
+        # posting and brief facts, as the preflight derives it.
+        saved = {**saved, SECTION_ROLE_NEEDS_KEY: role_needs_for_section(rederive_recorded_bundle(run).allocation_plan, section_id)}
+        notes.append("fixed role needs derived from the saved run's allocation; the saved packet holds none")
     targeting = _targeting(saved)
     gates = _gate_summary(saved)
     saved_rubric = str(saved.get("section_specific_rubric") or saved.get("section_rubric") or "")
@@ -334,7 +346,10 @@ def build_section_job(run: SavedRun, section_id: str, out_dir: Path) -> JudgeJob
             claim_ledger=claim_ledger,
             allowed_fact_packet=fact_rows,
             allowed_fact_ids=[str(r.get("fact_id")) for r in fact_rows if isinstance(r, Mapping) and r.get("fact_id")],
-            targeting_context=dict(saved.get("targeting_context") or {}),
+            targeting_context={
+                **dict(saved.get("targeting_context") or {}),
+                SECTION_ROLE_NEEDS_KEY: saved.get(SECTION_ROLE_NEEDS_KEY),
+            },
             selected_fact_plan=plan or None,
         )
         out_packet = artifact_base / "judge_packet.json"

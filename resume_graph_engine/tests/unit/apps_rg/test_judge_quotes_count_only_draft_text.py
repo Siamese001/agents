@@ -27,7 +27,16 @@ from apps_rg.runtime.judges.v3_section_judge import (
 _DRAFT = "Directed the regional delivery platform rebuild across claims and billing."
 _COMPANION = "Cut month-end close from nine days to four with a reconciled ledger service."
 _COMPANION_ONLY_QUOTE = "month-end close from nine days to four"
-_TARGETING = {"target_title": "VP Engineering", "target_company": "", "jd_text": "", "briefing": ""}
+_TARGETING = {
+    "target_title": "VP Engineering",
+    "target_company": "",
+    "jd_text": "",
+    "briefing": "",
+    # A judged section is only graded with its fixed role-needs list.
+    "section_role_needs": [
+        {"source": "job_posting", "ask": "Lead the platform group.", "answered_part": ["Lead the platform group"], "statement": "Led the platform group."}
+    ],
+}
 
 
 def _headline() -> None:

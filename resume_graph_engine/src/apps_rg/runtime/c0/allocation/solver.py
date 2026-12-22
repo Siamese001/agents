@@ -6,6 +6,8 @@ import math
 from collections import Counter, defaultdict
 from typing import Any, Mapping, Sequence
 
+from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import bullet_result_figures
+
 from apps_rg.runtime.c0.allocation.candidate_normalization import (
     _assignment_view,
     _candidate_sort_key,
@@ -44,6 +46,10 @@ from apps_rg.runtime.c0.c0_fact_anchor import select_disjoint_narrative_candidat
 # from one role-episode root, so one strongly aligned episode cannot crowd out a category. The cap
 # is per category for bundle-bound term slots (a root may still evidence several categories).
 COMPETENCIES_MAX_TERMS_PER_ROOT = 2
+# Bullets: a row that repeats a result its section already states ranks after new-result rows only
+# when the best of those reaches this share of its alignment, so the preference never trades a
+# well-fitting root for a weak one.
+RESULT_REPEAT_MIN_ALIGNMENT_SHARE = 0.5
 
 # Across the whole competencies section, at most this many terms may share one theme: one cited
 # source fact, or one theme word of the skill wording the writer is shown (``competency_row_theme_words``).
@@ -234,6 +240,8 @@ def allocate_candidate_sets(
     used_signatures: set[str] = set()
     used_fingerprint_tokens: Counter[str] = Counter()
     used_section_roots: dict[str, set[str]] = defaultdict(set)
+    # Bullet sections: the result figures picked rows already state (see _row_result_figures).
+    used_section_result_figures: dict[str, Counter[str]] = defaultdict(Counter)
     fact_counts: Counter[str] = Counter()
     family_counts: Counter[str] = Counter()
     competencies_root_counts: Counter[str] = Counter()
@@ -408,6 +416,28 @@ def allocate_candidate_sets(
         )
 
     theme_keys_by_candidate: dict[str, tuple[str, ...]] = {}
+    result_figures_by_candidate: dict[str, frozenset[str]] = {}
+
+    def _row_result_figures(row: Mapping[str, Any]) -> frozenset[str]:
+        """The result figures a bullet row lets the writer state: its metric and its root's stated outcome.
+
+        Two bullets of one section that state the same figure are one result told twice (both
+        resting on the same $10M), whatever their metric ids say.
+        """
+        candidate_id = str(row.get("candidate_id") or "")
+        figures = result_figures_by_candidate.get(candidate_id)
+        if figures is None:
+            text = f"{row.get('metric_text') or ''} {row.get('root_claim_outcome') or ''}"
+            figures = frozenset(bullet_result_figures(text))
+            result_figures_by_candidate[candidate_id] = figures
+        return figures
+
+    def _repeats_section_result(row: Mapping[str, Any], slot: _Slot) -> int:
+        """1 for a bullet row whose result figure a picked row of the same section already states."""
+        if not slot.section_id.endswith("_bullets"):
+            return 0
+        used = used_section_result_figures[slot.section_id]
+        return 1 if any(used[fig] > 0 for fig in _row_result_figures(row)) else 0
 
     def _competencies_theme_keys(row: Mapping[str, Any]) -> tuple[str, ...]:
         """The themes a competencies row spends: its cited fact and its wording's theme words."""
@@ -472,6 +502,17 @@ def allocate_candidate_sets(
             and float(row.get("target_alignment_score") or 0.0) >= coverage_alignment_floor_by_slot[slot.slot_id]
         )
 
+    def _outside_category_field(row: Mapping[str, Any], slot: _Slot) -> int:
+        """1 for a competencies row whose skill reaches the slot's category only through a bound root."""
+        if slot.section_id != "competencies":
+            return 0
+        bundle_id = str(row.get("competency_bundle_id") or "")
+        if not bundle_id:
+            return 0
+        from apps_rg.runtime.sections.competency_term_slots import competency_bundle_fit
+
+        return competency_bundle_fit(bundle_id, str(row.get("skill_id") or ""))
+
     def _defers_to_executive_term(row: Mapping[str, Any], slot: _Slot) -> int:
         """1 for a competencies row ranked behind competitive confirmed-executive rows; 0 otherwise.
 
@@ -517,6 +558,8 @@ def allocate_candidate_sets(
         return max(hits) if hits else None
 
     def occupy(row: Mapping[str, Any], slot: _Slot) -> None:
+        if slot.section_id.endswith("_bullets"):
+            used_section_result_figures[slot.section_id].update(_row_result_figures(row))
         root_id = str(row["root_id"])
         if slot.section_id in distinct_root_sections and root_id:
             used_section_roots[slot.section_id].add(root_id)
@@ -542,6 +585,8 @@ def allocate_candidate_sets(
             family_counts[f"{scope}|{row['source_family']}"] += 1
 
     def release(row: Mapping[str, Any], slot: _Slot) -> None:
+        if slot.section_id.endswith("_bullets"):
+            used_section_result_figures[slot.section_id].subtract(_row_result_figures(row))
         root_id = str(row["root_id"])
         if slot.section_id in distinct_root_sections and root_id:
             used_section_roots[slot.section_id].discard(root_id)
@@ -639,12 +684,31 @@ def allocate_candidate_sets(
         rank_similarity = {
             str(row["candidate_id"]): requirement_rank_similarity(row, pending, alignment_floor) for row in rows
         } if pending else {}
+        # A repeated result yields only to a new-result row of comparable fit: the best new-result row
+        # must reach RESULT_REPEAT_MIN_ALIGNMENT_SHARE of the repeating row's alignment.
+        best_new_result_alignment = max(
+            (float(r.get("target_alignment_score") or 0.0) for r in rows if not _repeats_section_result(r, slot)),
+            default=0.0,
+        )
+
+        def _defers_repeated_result(r: Mapping[str, Any]) -> int:
+            if not _repeats_section_result(r, slot):
+                return 0
+            own = float(r.get("target_alignment_score") or 0.0)
+            return 1 if best_new_result_alignment >= RESULT_REPEAT_MIN_ALIGNMENT_SHARE * own else 0
+
         rows.sort(
             key=lambda row: (
                 # Competencies: a term that would give a theme a third term, or repeat the meaning
                 # of a picked term, comes last (see COMPETENCIES_MAX_TERMS_PER_THEME and
                 # COMPETENCIES_MAX_TERMS_PER_MEANING); one that does both comes after either.
                 _breaks_competencies_theme_cap(row, slot) + _repeats_competencies_meaning(row, slot),
+                # Competencies: a term in the category's own field comes before one that reaches the
+                # category only through a bound root (a preference: the category keeps its floor).
+                _outside_category_field(row, slot),
+                # Bullets: a row that would tell a result another bullet already tells comes after
+                # rows that add a new one (a preference, so no section becomes unsatisfiable).
+                _defers_repeated_result(row),
                 # Competencies: a competitive term the operator confirmed as an executive capability
                 # comes before hands-on and untagged terms (COMPETENCIES_SENIORITY_PREFERENCE_POLICY).
                 _defers_to_executive_term(row, slot),

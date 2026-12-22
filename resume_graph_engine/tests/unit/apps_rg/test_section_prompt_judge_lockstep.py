@@ -220,6 +220,10 @@ _TARGETING = {
     "target_company": "Example Co",
     "jd_text": "Lead the platform group.",
     "briefing": "The board wants scale.",
+    # A judged section is only graded with its fixed role-needs list.
+    "section_role_needs": [
+        {"source": "job_posting", "ask": "Lead the platform group.", "answered_part": ["Lead the platform group"], "statement": "Led the platform group."}
+    ],
 }
 
 
@@ -265,6 +269,7 @@ def _judge_panel_prompt(section_id: str, monkeypatch: pytest.MonkeyPatch) -> str
             target_company=_TARGETING["target_company"],
             jd_text=_TARGETING["jd_text"],
             briefing_text=_TARGETING["briefing"],
+            targeting_context=dict(_TARGETING),
         )
         run_llm_judges(
             resume_display_text="Led the platform group.",

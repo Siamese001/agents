@@ -33,6 +33,14 @@
       "section": "ibm_narrative",
       "gate_id": "x2_employer_team_relation_ruling",
       "defect": "The IBM narrative says \"led a 20-member distributed global team\"; the operator ruling is that IBM team work is guided, never led, managed or directed."
+    },
+    {
+      "run_id": "full_resume_c91af5cb5418",
+      "track": "drafts",
+      "stage": "x2_saved_drafts",
+      "section": "insurtech_bullets",
+      "gate_id": "x2_insurtech_bullets_result_bound_to_its_statement",
+      "defect": "The InsurTech bullet credits the 62% pilot-to-paid conversion to \"re-hosted legacy relational databases\", work that a different statement owns; no source links the two."
     }
   ]
 }

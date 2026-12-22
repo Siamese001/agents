@@ -34,6 +34,8 @@ from apps_rg.runtime.contracts.writer_limits_ssot import (
     narrative_bullet_cosine_rule,
     narrative_length_rule,
 )
+from apps_rg.runtime.judges.judge_evidence_statements import judge_evidence_block
+from apps_rg.runtime.judges.section_role_needs_block import render_writer_role_needs_block, section_role_needs
 from apps_rg.runtime.judges.writer_taught_judge_checks import judge_check_questions
 from apps_rg.runtime.providers.provider_contract import ProviderResult
 from apps_rg.runtime.reasoning.employment_bullet_pool import (
@@ -43,32 +45,19 @@ from apps_rg.runtime.reasoning.employment_bullet_pool import (
     is_employment_bullet_lane,
 )
 from apps_rg.runtime.sections.section_product_shape_ssot import role_episode_narrative_min_words
+from .judge_fact_packet import role_episode_judge_fact_packet
 from .lane_config import (
     RoleEpisodeLaneConfig,
-    _compact_text,
     _facts_from_plan,
     _role_header,
     resolve_role_episode_expected_bullet_count,
 )
 
-_FACT_SENTENCE_SPLIT_RE = re.compile(r"(?<=[.!?])\s+(?=[A-Z0-9])")
 # Executive ownership verbs a role narrative may open with; the prompt suggests only those no
 # companion bullet opens with (the overlap check fails a shared opening word).
 ROLE_NARRATIVE_OPENER_EXAMPLES: tuple[str, ...] = (
     "Co-founded", "Owned", "Directed", "Steered", "Built", "Commercialized", "Drove", "Anchored", "Transformed",
 )
-
-
-def _without_repeated_sentences(text: str) -> str:
-    """Drop exact repeats of a sentence so a length cap is spent on distinct evidence."""
-    seen: set[str] = set()
-    kept: list[str] = []
-    for sentence in _FACT_SENTENCE_SPLIT_RE.split(re.sub(r"\s+", " ", str(text or "")).strip()):
-        key = sentence.strip().rstrip(".").lower()
-        if key and key not in seen:
-            seen.add(key)
-            kept.append(sentence.strip())
-    return " ".join(kept)
 
 
 def _allowed_role_episode_bundles(runtime_payload: dict[str, Any]) -> list[dict[str, Any]]:
@@ -212,26 +201,32 @@ def _role_episode_evidence_block(
 
 
 def _compiled_prompt(cfg: RoleEpisodeLaneConfig, runtime_payload: dict[str, Any]) -> str:
-    from apps_rg.runtime.c0.prior_resume_variant_extractor import PRIOR_VARIANT_LINE_MAX_CHARS
-
     facts = _facts_from_plan(runtime_payload.get("selected_fact_plan") or {})
-    def _fact_evidence_text(fact: dict[str, Any]) -> str:
-        raw = str((fact.get('fact_anchor') or {}).get('resolved_raw_chunk') or fact.get('raw_chunk') or fact.get('claim_text') or fact.get('text') or '')
-        # A narrative needs the fact's episode context, which follows the claim in the chunk: drop
-        # the chunk's verbatim repeats of the claim so the line cap does not cut the context off.
-        return raw if cfg.is_bullet_lane else _without_repeated_sentences(raw)
-
+    # The writer is shown, word for word, every statement its judges read: the plan facts' full
+    # chunks, the role header and scope evidence, and each bundle's episode evidence.
+    header_for_judges = runtime_payload.get(cfg.header_key)
+    judge_block = judge_evidence_block(
+        role_episode_judge_fact_packet(
+            runtime_payload.get("selected_fact_plan") or {},
+            [str(x) for x in runtime_payload.get("allowed_fact_ids") or []],
+            header_for_judges if isinstance(header_for_judges, Mapping) else None,
+        ),
+        role_needs_block=render_writer_role_needs_block(
+            cfg.section_id, section_role_needs(cfg.section_id, runtime_payload.get("selected_fact_plan"))
+        ),
+    )
     fact_lines = [
-        f"- {f.get('fact_id')}: {_compact_text(_fact_evidence_text(f), max_chars=PRIOR_VARIANT_LINE_MAX_CHARS)}"
-        for f in facts
+        *(f"- {f.get('fact_id')}: cite this id for the statements listed under [{f.get('fact_id')}] below" for f in facts),
+        judge_block,
     ]
     role_methodology = (
         "METHODOLOGY:\n"
         "- Bullets do the hard proof work: each bullet must carry one evidence-bound achievement, "
         "cite only allowed source_fact_ids, and avoid generic substitution.\n"
-        "- Quality floor for every bullet: state a specific action, a named delivery detail, and an "
-        "evidence-backed business, adoption, risk, or delivery result. A capability-only statement "
-        "such as a framework, service, or platform with no result is invalid.\n"
+        "- Quality floor for every bullet: state a specific action, a named delivery detail, and the "
+        "business, adoption, risk, or delivery result its evidence states for that work. A capability-only "
+        "statement such as a framework, service, or platform with no result is invalid, and so is a result "
+        "that no statement states.\n"
         f"- {bullet_result_as_achieved_rule()}\n"
         f"- {bullet_cliche_opener_rule()}\n"
         f"- HARD GERUND CAP: Keep {bullet_gerund_cap_text()} (never stack "
@@ -260,9 +255,12 @@ def _compiled_prompt(cfg: RoleEpisodeLaneConfig, runtime_payload: dict[str, Any]
     companion_opener_rule = narrative_companion_opener_rule(companion_text)
     shape = (
         f"Return JSON with exactly {expected_bullet_count} bullets: "
-        "{bullets:[{bullet_id, bullet_text, source_fact_ids}], claim_ledger:[{claim_text, source_fact_ids}], "
+        "{bullets:[{bullet_id, bullet_text, source_fact_ids, result_statement_id}], claim_ledger:[{claim_text, source_fact_ids}], "
         "jd_alignment:{targeting_only:true,jd_used_as_proof:false}}. Each bullet is a single "
-        "proof-bearing achievement with action, delivery detail, and result; do not write a role summary "
+        "proof-bearing achievement with action, delivery detail, and result; result_statement_id is the "
+        "JUDGE_VISIBLE_EVIDENCE id (fact_id#n) of the one statement the bullet's figure comes from (empty "
+        "when the bullet states no figure), and the work that bullet credits with that figure is the work "
+        "that statement names; do not write a role summary "
         f"or narrative sentence in bullet form. {bullet_length_rule()} {bullet_overlap_rule()} "
         f"{bullet_figure_stacking_prompt_rule()} "
         f"{taught_judge_checks_rule(EMPLOYMENT_BULLET_TAUGHT_JUDGE_CHECKS, judge_check_questions(cfg.section_id))}"
@@ -324,17 +322,16 @@ def _compiled_prompt(cfg: RoleEpisodeLaneConfig, runtime_payload: dict[str, Any]
             "for the target role — NOT to create display claim wording, employers, tools, or metrics. "
             "Compose each bullet as a complete, single-sentence executive achievement starting with a strong past-tense executive action verb "
             "(e.g., Architected, Directed, Implemented, Aligned, Modernized, Integrated, Delivered, Founded, Co-founded), "
-            "pairing the bundle's concrete delivered capability directly with its graph_business_outcome and the slot's MANDATORY proof in GRAPH_SKILL_EVIDENCE "
-            "(its quantified metric_text, or its mandatory_result; a metric_text marked as a delivery detail names what was built, never the result; "
-            "for founder/market-creation bundles, explicitly pair concrete AWS modernization or cloud-economics delivery with the verified carrier adoption or pilot-to-paid conversion outcome; "
-            "when a bundle has no numeric metric, explicitly state its graph_business_outcome such as streamlining carrier operations, accelerating security sign-off, or minimizing cutover downtime). "
-            "OUTCOME TIE-BACK: Every bullet must prove what was concretely built or delivered AND what measurable business, commercial, accuracy, adoption, or risk-reduction outcome it produced; practice-leadership-only or capability-only bullets are invalid. "
+            "stating the bundle's concrete delivered capability and the slot's MANDATORY proof in GRAPH_SKILL_EVIDENCE "
+            "(its quantified metric_text, or its mandatory_result; a metric_text marked as a delivery detail names what was built, never the result). "
+            "OUTCOME TIE-BACK: Every bullet must prove what was concretely built or delivered AND the business, commercial, accuracy, adoption, or risk-reduction outcome the evidence states; "
+            "tie an outcome to the work that produced it only as JUDGE_VISIBLE_EVIDENCE states it (RESULT BINDING), and never present two workstreams or two statements as cause and effect. "
             f"SENTENCE CADENCE VARIETY & HARD GERUND CAP: Vary clause structures across the bullet set ({bullet_clause_cadence_rule()}; "
             "do not end every bullet with an identical ', <gerund>ing ...' participial tail). "
             f"Keep {bullet_gerund_cap_text()} (never stack chains such as 'orchestrating ... cutting ... achieving ...'; use {BULLET_GERUND_CAP_ALTERNATIVE} instead). "
-            "EXECUTIVE REGISTER: Frame every bullet at C-suite/SVP engineering and client-delivery level; never list internal codebase package counts, "
-            "MCP server counts, readiness gate counts, or low-level database file internals (e.g. SQLite WAL, FTS5, 119-package, 32 readiness gates, "
-            "6 MCP servers, Dirichlet-Laplace, Universal Write Gateway). "
+            "EXECUTIVE REGISTER: Frame every bullet at C-suite/SVP engineering and client-delivery level; name the capability a component count stands for "
+            "instead of listing internal package, server or gate counts or low-level database file internals (e.g. SQLite WAL, FTS5, 119-package, 32 readiness gates, "
+            "Dirichlet-Laplace, Universal Write Gateway). "
             "Every claim MUST cite only allowed source_fact_ids. targeting_only=true; jd_used_as_proof=false."
             if cfg.is_bullet_lane
             else "Use JD_TEXT, BRIEFING, GRAPH_SKILL_EVIDENCE, ROLE_HEADER, ROLE_EPISODE_CONTEXT, and ACCEPTED_COMPANION_BULLETS to write "
