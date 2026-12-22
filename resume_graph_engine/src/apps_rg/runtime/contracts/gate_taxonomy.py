@@ -16,19 +16,11 @@ GateClass = Literal["release_blocker", "advisory", "debug_metric"]
 VALID_GATE_CLASSES: frozenset[str] = frozenset(
     {"release_blocker", "advisory", "debug_metric"}
 )
-GATE_TAXONOMY_RELPATH = Path("apps_rg/runtime/contracts/apps_rg_gate_taxonomy.yaml")
-
-
-def _repo_root() -> Path:
-    here = Path(__file__).resolve()
-    for parent in [here.parent, *here.parents]:
-        if (parent / "pyproject.toml").exists():
-            return parent
-    return here.parents[3]
+GATE_TAXONOMY_PATH = Path(__file__).resolve().with_name("apps_rg_gate_taxonomy.yaml")
 
 
 def taxonomy_path() -> Path:
-    return _repo_root() / GATE_TAXONOMY_RELPATH
+    return GATE_TAXONOMY_PATH
 
 
 def load_gate_taxonomy(path: Path | None = None) -> dict[str, Any]:
@@ -90,7 +82,7 @@ def is_release_blocker(gate_id: str, *, taxonomy: Mapping[str, Any] | None = Non
 
 
 __all__ = [
-    "GATE_TAXONOMY_RELPATH",
+    "GATE_TAXONOMY_PATH",
     "GateClass",
     "VALID_GATE_CLASSES",
     "classify_gate_id",
