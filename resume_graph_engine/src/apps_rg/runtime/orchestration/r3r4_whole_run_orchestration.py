@@ -726,7 +726,8 @@ def _read_closeout_json(path: Path) -> dict[str, Any]:
 def _extract_closeout_exec_summary_context(
     artifact_dir: Path,
     payload: dict[str, Any],
-) -> tuple[str, str, str, list[dict[str, str]]]:
+) -> tuple[str, str, str, str, list[dict[str, str]]]:
+    """The summary, its target company and role, the posting's asks, and the facts its judge read."""
     text = ""
     for cand in (
         artifact_dir / "lanes" / "executive_summary" / "resume_display_text.txt",
@@ -750,7 +751,7 @@ def _extract_closeout_exec_summary_context(
                     text = cand_txt
                     break
     if len(text.split()) < 10:
-        return "", "", "", []
+        return "", "", "", "", []
 
     target_company = str(payload.get("target_company") or "").strip()
     target_role = str(payload.get("target_role") or "").strip()
@@ -767,22 +768,10 @@ def _extract_closeout_exec_summary_context(
             if target_company and target_role:
                 break
 
-    excerpts: list[dict[str, str]] = []
+    from tools.resume_calibration_card_evidence import excerpts_from_judge_packet, role_asks_from_judge_packet
+
     jp = _read_closeout_json(artifact_dir / "lanes" / "executive_summary" / "judge_packet.json")
-    raw_facts = jp.get("allowed_fact_packet")
-    if isinstance(raw_facts, list):
-        seen: set[str] = set()
-        for fact in raw_facts:
-            if not isinstance(fact, dict):
-                continue
-            claim = str(fact.get("claim_text") or "").strip()
-            employer = str(fact.get("employer") or fact.get("source_employment") or "Base Resume").strip()
-            if claim and claim not in seen:
-                seen.add(claim)
-                excerpts.append({"source": f"resume_engine:{employer}", "date": "", "excerpt": claim})
-                if len(excerpts) >= 4:
-                    break
-    return text, target_company, target_role, excerpts
+    return text, target_company, target_role, role_asks_from_judge_packet(jp), excerpts_from_judge_packet(jp)
 
 
 def _enqueue_exec_summary_calibration_candidate(
@@ -793,7 +782,7 @@ def _enqueue_exec_summary_calibration_candidate(
 ) -> None:
     """Non-blocking post-closeout enqueue into the v3 Executive Summary calibration pool."""
     try:
-        text, target_company, target_role, excerpts = _extract_closeout_exec_summary_context(
+        text, target_company, target_role, target_mandate, excerpts = _extract_closeout_exec_summary_context(
             artifact_dir,
             payload,
         )
@@ -813,6 +802,7 @@ def _enqueue_exec_summary_calibration_candidate(
             core_answer_text=text,
             target_company=target_company,
             target_role=target_role,
+            target_mandate=target_mandate,
             source_evidence_excerpts=excerpts,
             pool_path=pool_override or None,
             repo_root=outer_root,

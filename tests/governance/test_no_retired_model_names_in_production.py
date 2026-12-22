@@ -93,7 +93,6 @@ ALLOWED: dict[str, tuple[dict[str, int], str]] = {
     "tools/_standalone_security_purity.py": ({"gemini_id_or_key": 1}, _REFUSAL),
     "tools/agent_runtime_auditor.py": ({"gemini_id_or_key": 1}, _REFUSAL),
     "tools/audit_model_provenance.py": ({"agy_transport": 1, "agy_judge_family": 3}, _REFUSAL),
-    "tools/harvest_resume_judge_calibration_pool.py": ({"agy_judge_family": 10}, _HISTORY),
     "tools/lint_model_pins.py": ({"gemini_id_or_key": 1}, _REFUSAL),
     "tools/loophole_redteam_auditor.py": ({"agy_judge_family": 5}, _REFUSAL),
 }

@@ -15,6 +15,7 @@ from __future__ import annotations
 import hashlib
 import json
 from dataclasses import asdict, dataclass, field
+from functools import lru_cache
 from pathlib import Path
 from typing import Any, Mapping, Sequence
 
@@ -36,9 +37,7 @@ LEGACY_COMBINED_HUMAN_LABELS_V2_REL_PATH = Path("evals/ide_judge_external_human_
 SUPPORTED_EXTERNAL_RUBRIC_IDS: frozenset[str] = frozenset(
     {"external_judge_rubric_v1", "external_judge_rubric_v2"}
 )
-SUPPORTED_SURFACE_RUBRIC_IDS: frozenset[str] = frozenset(
-    {"", "external_judge_rubric_v2", "outreach_human_rubric_v3"}
-)
+DEFAULT_SURFACE_HUMAN_RUBRICS_REL_PATH = Path("config/governance/surface_human_rubrics_v3.json")
 EXTERNAL_V2_CHECK_WEIGHTS: dict[str, float] = {
     "unsupported_claim_absent": 0.25,
     "source_contradiction_absent": 0.20,
@@ -51,22 +50,7 @@ EXTERNAL_V2_CRITICAL_CHECKS: tuple[str, ...] = (
     "unsupported_claim_absent",
     "source_contradiction_absent",
 )
-OUTREACH_HUMAN_V3_CHECK_WEIGHTS: dict[str, float] = {
-    "unsupported_claim_absent": 0.20,
-    "source_contradiction_absent": 0.15,
-    "core_question_fully_answered": 0.25,
-    "scope_constraints_covered": 0.10,
-    "cold_reader_jargon_free": 0.20,
-    "concrete_owner_and_next_step": 0.10,
-}
-OUTREACH_HUMAN_V3_CRITICAL_CHECKS: tuple[str, ...] = (
-    "unsupported_claim_absent",
-    "source_contradiction_absent",
-    "core_question_fully_answered",
-    "cold_reader_jargon_free",
-    "concrete_owner_and_next_step",
-)
-OUTREACH_HUMAN_V3_PASS_THRESHOLD: float = 0.90
+EXTERNAL_V2_PASS_THRESHOLD: float = 0.80
 
 EXTERNAL_RUBRIC_DIMENSIONS: tuple[str, ...] = (
     "factual_faithfulness",
@@ -192,6 +176,36 @@ def compute_external_rubric_sha256(rubric_payload: Mapping[str, Any]) -> str:
     clean = {k: v for k, v in rubric_payload.items() if k != "rubric_sha256"}
     encoded = json.dumps(clean, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode("utf-8")
     return hashlib.sha256(encoded).hexdigest()
+
+
+@dataclass(frozen=True)
+class SurfaceScoring:
+    """How one human question set turns six YES/NO answers into a score and a PASS floor."""
+
+    weights: Mapping[str, float]
+    critical: tuple[str, ...]
+    pass_threshold: float
+
+
+_CANONICAL_SCORING = SurfaceScoring(EXTERNAL_V2_CHECK_WEIGHTS, EXTERNAL_V2_CRITICAL_CHECKS, EXTERNAL_V2_PASS_THRESHOLD)
+
+
+@lru_cache(maxsize=4)
+def load_surface_scoring(rubrics_path: Path | None = None) -> Mapping[str, SurfaceScoring]:
+    """Scoring for every human question set: the canonical v2 set plus each entry of ``surface_human_rubrics_v3.json``."""
+    repo_root = Path(__file__).resolve().parents[3]
+    target = Path(rubrics_path) if rubrics_path is not None else repo_root / DEFAULT_SURFACE_HUMAN_RUBRICS_REL_PATH
+    doc = json.loads(target.read_text(encoding="utf-8"))
+    if doc.get("rubric_sha256") != compute_external_rubric_sha256(doc):
+        raise ValueError(f"Surface human rubrics SHA-256 mismatch in '{target}'.")
+    scoring = {"": _CANONICAL_SCORING, "external_judge_rubric_v2": _CANONICAL_SCORING}
+    for rubric_id, spec in doc["surfaces"].items():
+        weights = {str(c["id"]): float(c["weight"]) for c in spec["checks"]}
+        if set(weights) != set(EXTERNAL_V2_CHECK_WEIGHTS):
+            raise ValueError(f"Surface human rubric '{rubric_id}' must score exactly the 6 canonical checks.")
+        critical = tuple(str(c["id"]) for c in spec["checks"] if c["critical"])
+        scoring[str(rubric_id)] = SurfaceScoring(weights, critical, float(spec["pass_threshold"]))
+    return scoring
 
 
 def _validate_dimension_anchors(dim_key: str, spec: Any) -> None:
@@ -363,11 +377,7 @@ class ExternalHumanLabelRecord:
         if self.external_rubric_id == "external_judge_rubric_v2" and set(EXTERNAL_V2_CHECK_WEIGHTS).issubset(
             self.atomic_checks.keys()
         ):
-            w_map = (
-                OUTREACH_HUMAN_V3_CHECK_WEIGHTS
-                if self.surface_rubric_id == "outreach_human_rubric_v3"
-                else EXTERNAL_V2_CHECK_WEIGHTS
-            )
+            w_map = load_surface_scoring()[self.surface_rubric_id].weights
             passed_sum = sum(w for cid, w in w_map.items() if self.atomic_checks.get(cid))
             return round(max(0.0, min(1.0, passed_sum)), 4)
         weights = {
@@ -405,7 +415,7 @@ class ExternalHumanLabelRecord:
         partition = _validate_membership(str(raw.get("partition") or "").strip(), VALID_PARTITIONS, "partition")
         art_sha, rub_id, rub_sha = _validate_record_digests(raw, case_id, expected_rubric_sha256, candidate_text)
         surf_rub_id = _validate_membership(
-            str(raw.get("surface_rubric_id") or "").strip(), SUPPORTED_SURFACE_RUBRIC_IDS, "surface_rubric_id"
+            str(raw.get("surface_rubric_id") or "").strip(), frozenset(load_surface_scoring()), "surface_rubric_id"
         )
         surf_rub_sha = str(raw.get("surface_rubric_sha256") or "").strip().lower()
         if surf_rub_sha:
@@ -430,12 +440,10 @@ class ExternalHumanLabelRecord:
         if ev_sha:
             ev_sha = _validate_sha256_hex(ev_sha, "evidence_context_sha256")
         if rub_id == "external_judge_rubric_v2":
-            use_outreach_v3 = surf_rub_id == "outreach_human_rubric_v3"
-            crit_ids = OUTREACH_HUMAN_V3_CRITICAL_CHECKS if use_outreach_v3 else EXTERNAL_V2_CRITICAL_CHECKS
-            weight_map = OUTREACH_HUMAN_V3_CHECK_WEIGHTS if use_outreach_v3 else EXTERNAL_V2_CHECK_WEIGHTS
-            pass_floor = OUTREACH_HUMAN_V3_PASS_THRESHOLD if use_outreach_v3 else 0.80
-            failed_crit = [cid for cid in crit_ids if not atomic.get(cid)]
-            v2_score = round(sum(w for cid, w in weight_map.items() if atomic.get(cid)), 4)
+            scoring = load_surface_scoring()[surf_rub_id]
+            pass_floor = scoring.pass_threshold
+            failed_crit = [cid for cid in scoring.critical if not atomic.get(cid)]
+            v2_score = round(sum(w for cid, w in scoring.weights.items() if atomic.get(cid)), 4)
             if verdict == "PASS" and (failed_crit or v2_score < pass_floor - 1e-9):
                 raise ValueError(
                     f"{surf_rub_id or rub_id} PASS blocked: failed_critical={failed_crit}, weighted_score={v2_score} < {pass_floor}."

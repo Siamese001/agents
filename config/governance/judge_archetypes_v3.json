@@ -2277,7 +2277,7 @@
         },
         {
           "critical": true,
-          "external_check_id": "scope_constraints_covered",
+          "external_check_id": "core_question_fully_answered",
           "failure_tag": "OMITTED_CONSTRAINT",
           "id": "mandate_fit_without_clutter",
           "pillar": "completeness_and_relevance",
@@ -2805,6 +2805,6 @@
     "neon"
   ],
   "rubric_id": "judge_archetypes_v3",
-  "rubric_sha256": "f02047fb90adc64ed8f0d489e46b144ac1007d2e59053966bf7408febd7ec25e",
+  "rubric_sha256": "4241f4add984b177e98794100e58b67eb423cf08a124f4085807aefc877a4a67",
   "schema_version": "3.1.0"
 }
