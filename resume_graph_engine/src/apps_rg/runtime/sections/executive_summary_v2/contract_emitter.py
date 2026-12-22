@@ -40,7 +40,7 @@ from apps_rg.runtime.spine.section_x3_finalize import finalize_section_lane_x3, 
 from apps_rg.runtime.targeting_context_authority import generation_material_context_from_bundle, judge_material_context_from_packet, require_material_targeting_bundle
 from apps_rg.runtime.validators.proof_pool_source_fact_validation import evaluate_proof_pool_source_fact_gate, write_x2_source_fact_pool_receipt
 from .blind_judge_and_loop import run_bounded_v2_generation_and_judge_loop
-from .evidence_firewall import APPS_RG_SRC_ROOT, LANE_KEY, PROMPT_ID, load_verified_executive_summary_context, sha16
+from .evidence_firewall import APPS_RG_SRC_ROOT, LANE_KEY, PROMPT_ID, REPO_ROOT, load_verified_executive_summary_context, sha16
 from .prompt_and_generate import EXEC_SUMMARY_TEMP_DEFAULT, TEMPLATE_PATH, build_v2_prompt_messages
 from .x2_invariants import run_executive_summary_v2_x2_gates, split_sentences
 
@@ -234,7 +234,7 @@ def run_executive_summary_v2(
     x3 = persist_section_x3_mirror(artifact_dir, apply_publish_disposition_to_x3_dict(x3_raw.to_dict() if hasattr(x3_raw, "to_dict") else dict(x3_raw), pub_disp))
     _write_json(artifact_dir / "fact_check_result.json", {"passed": not [g for g in x2_final if not g.get("pass")], "failed_gates": [g["gate_id"] for g in x2_final if not g.get("pass")], "x3_code": x3.get("x3_code") if isinstance(x3, dict) else None, "product_quality_status": product_quality_status})
 
-    emit_executive_summary_post_x3_proof_artifacts(repo_root=APPS_RG_SRC_ROOT, artifact_dir=artifact_dir, x3=x3, x2_gates=x2_final)
+    emit_executive_summary_post_x3_proof_artifacts(repo_root=REPO_ROOT, artifact_dir=artifact_dir, x3=x3, x2_gates=x2_final)
     proof_bundle = apply_publish_disposition_to_proof_bundle(compute_lane_proof_bundle(args, section_id=LANE_KEY, runtime_generation_status=turn.runtime_generation_status, x1d_judges=x1d, x2_gates=x2_final, x3=x3), pub_disp)
     attach_lane_proof_bundle_fields(l2_output, runtime_generation_status=turn.runtime_generation_status, bundle=proof_bundle)
     l2_output = merge_resume_graph_claim_binding_fields(l2_output, artifact_dir=artifact_dir)
@@ -245,15 +245,15 @@ def run_executive_summary_v2(
     finalize_section_l2_after_output(artifact_dir, LANE_KEY, runtime_payload)
     finalize_section_runtime_exhaust_before_l6(artifact_dir, LANE_KEY, runtime_payload, repo_root=APPS_RG_SRC_ROOT)
     gate_section_l6_shadow_after_exhaust(artifact_dir, runtime_payload)
-    l6 = build_l6_shadow_package(artifact_dir=artifact_dir, repo_root=APPS_RG_SRC_ROOT, prompt_id=PROMPT_ID, temperature=temperature, max_tokens=None)
+    l6 = build_l6_shadow_package(artifact_dir=artifact_dir, repo_root=REPO_ROOT, prompt_id=PROMPT_ID, temperature=temperature, max_tokens=None)
     _write_json(artifact_dir / "l6_shadow_eval_package.json", l6)
     post_rt = artifact_dir / "post_runtime"
     _wg.ensure_dir(post_rt)
     _write_json(post_rt / "l6_shadow_eval_package.json", l6)
-    l6_learn = build_l6_shadow_learning_record(artifact_dir=artifact_dir, repo_root=APPS_RG_SRC_ROOT, section_id=LANE_KEY, lane_key=LANE_KEY)
+    l6_learn = build_l6_shadow_learning_record(artifact_dir=artifact_dir, repo_root=REPO_ROOT, section_id=LANE_KEY, lane_key=LANE_KEY)
     _write_json(artifact_dir / "l6_shadow_learning.json", l6_learn)
     _write_json(post_rt / "l6_shadow_learning.json", l6_learn)
-    write_executive_summary_artifact_inventory(repo_root=APPS_RG_SRC_ROOT, artifact_dir=artifact_dir)
+    write_executive_summary_artifact_inventory(repo_root=REPO_ROOT, artifact_dir=artifact_dir)
 
     smr = {
         "run_id": run_id, "lane_id": LANE_KEY, "prompt_id": PROMPT_ID, "prompt_hash": turn.prompt_hash,
@@ -279,7 +279,7 @@ def run_executive_summary_v2(
             judge_proof_eligible=proof_bundle["judge_proof_eligible"], provider_proof_eligible=proof_bundle["provider_proof_eligible"],
             test_only_mock_judges=proof_bundle["test_only_mock_judges"], proof_closeout_note=proof_bundle.get("proof_closeout_note") or None,
         )
-        finalize_section_l7_binding(artifact_dir, section_id=LANE_KEY, runtime_payload=runtime_payload, repo_root=APPS_RG_SRC_ROOT, command_surface="python -m apps_rg --section executive_summary")
+        finalize_section_l7_binding(artifact_dir, section_id=LANE_KEY, runtime_payload=runtime_payload, repo_root=REPO_ROOT, command_surface="python -m apps_rg --section executive_summary")
     except ValueError:  # guardian: allow-default-fallback -- external tmp_path artifact_dir_override in unit tests lies outside trusted_checkout_roots
         from apps_model_telemetry.run_manifest import build_run_manifest_data
 

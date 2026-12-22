@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import argparse
 import json
 import hashlib
 import inspect
 from pathlib import Path
 from unittest.mock import patch
+from tests.helpers.frozen_allocation import bind_whole_resume_allocation, freeze_whole_resume_allocation
 from tests.helpers.research_brief import USABLE_RESEARCH_BRIEF as _RESEARCH_BRIEF
 
 
@@ -15,9 +17,12 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 
 def test_headline_persists_real_l2_before_x3_binding_and_l2_seal() -> None:
     """Prevent the live 334x placeholder-to-real-L2 amplification failure."""
-    from apps_rg.runtime.sections.headline_lane import run_headline_execution
+    from apps_rg.runtime.sections import headline_lane
+    from apps_rg.runtime.sections.headline_v2 import contract_emitter
 
-    source = inspect.getsource(run_headline_execution)
+    # The lane facade delegates to headline_v2, whose finalize step owns the ordering.
+    assert headline_lane.run_headline_v2 is contract_emitter.run_headline_v2
+    source = inspect.getsource(contract_emitter._finalize_headline_v2)
     aggregate_at = source.index("x3 = _aggregate_headline_x3(")
     l2_write_at = source.index(
         'write_json(artifact_dir / "l2_output.json", l2_output)',
@@ -99,30 +104,56 @@ def test_orchestration_does_not_call_legacy_record_on_receipt_derived_ledger(
     assert recorded is False
 
 
-def test_executive_summary_l7_packaging_uses_checkout_not_package_src_root() -> None:
-    from apps_rg.runtime.sections import executive_summary_lane
+def test_executive_summary_l7_packaging_uses_checkout_not_package_src_root(
+    monkeypatch, tmp_path: Path
+) -> None:
+    """The packaging steps of a real lane run get the checkout root, so their artifact refs stay portable."""
+    from apps_rg.runtime.sections.executive_summary_v2 import contract_emitter
 
-    assert executive_summary_lane.CHECKOUT_ROOT == REPO_ROOT
-    assert executive_summary_lane.REPO_ROOT in {
-        REPO_ROOT,
-        REPO_ROOT / "src",
-    }
-    artifact = REPO_ROOT / "artifacts" / "apps_rg" / "runs" / "w1-regression"
-    assert artifact.is_relative_to(executive_summary_lane.CHECKOUT_ROOT)
+    seen: dict[str, Path] = {}
 
-    expected = artifact / "section_l7_binding_manifest.json"
-    with patch(
-        "apps_rg.runtime.section_l7_binding_lane_integration.finalize_section_l7_binding",
-        return_value=expected,
-    ) as finalize:
-        observed = executive_summary_lane._finalize_executive_summary_l7_binding(
-            artifact,
-            {"run_id": "w1-regression"},
-        )
+    def record(name: str) -> None:
+        real = getattr(contract_emitter, name)
 
-    assert observed == expected
-    assert finalize.call_args.kwargs["repo_root"] == REPO_ROOT
-    assert finalize.call_args.kwargs["repo_root"] != REPO_ROOT / "src"
+        def wrapper(*args, **kwargs):
+            seen[name] = Path(kwargs["repo_root"])
+            return real(*args, **kwargs)
+
+        monkeypatch.setattr(contract_emitter, name, wrapper)
+
+    packaging_steps = (
+        "emit_executive_summary_post_x3_proof_artifacts",
+        "build_l6_shadow_package",
+        "build_l6_shadow_learning_record",
+        "write_executive_summary_artifact_inventory",
+        "finalize_section_l7_binding",
+    )
+    for step in packaging_steps:
+        record(step)
+    # Artifact dirs outside the checkout stop here before L7 packaging; the run below lives in tmp_path.
+    monkeypatch.setattr(contract_emitter, "finalize_runtime_proof_run", lambda *_a, **_k: None)
+
+    bind_whole_resume_allocation(monkeypatch, freeze_whole_resume_allocation(tmp_path / "resume_graph_allocation"))
+    out = tmp_path / "exec_summary"
+    contract_emitter.run_executive_summary_v2(
+        argparse.Namespace(
+            provider="mock",
+            judge_mode="mocked",
+            temperature=0.45,
+            target_company="Example Bank",
+            target_role="Chief AI Officer",
+            target_title="Chief AI Officer",
+            jd="Chief AI Officer leading governed enterprise AI platforms for a regulated bank.",
+            jd_text="Chief AI Officer leading governed enterprise AI platforms for a regulated bank.",
+            briefing=_RESEARCH_BRIEF,
+            manual_brief=_RESEARCH_BRIEF,
+            best_effort_publish_allowed=False,
+        ),
+        artifact_dir_override=out,
+    )
+
+    assert seen == {step: REPO_ROOT for step in packaging_steps}
+    assert (out / "section_l7_binding_manifest.json").is_file()
 
 
 def test_apps_rg_write_gateway_is_local_and_atomic(tmp_path: Path) -> None:
@@ -259,8 +290,12 @@ def test_modular_replay_preserves_primary_errno_and_pointer_consequence(
         ModularResumeProfile,
         run_modular_resume_generation,
     )
+    from apps_rg.runtime.model_free_preflight import graph_projection
     from tests.helpers.standalone_repo_view import materialize_standalone_repo_view
 
+    # The repo view under tmp_path has no skills graph projection of its own to validate; the
+    # projection gate has its own tests and would stop this run before the lane fault under test.
+    monkeypatch.setattr(graph_projection, "graph_projection_fault", lambda *_a, **_k: None)
     monkeypatch.delenv("APPS_RG_TEST_HARNESS", raising=False)
     monkeypatch.delenv("APPS_RG_ALLOW_PRODUCT_SHORTCUTS", raising=False)
     monkeypatch.delenv("APPS_OTEL_COLLECTOR_SPANS_FILE", raising=False)

@@ -698,7 +698,42 @@ def test_wave25_exec_summary_claim01_allocation_binding(tmp_path: Path) -> None:
     assert "to accelerate commercial value realization" in unify_tpl_text
 
 
-def test_wave26_ibm_narrative_remit_framing_and_synthetic_phrase_guards() -> None:
+def _ibm_judge_rewrite_prompt(
+    monkeypatch: pytest.MonkeyPatch, artifact_dir: Path, companion_text: str, runtime_payload: dict[str, str]
+) -> str:
+    """The rewrite turn the IBM narrative lane sends after a failing judge, captured at the model boundary."""
+    from types import SimpleNamespace
+
+    from apps_rg.runtime.sections.role_narrative_v2 import blind_judge_and_loop as loop
+
+    sent: list[str] = []
+
+    def _capture(payload: dict, **_kwargs: object) -> SimpleNamespace:
+        sent.append(str(payload["messages"][-1]["content"]))
+        return SimpleNamespace(runtime_generation_status="PROVIDER_BLOCKED", raw_model_output="")
+
+    monkeypatch.setattr(loop, "generate_section", _capture)
+    artifact_dir.mkdir()
+    loop.apply_ibm_narrative_judge_feedback_rewrite(
+        messages=[{"role": "user", "content": "draft"}],
+        provider_payload={"model": "writer"},
+        raw_output="{}",
+        parsed={"narrative_sentence": "Led AWS modernization for regulated insurers at IBM."},
+        x1d=[{"pass": False, "score": 0.6, "rationale": "Too generic.", "findings": ["generic scope"]}],
+        runtime_payload=dict(runtime_payload),
+        artifact_dir=artifact_dir,
+        runtime_generation_status="REAL_LLM",
+        companion_text=companion_text,
+        judge_keys=["slot1_judge"],
+        judge_mode="blocked_if_unavailable",
+    )
+    assert sent
+    return sent[0]
+
+
+def test_wave26_ibm_narrative_remit_framing_and_synthetic_phrase_guards(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     """Wave 26: IBM Lead Client Partner narrative prompt, rewrite loop, and X2 guard forbid
     synthetic 'client leadership' / 'guide compliant enterprise decisions' / redundant
     'AWS and cloud architecture' recaps and frame the concrete operating remit cleanly."""
@@ -720,10 +755,6 @@ def test_wave26_ibm_narrative_remit_framing_and_synthetic_phrase_guards() -> Non
     ibm_pa_text = (
         RGE_ROOT / "src/apps_rg/runtime/sections/ibm_narrative_pa.py"
     ).read_text(encoding="utf-8")
-    rewrite_text = (
-        RGE_ROOT / "src/apps_rg/runtime/sections/role_narrative_v2/blind_judge_and_loop.py"
-    ).read_text(encoding="utf-8")
-
     companion_text = (
         "- bul_ibm_001: Architected enterprise NLP and ML decision-support pipelines with IBM Watson Studio "
         "and data lineage governance to convert unstructured regulatory and risk signals into actionable "
@@ -737,7 +768,9 @@ def test_wave26_ibm_narrative_remit_framing_and_synthetic_phrase_guards() -> Non
     )
 
     budget_block = _theme_budget_block(companion_text)
-    u0_text = _u0(companion_text)
+    partner, internal = {"target_title": "Head of AI Partnerships"}, {"target_title": "Chief AI Officer"}
+    u0_text = _u0(companion_text, partner)
+    rewrite_text = _ibm_judge_rewrite_prompt(monkeypatch, tmp_path / "partner", companion_text, partner)
 
     for surface in (ibm_tpl_text, ibm_pa_text, budget_block, u0_text, rewrite_text):
         assert "client leadership" in surface
@@ -746,7 +779,21 @@ def test_wave26_ibm_narrative_remit_framing_and_synthetic_phrase_guards() -> Non
         assert "executive workshops" in surface
         assert "commercial pilot validation" in surface
         assert "reusable AWS/AI accelerators" in surface
-        assert "enterprise value realization" in surface
+
+    # The writer is told "enterprise value realization" is filler, so no surface may also ask for it.
+    for surface in (ibm_tpl_text, budget_block, u0_text, rewrite_text):
+        assert "enterprise value realization" not in surface
+    assert "generic AI filler like 'advance adoption and enterprise value' or 'enterprise value realization'" in ibm_pa_text
+
+    # An internal CIO/CAIO target is never steered to the partner remit, in the draft or in the rewrite.
+    for surface in (
+        _u0(companion_text, internal),
+        _ibm_judge_rewrite_prompt(monkeypatch, tmp_path / "internal", companion_text, internal),
+    ):
+        assert "enterprise AWS/cloud modernization" in surface
+        assert "do NOT frame around pre-sales workshops, pilot validation" in surface
+        assert "executive workshops" not in surface
+        assert "commercial pilot validation" not in surface
 
     # Stale rewrite instructions that tripped X2 theme/mechanism gates are removed.
     assert "analytics/BI governance" not in rewrite_text

@@ -25,8 +25,6 @@ from typing import Any
 
 from infrastructure.config.env_loader import temporary_env_override
 
-from apps_rg.integrations.managed_research_delegation import research_brief_freeze_state
-
 RESEARCH_BRIDGE_REQUEST = "research_bridge_request.json"
 RESEARCH_ARTIFACT_REF = Path("research") / "research_artifact_ref.json"
 
@@ -41,6 +39,59 @@ def _producer_run_dir(run_dir: Path) -> Path:
     if recorded.name and local.is_dir():
         return local
     raise FileNotFoundError(f"producer bundle not found for {run_dir}: {recorded}")
+
+
+def research_brief_freeze_state(
+    producer_run_dir: Path | str,
+    *,
+    operator_briefing_text: str,
+    freeze: bool,
+) -> dict[str, Any]:
+    """Whether this run reused its job's frozen brief, and (when ``freeze``) freeze a fresh one.
+
+    A reused brief skipped retrieval and both judges; the state says so (``judges_skipped``) and
+    carries the reuse record's plain ``provenance_note`` citing the frozen verdicts. A run that wrote
+    a fresh, exit-authorized brief freezes it for its job with both judge verdicts (an existing entry
+    is kept unless a refresh was asked for). Freezing is a model-free copy of the sealed producer
+    bundle; a failure leaves the job unfrozen and is reported, never repaired.
+    """
+    from apps_research.engines.company_brief.frozen_brief import (
+        FrozenBriefError,
+        freeze_brief_from_producer_run,
+        refresh_requested,
+    )
+
+    run_dir = Path(producer_run_dir)
+    state: dict[str, Any] = {"schema_version": "apps_rg.research_brief_freeze_state.v1"}
+    try:
+        evidence = json.loads((run_dir / "provider_attempt_evidence.json").read_text(encoding="utf-8"))
+        handoff = json.loads((run_dir / "apps_research_apps_rg_handoff_v2.json").read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        return {**state, "status": "UNREADABLE", "detail": f"{type(exc).__name__}: {exc}"}
+    identity = handoff.get("identity") if isinstance(handoff.get("identity"), dict) else {}
+    reuse = evidence.get("frozen_brief_reuse") if isinstance(evidence, dict) else None
+    state["brief_sha256"] = str(identity.get("brief_sha256") or "")
+    state["reused"] = bool(reuse)
+    state["refresh_requested"] = refresh_requested()
+    if reuse:
+        return {
+            **state,
+            "status": "REUSED",
+            "judges_skipped": reuse.get("judges_skipped") is True,
+            "provenance_note": str(reuse.get("provenance_note") or ""),
+            "frozen_brief": dict(reuse),
+        }
+    if not freeze:
+        return {**state, "status": "NOT_FROZEN"}
+    try:
+        receipt = freeze_brief_from_producer_run(
+            run_dir,
+            operator_briefing_text=operator_briefing_text,
+            replace=refresh_requested(),
+        )
+    except (FrozenBriefError, OSError, ValueError) as exc:
+        return {**state, "status": "FREEZE_FAILED", "detail": f"{type(exc).__name__}: {exc}"}
+    return {**state, "status": "FROZEN" if receipt.get("written") else "ALREADY_FROZEN", "frozen_brief": receipt}
 
 
 def freeze_research_brief_from_run_dir(
@@ -136,4 +187,4 @@ def research_brief_state_for_run_dir(run_dir: Path | str) -> dict[str, Any]:
     }
 
 
-__all__ = ["freeze_research_brief_from_run_dir", "research_brief_state_for_run_dir"]
+__all__ = ["freeze_research_brief_from_run_dir", "research_brief_freeze_state", "research_brief_state_for_run_dir"]

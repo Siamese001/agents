@@ -21,6 +21,11 @@ def _all_pass_gates() -> dict[str, dict[str, object]]:
     }
 
 
+def _yes(quote: str) -> dict[str, str]:
+    """A YES the judge backs with a reason and a quote; an unsupported YES counts as NO."""
+    return {"reason": "The draft states this directly.", "verdict": "YES", "evidence_span": quote}
+
+
 def test_ensure_dimension_verdicts_validates_explicit_v3_block() -> None:
     body = {
         "score_scale": "0_to_1",
@@ -45,11 +50,12 @@ def test_make_model_backed_output_attaches_v3_dimension_verdicts() -> None:
     body = {
         "cold_read_takeaway": "Robotic template cadence detected.",
         "checks": {
-            "verified_claim_entailment": {"verdict": "YES", "evidence_span": ""},
-            "proof_boundary_integrity": {"verdict": "YES", "evidence_span": ""},
+            "verified_claim_entailment": _yes("led the claims platform"),
+            "proof_boundary_integrity": _yes("led the claims platform"),
+            "executive_altitude_and_scope": _yes("ran a 40-person group"),
             "mandate_fit_without_clutter": {"verdict": "NO", "evidence_span": "off-domain legacy clutter"},
             "authentic_human_voice": {"verdict": "NO", "evidence_span": "abstract noun soup"},
-            "distinct_mechanism_to_outcome": {"verdict": "YES", "evidence_span": ""},
+            "distinct_mechanism_to_outcome": _yes("cut cycle time"),
         },
         "failure_tags": ["AI_FILLER_VOICE", "OMITTED_CONSTRAINT"],
     }
@@ -61,7 +67,8 @@ def test_make_model_backed_output_attaches_v3_dimension_verdicts() -> None:
         deterministic_gate_summary=_all_pass_gates(),
     )
     assert out.dimension_verdicts
-    assert out.dimension_verdicts["authentic_human_voice"]["pass"] is False
+    failed = {check for check, row in out.dimension_verdicts.items() if row["pass"] is False}
+    assert failed == {"authentic_human_voice", "mandate_fit_without_clutter"}
     assert out.pass_ is False
 
 

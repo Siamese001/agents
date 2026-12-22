@@ -52,6 +52,7 @@ DEFAULT_CHECKER_LOCKED_PATTERNS: tuple[str, ...] = (
     "tests/unit/test_drift_gate_planted_defects.py",
     "tools/resume_model_free_preflight_gate.py",
     "ops_scripts/resume_model_free_preflight.py",
+    "tools/resume_regression_tests_gate.py",
     "config/governance/resume_preflight_new_gate_acknowledgments.json",
     "config/governance/resume_preflight_corrected_check_acknowledgments.json",
 )

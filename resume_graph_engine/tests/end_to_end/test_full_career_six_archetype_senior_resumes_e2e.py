@@ -29,6 +29,12 @@ from apps_rg.runtime.judges.executive_summary_judge_packet import (
     render_judge_prompt_from_packet,
 )
 from apps_rg.runtime.judges.v3_section_judge import evaluate_v3_judge_response_to_dict
+from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import filter_executive_summary_credential_elevation_ids
+from apps_rg.runtime.sections.executive_summary_allocated_claims import (
+    CAREER_TRACKS,
+    EMPLOYER_LANE_CAREER_TRACK,
+    credential_claim,
+)
 from apps_rg.runtime.sections.ibm_bullets.frozen_allocation import (
     _IBM_FROZEN_ALLOCATION_DISPLAY_COMPOSITIONS,
 )
@@ -162,14 +168,18 @@ def test_six_archetype_full_career_senior_resume_e2e(
     assert spec["expected_credential"] in plan["credential_elevation_ids"]
     assert plan["mandate_route"]["requires_commercial_pairing"] is spec["require_commercial_pairing"]
 
-    # Three-era top-section coverage guaranteed on every senior executive mandate.
-    exec_lanes = {
-        row["employer_lane"]
-        for row in plan["assignments"]
-        if row["section_id"] == "executive_summary"
-    }
-    assert {"slalom", "unify", "ibm"}.issubset(exec_lanes)
-    assert exec_lanes & {"early_career", "ey", "insurtech"}
+    # Three required summary claims, always spanning both current roles. The fourth claim is filled only when
+    # the JD needs it (jd_requirement_coverage.JD_REQUIREMENT_GAP_FILL_RULE); no lane is preset for it.
+    exec_rows = [row for row in plan["assignments"] if row["section_id"] == "executive_summary"]
+    exec_lanes = {row["employer_lane"] for row in exec_rows}
+    dropped = "executive_summary:claim:04" in plan["budget_receipt"]["dropped_optional_slot_ids"]
+    assert len(exec_rows) == (3 if dropped else 4)
+    assert {"slalom", "unify"}.issubset(exec_lanes)
+    # A credential the JD elevates into the summary always has a claim that proves it.
+    summary_credentials = filter_executive_summary_credential_elevation_ids(plan["credential_elevation_ids"])
+    exec_plan = {"allocation_assignments": exec_rows}
+    if summary_credentials:
+        assert credential_claim(exec_plan, summary_credentials) is not None
 
     if spec["require_t1_headline"]:
         headline_lanes = {
@@ -230,27 +240,37 @@ def test_six_archetype_full_career_senior_resume_e2e(
         allowed_fact_packet=[],
         targeting_context={"target_role": str(spec["role"]), "jd_text": str(spec["jd"])},
         deterministic_gate_summary={"all_passed": True},
+        selected_fact_plan=exec_plan,
     )
     assert packet["candidate_mandate_differentiators"]["mandate_profile"] == spec["expected_profile"]
+    # The judge is asked for three-era coverage exactly when the allocated claims span the three eras.
+    career_tracks = {EMPLOYER_LANE_CAREER_TRACK[lane] for lane in exec_lanes}
+    assert packet["candidate_mandate_differentiators"]["required_three_era_coverage"] is (career_tracks == CAREER_TRACKS)
     rendered_prompt = render_judge_prompt_from_packet(packet)
     assert "deterministic_gate_summary" not in rendered_prompt
 
     # Blocking X1D differentiation gate rejects an executive summary that drops mandate differentiation.
+    supported_yes = {
+        "reason": "The draft states this directly.",
+        "verdict": "YES",
+        "evidence_span": exec_text[:24],
+    }
     failed_eval = evaluate_v3_judge_response_to_dict(
         {
             "cold_read_takeaway": f"Drops core differentiation for {spec['role']}.",
             "checks": {
-                "verified_claim_entailment": {"verdict": "YES", "evidence_span": ""},
-                "proof_boundary_integrity": {"verdict": "YES", "evidence_span": ""},
+                "verified_claim_entailment": supported_yes,
+                "proof_boundary_integrity": supported_yes,
+                "executive_altitude_and_scope": supported_yes,
                 "mandate_fit_without_clutter": {"verdict": "NO", "evidence_span": exec_text[:24]},
-                "authentic_human_voice": {"verdict": "YES", "evidence_span": ""},
-                "distinct_mechanism_to_outcome": {"verdict": "YES", "evidence_span": ""},
+                "authentic_human_voice": supported_yes,
+                "distinct_mechanism_to_outcome": supported_yes,
             },
             "failure_tags": ["OMITTED_CONSTRAINT"],
         },
         section_id="executive_summary",
         candidate_text=exec_text,
     )
-    assert failed_eval["score"] == 0.8
+    assert failed_eval["score"] == failed_eval["threshold"] == 0.85
     assert failed_eval["pass"] is False
     assert failed_eval["decisive_failure"] is True
