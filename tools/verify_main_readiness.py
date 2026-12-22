@@ -57,6 +57,7 @@ READINESS_STAGE_BUDGETS_S: dict[str, int] = {
     "11. Live Keyless Canary, MCP Vector DB, Graph Portal & Release Gate": 900,
     "12. Drift Scanners & Planted-Defect Proof": 900,
     "13. Resume Model-Free Preflight": 600,
+    "14. Resume Regression Tests": 600,
     "8. Diff-Scoped Unmocked Domain Eval Shield": 180,
 }
 READINESS_WALL_CLOCK_MARGIN_S = 120
@@ -271,7 +272,7 @@ PARALLEL_STAGE_WORKERS = 4
 # Stages allowed to run concurrently with each other. Anything not listed runs afterwards, one at a time,
 # in stage_defs order (so "8. Diff-Scoped Unmocked Domain Eval Shield" keeps its solo post-pytest slot).
 # Chosen so the long live-canary/release stage (11) overlaps the short linters and audits. Excluded on purpose:
-# pytest stages 2/3/5 (don't stack suites), 6 (writes artifacts/eval_harness/), 12 (runs its own check pool),
+# pytest stages 2/3/5/14 (don't stack suites), 6 (writes artifacts/eval_harness/), 12 (runs its own check pool),
 # 8 (solo post-pytest). None of the members write shared files: stage 10 only writes with --output, and
 # stage 11 runs the release gate with --no-write.
 PARALLEL_SAFE_STAGES: frozenset[str] = frozenset(
@@ -533,6 +534,18 @@ def verify_main_readiness(
             ],
             "Resume Model-Free Preflight (deterministic stages and X2 replayed on saved runs, zero model calls)",
             READINESS_STAGE_BUDGETS_S["13. Resume Model-Free Preflight"],
+        ),
+        (
+            "14. Resume Regression Tests",
+            [
+                str(python_bin),
+                "tools/resume_regression_tests_gate.py",
+                "--repo-root",
+                str(repo_root),
+                *(["--all"] if full else []),
+            ],
+            "Resume Regression Tests (planner, judge contract, packaging and entry tests, zero model calls)",
+            READINESS_STAGE_BUDGETS_S["14. Resume Regression Tests"],
         ),
         (
             "8. Diff-Scoped Unmocked Domain Eval Shield",
