@@ -13,6 +13,7 @@ from tools.validate_sidecar_separation import (
     REPO_ROOT,
     REQUIRED_PROMPT_PARITY_MARKERS,
     REQUIRED_SHARED_CONTRACT_MARKERS,
+    REQUIRED_SIDECAR_ACCESS_GRANTS,
     validate_sidecar_separation,
 )
 
@@ -500,15 +501,23 @@ def test_seven_ui_automations_display_name_and_agents_md_count_parity(tmp_path: 
     # Counterfactual 1: UI sidecar display_name drift fails closed
     fake_sidecars = tmp_path / "sidecars"
     fake_sidecars.mkdir(parents=True)
-    for child in DEFAULT_SIDECARS_ROOT.iterdir():
-        src = child / "sidecar.json"
-        if child.is_dir() and src.is_file():
-            dst_dir = fake_sidecars / child.name
-            dst_dir.mkdir(parents=True)
-            doc = json.loads(src.read_text(encoding="utf-8"))
-            if child.name == "agents-architecture-cost-governance":
-                doc["display_name"] = "Stale Renamed UI Automation"
-            (dst_dir / "sidecar.json").write_text(json.dumps(doc, indent=2), encoding="utf-8")
+    # The test writes its own launcher: the machine's real ones are retired and need not exist.
+    drifted_id = "agents-architecture-cost-governance"
+    prompt_file = EXPECTED_AGENTS_SIDECARS[drifted_id]["prompt_file"]
+    (fake_sidecars / drifted_id).mkdir()
+    (fake_sidecars / drifted_id / "sidecar.json").write_text(
+        json.dumps(
+            {
+                "args": [f"Read file://{AGENTS_CANONICAL_ROOT}/automations/prompts/{prompt_file}"],
+                "display_name": "Stale Renamed UI Automation",
+                "agent_permissions": {
+                    "workspace_uris": [f"file://{AGENTS_CANONICAL_ROOT}"],
+                    "access_grants": list(REQUIRED_SIDECAR_ACCESS_GRANTS),
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
 
     sep_res = validate_sidecar_separation(repo_root=REPO_ROOT, sidecars_root=fake_sidecars)
     assert sep_res["status"] == "FAIL"
