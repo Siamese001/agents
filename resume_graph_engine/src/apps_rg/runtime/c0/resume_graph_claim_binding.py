@@ -21,6 +21,7 @@ from apps_rg.runtime.c0.resume_graph_allocation import extract_exact_metric_valu
 from apps_rg.runtime.contracts.metric_lexical_primitives import (
     extract_exact_metric_value_units,
     renders_sanctioned_lower_bound,
+    verified_range_count_pairs,
 )
 from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import shared_role_scale_head_counts
 
@@ -441,6 +442,9 @@ def _binding_for_claim(
         if str(a.get("metric_value") or "").strip()
         or str(a.get("metric_unit") or "").strip()
     }
+    # A range the verified text states with its counted noun first ("the engineering organization from 8
+    # to 28") is the same figure as "from 8 to 28 engineers".
+    allocated_pairs |= verified_range_count_pairs(text, allocated_texts)
     if distinct_rendered_pairs:
         if len(distinct_rendered_pairs) > max(1, len(allocated_pairs)):
             failures.append("multiple_rendered_metrics_in_one_claim")
