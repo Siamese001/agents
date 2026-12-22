@@ -1,7 +1,7 @@
 {
   "default_rubric_id": "external_judge_rubric_v2",
   "rubric_id": "surface_human_rubrics_v3",
-  "rubric_sha256": "a6095f46ddf26eadec717b6eeaf39e9ebaec3fc9347b1cc9759d7d5937508422",
+  "rubric_sha256": "d8311bf8fecafbe98dd1650770a61e5fc07558fb967fa932461c2a8e020e8a77",
   "schema_version": "3.0.0",
   "surfaces": {
     "outreach_human_rubric_v3": {
@@ -82,6 +82,96 @@
         "outreach_engine",
         "outreach_sequence",
         "outreach_"
+      ],
+      "verdict_values": [
+        "PASS",
+        "FAIL"
+      ]
+    },
+    "resume_exec_summary_human_rubric_v3": {
+      "aligned_external_rubric_id": "external_judge_rubric_v2",
+      "aligned_judge_profile_id": "resume_sections:executive_summary",
+      "checks": [
+        {
+          "critical": true,
+          "failure_badge": "Unsupported Claim",
+          "failure_tag": "HALLUCINATED_FACT",
+          "id": "unsupported_claim_absent",
+          "label": "Every Claim Is Backed by Source Facts",
+          "pillar": "factual_faithfulness",
+          "question": "Is every metric, scope claim, and leadership credential entailed by verified source facts without exaggeration?",
+          "weight": 0.25
+        },
+        {
+          "critical": true,
+          "failure_badge": "Blurred History",
+          "failure_tag": "UNSUPPORTED_EXTRAPOLATION",
+          "id": "source_contradiction_absent",
+          "label": "Your History, Not Theirs",
+          "pillar": "factual_faithfulness",
+          "question": "Does the summary keep candidate history distinct from target-company aspirations without conflating unrelated role episodes?",
+          "weight": 0.15
+        },
+        {
+          "critical": true,
+          "failure_badge": "Off-Role Clutter",
+          "failure_tag": "OMITTED_QUERY_CONSTRAINT",
+          "id": "core_question_fully_answered",
+          "label": "Fits the Role, No Clutter",
+          "pillar": "completeness_and_relevance",
+          "question": "Does the summary foreground proof matching the target mandate without off-domain legacy clutter?",
+          "weight": 0.15
+        },
+        {
+          "critical": true,
+          "failure_badge": "Too Junior / Too Technical",
+          "failure_tag": "OMITTED_CONSTRAINT",
+          "id": "scope_constraints_covered",
+          "label": "Right Seniority",
+          "pillar": "completeness_and_relevance",
+          "question": "Does the summary present the candidate at the seniority of the target role through verified leadership scope and mandate ownership, rather than implementation-level engineering detail?",
+          "weight": 0.2
+        },
+        {
+          "critical": false,
+          "failure_badge": "Template Voice",
+          "failure_tag": "AI_FILLER_VOICE",
+          "id": "cold_reader_jargon_free",
+          "label": "Sounds Like a Person",
+          "pillar": "cold_reader_clarity",
+          "question": "Does the prose sound like a natural human executive rather than template transitions or abstract noun soup?",
+          "weight": 0.15
+        },
+        {
+          "critical": false,
+          "failure_badge": "Repeats Itself",
+          "failure_tag": "UNACTIONABLE_TAKEAWAY",
+          "id": "concrete_owner_and_next_step",
+          "label": "Each Sentence Adds Something",
+          "pillar": "actionability_and_proportion",
+          "question": "Does each sentence advance a distinct executive mechanism and business outcome without repeating metrics?",
+          "weight": 0.1
+        }
+      ],
+      "cold_read_question": "After a six-second cold read, would a skeptical hiring committee immediately interview this executive for the target mandate?",
+      "judge_check_ids": {
+        "cold_reader_jargon_free": "authentic_human_voice",
+        "concrete_owner_and_next_step": "distinct_mechanism_to_outcome",
+        "core_question_fully_answered": "mandate_fit_without_clutter",
+        "scope_constraints_covered": "executive_altitude_and_scope",
+        "source_contradiction_absent": "proof_boundary_integrity",
+        "unsupported_claim_absent": "verified_claim_entailment"
+      },
+      "pass_rule": "human_verdict == PASS requires all critical checks == YES and sum(passed check weights) >= 0.85",
+      "pass_threshold": 0.85,
+      "project_ids": [],
+      "rubric_id": "resume_exec_summary_human_rubric_v3",
+      "rubric_sha256": "45179b0732e97fc5cd1709aae6cb290db3e3ea889b8ad8f31645c43b77cb0db8",
+      "scale_type": "atomic_binary_v2",
+      "schema_version": "3.0.0",
+      "surface_prefixes": [
+        "resume_engine:executive_summary",
+        "resume_sections:executive_summary"
       ],
       "verdict_values": [
         "PASS",
