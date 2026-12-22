@@ -452,7 +452,7 @@ def execute_headline_judges_with_final_display_gate(
             else list((allowed_fact_packet or {}).get("facts") or fallback_facts or [])
         )
         from apps_rg.runtime.judges.judge_evidence_statements import judge_evidence_block
-        from apps_rg.runtime.judges.section_role_needs_block import render_writer_role_needs_block, section_role_needs
+        from apps_rg.runtime.judges.section_role_needs_block import headline_needs_by_segment, render_writer_role_needs_block, section_role_needs
         from apps_rg.runtime.sections.headline_v2.evidence_firewall import sync_selected_fact_plan_required_ids
 
         hl_evidence_block = judge_evidence_block(
@@ -473,10 +473,15 @@ def execute_headline_judges_with_final_display_gate(
         # Only the segments a failing judge flagged may change; every try starts from the judged headline.
         hl_units = text_units(headline_line, split_headline, claim_ledger)
         hl_scope = repair_scope(
-            hl_units, x1d, role_needs=section_role_needs("headline", sfp if isinstance(sfp, dict) else None)
+            hl_units, x1d, role_needs=headline_needs_by_segment(section_role_needs("headline", sfp if isinstance(sfp, dict) else None))
         )
+        # Each allocated fact stays cited somewhere; one no fixed segment cites rests on the segments that change.
+        allocated = {str(a["claim_unit_id"]): str(a["root_id"]) for a in extract_all_headline_graph_allocations(parsed, runtime_payload)}
+        fixed_ids = {fid for u in hl_units if u.unit_id not in hl_scope.open_ids for fid in u.fact_ids}
+        must_stay_cited = sorted({root for root in allocated.values() if root in allowed_fact_ids} - fixed_ids)
         hl_diag = {
             **hl_diag,
+            "must_stay_cited_fact_ids": must_stay_cited,
             "repair_scope_block": repair_scope_block(hl_scope, hl_units, unit_noun="segment"),
             "citable_fact_ids": sorted(allowed_fact_ids),
         }
@@ -657,6 +662,12 @@ def execute_headline_judges_with_final_display_gate(
                         new_rank=list(new_rank),
                     )
                 break
+            dropped = [
+                f"no segment cites {root} any more; word one changed segment from it and cite it there"
+                for unit_id, root in sorted(allocated.items())
+                if any("orphan_allocation_claim_units:" in str(i) and unit_id in str(i) for i in rep_gate["issues"])
+            ]
+            rep_gate["issues"] = [*rep_gate["issues"], *dict.fromkeys(dropped)]
             _not_used(
                 "refused before judging",
                 candidate_headline=cand_hl,

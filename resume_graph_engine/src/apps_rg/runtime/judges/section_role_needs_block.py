@@ -11,12 +11,14 @@ from pathlib import Path
 from typing import Any, Mapping, Sequence
 
 from apps_rg.config.runtime_env import get_runtime_env_str
+from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import headline_pillar_can_hold
 from apps_rg.runtime.c0.allocation.section_role_needs import (
     BRIEF_SOURCE,
     CLOSEST_TIER,
     OWN_WORK_TIER,
     SECTION_ROLE_NEEDS_KEY,
     is_narrative_section,
+    needs_not_shown,
     role_needs_for_section,
     takes_role_needs,
 )
@@ -126,7 +128,15 @@ def _tier_rules(section_id: str, needs: Sequence[Mapping[str, Any]], *, judge: b
         (is_narrative_section(section_id), _NARRATIVE_JUDGE_RULE, _NARRATIVE_WRITER_RULE),
         (section_id == "headline" and not judge, "", _HEADLINE_WRITER_RULE),
     )
-    return [for_judge if judge else for_writer for applies, for_judge, for_writer in rules if applies]
+    lines = [for_judge if judge else for_writer for applies, for_judge, for_writer in rules if applies]
+    if section_id == "headline" and not judge:
+        lines.extend(
+            f"- Need {number} goes in segment 1: its part, with the words every pillar must also have, is longer than a pillar. "
+            "Write its words as describing words in a leader's title that reads naturally, never as the ask's own phrase."
+            for number, need in enumerate(headline_needs_by_segment(needs), start=1)
+            if need.get("unit_id")
+        )
+    return lines
 
 
 def _render_needs(needs: Sequence[Mapping[str, Any]]) -> list[str]:
@@ -205,16 +215,45 @@ def writer_role_needs_text(section_id: str, runtime_payload: Mapping[str, Any]) 
     return f"\n\n{block}\n\n" if block else ""
 
 
+def headline_needs_not_shown(headline: str, runtime_payload: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """The headline's listed needs that no one segment words, each with its number. A recovery round has none: its
+    judged draft may change only where a judge flagged it, and that repair answers a missing need."""
+    from apps_rg.runtime.quality.recovery_base import recovery_source_dir
+
+    if recovery_source_dir("headline") is not None:
+        return []
+    plan = runtime_payload.get("selected_fact_plan")
+    needs = section_role_needs("headline", plan if isinstance(plan, dict) else None)
+    segments = [part for part in headline.split(" | ") if part.strip()]
+    return [{"number": n, **needs[n - 1]} for n in needs_not_shown(segments, needs)]
+
+
+def headline_needs_by_segment(needs: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
+    """The needs, each one that no pillar has room for tied to segment 1 (``unit_id``), where a repair must put it."""
+    return [
+        dict(need) if any(headline_pillar_can_hold(p) for p in need.get("answered_part") or ("",)) else {**need, "unit_id": "1"}
+        for need in needs
+    ]
+
+
+def role_need_revision_text(missing: Sequence[Mapping[str, Any]]) -> str:
+    named = " ".join(f"Need {n['number']}: the part to show is '{'; '.join(n.get('answered_part') or ())}'; the verified work is: {n.get('statement')}" for n in missing)
+    return f"ROLE_NEED_REVISION (reviewers grade each listed need): no single segment shows the need(s) below. {named} Revise one segment for each so that segment alone names that work as an answer to the part named, and keep every need the other segments already show."
+
+
 __all__ = [
     "BULLETS_OMISSION_CHECK",
     "NARRATIVE_OMISSION_CHECK",
     "OMISSION_CHECK_BY_SECTION",
     "ROLE_NEEDS_HEADING",
     "SectionRoleNeedsMissing",
+    "headline_needs_by_segment",
+    "headline_needs_not_shown",
     "omission_check_id",
     "render_judge_role_needs_block",
     "render_writer_role_needs_block",
     "require_section_role_needs",
+    "role_need_revision_text",
     "section_role_needs",
     "takes_role_needs",
     "writer_role_needs_text",

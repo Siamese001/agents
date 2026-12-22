@@ -284,6 +284,11 @@ with the text:
             f"\nCITABLE_FACT_IDS (source_fact_ids and the fact of every {HEADLINE_PILLAR_STATEMENT_KEY} come from this list "
             f"only; a statement of any other fact is background and is refused): {json.dumps(sorted(citable))}\n"
         )
+    if kept := diagnostic.get("must_stay_cited_fact_ids"):
+        prompt += (
+            f"\nMUST_STAY_CITED (no fixed segment cites these facts, so word a changed segment from each one and keep it in "
+            f"that segment's source_fact_ids; a headline that drops one is refused): {json.dumps(list(kept))}\n"
+        )
     if scope_block := str(diagnostic.get("repair_scope_block") or "").strip():
         prompt += f"""
 {scope_block}

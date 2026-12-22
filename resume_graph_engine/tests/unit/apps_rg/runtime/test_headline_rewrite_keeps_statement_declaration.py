@@ -343,3 +343,50 @@ def test_a_recovery_round_repairs_the_judged_headline_and_records_it(monkeypatch
     doc = load_ledger(lane) or {}
     assert [r["replaced_l2"] for r in doc["repairs"]] == [True]
     assert [r["replaced_l2"] for r in doc["prior_runs"][0]["repairs"]] == [False, False]
+
+
+def test_a_need_no_pillar_has_room_for_is_given_to_segment_one() -> None:
+    """Run 48's need "agents into production" is all generic words: a pillar must add an operating noun and a
+    specific word, four words in all. A repair opened on a pillar could never show it."""
+    from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import headline_pillar_can_hold
+    from apps_rg.runtime.judges.section_role_needs_block import (
+        headline_needs_by_segment,
+        render_judge_role_needs_block,
+        render_writer_role_needs_block,
+    )
+    from apps_rg.runtime.quality.flagged_unit_repair import RepairUnit, omission_unit_id
+
+    assert not headline_pillar_can_hold("agents into production")
+    assert all(headline_pillar_can_hold(p) for p in ("orchestration", "claims software", "quality evaluation"))
+    units = [RepairUnit("1", "Lead", ("reb_a", "reb_b")), RepairUnit("2", "X", ("reb_a",)), RepairUnit("3", "Y", ("reb_b",))]
+    needs = headline_needs_by_segment(NEEDS)
+    assert omission_unit_id(units, "OMISSION: need 1", needs) == "2"
+    assert omission_unit_id(units, "OMISSION: need 2", needs) == "1"
+    writer = render_writer_role_needs_block("headline", NEEDS)
+    assert "Need 2 goes in segment 1" in writer and "Need 1 goes in segment 1" not in writer
+    assert "goes in segment 1" not in render_judge_role_needs_block("headline", NEEDS)
+
+
+def test_a_repair_that_drops_an_allocated_fact_is_told_which_one(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """Run 48's best repair was refused with only an internal code: its changed segment no longer cited the one
+    allocated fact that no other segment cites."""
+    from apps_rg.runtime.sections import lane_perf_sync_helpers as helpers
+
+    allocated = [
+        {"claim_unit_id": "headline:skill:01", "root_id": "reb_a"},
+        {"claim_unit_id": "headline:skill:02", "root_id": "reb_b"},
+    ]
+    real_gate = helpers.evaluate_final_headline_pre_judge_contract
+
+    def _gate_needs_reb_b(**kw: Any) -> dict[str, Any]:
+        gate = real_gate(**kw)
+        if any("reb_b" in (r.get("source_fact_ids") or []) for r in kw["claim_ledger"] if r["claim_text"] != DRAFT.split(" | ")[0]):
+            return gate
+        return {**gate, "pass": False, "issues": [*gate["issues"], "x2:orphan_allocation_claim_units:headline:skill:02"]}
+
+    monkeypatch.setattr(helpers, "extract_all_headline_graph_allocations", lambda *_a: allocated)
+    monkeypatch.setattr(helpers, "evaluate_final_headline_pre_judge_contract", _gate_needs_reb_b)
+    _line, _rows_out, prompts, _judged = _run_rewrite(
+        monkeypatch, tmp_path, [_segment("reb_c", "Decision Governance"), _segment("reb_b")], flagged=FLAGGED
+    )
+    assert "no segment cites reb_b any more" in prompts[1] and "no segment cites reb_a" not in prompts[1]

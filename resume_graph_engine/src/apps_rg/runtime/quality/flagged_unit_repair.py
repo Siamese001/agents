@@ -60,7 +60,11 @@ def omission_unit_id(units: Sequence[RepairUnit], span: str, role_needs: Sequenc
     roots = [str(n.get("root_id") or "").strip() for n in role_needs]
     number = _NEED_NUMBER_RE.search(str(span or ""))
     if number and 0 < int(number.group(1)) <= len(roots):
-        root = roots[int(number.group(1)) - 1]
+        need = int(number.group(1)) - 1
+        # The one unit the caller says can hold this need, whatever it cites.
+        if (only := str(role_needs[need].get("unit_id") or "")) in {u.unit_id for u in units}:
+            return only
+        root = roots[need]
         # An opening unit may cite every fact of the section; the unit about this work cites little else.
         citing = [u for u in units if _cites(u, root)]
         if citing:

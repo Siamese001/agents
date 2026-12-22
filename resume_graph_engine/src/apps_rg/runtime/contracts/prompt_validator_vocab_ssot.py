@@ -13,7 +13,7 @@ import re
 from typing import Any, Mapping, NamedTuple, Sequence
 
 from infrastructure.types.metric_lexical_primitives import COMMON_LEXICAL_STOPWORDS as _COMMON_LEXICAL_STOPWORDS
-from apps_rg.runtime.contracts.stopword_vocab_ssot import COPY_GUARD_STOPWORDS, JUDGE_SPAN_FUNCTION_WORDS
+from apps_rg.runtime.contracts.stopword_vocab_ssot import COPY_GUARD_STOPWORDS, ENGLISH_STOPWORDS, JUDGE_SPAN_FUNCTION_WORDS
 
 # ---------------------------------------------------------------------------
 # Headline shared vocabulary (headline_pa, ExecutiveVoiceRepairAgent, headline_x2)
@@ -289,6 +289,17 @@ HEADLINE_PILLAR_GROUNDING_RULE: str = (
     f"only of generic capability words, at least {HEADLINE_PILLAR_GENERIC_ONLY_MIN_SUPPORTED_WORDS} of its "
     f"words other than frame words ({', '.join(HEADLINE_PILLAR_FRAME_WORDS)}) appear there"
 )
+
+
+def headline_pillar_can_hold(part: str) -> bool:
+    """Whether a pillar has room for ``part``'s content words. Beside them a pillar also needs an operating noun
+    when they hold none and a specific word when they are all generic, and it has a word limit. A part that does
+    not fit can only be shown by the first segment, which those two rules do not cover."""
+    words = [w for w in re.findall(r"[a-z0-9]+", str(part or "").lower()) if w not in ENGLISH_STOPWORDS]
+    generic = {w.removesuffix("s") for w in HEADLINE_PILLAR_GENERIC_WORDS_SHOWN}
+    needs_noun = not HEADLINE_EXECUTIVE_ABSTRACTION_RE.search(" ".join(words))
+    needs_specific = all(w.removesuffix("s") in generic for w in words)
+    return len(words) + needs_noun + needs_specific <= HEADLINE_PILLAR_MAX_WORDS
 
 
 def headline_pillar_word_range_rule() -> str:
@@ -1462,6 +1473,7 @@ __all__ = [
     "HEADLINE_PILLAR_GROUNDING_EVIDENCE_FIELDS",
     "HEADLINE_PILLAR_GROUNDING_RULE",
     "HEADLINE_PILLAR_MAX_WORDS",
+    "headline_pillar_can_hold",
     "HEADLINE_PILLAR_MIN_WORDS",
     "HEADLINE_PILLAR_NAMING_RULE",
     "HEADLINE_SIGNAL_FLOOR_GOVERNANCE_TOKENS",
