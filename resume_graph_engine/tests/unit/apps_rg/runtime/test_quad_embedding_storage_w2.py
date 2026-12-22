@@ -5,7 +5,10 @@ from __future__ import annotations
 import json
 import math
 import sqlite3
+import struct
 from pathlib import Path
+
+import pytest
 
 from apps_rg.fact_inventory.augmented_skills_graph_sqlite import (
     materialize_augmented_skills_graph_sqlite,
@@ -109,3 +112,48 @@ def test_sparse_sidecar_indexes_and_queries_learned_sparse_weights(tmp_path: Pat
     assert len(hits) >= 1
     assert hits[0]["id"] == "doc_1"
     assert float(hits[0]["score"]) > 0.0
+
+
+def test_graph_build_resolves_the_model_folder_once_not_per_record(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Resolving the BGE folder can run a git subprocess, so one build resolves it once for all records."""
+    from types import SimpleNamespace
+
+    from apps_rg.runtime import bge_multi_head as mod
+
+    resolved_with: list[object] = []
+    encoded_with: list[object] = []
+
+    def fake_resolve(model_path: object = None) -> Path:
+        resolved_with.append(model_path)
+        return tmp_path
+
+    def fake_encode(texts: list[str], *, model_path: object = None, **_: object) -> tuple[str, list[object]]:
+        encoded_with.append(model_path)
+        item = mod.MultiHeadEmbedding(dense=[1.0] + [0.0] * 1023, sparse={"1": 0.5}, colbert=[[1.0] + [0.0] * 1023])
+        return "tag", [item for _ in texts]
+
+    monkeypatch.setattr(mod, "resolve_local_bge_m3_model_dir", fake_resolve)
+    monkeypatch.setattr(mod, "encode_texts_bge_m3_multi_head", fake_encode)
+
+    conn = sqlite3.connect(":memory:")
+    conn.executescript(
+        "CREATE TABLE graph_nodes (node_id, label, description, node_type, external_eligible);"
+        "CREATE TABLE assertion_learned_sparse (assertion_id, entity_kind, model_manifest_sha, weights_sha256, weights_json);"
+        "CREATE TABLE assertion_colbert_vectors (assertion_id, entity_kind, model_manifest_sha, token_count, dim,"
+        " scales_json, vectors_int8, vectors_sha256);"
+    )
+    vec = struct.pack("<1024f", 1.0, *([0.0] * 1023))
+    units = [SimpleNamespace(unit_id=f"u{i}", text=f"unit {i}") for i in range(5)]
+    counts = mod.populate_quad_embedding_tables(
+        conn,
+        units=units,
+        unit_vector_rows=[(u.unit_id, "m", "s", vec) for u in units],
+        input_manifest_digest="d",
+        encode_unit_vec_fn=lambda *_: ("s", vec),
+    )
+
+    assert counts == (5, 5)
+    assert resolved_with == [None]
+    assert encoded_with == [tmp_path] * 6  # one batch call plus one per record

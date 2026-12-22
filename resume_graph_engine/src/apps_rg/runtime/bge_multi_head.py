@@ -11,6 +11,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Sequence
 
+import numpy as np
+
 from apps_rg.runtime.core_model_catalog import BGE_M3_MODEL_ID
 from apps_rg.runtime.embedding_settings import BGE_M3_DIMENSION
 from apps_rg.runtime.hf_model_load_lock import HF_MODEL_LOAD_LOCK
@@ -193,31 +195,6 @@ def _get_cached_linear_heads(model_path: Path | str | None = None) -> dict[str, 
     return cached
 
 
-def _try_borrow_sentence_transformer_backbone(model_dir: Path) -> tuple[Any, Any, str] | None:
-    """Reuse AutoTokenizer + AutoModel from resident `get_bge_runtime` if already hydrated."""
-    try:
-        import sys
-
-        bge_mod = sys.modules.get("apps_rg.runtime.bge_embedding")
-        runtimes = getattr(bge_mod, "_RESIDENT_RUNTIMES", None) if bge_mod is not None else None
-        if not isinstance(runtimes, dict):
-            return None
-        target = str(model_dir.resolve())
-        for rt_key, handle in runtimes.items():
-            if getattr(rt_key, "model_path", "") != target:
-                continue
-            st_model = getattr(handle, "model", None)
-            first_mod = st_model[0] if (st_model is not None and hasattr(st_model, "__getitem__")) else None
-            auto_mdl = getattr(first_mod, "auto_model", None)
-            tok = getattr(first_mod, "tokenizer", None)
-            if auto_mdl is not None and tok is not None:
-                dev = str(next(auto_mdl.parameters()).device)
-                return tok, auto_mdl, dev
-    except Exception:
-        return None
-    return None
-
-
 def _get_resident_bge_m3_backbone(model_dir: Path) -> tuple[Any, Any, str]:
     """Load or return cached local `AutoTokenizer` + `AutoModel` singleton on MPS/CPU.
 
@@ -232,11 +209,6 @@ def _get_resident_bge_m3_backbone(model_dir: Path) -> tuple[Any, Any, str]:
         cached = _NEURAL_BACKBONE_CACHE.get(key)
         if cached is not None:
             return cached
-        borrowed = _try_borrow_sentence_transformer_backbone(model_dir)
-        if borrowed is not None:
-            _NEURAL_BACKBONE_CACHE[key] = borrowed
-            return borrowed
-
         _ensure_offline_hf_env()
         import torch
         from transformers import AutoModel, AutoTokenizer
@@ -561,16 +533,18 @@ def quantize_colbert_vectors_int8(
     scales: list[float] = []
     packed_chunks: list[bytes] = []
     for vec in token_vectors:
-        floats = [float(v) for v in vec]
-        if len(floats) != BGE_M3_DIMENSION:
+        row = np.asarray(vec, dtype=np.float64)
+        if row.shape != (BGE_M3_DIMENSION,):
             raise BgeEmbeddingContractError(
-                f"ColBERT token vector dim mismatch: expected {BGE_M3_DIMENSION}, got {len(floats)}"
+                f"ColBERT token vector dim mismatch: expected {BGE_M3_DIMENSION}, got {row.shape}"
             )
-        max_abs = max((abs(v) for v in floats), default=0.0)
+        if not np.isfinite(row).all():
+            raise BgeEmbeddingContractError("cannot quantize a non-finite ColBERT token vector")
+        max_abs = float(np.abs(row).max())
         scale = (max_abs / 127.0) if max_abs > 1e-12 else (1.0 / 127.0)
         scales.append(round(scale, 8))
-        q_vals = [max(-127, min(127, int(round(v / scale)))) for v in floats]
-        packed_chunks.append(bytes((q + 256) if q < 0 else q for q in q_vals))
+        # np.rint rounds half to even, as round() does, so stored bytes match the earlier Python loop.
+        packed_chunks.append(np.clip(np.rint(row / scale), -127, 127).astype(np.int8).tobytes())
     return b"".join(packed_chunks), scales
 
 
@@ -620,8 +594,13 @@ def populate_quad_embedding_tables(
     for skill_id, s_label, s_desc in skill_rows:
         sid = str(skill_id)
         batch_texts.append(f"{s_label or ''} {s_desc or ''}".strip() or sid)
+    # Resolve the model folder once per build: from a package subdirectory each resolution runs a git
+    # subprocess, which per record made hundreds of them the largest single cost of a graph build.
+    model_dir = resolve_local_bge_m3_model_dir()
     if batch_texts:
-        encode_texts_bge_m3_multi_head(batch_texts, batch_size=32, max_colbert_tokens=16)
+        encode_texts_bge_m3_multi_head(
+            batch_texts, model_path=model_dir, batch_size=32, max_colbert_tokens=16
+        )
 
     learned_sparse_rows: list[tuple[str, str, str, str, str]] = []
     colbert_rows: list[tuple[str, str, str, int, int, str, bytes, str]] = []
@@ -632,6 +611,7 @@ def populate_quad_embedding_tables(
             text,
             dense_floats,
             heads=("sparse", "colbert"),
+            model_path=model_dir,
             max_colbert_tokens=16,
         )
         sparse_json = json.dumps(mh.sparse, sort_keys=True, separators=(",", ":"))

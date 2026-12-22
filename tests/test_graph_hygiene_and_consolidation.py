@@ -38,6 +38,8 @@ from tools.audit_graph_hygiene_and_consolidation import (
 )
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
+# The first graph build in a process encodes about 600 texts on the local model; use pytest.ini's own limit.
+cold_graph_build = pytest.mark.timeout(180)
 
 
 def _sha256(path: Path) -> str:
@@ -262,6 +264,7 @@ def _hermetic_pass_judge_fn(prompt: str, *, model: str, json_schema: dict, effor
 
 
 @pytest.mark.usefixtures("_plugin_1_4_2_jury_rule")
+@cold_graph_build
 def test_sandbox_apply_skill_twin_merge_and_draft_promotion_preserves_redirects(tmp_path: Path) -> None:
     sandbox_db = tmp_path / "augmented_skills_graph.sqlite"
     sandbox_ledger = tmp_path / "master_skills_arsenal_ledger.json"
@@ -377,6 +380,7 @@ def test_sandbox_apply_skill_twin_merge_and_draft_promotion_preserves_redirects(
 
 
 @pytest.mark.usefixtures("_plugin_1_4_2_jury_rule")
+@cold_graph_build
 def test_item_granular_decisions_file_end_to_end_across_clusters_in_sandbox(tmp_path: Path) -> None:
     sandbox_db = tmp_path / "augmented_skills_graph.sqlite"
     sandbox_ledger = tmp_path / "master_skills_arsenal_ledger.json"
@@ -658,6 +662,7 @@ def test_item_granular_decisions_file_end_to_end_across_clusters_in_sandbox(tmp_
         conn.close()
 
 
+@cold_graph_build
 def test_item_granular_cluster_03_wire_metric_subset_never_touches_tracked_bundles(tmp_path: Path) -> None:
     tracked_bundle_dir = REPO_ROOT / "resume_graph_engine/src/apps_rg/fact_inventory"
     tracked_bundles = sorted(tracked_bundle_dir.glob("*_role_episode_bundles.json"))
@@ -783,6 +788,7 @@ def test_item_granular_cluster_03_wire_metric_subset_never_touches_tracked_bundl
     assert post_bundle_hashes == pre_bundle_hashes
 
 
+@cold_graph_build
 def test_legacy_approve_inference_cli_single_item_and_alias_edge_cases(tmp_path: Path) -> None:
     from tools.apply_graph_hygiene_remediation import main as remediator_cli_main
 
@@ -881,6 +887,7 @@ def test_string_similarity_helper_matches_die_scan1_formula() -> None:
 
 
 @pytest.mark.usefixtures("_plugin_1_4_2_jury_rule")
+@cold_graph_build
 def test_promote_skill_external_rejects_unbacked_skill_and_uses_real_locked_bullets_without_fabrication(
     tmp_path: Path,
 ) -> None:
@@ -1227,6 +1234,7 @@ def test_seniority_cluster_lists_each_unconfirmed_eligible_skill_with_its_propos
     assert not any(c["cluster_id"] == SKILL_SENIORITY_CLUSTER_ID for c in narrowed["hitl_clusters"])
 
 
+@cold_graph_build
 def test_seniority_apply_writes_operator_provenance_to_ledger_and_graph(tmp_path: Path) -> None:
     sandbox_db, sandbox_ledger = _sandbox_graph(tmp_path)
     before_ledger = json.loads(sandbox_ledger.read_text(encoding="utf-8"))
