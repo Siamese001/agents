@@ -638,6 +638,7 @@ def preflight_runs(
     scratch_root: Path | None = None,
     drafts_only: bool = False,
 ) -> list[RunResult]:
+    """Replay each saved run. A ``scratch_root`` the caller names is kept; one made here is deleted on the way out."""
     dirs = [Path(path) for path in run_dirs]
     if not dirs:
         raise NoSavedRunsError(
@@ -649,7 +650,9 @@ def preflight_runs(
 
         repo_root = find_repo_root()
     if scratch_root is None:
-        scratch_root = Path(tempfile.mkdtemp(prefix="apps_rg_model_free_preflight_"))
+        # One replay writes hundreds of megabytes, so the folder goes even when a replay raises.
+        with tempfile.TemporaryDirectory(prefix="apps_rg_model_free_preflight_") as own_scratch:
+            return preflight_runs(dirs, repo_root=repo_root, scratch_root=Path(own_scratch), drafts_only=drafts_only)
     scratch_root.mkdir(parents=True, exist_ok=True)
     return [preflight_run(path, repo_root=repo_root, scratch_root=scratch_root, drafts_only=drafts_only) for path in dirs]
 
