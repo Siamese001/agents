@@ -1,7 +1,7 @@
 """Vendor guard and writer routing under the 12/18/2026 policy (models 12/20/2026): Claude drafts, OpenAI CLI judges.
 
-Approved Claude models draft every section through the headless Claude CLI (Opus 5.5 for the executive
-summary, Sonnet 5.5 elsewhere); judges, selectors and reasoning roles run on the keyless OpenAI CLI with an
+Approved Claude models draft every section through the headless Claude CLI (Opus 5.6 for the executive
+summary and competencies, Sonnet 5.6 elsewhere); judges, selectors and reasoning roles run on the keyless OpenAI CLI with an
 approved OpenAI CLI model and may never be a Claude (writer-family) or Gemini model. An OpenAI CLI model never drafts.
 Also covers no -low call-site downgrades, degraded_writer telemetry, and provenance auditing.
 """
@@ -39,8 +39,8 @@ from infrastructure.sdks_mcps.drafting_model_ssot import APPROVED_OPENAI_CLI_JUD
 from infrastructure.sdks_mcps.host_cli_drafting_transport import ClaudeCliError, ClaudeResult
 from tools.audit_model_provenance import audit_run_provenance
 
-EXEC_WRITER = "claude-opus-5-5"
-LANE_WRITER = "claude-sonnet-5-5"
+EXEC_WRITER = "claude-opus-5-6"
+LANE_WRITER = "claude-sonnet-5-6"
 _PAIRING = load_openai_cli_judge_pairing()
 SLOT_ONE_JUDGE = _PAIRING.slot1("enhanced").model
 SLOT_TWO_JUDGE = _PAIRING.slot2().model
@@ -50,7 +50,7 @@ def _fake_claude_result(model: str, effort: str | None) -> ClaudeResult:
     return ClaudeResult(
         model_requested=model,
         model_reported=f"{model}-20261201",
-        drafting_model_label="Claude Opus 5.5" if "opus" in model else "Claude Sonnet 5.5",
+        drafting_model_label="Claude Opus 5.6" if "opus" in model else "Claude Sonnet 5.6",
         status="SUCCESS",
         response='{"executive_summary_sentences":[]}',
         structured_output=None,
@@ -68,7 +68,7 @@ def test_ssot_pins_claude_drafting_and_openai_cli_only_judging() -> None:
     assert gen_cfg["transport"] == "claude_cli"
     assert gen_cfg["forbid_vendor_families"] == ["openai"]
     assert gen_cfg["forbid_external_api"] is True
-    assert sorted(gen_cfg["drafting_models"]) == ["claude-haiku-5-5", EXEC_WRITER, "claude-opus-5-6", LANE_WRITER, "claude-sonnet-5-6"]
+    assert sorted(gen_cfg["drafting_models"]) == ["claude-haiku-5-5", "claude-opus-5-5", EXEC_WRITER, "claude-sonnet-5-5", LANE_WRITER]
     assert set(gen_cfg["ide_models"]) <= APPROVED_OPENAI_CLI_JUDGE_MODELS
     assert set(gen_cfg["quota_backup_models"]) <= APPROVED_OPENAI_CLI_JUDGE_MODELS
     assert not (gen_cfg.get("model_map") or {})
@@ -87,7 +87,7 @@ def test_ssot_pins_claude_drafting_and_openai_cli_only_judging() -> None:
         "insurtech_bullets",
         "ey_bullets",
     ):
-        assert resolve_section_generation_model(lane) == LANE_WRITER
+        assert resolve_section_generation_model(lane) == (EXEC_WRITER if lane == "competencies" else LANE_WRITER)
         assert resolve_section_generation_effort(lane) == "medium"
 
     for narrative_lane in (
@@ -117,7 +117,7 @@ def test_section_call_sites_resolve_high_for_exec_summary_and_medium_for_neon_la
                 provider_available=True,
                 exact_provider_error=None,
                 runtime_generation_status="REAL_LLM",
-                model=EXEC_WRITER if sid == "executive_summary" else LANE_WRITER,
+                model=EXEC_WRITER if sid in ("executive_summary", "competencies") else LANE_WRITER,
                 raw_model_output="{}",
                 provider_response={},
             )

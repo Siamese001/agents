@@ -162,11 +162,11 @@ def test_anthropic_written_lanes_get_non_anthropic_second_judge(lane):
     ["slalom_narrative", "unify_narrative", "ibm_narrative", "insurtech_narrative"],
 )
 def test_narrative_lanes_written_by_claude_get_openai_cli_second_judge(lane):
-    """Narratives draft on Claude Sonnet 5.5 (headless Claude CLI); slot two is the pairing's OpenAI CLI judge."""
+    """Narratives draft on Claude Sonnet 5.6 (headless Claude CLI); slot two is the pairing's OpenAI CLI judge."""
     model, maker = ide.second_judge_model(lane)
     writer = ide.actual_lane_writer_model(lane) or ide.lane_writer_model(lane)
     assert maker == "anthropic" and not model.startswith("claude")
-    assert writer == "claude-sonnet-5-5"
+    assert writer == "claude-sonnet-5-6"
     assert model == PAIRING.slot2().model
     assert not ide._collides_with_writer(model, writer)
 
@@ -184,7 +184,7 @@ def test_resolution_pins_slot_one_by_tier_and_slot_two_by_maker(ide_on):
     one = resolve_section_proof_judge_model("executive_summary", "slot1_judge")
     two = resolve_section_proof_judge_model("executive_summary", "openai_chatgpt")
     exec_writer = ide.lane_writer_model("executive_summary") or ""
-    assert exec_writer == "claude-opus-5-5"
+    assert exec_writer == "claude-opus-5-6"
     assert not one.blocked and one.model_actual == PAIRING.slot1("enhanced").model
     assert one.reasoning_effort == PAIRING.slot1("enhanced").effort == "high"
     assert one.model_source == "yaml_judge_models"
@@ -196,7 +196,7 @@ def test_resolution_pins_slot_one_by_tier_and_slot_two_by_maker(ide_on):
     nar_one = resolve_section_proof_judge_model("unify_narrative", "slot1_judge")
     nar = resolve_section_proof_judge_model("unify_narrative", "openai_chatgpt")
     nar_writer = ide.lane_writer_model("unify_narrative") or ""
-    assert nar_writer == "claude-sonnet-5-5"
+    assert nar_writer == "claude-sonnet-5-6"
     assert not nar_one.blocked and nar_one.model_actual == PAIRING.slot1("standard").model
     assert nar_one.reasoning_effort == PAIRING.slot1("standard").effort
     assert nar_one.model_source == "yaml_judge_models"

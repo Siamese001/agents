@@ -70,7 +70,7 @@ def test_narratives_pin_claude_sonnet_and_reviewer_judges_pin_openai_cli():
 
     for sid in ("slalom", "unify", "ibm", "insurtech", "ey"):
         resolved = model_registry.resolve(f"generation.{sid}_narrative")
-        assert resolved.model == "claude-sonnet-5-5"
+        assert resolved.model == "claude-sonnet-5-6"
         assert resolved.provider == "external_claude"
     slot2 = load_openai_cli_judge_pairing().slot2().model
     for role in (

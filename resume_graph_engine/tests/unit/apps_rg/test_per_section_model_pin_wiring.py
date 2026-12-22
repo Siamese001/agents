@@ -66,7 +66,8 @@ def test_explicit_section_id_resolves_pin(monkeypatch):
         {"messages": [{"role": "user", "content": "x"}]},
         section_id="ibm_bullets",
     )
-    assert captured["claude_model"] == pins.CLAUDE_GENERATOR_MODEL
+    assert captured["claude_model"] == resolve_section_generation_model("ibm_bullets")
+    assert captured["claude_model"] != resolve_section_generation_model("competencies")
 
 
 def test_untagged_lane_fails_closed(monkeypatch):

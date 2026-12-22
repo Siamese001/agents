@@ -92,8 +92,9 @@ def _provider(model: str) -> ExternalProvider:
 def test_profiles_pin_every_section_to_an_approved_claude_drafter(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("APPS_RG_GENERATION_TRANSPORT", raising=False)
     expected = icg.expected_models_by_section()
-    assert expected["executive_summary"] == "claude-opus-5-5"
-    assert {m for s, m in expected.items() if s != "executive_summary"} == {"claude-sonnet-5-5"}
+    opus_sections = {"executive_summary", "competencies"}
+    assert {s for s, m in expected.items() if m == "claude-opus-5-6"} == opus_sections
+    assert {m for s, m in expected.items() if s not in opus_sections} == {"claude-sonnet-5-6"}
     assert set(expected.values()) <= set(icg.cli_drafting_models())
     assert icg.generation_transport() == "claude_cli"
     # The single "keyless CLI generation active" predicate stays true, so the frozen single-draft
@@ -109,12 +110,12 @@ def test_headline_draft_runs_keyless_on_claude_cli_and_feeds_lane_parser(
     fake_claude: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv("FAKE_CLAUDE_RESULT", json.dumps(_HEADLINE_JSON))
-    result = _provider("claude-sonnet-5-5").generate(_prompt("headline", "medium"), token_budget=900)
+    result = _provider("claude-sonnet-5-6").generate(_prompt("headline", "medium"), token_budget=900)
 
     call = json.loads(fake_claude.read_text(encoding="utf-8"))
     argv = call["argv"]
     assert call["leaked"] == []
-    assert argv[argv.index("--model") + 1] == "claude-sonnet-5-5"
+    assert argv[argv.index("--model") + 1] == "claude-sonnet-5-6"
     assert argv[argv.index("--effort") + 1] == "medium"
     assert argv[argv.index("--tools") + 1] == ""
     assert "--strict-mcp-config" in argv and "--no-session-persistence" in argv and "--bare" not in argv
@@ -122,11 +123,11 @@ def test_headline_draft_runs_keyless_on_claude_cli_and_feeds_lane_parser(
     assert "Facts for headline" in call["prompt"]
 
     assert result.runtime_generation_status == "REAL_LLM"
-    assert result.model == "claude-sonnet-5-5"
+    assert result.model == "claude-sonnet-5-6"
     transport = result.provider_response["transport_response"]
     assert transport["transport"] == "claude_cli"
-    assert transport["drafting_model_label"] == "Claude Sonnet 5.5"
-    assert transport["model_reported"] == "claude-sonnet-5-5-20261201"
+    assert transport["drafting_model_label"] == "Claude Sonnet 5.6"
+    assert transport["model_reported"] == "claude-sonnet-5-6-20261201"
     assert transport["session_id"] == "sess-draft-1"
     assert result.provider_response["degraded_writer"] is False
 
@@ -138,12 +139,12 @@ def test_headline_draft_runs_keyless_on_claude_cli_and_feeds_lane_parser(
 
 def test_executive_summary_drafts_on_opus_with_high_effort(fake_claude: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("FAKE_CLAUDE_RESULT", "```json\n" + json.dumps(_EXEC_JSON) + "\n```")
-    result = _provider("claude-opus-5-5").generate(_prompt("executive_summary", "high"), token_budget=4096)
+    result = _provider("claude-opus-5-6").generate(_prompt("executive_summary", "high"), token_budget=4096)
     argv = json.loads(fake_claude.read_text(encoding="utf-8"))["argv"]
-    assert argv[argv.index("--model") + 1] == "claude-opus-5-5"
+    assert argv[argv.index("--model") + 1] == "claude-opus-5-6"
     assert argv[argv.index("--effort") + 1] == "high"
     assert result.runtime_generation_status == "REAL_LLM"
-    assert result.provider_response["transport_response"]["drafting_model_label"] == "Claude Opus 5.5"
+    assert result.provider_response["transport_response"]["drafting_model_label"] == "Claude Opus 5.6"
 
     from apps_rg.runtime.sections.executive_summary_v2.prompt_and_generate import (
         parse_strict_json_without_mutation,
@@ -167,7 +168,7 @@ def test_missing_claude_binary_blocks_before_any_subprocess(
 ) -> None:
     monkeypatch.setenv(cct.CLAUDE_CLI_ENV_VAR, str(fake_claude.parent / "no-such-claude"))
     cct._version_banner.cache_clear()
-    result = _provider("claude-sonnet-5-5").generate(_prompt("headline", "medium"), token_budget=900)
+    result = _provider("claude-sonnet-5-6").generate(_prompt("headline", "medium"), token_budget=900)
     assert result.runtime_generation_status == "BLOCKED"
     assert result.provider_attempted is False
     assert "Claude" in str(result.exact_provider_error)
