@@ -461,17 +461,21 @@ def _replay_one(
     env: Mapping[str, str] | None = None,
     drafts_only: bool = False,
 ) -> tuple[int, dict[str, Any] | None]:
-    argv = [sys.executable, str(checkout / RUNNER), "--run-dir", str(run), "--json", str(json_path)]
-    if drafts_only:
-        argv.append("--drafts-only")
     try:
-        proc = subprocess.run(
-            argv,
-            cwd=checkout,
-            shell=False,
-            timeout=PREFLIGHT_TIMEOUT_S,
-            env={**os.environ, **dict(env or {})},
-        )
+        # The scratch folder is owned here, not by the replay: a replay killed on timeout cannot delete
+        # its own, and a base checkout's code may predate that cleanup.
+        with tempfile.TemporaryDirectory(prefix=f"{json_path.stem}_scratch_", dir=json_path.parent) as replay_scratch:
+            argv = [sys.executable, str(checkout / RUNNER), "--run-dir", str(run)]
+            argv += ["--scratch-dir", replay_scratch, "--json", str(json_path)]
+            if drafts_only:
+                argv.append("--drafts-only")
+            proc = subprocess.run(
+                argv,
+                cwd=checkout,
+                shell=False,
+                timeout=PREFLIGHT_TIMEOUT_S,
+                env={**os.environ, **dict(env or {})},
+            )
     except subprocess.TimeoutExpired:
         print(f"{LOG_PREFIX} replay of {run.name} in {checkout} timed out after {PREFLIGHT_TIMEOUT_S}s", file=sys.stderr)
         return 124, None

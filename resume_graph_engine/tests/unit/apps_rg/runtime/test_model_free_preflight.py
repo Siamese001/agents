@@ -121,6 +121,55 @@ def test_run_without_targeting_inputs_fails_closed(tmp_path: Path, monkeypatch: 
     assert ("inputs", "x1d_judges") in skipped and ("inputs", "drafting") in skipped
 
 
+# --------------------------------------------------------------------------- scratch cleanup
+def _temp_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    home = tmp_path / "temp_home"
+    home.mkdir()
+    monkeypatch.setattr(runner_mod.tempfile, "tempdir", str(home))
+    return home
+
+
+def _scratch_writer(seen: list[Path], error: Exception | None = None):
+    def fake_run(path: Path, *, repo_root: Path, scratch_root: Path, drafts_only: bool = False) -> str:
+        (scratch_root / path.name).mkdir()
+        (scratch_root / path.name / "bundle.json").write_text("{}", encoding="utf-8")
+        seen.append(scratch_root)
+        if error is not None:
+            raise error
+        return path.name
+
+    return fake_run
+
+
+def test_own_scratch_folder_is_shared_by_the_runs_then_deleted(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    home, seen = _temp_home(tmp_path, monkeypatch), []
+    monkeypatch.setattr(runner_mod, "preflight_run", _scratch_writer(seen))
+
+    assert preflight_runs([Path("run_a"), Path("run_b")], repo_root=tmp_path) == ["run_a", "run_b"]
+
+    assert len(seen) == 2 and seen[0] == seen[1] and seen[0].parent == home
+    assert list(home.iterdir()) == []
+
+
+def test_own_scratch_folder_is_deleted_when_a_replay_raises(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    home, seen = _temp_home(tmp_path, monkeypatch), []
+    monkeypatch.setattr(runner_mod, "preflight_run", _scratch_writer(seen, ValueError("replay broke")))
+
+    with pytest.raises(ValueError, match="replay broke"):
+        preflight_runs([Path("run_a")], repo_root=tmp_path)
+
+    assert len(seen) == 1
+    assert list(home.iterdir()) == []
+
+
+def test_a_scratch_folder_the_caller_names_is_kept(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(runner_mod, "preflight_run", _scratch_writer([]))
+
+    preflight_runs([Path("run_a")], repo_root=tmp_path, scratch_root=tmp_path / "mine")
+
+    assert (tmp_path / "mine" / "run_a" / "bundle.json").is_file()
+
+
 # --------------------------------------------------------------------------- gate ids are reported
 def test_saved_draft_comparison_names_each_gate_and_its_live_verdict() -> None:
     sink = RowSink("run_x")

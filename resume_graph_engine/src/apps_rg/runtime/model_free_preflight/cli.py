@@ -27,7 +27,7 @@ def add_arguments(parser: argparse.ArgumentParser) -> argparse.ArgumentParser:
         help=f"saved full_resume_<id> run directory (repeatable; default: ${RUN_DIRS_ENV}, {os.pathsep}-separated)",
     )
     parser.add_argument("--json", dest="json_out", metavar="PATH", help="also write the full report as JSON here")
-    parser.add_argument("--scratch-dir", metavar="PATH", help="scratch folder (default: a new temp folder)")
+    parser.add_argument("--scratch-dir", metavar="PATH", help="scratch folder, kept afterwards (default: a temp folder, deleted at the end)")
     parser.add_argument("--verbose", action="store_true", help="list every row, not only FAIL and NOT_REPLAYED")
     parser.add_argument(
         "--drafts-only",

@@ -197,17 +197,21 @@ def test_env_override_wins_and_runs_the_preflight(isolated: Path, monkeypatch: p
     def fake_run(argv, **kwargs):
         calls.append(list(argv))
         assert kwargs["shell"] is False and kwargs["timeout"] == gate.PREFLIGHT_TIMEOUT_S
-        Path(argv[-1]).write_text(json.dumps(_report([])), encoding="utf-8")
+        Path(argv[argv.index("--json") + 1]).write_text(json.dumps(_report([])), encoding="utf-8")
         return subprocess.CompletedProcess(argv, 0)
+
+    def values(flag: str) -> list[str]:
+        return [argv[argv.index(flag) + 1] for argv in calls]
 
     monkeypatch.setenv(gate.RUN_DIRS_ENV, os.pathsep.join(["/runs/a", "/runs/b"]))
     monkeypatch.setattr(gate.subprocess, "run", fake_run)
     monkeypatch.setattr(gate, "prepare_projection", lambda checkout, scratch, label: {})
     assert gate.main(["--repo-root", str(isolated), "--all"]) == 0
     assert len(calls) == 2, "one replay process per run"
-    assert all(argv[1].endswith(gate.RUNNER) and argv[4] == "--json" for argv in calls)
-    assert sorted(argv[3] for argv in calls) == ["/runs/a", "/runs/b"]
-    assert len({argv[5] for argv in calls}) == 2, "each run writes its own report"
+    assert all(argv[1].endswith(gate.RUNNER) for argv in calls)
+    assert sorted(values("--run-dir")) == ["/runs/a", "/runs/b"]
+    assert len(set(values("--json"))) == 2, "each run writes its own report"
+    assert len(set(values("--scratch-dir"))) == 2, "each run has its own scratch folder"
 
 
 def test_a_run_whose_replay_writes_no_report_fails_the_side_closed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -429,6 +433,28 @@ def _fake_projection_runs(monkeypatch: pytest.MonkeyPatch, status_rc: int, build
 
     monkeypatch.setattr(gate.subprocess, "run", fake_run)
     return calls
+
+
+@pytest.mark.parametrize("timed_out", [False, True])
+def test_replay_one_deletes_the_replay_scratch_even_after_a_timeout(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, timed_out: bool
+) -> None:
+    seen: list[Path] = []
+
+    def fake_run(argv: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
+        scratch = Path(argv[argv.index("--scratch-dir") + 1])
+        (scratch / "bundle.json").write_text("{}", encoding="utf-8")
+        seen.append(scratch)
+        if timed_out:
+            raise subprocess.TimeoutExpired(argv, 1)
+        return subprocess.CompletedProcess(argv, 0)
+
+    monkeypatch.setattr(gate.subprocess, "run", fake_run)
+    rc, _ = gate._replay_one(tmp_path, tmp_path / "full_resume_x", tmp_path / "r.json")
+
+    assert rc == (124 if timed_out else 0)
+    assert len(seen) == 1 and seen[0].parent == tmp_path
+    assert not seen[0].exists()
 
 
 def test_a_current_projection_needs_no_rebuild(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
