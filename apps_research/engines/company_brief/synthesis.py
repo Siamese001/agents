@@ -9,6 +9,27 @@ from typing import Any, Callable, Dict, List, Mapping, Optional
 from apps_research.engines.company_brief.shared import _cbe
 
 
+_PROMPT_FRAME_CHARS = 6_000  # topic, JD anchors and instructions around the notes
+
+
+def _notes_chars_per_topic(topic_count: int) -> int:
+    """How many note characters each research topic may carry inside the prompt token ceiling."""
+    cap_tokens = _cbe("_company_brief_prompt_token_cap", lambda: 36_000)()
+    # The budget check estimates 3 characters per token with a 1.12 safety margin.
+    budget_chars = int(cap_tokens * 3 / 1.12) - _PROMPT_FRAME_CHARS
+    return max(2_000, budget_chars // max(1, topic_count))
+
+
+def _fit_notes(blob: str, limit: int) -> str:
+    """The notes whole, or whole leading notes up to ``limit`` characters."""
+    text = str(blob or "").strip()
+    if len(text) <= limit:
+        return text
+    head = text[:limit]
+    cut = head.rfind("\n\n")
+    return (head[:cut] if cut > 0 else head).rstrip()
+
+
 class _CompanyBriefSynthesisMixin:
     """Provides structured JSON synthesis, targeting-brief plans, and plain-markdown consumer briefs."""
 
@@ -282,8 +303,11 @@ class _CompanyBriefSynthesisMixin:
     def _build_synthesis_prompt(
         *, topic: str, findings: Dict[str, str], jd_facets: List[str]
     ) -> str:
+        # Each topic gets an equal share of the prompt budget, so all retrieved notes reach the writer and a
+        # long topic is cut at a note boundary rather than refused whole by the budget check.
+        share = _notes_chars_per_topic(len(findings))
         joined = "\n\n".join(
-            f"### {facet}\n{(blob or '(no research available)')[:2000]}"
+            f"### {facet}\n{_fit_notes(blob, share) or '(no research available)'}"
             for facet, blob in findings.items()
         )
         jd_hint = ", ".join(jd_facets[:25]) if jd_facets else "(none provided)"

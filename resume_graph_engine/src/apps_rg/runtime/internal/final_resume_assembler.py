@@ -202,52 +202,41 @@ def _resolve_full_resume_targeting_context(
 
 
 def _resolve_full_resume_jd_context(*, output_dir: Path) -> str:
-    """Resolve JD or briefing context for the aggregate full-resume judge."""
-    import os
+    """The whole job description and the whole briefing for the aggregate full-resume judge.
 
-    jd_env = get_runtime_env_str("APPS_RG_JD_TEXT", "").strip()
-    if jd_env:
-        return jd_env[:4000]
+    The section writers read both whole, so the judge that reviews their assembled resume does too. Nothing
+    found means no targeting context: a stand-in job description from another target would judge the
+    resume against the wrong job.
+    """
 
+    def _read(raw: object) -> str:
+        path = Path(str(raw or "").strip())
+        if not str(raw or "").strip() or not path.is_file():
+            return ""
+        try:
+            return path.read_text(encoding="utf-8").strip()
+        except (OSError, UnicodeError):
+            return ""
+
+    jd_text = get_runtime_env_str("APPS_RG_JD_TEXT", "").strip()
+    briefing_text = ""
     for parent in (output_dir, *output_dir.parents):
         ingress_path = parent / "ingress_raw.json"
-        if ingress_path.is_file():
-            try:
-                ingress = json.loads(ingress_path.read_text(encoding="utf-8"))
-                if isinstance(ingress, dict):
-                    mb = str(ingress.get("manual_brief") or "").strip()
-                    if mb and Path(mb).is_file():
-                        try:
-                            text = Path(mb).read_text(encoding="utf-8").strip()
-                            if text:
-                                return text[:4000]
-                        except OSError:
-                            pass
-                    jd_p = str(
-                        ingress.get("jd")
-                        or ingress.get("job_description_path")
-                        or ingress.get("job_description_ref")
-                        or ""
-                    ).strip()
-                    if jd_p and Path(jd_p).is_file():
-                        try:
-                            text = Path(jd_p).read_text(encoding="utf-8").strip()
-                            if text:
-                                return text[:4000]
-                        except OSError:
-                            pass
-            except (OSError, UnicodeError, json.JSONDecodeError):
-                pass
-            break
-
-    canonical_jd = Path("src/apps_rg/config/targeting/anthropic_applied_ai_research_engineer_jd.txt")
-    if canonical_jd.is_file():
+        if not ingress_path.is_file():
+            continue
         try:
-            return canonical_jd.read_text(encoding="utf-8")[:4000]
-        except OSError:
-            pass
-
-    return ""
+            ingress = json.loads(ingress_path.read_text(encoding="utf-8"))
+        except (OSError, UnicodeError, json.JSONDecodeError):
+            break
+        if isinstance(ingress, dict):
+            briefing_text = _read(ingress.get("manual_brief"))
+            if not jd_text:
+                jd_text = _read(
+                    ingress.get("jd") or ingress.get("job_description_path") or ingress.get("job_description_ref")
+                )
+        break
+    blocks = [f"{label}:\n{text}" for label, text in (("JOB_DESCRIPTION", jd_text), ("BRIEFING", briefing_text)) if text]
+    return "\n\n".join(blocks)
 
 
 def _generated_lane_assembly_gap_snapshot(section_id: str, reason: str) -> dict[str, Any]:
