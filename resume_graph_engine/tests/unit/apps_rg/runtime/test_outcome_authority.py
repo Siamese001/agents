@@ -197,16 +197,18 @@ def _bundles(employer: str) -> dict[str, dict[str, Any]]:
     return {row["role_episode_bundle_id"]: row for row in doc["bundles"]}
 
 
-def test_the_platform_outcome_is_its_own_approved_claim_word_for_word() -> None:
+@pytest.mark.parametrize(
+    ("bundle_id", "fact_id"),
+    ((PLATFORM, "fact_engineering_platform_001"), (GOVERNANCE, "fact_governance_002")),
+)
+def test_the_replaced_outcome_is_the_bundles_own_approved_claim(bundle_id: str, fact_id: str) -> None:
     claims = {
         row["candidate_fact_id"]: row["claim_text"]
         for row in json.loads(LEDGER.read_text(encoding="utf-8"))["candidate_facts"]
     }
-    bundles = _bundles("unify")
-    platform = bundles[PLATFORM]
-    assert "fact_engineering_platform_001" in platform["linked_source_fact_ids"]
-    assert platform["claim_outcome"] == claims["fact_engineering_platform_001"]
-    assert bundles[GOVERNANCE]["claim_outcome"] == ""
+    bundle = _bundles("unify")[bundle_id]
+    assert fact_id in bundle["linked_source_fact_ids"]
+    assert bundle["claim_outcome"] == claims[fact_id]
 
 
 # Outcomes worded differently from every approved claim and base resume line on 12/22/2026, by the

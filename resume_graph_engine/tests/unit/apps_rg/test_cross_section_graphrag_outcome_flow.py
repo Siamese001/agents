@@ -118,11 +118,9 @@ def test_unify_and_insurtech_bundles_emit_concrete_graph_business_outcomes() -> 
 
     upkt = build_unify_role_episode_section_packet("unify_bullets")
     assert len(upkt["role_episode_bundles"]) == 10
-    outcomes = {b["role_episode_bundle_id"]: str(b.get("claim_outcome") or "") for b in upkt["role_episode_bundles"]}
-    # The operator refused this bundle's stated result (12/22/2026); it backs no bullet slot, so it states none.
-    assert [bid for bid, out in outcomes.items() if not out] == ["reb_unify_regulated_enterprise_ai_governance"]
-    for bid, out in outcomes.items():
-        assert not out.lower().startswith("frame as"), f"Meta-instruction outcome in {bid}"
+    for b in upkt["role_episode_bundles"]:
+        out = str(b.get("claim_outcome") or "")
+        assert out and not out.lower().startswith("frame as"), f"Meta-instruction outcome in {b['role_episode_bundle_id']}"
 
     ipkt = build_insurtech_role_episode_section_packet("insurtech_bullets")
     assert len(ipkt["role_episode_bundles"]) == 12
