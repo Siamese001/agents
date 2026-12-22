@@ -28,6 +28,7 @@ from apps_rg.cache.briefing_cache import (
 )
 from apps_rg.runtime.briefing.jd_context_briefing_engine import extract_jd_briefing
 from apps_research.airlocks.briefing_injection_airlock import sanitize_briefing_content
+from apps_research.types.apps_rg_targeting_brief_contract import BRIEFING_PROFILES
 
 _log = logging.getLogger(__name__)
 
@@ -160,7 +161,10 @@ class GovernedBriefingResolver:
                     raw_brief = str(raw_result.company_brief_text).strip()
                     # Sanitize through Adversarial Injection Airlock
                     clean_brief, airlock_receipt = sanitize_briefing_content(
-                        raw_brief, trace_id=trace_id
+                        raw_brief,
+                        max_chars=BRIEFING_PROFILES["apps_rg"].max_total_chars,
+                        max_bullets=BRIEFING_PROFILES["apps_rg"].max_bullets,
+                        trace_id=trace_id,
                     )
                     # Cache in R1A
                     cache.put(

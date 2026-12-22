@@ -14,6 +14,8 @@ import re
 from dataclasses import dataclass, field
 from typing import Any
 
+from apps_research.types.apps_rg_targeting_brief_contract import BRIEFING_PROFILES
+
 _INJECTION_SIGNALS = (
     "ignore previous instructions",
     "disregard all previous",
@@ -40,8 +42,10 @@ _COMPILED_INJECTION_PATTERNS = [
     (signal, re.compile(re.escape(signal), re.IGNORECASE)) for signal in _INJECTION_SIGNALS
 ]
 
-MAX_BRIEFING_CHARS = 1600
-MAX_BRIEFING_BULLETS = 14
+# The default bounds are the outreach brief's own contract; a resume brief passes its larger profile bounds.
+# A tighter cap here silently dropped the second half of briefs their own contract allows.
+MAX_BRIEFING_CHARS = BRIEFING_PROFILES["apps_lic"].max_total_chars
+MAX_BRIEFING_BULLETS = BRIEFING_PROFILES["apps_lic"].max_bullets
 
 
 @dataclass(frozen=True, slots=True)

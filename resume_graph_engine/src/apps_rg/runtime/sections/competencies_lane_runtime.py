@@ -1751,6 +1751,9 @@ def retry_provider_competency_restatement(
     run_id: str | None = None,
 ) -> tuple[str, dict[str, Any]]:
     """One repair turn when a competency term copies a long bullet substring."""
+    from apps_rg.runtime.validators.competencies_x2 import COMPETENCY_BULLET_RESTATEMENT_MIN_CHARS
+
+    # The rules stated here are the ones the gates apply, so a compliant rewrite is not refused again.
     repair_messages = [
         *messages,
         {"role": "assistant", "content": raw_output},
@@ -1758,8 +1761,10 @@ def retry_provider_competency_restatement(
             "role": "user",
             "content": (
                 f"DETERMINISTIC_REVISION: The term or phrase \"{bad_term}\" overlaps a canonical employment bullet. "
-                "Rewrite all categories (6–8 per product shape) so every term is a short distinct noun phrase (max 5 words, under 48 characters) "
-                "that does NOT contain any contiguous 18+ character substring copied from C0 candidate_facts / proof bullets. "
+                "Rewrite all categories (6–8 per product shape) so every term is a short distinct noun phrase of "
+                f"{COMPETENCIES_TERM_MIN_WORDS} to {COMPETENCIES_TERM_MAX_WORDS} words, and no term of "
+                f"{COMPETENCY_BULLET_RESTATEMENT_MIN_CHARS} or more characters appears word for word inside a C0 "
+                "candidate_facts / proof bullet. "
                 "Keep bul_* source_fact_ids accurate. Return full JSON again with the same required keys; "
                 "selected_fact_plan stub only (section_id, selection_method, required_fact_ids)."
             ),
