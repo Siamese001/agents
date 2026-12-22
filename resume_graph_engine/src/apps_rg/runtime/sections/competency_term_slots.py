@@ -802,6 +802,38 @@ def competency_units_named_in_text(
     return named
 
 
+def competency_judge_repair_reasons(
+    competencies: list[dict[str, Any]],
+    judge_rows: list[Mapping[str, Any]],
+    *,
+    findings: list[str],
+    role_needs: list[Mapping[str, Any]],
+) -> dict[str, list[str]]:
+    """The allocated units a judge-driven rewrite may reword, in section order, each with its reasons.
+
+    A unit opens when a failing judge quotes it. A finding that quotes no term (a missing need, a check that
+    scores the whole section) opens exactly one unit, so no judge verdict ever sends the whole section back.
+    """
+    from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import judge_quoted_failure_spans
+    from apps_rg.runtime.quality.flagged_unit_repair import RepairUnit, repair_scope
+
+    units = [
+        RepairUnit(_unit_id(t), _term_text(t), tuple(str(f) for f in t.get("source_fact_ids") or []))
+        for c in competencies or []
+        if isinstance(c, dict)
+        for t in c.get("terms") or []
+        if _unit_id(t)
+    ]
+    rows = [dict(r) for r in judge_rows]
+    named = competency_units_named_in_text(competencies, list(findings))
+    reasons: dict[str, list[str]] = {uid: [f"judge finding: {hit}" for hit in hits] for uid, hits in named.items()}
+    if not named or judge_quoted_failure_spans(rows):
+        for uid, why in repair_scope(units, rows, role_needs=role_needs).reasons.items():
+            if any(w not in " ".join(reasons.get(uid, [])) for w in why):
+                reasons.setdefault(uid, []).extend(f"judge finding: {w}" for w in why)
+    return {u.unit_id: reasons[u.unit_id] for u in units if u.unit_id in reasons}
+
+
 def _allocated_units(allocation_rows: list[Mapping[str, Any]] | None) -> list[dict[str, Any]]:
     """Bundle-bound competencies allocation units in allocated order (``claim_unit_id`` order).
 
@@ -1190,60 +1222,6 @@ def compose_competencies_from_unit_rewrites(
     return composed, applied
 
 
-# Judge v3 pillars whose checks score individual competency phrases: every listed competency backed
-# by evidence, no unverified specialization, each phrase concise and distinct. The judges quote the
-# offending phrases, so the voice repair rewords the quoted units. A failing check in any other
-# pillar (completeness_and_relevance: is the section prioritised for the target role) is about the
-# whole section, so every unit is sent.
-COMPETENCY_TERM_SCOPED_JUDGE_PILLARS: frozenset[str] = frozenset({"factual_faithfulness", "cold_reader_clarity"})
-
-
-def competency_term_scoped_judge_check_ids() -> frozenset[str]:
-    """Competencies Judge v3 check ids whose pillar scores individual phrases."""
-    from apps_rg.runtime.judges.v3_section_judge import get_apps_rg_v3_profile
-
-    return frozenset(
-        str(check.id)
-        for check in get_apps_rg_v3_profile("competencies").checks
-        if str(getattr(check, "pillar", "") or "") in COMPETENCY_TERM_SCOPED_JUDGE_PILLARS
-    )
-
-
-def competency_section_wide_judge_checks(
-    judge_rows: list[Any],
-    *,
-    term_scoped_check_ids: frozenset[str] | set[str],
-) -> list[str]:
-    """Failing judge checks that concern the whole section, read from each judge's own verdict fields.
-
-    A judge row's ``dimension_verdicts`` maps each check id to its verdict; a failing check outside
-    ``term_scoped_check_ids`` is section-wide. A failing judge row without structured verdicts (absent
-    or inferred, ``unstructured:<judge>``) or whose verdicts name no failing check
-    (``unattributed:<judge>``) is section-wide too, since nothing structured says which phrase failed.
-    Pass only content failures: a provider-blocked row carries no verdict about the section.
-    Returns the section-wide check ids, sorted.
-    """
-    out: set[str] = set()
-    for row in judge_rows or []:
-        data = row if isinstance(row, Mapping) else (row.to_dict() if hasattr(row, "to_dict") else {})
-        if not isinstance(data, Mapping):
-            continue
-        verdicts = data.get("dimension_verdicts")
-        if not isinstance(verdicts, Mapping) or not verdicts or data.get("dimension_verdicts_inferred") is True:
-            if data.get("pass", data.get("pass_", True)) is False:
-                out.add(f"unstructured:{data.get('provider_key') or data.get('judge_id') or 'judge'}")
-            continue
-        failing = [
-            str(check_id)
-            for check_id, verdict in verdicts.items()
-            if isinstance(verdict, Mapping) and verdict.get("pass") is False
-        ]
-        if not failing and data.get("pass", data.get("pass_", True)) is False:
-            out.add(f"unattributed:{data.get('provider_key') or data.get('judge_id') or 'judge'}")
-        out.update(check_id for check_id in failing if check_id not in term_scoped_check_ids)
-    return sorted(out)
-
-
 __all__ = [
     "COMPETENCY_SKILL_SENIORITY_KEY",
     "confirmed_skill_seniority_tier_for",
@@ -1253,7 +1231,6 @@ __all__ = [
     "COMPETENCY_MEANING_SIMILARITY",
     "COMPETENCY_MEANING_SIMILARITY_FLOOR",
     "COMPETENCY_MISSING_UNIT_REASON",
-    "COMPETENCY_TERM_SCOPED_JUDGE_PILLARS",
     "COMPETENCY_UNIT_REWRITE_SCHEMA",
     "compose_competencies_from_unit_rewrites",
     "annotate_competency_meaning_neighbors",
@@ -1261,10 +1238,9 @@ __all__ = [
     "competency_meaning_neighbors",
     "competency_meaning_texts",
     "competency_missing_allocation_units",
-    "competency_section_wide_judge_checks",
+    "competency_judge_repair_reasons",
     "competency_signature_term_cap",
     "competency_signature_terms_in",
-    "competency_term_scoped_judge_check_ids",
     "competency_unit_rewrite_request",
     "competency_unit_skill_wording",
     "competency_units_named_in_text",

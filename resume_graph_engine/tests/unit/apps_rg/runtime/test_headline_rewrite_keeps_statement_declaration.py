@@ -85,7 +85,7 @@ def test_re_citation_keeps_the_declared_statements_fact() -> None:
     assert next(r for r in out if r["claim_text"] == "Quantum Telemetry Mesh")["source_fact_ids"] == ["reb_d", "reb_a"]
 
 
-def _run_rewrite(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, replies: list[dict[str, Any]]) -> tuple[str, list[dict[str, Any]], list[str], list[str]]:
+def _run_rewrite(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, replies: list[dict[str, Any]], flagged: list[str] | None = None) -> tuple[str, list[dict[str, Any]], list[str], list[str]]:
     prompts: list[str] = []
     judged: list[str] = []
     answers = iter(replies)
@@ -102,7 +102,7 @@ def _run_rewrite(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, replies: list[
                 judge_id="j1", provider_name="judge", provider_key="slot1_judge", evaluator_mode="MODEL_BACKED",
                 provider_status="MODEL_BACKED", model_name="m", provider_available=True, provider_blocked=False,
                 exact_provider_error=None, score=score, normalized_score=score, threshold=0.8,
-                normalized_threshold=0.8, pass_=score >= 0.8, findings=[] if score >= 0.8 else ["OMISSION: need 2"],
+                normalized_threshold=0.8, pass_=score >= 0.8, findings=[] if score >= 0.8 else [f"pillar [GENERIC]: {seg}" for seg in flagged or DRAFT.split(" | ")[1:]],
             )
         ]
 
@@ -133,6 +133,21 @@ def test_rewrite_after_judging_asks_for_and_carries_the_declaration(monkeypatch:
     assert '"statement_id"' in prompts[0] and "reb_b#1: Ran a production retrieval" in prompts[0]
     assert line == REWRITE
     assert _gate(line, rows) == (True, None)
+
+
+def test_only_the_flagged_segment_changes_when_the_writer_replaces_them_all(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    line, rows, prompts, judged = _run_rewrite(
+        monkeypatch, tmp_path, [{"repaired_headline": REWRITE, "claim_ledger": _rows(REWRITE)}], flagged=["Knowledge Retrieval Architecture"]
+    )
+    expected = DRAFT.replace("Knowledge Retrieval Architecture", "Production Retrieval Architecture")
+    assert judged == [DRAFT, expected] and line == expected and _gate(line, rows) == (True, None)
+    assert "ONLY THESE SEGMENTS MAY CHANGE" in prompts[0] and "- segment 3:" in prompts[0] and "- segment 2:" not in prompts[0]
+
+
+def test_a_reply_of_flagged_segments_alone_is_joined_to_the_judged_headline(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    entry = {"segment": 3, "text": "Production Retrieval Architecture", "source_fact_ids": ["reb_b"], "statement_id": "reb_b#1"}
+    line, rows, *_ = _run_rewrite(monkeypatch, tmp_path, [{"repaired_segments": [entry]}], flagged=["Knowledge Retrieval Architecture"])
+    assert line == DRAFT.replace("Knowledge Retrieval Architecture", entry["text"]) and _gate(line, rows) == (True, None)
 
 
 def test_rewrite_without_a_declaration_is_sent_back_and_never_accepted(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:

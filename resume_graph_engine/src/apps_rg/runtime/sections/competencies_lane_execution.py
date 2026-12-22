@@ -1480,14 +1480,13 @@ def run_competencies_lane_execution(
     # (every unit when a failure is section-level), with the evidence the writer table showed for
     # them, and compose the section from frozen units plus returned text by unit id.
     from apps_rg.runtime.c0.competencies_graph_authority import allocated_only_competencies_plan
+    from apps_rg.runtime.judges.section_role_needs_block import section_role_needs
     from apps_rg.runtime.sections.competency_term_slots import (
         COMPETENCY_MISSING_UNIT_REASON,
         competency_allocation_structure,
         competency_missing_allocation_units,
-        competency_section_wide_judge_checks,
-        competency_term_scoped_judge_check_ids,
+        competency_judge_repair_reasons,
         competency_unit_rewrite_request,
-        competency_units_named_in_text,
     )
     from apps_rg.runtime.validators.competencies_x2 import (
         competencies_cited_evidence_text_by_id,
@@ -1571,7 +1570,6 @@ def run_competencies_lane_execution(
         after: Any = None,
         *,
         section_level: list[dict[str, str]] | None = None,
-        judge_section_wide_checks: list[str] | None = None,
     ) -> list[str]:
         """Append one attempt to competencies_unit_rewrite_receipt.json; return frozen units whose text changed.
 
@@ -1621,7 +1619,6 @@ def run_competencies_lane_execution(
                     for u in request.get("units_to_reword") or []
                 ],
                 "section_level_failures": list(section_level or []),
-                "judge_section_wide_checks": list(judge_section_wide_checks or []),
                 "allocation_structure": request.get("allocation_structure") or {},
                 "repair_mechanism": str(getattr(rec, "repair_mechanism", "") or ("allocation_structure" if rec is None else "")),
                 "repair_succeeded": bool(getattr(rec, "repair_succeeded", rec is None)),
@@ -1961,32 +1958,19 @@ def run_competencies_lane_execution(
             cur_v_comps = competencies
             cur_v_ledger = claim_ledger
             cur_v_diag = dict(comp_diag)
-            _v_section_wide: list[str] = []
+            _v_open: list[str] = []
             _v_section_level: list[dict[str, str]] = []
             if _comp_allocated_only:
                 # Bounded voice repair: reword the units the judges quote; every other unit is frozen.
-                # A failing check that scores the whole section (read from each content-failing
-                # judge's structured verdicts, not from its prose) sends every unit instead.
-                _v_findings = [str(f) for f in comp_diag.get("findings") or []]
-                _v_section_wide = competency_section_wide_judge_checks(
+                # A finding that quotes no term (a missing need, a check that scores the whole section)
+                # opens one unit, chosen by quality/flagged_unit_repair, never the whole section.
+                _v_reasons = competency_judge_repair_reasons(
+                    cur_v_comps,
                     [r for r in x1d if isinstance(r, dict) and not _is_transient_provider_blocked_judge(r)],
-                    term_scoped_check_ids=competency_term_scoped_judge_check_ids(),
+                    findings=[str(f) for f in comp_diag.get("findings") or []],
+                    role_needs=section_role_needs("competencies", _comp_plan_for_units),
                 )
-                if _v_section_wide:
-                    _v_why = [f"judge check {cid} scores the whole section" for cid in _v_section_wide[:3]] + [
-                        f"judge finding: {f[:240]}"
-                        for f in _v_findings
-                        if any(f.startswith(cid) for cid in _v_section_wide)
-                    ][:3]
-                    _v_reasons = {uid: list(_v_why) for uid in _comp_present_unit_ids(cur_v_comps)}
-                else:
-                    _v_named = competency_units_named_in_text(cur_v_comps, _v_findings)
-                    _v_reasons = {uid: [f"judge finding: {hit}" for hit in hits] for uid, hits in _v_named.items()}
-                    if not _v_reasons:
-                        _v_reasons = {
-                            uid: ["the judge findings quote no single term; reword to address them"]
-                            for uid in _comp_present_unit_ids(cur_v_comps)
-                        }
+                _v_open = list(_v_reasons)
                 cur_v_diag["competency_unit_rewrite"] = competency_unit_rewrite_request(
                     cur_v_comps,
                     allocation_rows=_comp_alloc_rows,
@@ -2015,7 +1999,6 @@ def run_competencies_lane_execution(
                         comp_repair_rec,
                         None,
                         section_level=_v_section_level,
-                        judge_section_wide_checks=_v_section_wide,
                     )
                     _set_comp_rewrite_outcome("no_candidate")
                     voice_receipt["rejected_reason"] = "repair_not_succeeded"
@@ -2042,7 +2025,6 @@ def run_competencies_lane_execution(
                     comp_repair_rec,
                     c_comps,
                     section_level=_v_section_level,
-                    judge_section_wide_checks=_v_section_wide,
                 ):
                     # The rebuild must never change a frozen unit's text; keep the judged section.
                     if usage_snap is not None:
@@ -2150,12 +2132,13 @@ def run_competencies_lane_execution(
                         ],
                     }
                     if _comp_allocated_only:
-                        # Second pass: the units the candidate's X2 run charges, or every unit when a
-                        # failing gate is section-level.
+                        # Second pass: the flagged units again, with what the candidate's X2 run charges.
                         _v2_reasons, _v_section_level = _comp_unit_reasons(
                             cur_v_comps, [g for g in cand_x2 if not g.get("pass")]
                         )
-                        _v_section_wide = []
+                        # Units the judges did not flag stay as judged, whatever the failed check charges.
+                        _v2_why = [r for rs in _v2_reasons.values() for r in rs][:3]
+                        _v2_reasons = {uid: _v2_reasons.get(uid) or _v2_why for uid in _v_open}
                         cur_v_diag["competency_unit_rewrite"] = competency_unit_rewrite_request(
                             cur_v_comps,
                             allocation_rows=_comp_alloc_rows,

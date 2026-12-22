@@ -22,6 +22,7 @@ from apps_rg.runtime.sections.executive_summary_context_limits import resolve_sc
 from apps_rg.runtime.sections.section_generation import build_section_request, generate_section, tag_reasoning_lane
 from apps_rg.runtime.judges.judge_evidence_statements import rows_with_authorized_figures
 from apps_rg.runtime.sections.executive_summary_allocated_claims import allocated_claim_prompt_fields
+from apps_rg.runtime.sections.executive_summary_sentence_repair import sentence_repair_appendix
 from .evidence_firewall import APPS_RG_SRC_ROOT, LANE_KEY, sha16
 
 TEMPLATE_PATH = APPS_RG_SRC_ROOT / "apps_rg" / "prompt_assembly" / "templates" / "executive_summary_v2.yaml"
@@ -81,7 +82,7 @@ def build_v2_prompt_messages(
     *, target_company: str, target_title: str, jd_text: str, briefing_text: str,
     allowed_fact_ids_ordered: Sequence[str], compact_verified_facts: Sequence[Mapping[str, Any]],
     prior_draft: str = "", rejection_feedback: str = "", diagnostic_focus: str = "",
-    credential_elevation_ids: Sequence[str] = (), selected_fact_plan: Mapping[str, Any] | None = None,
+    credential_elevation_ids: Sequence[str] = (), selected_fact_plan: Mapping[str, Any] | None = None, repair_block: str = "",
 ) -> list[dict[str, str]]:
     tpl, compact_verified_facts = load_v2_prompt_template(), rows_with_authorized_figures(compact_verified_facts, selected_fact_plan)
     citable_ids: list[str] = []
@@ -113,7 +114,9 @@ def build_v2_prompt_messages(
     user_body += executive_summary_judge_evidence_block(selected_fact_plan, allowed_fact_ids_ordered) + reserved_details_prompt_block(selected_fact_plan)
     if focus := str(diagnostic_focus or "").strip():
         user_body = f"<RECOVERY_DIAGNOSTIC_FOCUS>\n{focus}\n</RECOVERY_DIAGNOSTIC_FOCUS>\n\n" + user_body
-    if prior_draft and rejection_feedback:
+    if prior_draft and repair_block:
+        user_body += sentence_repair_appendix(prior_draft, repair_block, rejection_feedback, exec_summary_length_rule())
+    elif prior_draft and rejection_feedback:
         user_body += "\n" + str(tpl.get("rewrite_appendix_template") or "").strip().format(
             prior_draft=prior_draft.strip(), rejection_feedback=rejection_feedback.strip(),
             length_rule=exec_summary_length_rule(),
@@ -159,9 +162,9 @@ def generate_executive_summary_v2_turn(
     allowed_fact_ids_ordered: Sequence[str], compact_verified_facts: Sequence[Mapping[str, Any]],
     prior_draft: str = "", rejection_feedback: str = "",
     diagnostic_focus: str = "", force_new_seed: bool = False, reasoning_effort: str = "",
-    credential_elevation_ids: Sequence[str] = (), selected_fact_plan: Mapping[str, Any] | None = None,
+    credential_elevation_ids: Sequence[str] = (), selected_fact_plan: Mapping[str, Any] | None = None, repair_block: str = "",
 ) -> GenerationTurnOutput:
-    messages = build_v2_prompt_messages(target_company=target_company, target_title=target_title, jd_text=jd_text, briefing_text=briefing_text, allowed_fact_ids_ordered=allowed_fact_ids_ordered, compact_verified_facts=compact_verified_facts, prior_draft=prior_draft, rejection_feedback=rejection_feedback, diagnostic_focus=diagnostic_focus, credential_elevation_ids=credential_elevation_ids, selected_fact_plan=selected_fact_plan)
+    messages = build_v2_prompt_messages(target_company=target_company, target_title=target_title, jd_text=jd_text, briefing_text=briefing_text, allowed_fact_ids_ordered=allowed_fact_ids_ordered, compact_verified_facts=compact_verified_facts, prior_draft=prior_draft, rejection_feedback=rejection_feedback, diagnostic_focus=diagnostic_focus, credential_elevation_ids=credential_elevation_ids, selected_fact_plan=selected_fact_plan, repair_block=repair_block)
     compiled_prompt = json.dumps(messages, ensure_ascii=False, separators=(",", ":"))
     prompt_hash = sha16(compiled_prompt)
     bounded_temp = float(min(max(float(temperature), EXEC_SUMMARY_TEMP_RANGE[0]), EXEC_SUMMARY_TEMP_RANGE[1]))
@@ -179,7 +182,7 @@ def generate_executive_summary_v2_turn(
     prov_req, req_payload = build_section_request(
         messages=messages, prompt_hash=prompt_hash, input_payload_hash=input_payload_hash, temperature=bounded_temp,
         max_tokens=resolve_scratch_max_output_tokens(), model=section_model, provider_requested=str(provider_name),
-        temperature_bounds=EXEC_SUMMARY_TEMP_RANGE, reasoning_effort=reasoning_effort, force_new_seed=force_new_seed,
+        temperature_bounds=EXEC_SUMMARY_TEMP_RANGE, reasoning_effort=reasoning_effort, force_new_seed=force_new_seed and not prior_draft,
     )
     prov_res = generate_section(tag_reasoning_lane(req_payload, LANE_KEY), artifact_dir=artifact_dir, run_id=run_id, provider_profile=str(provider_name))
     raw_out, status = str(prov_res.raw_model_output or ""), str(prov_res.runtime_generation_status or "BLOCKED")

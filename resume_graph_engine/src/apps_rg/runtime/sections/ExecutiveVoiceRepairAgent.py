@@ -36,6 +36,7 @@ from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     competency_signature_term_rule,
 )
 from apps_rg.runtime.judges.x1d_panel_harness import extract_x1d_diagnostic
+from apps_rg.runtime.quality.flagged_unit_repair import split_headline
 
 EXECUTIVE_VOICE_REPAIR_AGENT_ENABLED_DEFAULT = True
 EXECUTIVE_VOICE_REPAIR_MAX_ATTEMPTS = 1
@@ -193,6 +194,23 @@ def _headline_reply_ledger(resp: dict[str, Any]) -> list[dict[str, Any]]:
     return rows
 
 
+def _joined_headline_reply(resp: Any, judged_headline: str, judged_rows: Any) -> Any:
+    """A reply of flagged segments joined to the judged headline, in the shape a whole-headline reply has."""
+    segments = resp.get("repaired_segments") if isinstance(resp, dict) else None
+    if not isinstance(segments, list):
+        return resp
+    parts = split_headline(judged_headline)
+    rows = [dict(r) for r in judged_rows or [] if isinstance(r, dict)]
+    for entry in segments:
+        number = str(entry.get("segment") or "").strip() if isinstance(entry, dict) else ""
+        text = str(entry.get("text") or "").strip() if number else ""
+        if not text or not number.isdigit() or not 1 <= int(number) <= len(parts):
+            continue
+        parts[int(number) - 1] = text
+        rows.append({**{k: v for k, v in entry.items() if k not in ("segment", "text")}, "claim_text": text})
+    return {**resp, "repaired_headline": " | ".join(parts), "claim_ledger": rows}
+
+
 def _build_headline_repair_prompt(
     current_headline: str,
     diagnostic: dict[str, Any],
@@ -257,6 +275,20 @@ with the text:
     {{"claim_text": "<Y>", "source_fact_ids": ["<fact_id>"], "{HEADLINE_PILLAR_STATEMENT_KEY}": "<fact_id>#<n>"}},
     {{"claim_text": "<Z>", "source_fact_ids": ["<fact_id>"], "{HEADLINE_PILLAR_STATEMENT_KEY}": "<fact_id>#<n>"}}
   ],
+  "self_check": {{"word_count": 0, "segment_count": 4, "separator_count": 3, "word_count_in_range": true,
+    "fixed_prefix": true, "no_metrics": true, "no_employer_names": true, "no_company_names": true}}
+}}
+"""
+    if scope_block := str(diagnostic.get("repair_scope_block") or "").strip():
+        prompt += f"""
+{scope_block}
+This replaces the output format above. Return one JSON object with the listed segments alone; code joins them to the
+other segments of CURRENT HEADLINE, and rules 1 to 9 apply to the joined headline (self_check reports it):
+{{
+  "repaired_segments": [
+    {{"segment": 2, "text": "<the revised segment>", "source_fact_ids": ["<fact_id>"], "{HEADLINE_PILLAR_STATEMENT_KEY}": "<fact_id>#<n>"}}
+  ],
+  "rationale": "Explanation of fixes",
   "self_check": {{"word_count": 0, "segment_count": 4, "separator_count": 3, "word_count_in_range": true,
     "fixed_prefix": true, "no_metrics": true, "no_employer_names": true, "no_company_names": true}}
 }}
@@ -895,7 +927,11 @@ def repair_section_with_executive_voice_agent(
         prompt = _build_headline_repair_prompt(
             str(candidate_data.get("headline_line") or ""), diagnostic, allowed_facts, targeting_context, evidence_block,
         )
-        resp = _call_llm_repair(sec, prompt, model=DEFAULT_REPAIR_MODEL)
+        resp = _joined_headline_reply(
+            _call_llm_repair(sec, prompt, model=DEFAULT_REPAIR_MODEL),
+            str(candidate_data.get("headline_line") or ""),
+            candidate_data.get("claim_ledger"),
+        )
         if resp and isinstance(resp.get("repaired_headline"), str):
             hl = resp["repaired_headline"].strip()
             parts = [p.strip() for p in hl.split("|")]

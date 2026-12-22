@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Mapping
 
+from apps_rg.runtime.quality.recovery_base import recovered_opening_draft
 from apps_rg.runtime.providers.availability_fallback import (
     maybe_retry_claude_availability_same_provider,
 )
@@ -332,6 +333,27 @@ def _write_fresh_exact_response_reuse_receipt(
     return result
 
 
+def recovered_provider_result(section_id: str | None, provider_payload: Mapping[str, Any], *, provider: str) -> ProviderResult | None:
+    """The first pass's judged draft as this opening call's result in a recovery round; None in any other call.
+
+    The draft is the real writer's, so its status and model stand; ``recovery_base`` says no call was made now.
+    """
+    recovered = recovered_opening_draft(section_id, provider_payload)
+    if recovered is None:
+        return None
+    draft_json, record = recovered
+    return ProviderResult(
+        provider_requested=provider,
+        provider_attempted=True,
+        provider_available=True,
+        exact_provider_error=None,
+        runtime_generation_status="REAL_LLM",
+        model=record["model"],
+        raw_model_output=draft_json,
+        provider_response={"recovery_base": record["receipt"]},
+    )
+
+
 def call_section_model_provider(
     provider_profile: str | ProviderProfile | None,
     provider_payload: dict[str, Any],
@@ -385,6 +407,9 @@ def call_section_model_provider(
     request_digest = compiled.compilation_hash or hashlib.sha256(prompt_text.encode("utf-8")).hexdigest()
     exact_identity = None
     force_new_seed = bool(provider_payload.get("force_new_seed"))
+    recovered = recovered_provider_result(sid, provider_payload, provider=profile.value)
+    if recovered is not None:
+        return recovered
     reuse_requested = _exact_response_reuse_requested(provider_payload)
     if reuse_requested and exact_response_reuse_enabled():
         try:

@@ -868,6 +868,7 @@ def _run_lane_real_x2(
     writer: list[dict[str, Any]],
     drafter: Any,
     evidence: dict[str, str] | None = None,
+    judges: Any = lambda **_k: [],
 ) -> tuple[Path, list[list[dict[str, Any]]]]:
     """Run the competencies lane with the given first draft; only the drafter is fake.
 
@@ -939,7 +940,7 @@ def _run_lane_real_x2(
         "apps_rg.runtime.section_runtime_exhaust_lane_integration.gate_section_l6_shadow_after_exhaust", lambda *_a, **_k: None
     )
     monkeypatch.setattr("apps_rg.runtime.spine.exit_lane_hooks.finalize_section_exit_after_l2", lambda *_a, **_k: None)
-    monkeypatch.setattr(comp_x1d_mod, "run_competencies_judges", lambda **_k: [])
+    monkeypatch.setattr(comp_x1d_mod, "run_competencies_judges", judges)
     monkeypatch.setattr(ev_mod, "_call_llm_repair", drafter)
     x2_runs: list[list[dict[str, Any]]] = []
     real_x2 = cle.run_competencies_x2_gates
@@ -1025,6 +1026,36 @@ def test_lane_rewrites_only_the_off_evidence_unit_and_commits_through_real_x2(
     assert attempt["changed_unit_ids"] == ["competencies:skill:02"]
     assert attempt["reworded_unit_ids"] == ["competencies:skill:02"]
     assert attempt["frozen_units_changed"] == []
+
+
+@pytest.mark.parametrize(
+    ("finding", "opened"),
+    [
+        ("concise_phrases [WORDY]: Policy enforcement for regulated model releases", "competencies:skill:04"),
+        # A finding about the whole section quotes no term: one unit opens, never all eighteen.
+        ("target_role_relevance [ORDER]: the section is not prioritised for the role", None),
+    ],
+)
+def test_lane_judge_repair_rewords_one_unit_whatever_the_finding_covers(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, finding: str, opened: str | None
+) -> None:
+    prompts: list[str] = []
+    runs: list[Any] = []
+
+    def _judges(**_k: Any) -> list[dict[str, Any]]:
+        runs.append(1)
+        ok = len(runs) > 1
+        base = {"evaluator_mode": "MODEL_BACKED", "provider_status": "MODEL_BACKED", "provider_available": True, "provider_blocked": False}
+        return [{**base, "provider_key": "slot1_judge", "provider_name": "judge", "pass": ok, "score": 1.0 if ok else 0.6, "findings": [] if ok else [finding]}]
+
+    # The drafter answers whichever unit it is sent, so the lane alone decides how many it opens.
+    out_dir, _runs = _run_lane_real_x2(
+        monkeypatch, tmp_path, _full_section(), _scripted_drafter({"competencies:skill:04": "Regulated model release policy enforcement"}, prompts), judges=_judges
+    )
+    sent = _sent_ids(prompts[0])
+    assert len(sent) == 1 and (opened is None or sent == [opened])
+    changed = {u for u, text in _unit_texts(_committed(out_dir)).items() if text != _FULL_UNITS[int(u[-2:]) - 1][1]}
+    assert changed == ({opened} if opened else set())
 
 
 def test_lane_charges_a_repeated_signature_term_to_its_second_holder_and_commits(
@@ -1138,29 +1169,6 @@ def test_compose_creates_a_missing_category_with_its_allocated_label() -> None:
     assert governance["category_label"] == "Governance, Risk & Compliance"
     assert [t["allocation_claim_unit_id"] for t in governance["terms"]] == applied
     assert governance["terms"][0]["source_fact_id"] == "fact_review"
-
-
-def test_section_wide_judge_checks_come_from_structured_verdicts() -> None:
-    from apps_rg.runtime.sections.competency_term_slots import (
-        competency_section_wide_judge_checks,
-        competency_term_scoped_judge_check_ids,
-    )
-
-    scoped = competency_term_scoped_judge_check_ids()
-    assert {"competency_source_support", "non_redundant_category_clarity"} <= scoped
-    assert "target_role_relevance" not in scoped
-
-    def _row(**verdicts: bool) -> dict[str, Any]:
-        return {"pass": False, "provider_key": "j", "dimension_verdicts": {k: {"pass": v} for k, v in verdicts.items()}}
-
-    assert competency_section_wide_judge_checks([_row(competency_source_support=False)], term_scoped_check_ids=scoped) == []
-    assert competency_section_wide_judge_checks(
-        [_row(competency_source_support=True, target_role_relevance=False)], term_scoped_check_ids=scoped
-    ) == ["target_role_relevance"]
-    assert competency_section_wide_judge_checks(
-        [{"pass": False, "provider_key": "j", "dimension_verdicts_inferred": True, "dimension_verdicts": {"x": {"pass": False}}}],
-        term_scoped_check_ids=scoped,
-    ) == ["unstructured:j"]
 
 
 def test_grounding_fails_closed_for_an_allocated_term_without_evidence() -> None:

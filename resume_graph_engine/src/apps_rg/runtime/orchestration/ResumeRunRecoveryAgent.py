@@ -688,6 +688,16 @@ class ResumeRunRecoveryAgent:
                     encoding="utf-8",
                 )
                 env_updates[RECOVERY_SEALED_C0_MANIFEST_ENV] = str(manifest_path)
+            from apps_rg.runtime.quality.recovery_base import (
+                RECOVERY_BASE_MANIFEST_ENV,
+                recovery_base_lanes,
+                write_recovery_base_manifest,
+            )
+
+            base_lanes = recovery_base_lanes({lane: row["source_lane_dir"] for lane, row in sealed_c0_lanes.items()})
+            if base_lanes:
+                env_updates[RECOVERY_BASE_MANIFEST_ENV] = str(write_recovery_base_manifest(self.artifact_dir, base_lanes))
+            details["lanes_started_from_judged_draft"] = sorted(base_lanes)
             if isinstance(recovery_directives, Mapping) and recovery_directives.get("lane_overrides"):
                 env_updates["APPS_RG_RECOVERY_DIRECTIVES_JSON"] = json.dumps(recovery_directives)
             details["reused_sealed_c0_lanes"] = sorted(sealed_c0_lanes.keys())

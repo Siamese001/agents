@@ -297,7 +297,7 @@ def test_headline_gates_final_display_text_blocks_overlap_and_rejects_bad_voice_
                 threshold=4.0,
                 pass_=False,
                 decisive_failure=False,
-                findings=["tighten executive cadence"],
+                findings=["clarity [GENERIC]: Distributed Cloud Infrastructure"],
             )
         ]
 

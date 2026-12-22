@@ -886,7 +886,7 @@ def test_headline_healing_reverts_when_rejudge_score_does_not_improve(
                 threshold=4.0,
                 normalized_threshold=0.8,
                 pass_=False,
-                findings=["Needs polish"],
+                findings=[f"clarity [GENERIC]: {seg}" for seg in orig_hl.split(" | ")],
             )
         ]
 
@@ -3905,7 +3905,7 @@ def test_bullet_rewrite_restates_the_draft_without_the_lane_owned_fact_plan(
     assert anchor["bullets"][0]["bullet_text"] == "Built runtime gates."
     assert len(sent["messages"][1]["content"]) < 1000
     revision = sent["messages"][2]["content"]
-    assert "keep every other bullet exactly as drafted" in revision
+    assert "code keeps the other bullets" in revision and "Return only these bullet slots (bul_unify_001)" in revision
     # A blocked rewrite now records why, instead of only the status word.
     assert res.receipt["provider_error"] == "INPUT_ATTEMPT_CAP_EXCEEDED"
 
@@ -4180,7 +4180,7 @@ def test_headline_voice_repair_replaces_the_drafts_self_check_with_its_own(
                 provider_status="MODEL_BACKED_PASS" if sc >= 0.8 else "MODEL_BACKED_FAIL", model_name="m",
                 provider_available=True, provider_blocked=False, exact_provider_error=None, score=sc,
                 normalized_score=sc, threshold=0.8, normalized_threshold=0.8, pass_=sc >= 0.8,
-                findings=[] if sc >= 0.8 else ["Needs polish"],
+                findings=[] if sc >= 0.8 else [f"clarity [GENERIC]: {seg}" for seg in orig_hl.split(" | ")],
             )
         ]
 

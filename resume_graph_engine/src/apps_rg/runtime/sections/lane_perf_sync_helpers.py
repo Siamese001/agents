@@ -446,12 +446,26 @@ def execute_headline_judges_with_final_display_gate(
                 "headline", section_role_needs("headline", sfp if isinstance(sfp, dict) else None)
             ),
         )
+        from apps_rg.runtime.quality.flagged_unit_repair import (
+            repair_scope,
+            repair_scope_block,
+            splice_headline,
+            split_headline,
+            text_units,
+        )
+
+        # Only the segments a failing judge flagged may change; every try starts from the judged headline.
+        hl_units = text_units(headline_line, split_headline, claim_ledger)
+        hl_scope = repair_scope(
+            hl_units, x1d, role_needs=section_role_needs("headline", sfp if isinstance(sfp, dict) else None)
+        )
+        hl_diag = {**hl_diag, "repair_scope_block": repair_scope_block(hl_scope, hl_units, unit_noun="segment")}
+        pre_gate["voice_repair_scope"] = hl_scope.to_receipt()
         cur_diag = dict(hl_diag)
-        cur_hl_in = headline_line
-        for _hl_rep_attempt in range(2):
+        for _hl_rep_attempt in range(2 if hl_scope.open_ids else 0):
             repaired_data, hl_repair_receipt = repair_section_with_executive_voice_agent(
                 section_id="headline",
-                candidate_data={"headline_line": cur_hl_in, "claim_ledger": claim_ledger},
+                candidate_data={"headline_line": headline_line, "claim_ledger": claim_ledger},
                 diagnostic=cur_diag,
                 allowed_facts=hl_allowed_facts,
                 targeting_context=hl_targeting_context,
@@ -459,7 +473,13 @@ def execute_headline_judges_with_final_display_gate(
                 artifact_dir=artifact_dir,
                 evidence_block=hl_evidence_block,
             )
-            cand_hl = str(repaired_data.get("headline_line") or "").strip()
+            cand_hl, cand_rows = splice_headline(
+                headline_line,
+                [r for r in claim_ledger if isinstance(r, dict)],
+                str(repaired_data.get("headline_line") or "").strip(),
+                [r for r in repaired_data.get("claim_ledger") or claim_ledger if isinstance(r, dict)],
+                hl_scope.open_ids,
+            )
             if not (hl_repair_receipt.repair_succeeded and cand_hl and cand_hl != headline_line):
                 break
             all_ids = [
@@ -473,8 +493,7 @@ def execute_headline_judges_with_final_display_gate(
             # declares no statement, which the statement check below refuses.
             reply_rows = [
                 {**row, "source_fact_ids": [str(f) for f in row.get("source_fact_ids") or [] if str(f) in allowed_fact_ids]}
-                for row in repaired_data.get("claim_ledger") or claim_ledger
-                if isinstance(row, dict)
+                for row in cand_rows
             ]
             cand_ledger = coerce_segment_ledger_fn(cand_hl, all_ids, [r for r in reply_rows if r["source_fact_ids"]])
             # A replaced headline carries the repair's own self_check; the draft's described different text.
@@ -601,7 +620,6 @@ def execute_headline_judges_with_final_display_gate(
             }
             write_json_fn(artifact_dir / "headline_final_display_pre_judge_gate.json", pre_gate)
             if _hl_rep_attempt == 0:
-                cur_hl_in = cand_hl
                 cur_diag = {
                     **hl_diag,
                     "findings": list(hl_diag.get("findings") or [])

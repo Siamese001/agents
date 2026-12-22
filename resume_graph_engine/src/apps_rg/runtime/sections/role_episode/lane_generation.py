@@ -264,9 +264,10 @@ def run_role_episode_generation_stage(
         parsed = {"narrative_sentence": "", "claim_ledger": [], "jd_alignment": {"targeting_only": True}}
         parse_error = ""
     else:
+        from apps_rg.runtime.providers.section_provider_call import recovered_provider_result
         from apps_rg.runtime.sections.lane_perf_sync_helpers import invoke_role_episode_gateway_with_usage_scope
         try:
-            provider_result = invoke_role_episode_gateway_with_usage_scope(
+            provider_result = recovered_provider_result(sid, provider_payload, provider=str(args.provider)) or invoke_role_episode_gateway_with_usage_scope(
                 artifact_dir=artifact_dir, run_id=run_id, sid=sid, provider=str(args.provider),
                 gateway_fn=parent_attr("_provider_gateway", provider_gateway_fn), compiled_obj=compiled_obj, max_output_tokens=max_output_tokens, temperature=float(args.temperature),
             )
@@ -495,6 +496,16 @@ def run_role_episode_generation_stage(
 
         import re
 
+        from apps_rg.runtime.judges.section_role_needs_block import section_role_needs
+        from apps_rg.runtime.quality.flagged_unit_repair import (
+            RepairScope,
+            bullet_repair_scope,
+            bullet_units,
+            changed_frozen_bullets,
+            repair_scope_block,
+            splice_bullets,
+        )
+
         rw_receipt: dict[str, Any] = {
             "schema_version": "role_episode_judge_rewrite_receipt_v1",
             "section_id": sid,
@@ -506,6 +517,10 @@ def run_role_episode_generation_stage(
         cur_draft_raw = raw_output or ""
         cur_x2 = x2
         cur_x1d = x1d
+        # Bullets: the judged draft each try is spliced into, and the slots its reviewers flagged.
+        base_doc: dict[str, Any] = {}
+        judged_bullets: list[Any] = []
+        slot_scope = RepairScope()
         for _rw_attempt in range(2):
             critique = rewrite_critique(cur_x2, cur_x1d)
             rw_receipt["critique"] = critique
@@ -517,8 +532,21 @@ def run_role_episode_generation_stage(
                     selected_fact_plan=selected_fact_plan,
                     allowed=allowed_fact_ids,
                 )
+                if not base_doc:
+                    judged_bullets = list(l2.get("bullets") or [])
+                    base_doc = {"bullets": judged_bullets, "claim_ledger": list(claim_ledger or [])}
+                    slot_scope = bullet_repair_scope(
+                        judged_bullets,
+                        rewrite_slot_ids,
+                        [g for g in cur_x2 if not g.get("pass", True)],
+                        cur_x1d,
+                        role_needs=section_role_needs(sid, selected_fact_plan),
+                    )
+                    rw_receipt["repair_scope"] = slot_scope.to_receipt()
+                cur_draft_raw = json.dumps(base_doc, ensure_ascii=False)
                 shape_note = (
-                    f"Rewrite all required bullets ({', '.join(rewrite_slot_ids)}) as distinct proof-bearing achievements "
+                    f"{repair_scope_block(slot_scope, bullet_units(judged_bullets), unit_noun='bullet')}\n"
+                    f"Return only these bullets ({', '.join(slot_scope.open_ids)}); code keeps the others. Each is a distinct proof-bearing achievement "
                     "citing only ALLOWED_SOURCE_FACT_IDS with within-section pairwise cosine "
                     f"<= {limit_text(within_section_cosine_max())} and zero targeting-only buzzwords. "
                     f"{bullet_figure_stacking_prompt_rule()}"
@@ -550,7 +578,8 @@ def run_role_episode_generation_stage(
                     else ""
                 )
                 shape_note = (
-                    "Rewrite narrative_sentence as ONE crisp, natural executive sentence "
+                    "Revise narrative_sentence: change only the words the review quotes, plus what a missing item needs, and keep "
+                    "its other wording, facts and figures. It stays ONE crisp, natural executive sentence "
                     f"({narrative_length_rule(min_words=role_episode_narrative_min_words(sid))}, zero 'Operationalized' openers, "
                     "zero vague consulting boilerplate like 'an AI transformation charter', 'demanding operating environments', "
                     "'complex technology programs', 'novel systems', 'durable client value', or 'reducing barriers', zero stacked "
@@ -595,6 +624,8 @@ def run_role_episode_generation_stage(
                     rewrite_accepted = False
                     try:
                         if cfg.is_bullet_lane:
+                            cand_parsed = splice_bullets(base_doc, cand_parsed, slot_scope.open_ids, rewrite_slot_ids)
+                            cand_raw = json.dumps(cand_parsed, ensure_ascii=False)
                             cand_norm = _normalize_role_episode_bullet_pool_parsed(
                                 cand_parsed,
                                 cfg=cfg,
@@ -605,6 +636,13 @@ def run_role_episode_generation_stage(
                                 cfg=cfg, parsed=cand_norm, parse_error="", provider_runtime_generation_status="REAL_LLM",
                                 facts=facts, allowed=allowed_fact_ids, graph_packet_digest=pool.proof_pool_digest,
                             )
+                            frozen_changed = changed_frozen_bullets(judged_bullets, cand_bullets, slot_scope.open_ids)
+                            if frozen_changed:
+                                # A rebuild must never change a bullet nobody flagged; keep the judged draft.
+                                rw_receipt["rejected_reason"] = f"unflagged_bullet_changed:{frozen_changed}"
+                                break
+                            judged_text = {u.unit_id: u.text for u in bullet_units(judged_bullets)}
+                            rewritten = {u.unit_id for u in bullet_units(cand_bullets) if judged_text.get(u.unit_id) != u.text}
                             if selection_snapshot is not None:
                                 try:
                                     sel_doc = json.loads(selection_snapshot.decode("utf-8"))
@@ -620,7 +658,7 @@ def run_role_episode_generation_stage(
                                             if isinstance(row, dict):
                                                 nrow = dict(row)
                                                 bid = str(nrow.get("bullet_id") or "").strip()
-                                                if bid in cand_by_id:
+                                                if bid in cand_by_id and bid in rewritten:
                                                     cb = cand_by_id[bid]
                                                     nrow["bullet_text"] = cb.get("bullet_text", nrow.get("bullet_text"))
                                                     nrow["source_fact_ids"] = list(cb.get("source_fact_ids") or nrow.get("source_fact_ids") or [])
@@ -642,7 +680,7 @@ def run_role_episode_generation_stage(
                                 cand_generation_meta["in_lane_rewrite_applied"] = True
                                 src_map = dict(cand_generation_meta.get("source_path_by_slot") or {})
                                 for b in cand_bullets:
-                                    if isinstance(b, dict) and b.get("bullet_id"):
+                                    if isinstance(b, dict) and str(b.get("bullet_id") or "") in rewritten:
                                         src_map[str(b["bullet_id"])] = "in_lane_rewrite"
                                 cand_generation_meta["source_path_by_slot"] = src_map
                                 parent_attr("_reconcile_final_materialized_selection_gate", _reconcile_final_materialized_selection_gate)(
@@ -770,6 +808,8 @@ def run_role_episode_generation_stage(
                             rw_receipt["rejected_reason"] = f"x2_failed_after_rewrite:{[g.get('gate_id') for g in cand_x2 if not g.get('pass')]}"
                             cur_draft_raw = cand_raw
                             cur_x2 = cand_x2
+                            if cfg.is_bullet_lane:
+                                base_doc = cand_parsed  # same open slots; every other bullet is the judged one
                     finally:
                         if not rewrite_accepted and selection_snapshot is not None:
                             selection_path.write_bytes(selection_snapshot)
@@ -779,6 +819,7 @@ def run_role_episode_generation_stage(
                         cur_draft_raw = raw_output or ""
                         cur_x2 = x2
                         cur_x1d = x1d
+                        base_doc = {}
             else:
                 break
         parent_attr("write_json", write_json)(artifact_dir / "role_episode_judge_rewrite_receipt.json", rw_receipt)
