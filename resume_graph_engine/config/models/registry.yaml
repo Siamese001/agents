@@ -806,7 +806,7 @@ roles:
   # Research (apps_research/config/domain_contract profiles are the source of truth; these rows mirror them).
   # The brief is drafting, so a Claude model writes it on the Claude CLI; both research judges run on the OpenAI CLI.
   apps_research.company_brief:
-    model: claude-sonnet-5-5
+    model: claude-sonnet-5-6
     provider: claude_cli
     tier: frontier
     proof_eligible: false
@@ -817,7 +817,7 @@ roles:
       reasoning_effort: medium
 
   apps_research.company_brief_generation:
-    model: claude-sonnet-5-5
+    model: claude-sonnet-5-6
     provider: claude_cli
     tier: frontier
     proof_eligible: false

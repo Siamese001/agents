@@ -29,7 +29,7 @@ def test_model_registry_role_lookups() -> None:
     assert isinstance(pin, OutreachModelPin)
     # Operator policy 12/13/2026: an approved Claude model drafts through the keyless Claude CLI, no backup lane.
     assert pin.provider == "anthropic"
-    assert pin.model == "claude-sonnet-5-5"
+    assert pin.model == "claude-sonnet-5-6"
     assert pin.transport == "claude_cli"
     assert pin.backup_provider == ""
     assert pin.backup_model == ""
@@ -38,7 +38,7 @@ def test_model_registry_role_lookups() -> None:
     assert pin.proof_eligible is False
 
     # Convenience accessors
-    assert OutreachModelRegistry.get_model_for_role("executive_outreach_generator") == "claude-sonnet-5-5"
+    assert OutreachModelRegistry.get_model_for_role("executive_outreach_generator") == "claude-sonnet-5-6"
     assert OutreachModelRegistry.get_provider_for_role("executive_outreach_generator") == "anthropic"
     assert OutreachModelRegistry.get_effort_for_role("executive_outreach_generator") == "medium"
     assert OutreachModelRegistry.get_thinking_budget_for_role("executive_outreach_generator") == 2048
@@ -157,14 +157,14 @@ def test_model_registry_validation_and_active_models() -> None:
     assert "x1d_proof_judge_primary" in active
     assert "x1d_proof_judge_secondary" in active
 
-    assert OutreachModelRegistry.validate_model("claude-sonnet-5-5") is True
+    assert OutreachModelRegistry.validate_model("claude-sonnet-5-6") is True
     # The registered judges and their quota backup are the pairing's models; Gemini is retired.
     for model in PAIRING.judge_models():
         assert OutreachModelRegistry.validate_model(model) is True
     assert OutreachModelRegistry.validate_model("gemini-4-carbon-medium") is False
     assert OutreachModelRegistry.validate_model("gemini-4-hydrogen-medium") is False
     assert OutreachModelRegistry.validate_model("gpt-5.6-sol-high") is False
-    assert OutreachModelRegistry.validate_model("claude-sonnet-5-5-medium") is False
+    assert OutreachModelRegistry.validate_model("claude-sonnet-5-6-medium") is False
     assert OutreachModelRegistry.validate_model("unapproved_rogue_model_v9") is False
 
 

@@ -19,7 +19,7 @@ approved_model_lanes:
     lane_id: research_synthesis_primary
     provider: claude_cli
     provider_key: claude_cli
-    model: claude-sonnet-5-5
+    model: claude-sonnet-5-6
     reasoning_effort: medium
     transport: claude_cli
     cli_env_var: CLAUDE_CLI_BIN

@@ -142,7 +142,7 @@ def test_remediation_defect5_model_registry_backup_model_and_approved_list():
     pairing = load_openai_cli_judge_pairing()
 
     approved = OutreachModelRegistry.list_approved_models()
-    assert approved == {"claude-sonnet-5-5", *pairing.judge_models()}
+    assert approved == {"claude-sonnet-5-6", *pairing.judge_models()}
     assert not any(m.startswith("gemini-") for m in approved)
 
     for model in pairing.judge_models():
