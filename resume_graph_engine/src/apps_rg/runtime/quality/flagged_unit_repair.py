@@ -254,11 +254,19 @@ def bullet_repair_scope(
         gate_id = str(gate.get("gate_id") or "")
         if gate_id.startswith("x2_x1d_"):
             continue  # restates the judges' verdict, which the quotes above already place
-        text = f"{gate.get('failure_reason') or ''} {gate.get('observed_value') or ''}"
+        observed = gate.get("observed_value") or ""
+        if isinstance(observed, (list, tuple)):  # a per-bullet report lists the bullets that passed too
+            observed = [r for r in observed if not (isinstance(r, Mapping) and r.get("passed") is True)]
+        text = f"{gate.get('failure_reason') or ''} {observed}"
         why = f"{gate_id}: {str(gate.get('failure_reason') or gate.get('observed_value'))[:300]}"
+        own = {
+            str(r.get("bullet_id") or ""): f" ({r['failure_reason']})"
+            for r in (observed if isinstance(observed, list) else ())
+            if isinstance(r, Mapping) and r.get("failure_reason")
+        }
         named = [bid for bid in order if re.search(rf"\b{re.escape(bid)}\b", text)]
         for bid in named:
-            extra.setdefault(bid, []).append(why)
+            extra.setdefault(bid, []).append(why + own.get(bid, ""))
         if not named:
             unnamed.append(why)
     if unnamed and not extra and not scope.open_ids:

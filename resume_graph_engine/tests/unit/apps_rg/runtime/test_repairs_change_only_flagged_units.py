@@ -95,6 +95,23 @@ SUMMARY_ROWS = [
 ]
 
 
+def test_a_per_bullet_check_opens_only_the_bullets_that_failed_it() -> None:
+    bullets = [{"bullet_id": f"b_{n}", "bullet_text": f"Built part {n} of the scheduling platform."} for n in (1, 2, 3)]
+    gate = {
+        "gate_id": "x2_example_density_required",
+        "failure_reason": "each bullet needs an outcome",
+        "observed_value": [
+            {"bullet_id": "b_1", "passed": True, "failure_reason": None},
+            {"bullet_id": "b_2", "passed": False, "failure_reason": "b_2: missing=['outcome']"},
+            {"bullet_id": "b_3", "passed": True, "failure_reason": None},
+        ],
+    }
+    scope = fur.bullet_repair_scope(bullets, ["b_1", "b_2", "b_3"], [gate], [])
+    assert scope.open_ids == ("b_2",)
+    assert "missing=['outcome']" in scope.reasons["b_2"][0]
+
+
+
 def _run_summary(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, replies: list[dict[str, Any]], verdicts: list[list[dict[str, Any]]]
 ) -> tuple[Any, list[dict[str, Any]], list[str]]:
