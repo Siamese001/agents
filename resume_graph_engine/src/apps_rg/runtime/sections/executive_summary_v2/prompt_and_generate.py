@@ -11,7 +11,8 @@ import yaml
 
 from apps_rg.runtime.c0.resume_graph_claim_binding import required_allocation_fact_bindings
 from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
-    executive_summary_lower_bound_rule, executive_summary_purpose_clause_rule, executive_summary_s1_opener_rule,
+    executive_summary_live_use_rule, executive_summary_lower_bound_rule, executive_summary_purpose_clause_rule,
+    executive_summary_s1_opener_rule,
     executive_summary_sentence_opener_rule, filter_executive_summary_credential_elevation_ids, reserved_details_prompt_block,
 )
 from apps_rg.runtime.judges.writer_taught_judge_checks import executive_summary_judge_evidence_block, executive_summary_taught_checks_rule
@@ -64,6 +65,7 @@ SYSTEM_PROMPT_SSOT_SLOTS: dict[str, Callable[[], str]] = {
     "{cadence_rule}": exec_summary_cadence_rule,
     "{roll_call_rule}": exec_summary_roll_call_rule,
     "{purpose_clause_rule}": executive_summary_purpose_clause_rule,
+    "{live_use_rule}": executive_summary_live_use_rule,
     "{taught_judge_checks_rule}": executive_summary_taught_checks_rule,
 }
 

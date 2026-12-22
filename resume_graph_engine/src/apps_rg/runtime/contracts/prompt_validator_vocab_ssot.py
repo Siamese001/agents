@@ -2847,6 +2847,39 @@ def executive_summary_purpose_clause_rule() -> str:
     )
 
 
+# Round 2 of run 48's fixes: "a production agentic AI platform running regulated workflows for financial
+# institutions", where the cited fact says the platform was designed and operationalized "for regulated
+# enterprise workflows". Built for a setting is not running in it. The writer is told the rule and
+# ``unstated_live_use_claims`` fails such a claim before any judge.
+_LIVE_USE_SYSTEM_NOUNS = (
+    r"(?:platforms?|systems?|agents?|assistants?|engines?|accelerators?|copilots?|solutions?|workflows?|"
+    r"pipelines?|tools?|products?|models?)"
+)
+EXEC_SUMMARY_LIVE_USE_CLAIM_RE: re.Pattern[str] = re.compile(
+    rf"\b{_LIVE_USE_SYSTEM_NOUNS}\s+(?:(?:now|already)\s+)?"
+    r"(?:running|powering|serving|handling|processing|in\s+(?:live|daily|active)\s+use|in\s+production|"
+    r"used\s+(?:by|in|at|across)|(?:that|which)\s+(?:now\s+)?(?:runs?|powers?|serves?|handles?|process(?:es)?))\b"
+    r"[^,.;]*",
+    re.IGNORECASE,
+)
+# Words with which a statement says a system is or was in live use. "Production-grade" is a quality, not a use.
+EXEC_SUMMARY_LIVE_USE_SUPPORT_RE: re.Pattern[str] = re.compile(
+    r"\b(?:in(?:to)?\s+production|live|(?:that|which|now)\s+runs?|running|power(?:s|ed|ing)|serv(?:es|ed|ing)|handl(?:es|ed|ing)|"
+    r"in\s+use|used\s+(?:by|in|at|across)|adopted|deployed)\b(?!-grade)",
+    re.IGNORECASE,
+)
+
+
+def executive_summary_live_use_rule() -> str:
+    """The summary writer's rule for saying a system is in use."""
+    return (
+        "Built is not running: a statement that a system was designed, built, owned or operationalized for a "
+        "kind of client or workflow does not say it runs there. Say it was built for them; never say a system "
+        "is running, serving, powering, handling, processing or in production somewhere unless a statement of "
+        "that same work says so."
+    )
+
+
 def taught_judge_checks_rule(
     checks: Sequence[WriterTaughtJudgeCheck],
     judge_questions: Mapping[str, str],
@@ -3060,6 +3093,9 @@ def bullet_business_outcome_proof_rule(outcome: str) -> str:
         f"or delivered; and state this result as achieved in the same sentence with a past-tense result verb "
         f"such as {results} (', which {_named_or_first(result_verbs, 'compressed')} ...'), never as a "
         "'to <verb>' purpose clause. "
+        "When this line tells the work and then what it achieved ('Strengthened A, B and C, improving D'), A, B "
+        "and C are the work and only D is the result: open with the work, state D as achieved, and never write "
+        "one piece of that work as the cause of another ('built B, which strengthened A'). "
         "Drop figures beyond the figure stacking cap and any detail the executive summary owns, never the "
         "result itself; a bullet that only describes what was built is invalid. State the result in plain "
         "words with its meaning unchanged: a coined label in it is restated, never copied (RESTATE SOURCE "

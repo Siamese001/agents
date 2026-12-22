@@ -106,6 +106,24 @@ def _load_canonical_fact_corpora(repo_root_str: str) -> tuple[dict[str, dict[str
     return bundles_by_id, facts_by_id
 
 
+def approved_claim_stating_allocated_figures(row: Mapping[str, Any], *, repo_root: Path | None = None) -> str:
+    """The approved ledger claim, word for word, that states every figure ``row``'s allocated metric states.
+
+    Only the row's own linked source facts are read. "" when the row was allocated no figure, or when no
+    single linked claim states all of them: a metric label alone is not a statement of the work."""
+    from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import bullet_proof_figures
+
+    figures = {f for text in row.get("metric_values") or () for f in bullet_proof_figures(str(text))}
+    if not figures:
+        return ""
+    _bundles, facts_by_id = _load_canonical_fact_corpora(str(repo_root or _default_repo_root()))
+    for fact_id in row.get("linked_source_fact_ids") or ():
+        claim = " ".join(str((facts_by_id.get(str(fact_id)) or {}).get("claim_text") or "").split())
+        if claim and figures <= set(bullet_proof_figures(claim)):
+            return claim
+    return ""
+
+
 C0_FACT_ANCHOR_MIN_WORDS = 18
 
 

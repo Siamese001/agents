@@ -37,6 +37,7 @@ def enrich_allowed_fact_packet_for_judges(
     allowed_fact_packet: Any,
     allowed_fact_ids: set[str] | frozenset[str] | list[str] | None = None,
 ) -> Any:
+    from apps_rg.runtime.c0.c0_fact_anchor import approved_claim_stating_allocated_figures
     from apps_rg.runtime.sections.executive_summary_synthesis_contract import (
         FACT_C0_DISPLAY_OVERRIDES,
     )
@@ -50,6 +51,12 @@ def enrich_allowed_fact_packet_for_judges(
         fid = str(out.get("fact_id") or "").strip()
         if fid and fid in FACT_C0_DISPLAY_OVERRIDES and (allowed_set is None or fid in allowed_set):
             out["display_override_text"] = FACT_C0_DISPLAY_OVERRIDES[fid]
+            out["display_substrate_authority"] = "union_claim_text_and_display_override_text"
+        elif not out.get("display_override_text") and (approved := approved_claim_stating_allocated_figures(out)):
+            # The plan allocated this fact a figure its claim_text does not state. The approved claim that
+            # states it stands in the authorized field, so the writer may use the figure (its view masks any
+            # figure outside the authorized fields) and both judges read the same proof for it.
+            out["display_override_text"] = approved
             out["display_substrate_authority"] = "union_claim_text_and_display_override_text"
         return out
 

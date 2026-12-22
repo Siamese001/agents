@@ -292,3 +292,14 @@ def test_entailment_corpus_admits_the_slot_outcome_proof_figures() -> None:
     corpus = build_slot_entailment_corpus("slalom_bullets", plan)["bul_unify_004"]
     ok, missing = numeric_entailment_check("Improved refactor safety across 140 service dependencies.", corpus)
     assert ok, missing
+
+
+def test_a_result_line_that_tells_the_work_too_keeps_work_and_result_apart() -> None:
+    """Both judges refused "Engineered automated evaluation gates ..., which strengthened how AI retrieves and
+    assembles context": the approved claim lists retrieval, context assembly and the gates as work done side by
+    side, and credits only production reliability and traceability to them (12/22/2026)."""
+    from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import bullet_business_outcome_proof_rule
+
+    rule = bullet_business_outcome_proof_rule("Strengthened A, B and C, improving D")
+    assert "never write one piece of that work as the cause of another" in rule
+    assert "only D is the result" in rule
