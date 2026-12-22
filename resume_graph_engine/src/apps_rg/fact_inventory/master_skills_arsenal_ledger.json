@@ -546,8 +546,8 @@
       "source_w2_marker_sha256": "ba2839a1cee92bcb72ccb70e92c1b5ec62c00c30244034141b25fa39ddbee807",
       "current_edge_count": 2737,
       "current_graph_edges_sha256": "f3f9e81af6369b0511a8477112dbcd86b57cba2a628d75418e10df8267e9cbee",
-      "current_graph_nodes_sha256": "9f8e7bc66f2d6fee5f65b8354109680a443a23ebe7b6872d0ede9b8e59047d4a",
-      "current_skill_rows_sha256": "27dd4e71933accf8e3b1205eea7dab21e78856ffdc726233e03e85a4f672062c",
+      "current_graph_nodes_sha256": "c1c8c5f03470043f5b82fa8d1d8981e0c6f3797c0479ca7c70323597b0b23859",
+      "current_skill_rows_sha256": "b3744387e340402e77ab309cd73bc7856eaeb8a19f6ce8f316dee79277ad9959",
       "retired_edge_count": 0,
       "retired_edge_reason_counts": {},
       "retired_edge_inventory_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
@@ -13724,7 +13724,7 @@
       "node_id": "skill_engineering_organization_leadership",
       "node_type": "skill_row",
       "label": "Engineering organization leadership",
-      "description": "Engineering organization leadership: directed 105 software engineers and data leaders across 33 enterprise AI and analytics charters and scaled an ML engineering organization from 8 to 28 specialists.",
+      "description": "Engineering organization leadership: led 105 software engineers and data leaders across a leading energy and utility company and scaled an ML engineering organization from 8 to 28 specialists.",
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE_CONFIRMED",
@@ -13740,7 +13740,7 @@
       "retrieval_eligible": true,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "Engineering organization leadership: directed 105 software engineers and data leaders across 33 enterprise AI and analytics charters and scaled an ML engineering organization from 8 to 28 specialists.",
+      "canonical_assertion_text": "Engineering organization leadership: led 105 software engineers and data leaders across a leading energy and utility company and scaled an ML engineering organization from 8 to 28 specialists.",
       "authority_refs": [
         "fact_engineering_platform_006",
         "fact_slalom_006"
@@ -103258,7 +103258,7 @@
       "repo_evidence_files": [],
       "source_resume_files": [],
       "source_snippets": [
-        "Directed 105 software engineers and data leaders across 33 enterprise AI and analytics charters",
+        "Led 105 software engineers and data leaders across a leading energy and utility company",
         "scaling the ML engineering organization from 8 to 28 specialists"
       ],
       "fact_id_links": [

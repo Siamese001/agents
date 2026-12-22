@@ -345,6 +345,21 @@ def test_slot_candidates_excludes_internal_runtime_plumbing_from_executive_summa
         )
 
 
+def test_a_posting_no_allocated_skill_answers_is_refused_not_matched_by_a_stray_word() -> None:
+    """This one line used to pass because "33 enterprise AI and analytics charters", wording no older
+    source holds, shares "analytics" with it. With that wording held, no allocated skill answers it."""
+    from apps_rg.runtime.c0.allocation.contracts_and_validation import ResumeGraphAllocationError
+
+    with pytest.raises(ResumeGraphAllocationError) as err:
+        build_whole_resume_graph_allocation(
+            repo_root=RGE_ROOT,
+            target_role="VP, Head of Artificial Intelligence",
+            jd_text="Lead Generative AI, applied AI platforms, underwriting and actuarial analytics transformation.",
+            briefing_text="Internal field enablement through NYL360.",
+        )
+    assert err.value.receipt["empty_sections"] == ["competencies"]
+
+
 def test_whole_resume_allocation_and_prompt_align_required_vs_citable_with_zero_plumbing() -> None:
     """The executive summary slice of a real whole-resume allocation (the only slice a lane gets)."""
     from apps_rg.runtime.c0.resume_graph_allocation import slice_section_plan_for_allocation
@@ -355,7 +370,7 @@ def test_whole_resume_allocation_and_prompt_align_required_vs_citable_with_zero_
         (
             "New York Life Insurance Company",
             "VP, Head of Artificial Intelligence",
-            "Lead Generative AI, applied AI platforms, underwriting and actuarial analytics transformation.",
+            "Lead Generative AI, applied AI platforms, model risk governance, underwriting and actuarial analytics transformation.",
             "Internal field enablement through NYL360.",
         ),
         (

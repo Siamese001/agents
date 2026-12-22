@@ -96,6 +96,56 @@ HELD = (
     "rto/rpo",
     "incident runbooks",
 )
+# Fragments of the Slalom figures and results one rewrite added to the ledger with no older source. The
+# operator held them all; each has a number (S1, S2, ...) in the record's ``operator_items``.
+HELD_SLALOM = (
+    "$3.5m",
+    # The bare word stays allowed: two prompt rules name it as a label never to use.
+    "scada grid",
+    "scada/maximo",
+    "scada telemetry",
+    "grid-restoration",
+    "call-center deflection",
+    "calls from the call center",
+    "outage self-service",
+    "$25m",
+    "$6.77m",
+    "33 enterprise ai",
+    "33 ai and analytics",
+    "29 active",
+    "co-delivery charters",
+    "documentum",
+    "volume-x-price",
+    "break-even",
+    "11 core",
+    "off track",
+    "citation accuracy",
+    "abstention precision",
+    "provenance coverage",
+    "primary-field",
+    "ocr accuracy",
+    "full-plate",
+    "maximo",
+    "functional remediation",
+    "50-user",
+    "intelligence portal",
+    "lost afterward",
+    "3,500+",
+    "576 workstreams",
+    "currentness accuracy",
+    "review bottlenecks",
+    "silent data corruption",
+    "orphan-node",
+    "38 fail-closed",
+    "sidecar agents",
+    "engineering turnaround",
+    "delivery turnaround",
+    "silent governance drift",
+    "zero-drift governance",
+    "zero governance drift",
+    "eliminated silent drift",
+    "lower inference cost",
+)
 _ROLE = "Chief AI Officer"
 _JD = (
     "Chief AI Officer. Own the enterprise agentic AI platform and its engineering roadmap. Lead AI governance, "
@@ -105,7 +155,7 @@ _JD = (
 
 
 def _refused_in(text: str) -> list[str]:
-    return [phrase for phrase in (*REFUSED, *HELD) if phrase in text.lower()]
+    return [phrase for phrase in (*REFUSED, *HELD, *HELD_SLALOM) if phrase in text.lower()]
 
 
 def _plain(value: Any) -> Any:
@@ -238,16 +288,59 @@ def _held_rows() -> list[dict[str, str]]:
     return json.loads(HELD_RECORD.read_text(encoding="utf-8"))["rows"]
 
 
+def _owners(value: Any, owner_id: str) -> Iterator[dict[str, Any]]:
+    """Every object the file keeps under ``owner_id``: as a key's value, or carrying it as an identifier."""
+    if isinstance(value, dict):
+        if any(value.get(k) == owner_id for k in _ID_KEYS):
+            yield value
+        for key, item in value.items():
+            if key == "approved_metric_outcome_ids" and isinstance(item, dict) and owner_id in item:
+                yield {key: item[owner_id]}
+            elif key == owner_id and isinstance(item, dict):
+                yield item
+            else:
+                yield from _owners(item, owner_id)
+    elif isinstance(value, list):
+        for item in value:
+            yield from _owners(item, owner_id)
+
+
+_ID_KEYS = ("role_episode_bundle_id", "candidate_fact_id", "metric_outcome_id", "skill_id", "node_id", "id")
+
+
+def test_the_slalom_facts_are_the_text_the_operator_went_back_to() -> None:
+    """No rewritten claim is left as the ledger's text, and each held figure keeps its number."""
+    ledger = {f["candidate_fact_id"]: f for f in json.loads(LEDGER.read_text(encoding="utf-8"))["candidate_facts"]}
+    held = [row for row in _held_rows() if row["employer"] == "slalom" and row["id"] in ledger]
+    assert {(r["id"], r["field"]) for r in held} == {
+        (f"fact_slalom_{n:03d}", field)
+        for n in (1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12)
+        for field in ("claim_text", "proof_text", "metric_values")
+    }
+    assert all(ledger[r["id"]][r["field"]] == r["text_in_use"] for r in held)
+    slalom = [f for k, f in ledger.items() if k.startswith("fact_slalom_")]
+    assert _refused_in(json.dumps(slalom)) == []
+    numbers = {n for row in _held_rows() for n in row.get("operator_items", ())}
+    assert numbers == {f"S{n}" for n in range(1, 33)}
+
+
 def test_the_held_record_keeps_every_row_and_matches_the_career_data() -> None:
     """The operator restores a row by putting ``held_text`` back; the record then drops that row."""
     outcomes = [row for row in _held_rows() if row["field"] == "claim_outcome"]
-    assert len(outcomes) == 24
+    assert len(outcomes) == 26
+    docs: dict[Path, Any] = {}
     for row in _held_rows():
-        doc = json.loads((INVENTORY / f"{row['employer']}_role_episode_bundles.json").read_text(encoding="utf-8"))
-        owners = {b["role_episode_bundle_id"]: b for b in doc["bundles"]} | doc["metric_outcome_nodes"]
+        home = RGE_ROOT.parent / row["file"] if "file" in row else INVENTORY / f"{row['employer']}_role_episode_bundles.json"
+        if home not in docs:
+            docs[home] = json.loads(home.read_text(encoding="utf-8"))
         field, _, index = row["field"].rstrip("]").partition("[")
-        value = owners[row["id"]][field]
-        assert (value[int(index)] if index else value) == row["text_in_use"] != row["held_text"]
+        values = [
+            node[field][int(index)] if index else node[field]
+            for node in _owners(docs[home], row["id"])
+            if field in node
+        ]
+        assert row["text_in_use"] in values, row["id"]
+        assert row["held_text"] not in values and row["held_text"] != row["text_in_use"]
 
 
 def test_held_wording_reaches_no_reader_for_any_job() -> None:
@@ -316,8 +409,6 @@ _WAITING_FOR_A_DECISION = {
     "reb_ibm_aws_alliance_partner_cosell_gtm": "36115682af50",
     "reb_ibm_devsecops_release_resilience": "19c00eb4b4da",
     "reb_slalom_ecosystem_accelerators": "7aa894e68f09",
-    "reb_slalom_live_copilot_acoustic_airgap": "9d573c7bbf57",
-    "reb_slalom_bitemporal_graphrag_uwg": "74767dfbe03a",
     "reb_unify_production_adoption_lifecycle": "2f32b042e580",
     "reb_unify_platform_commercialization_leadership": "378df4aacc0e",
     "reb_unify_enterprise_adoption_revenue": "77773109d628",
