@@ -97,6 +97,16 @@ _OWN_WORK_WRITER_RULE = (
     "- This role's verified work answers no part of the posting: state the role's own work named below and its "
     "setting plainly, and do not borrow the posting's words for work this role did not do."
 )
+# A skills list belongs to no one role, and shows work by naming it in a term.
+_OWN_SKILLS_JUDGE_RULE = (
+    "- The candidate's verified work answers no part of the posting, so this list's one need is the candidate's own "
+    "work named below. The list shows it with a term that names that work plainly. Not listing the posting's work is "
+    "not an omission; a term that presents the candidate as having done the posting's work is off-role, and is a NO."
+)
+_OWN_SKILLS_WRITER_RULE = (
+    "- The candidate's verified work answers no part of the posting: name the candidate's own work given below in a "
+    "plain term, and do not borrow the posting's words for work the candidate did not do."
+)
 # The check's own second half: a narrative frames the remit and leaves wins to the bullets.
 _NARRATIVE_JUDGE_RULE = (
     "- Naming a listed need's work as part of the role's remit is not a granular win. Still answer NO on "
@@ -122,9 +132,11 @@ def _has_tier(needs: Sequence[Mapping[str, Any]], tier: str) -> bool:
 
 
 def _tier_rules(section_id: str, needs: Sequence[Mapping[str, Any]], *, judge: bool) -> list[str]:
+    own_work = _has_tier(needs, OWN_WORK_TIER)
     rules = (
         (_has_tier(needs, CLOSEST_TIER), _CLOSEST_ASK_JUDGE_RULE, _CLOSEST_ASK_WRITER_RULE),
-        (_has_tier(needs, OWN_WORK_TIER), _OWN_WORK_JUDGE_RULE, _OWN_WORK_WRITER_RULE),
+        (own_work and section_id != "competencies", _OWN_WORK_JUDGE_RULE, _OWN_WORK_WRITER_RULE),
+        (own_work and section_id == "competencies", _OWN_SKILLS_JUDGE_RULE, _OWN_SKILLS_WRITER_RULE),
         (is_narrative_section(section_id), _NARRATIVE_JUDGE_RULE, _NARRATIVE_WRITER_RULE),
         (section_id == "headline" and not judge, "", _HEADLINE_WRITER_RULE),
     )
@@ -143,7 +155,10 @@ def _render_needs(needs: Sequence[Mapping[str, Any]]) -> list[str]:
     lines: list[str] = []
     for number, need in enumerate(needs, start=1):
         if need.get("match_tier") == OWN_WORK_TIER:
-            lines.append(f"{number}. This role's own verified work: {need.get('statement')}")
+            whose = "The candidate's" if need.get("shown_by_terms") else "This role's"
+            lines.append(f"{number}. {whose} own verified work: {need.get('statement')}")
+            if need.get("shown_by_terms"):
+                lines.append(f"   Allocated terms that can show it: {'; '.join(need['shown_by_terms'])}")
             continue
         label = _SOURCE_LABEL.get(str(need.get("source") or ""), "job posting")
         lines.append(f'{number}. Ask ({label}): "{need.get("ask")}"')

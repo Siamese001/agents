@@ -20,8 +20,9 @@ How a list is built, for any posting:
   need as ``also_answers``.
 - A section no clause matches lists one need: the posting ask that shares the most words with one
   of its statements, non-generic words first. An employer's bullet section that shares no word with the
-  posting lists that employer's own work instead (``OWN_WORK_TIER``, as a narrative does). Any other
-  judged section still without a need fails the plan.
+  posting lists that employer's own work instead (``OWN_WORK_TIER``, as a narrative does), and so does a
+  skills block, from the work its allocated terms name. Any other judged section still without a need
+  (the headline, the summary) fails the plan.
 
 The role narratives get their lists in a second step (``add_narrative_role_needs``), once their rows are
 derived from the solved plan. A narrative is one sentence about one employer, so its list differs in
@@ -385,6 +386,25 @@ def _own_work_need(statements: Sequence[_Statement], posting: Sequence[_Ask]) ->
     return _need_entry(ref, statement, statement.texts[0], OWN_WORK_TIER)
 
 
+def _own_skills_need(statements: Sequence[_Statement], posting: Sequence[_Ask]) -> dict[str, Any] | None:
+    """The same need for a skills block, which states terms and not deeds: it asks for the work an allocated
+    term names most fully (the share of the term's own words the work says too), and carries those terms. A
+    credential shows no need here: it belongs to the certifications section, and the skills check refuses it."""
+    from apps_rg.runtime.sections.competencies_certification_contract import is_credential_competency_term
+
+    named: dict[str, tuple[float, list[str]]] = {}
+    for st in statements:
+        shares: dict[str, float] = {}
+        for term in dict.fromkeys(_skill_terms(row).split("|")[0].strip() for row in st.rows):
+            words = frozenset(_content_stems(term))
+            if words and not is_credential_competency_term(term):
+                shares[term] = len(words & st.stem_set) / len(words)
+        named[st.root_id] = (max(shares.values(), default=0.0), [t for t, share in shares.items() if share == max(shares.values())])
+    fullest = max((share for share, _terms in named.values()), default=0.0)
+    own = _own_work_need([st for st in statements if named[st.root_id][0] == fullest > 0], posting)
+    return {**own, "shown_by_terms": named[own["root_id"]][1]} if own else None
+
+
 def add_narrative_role_needs(
     record: Mapping[str, Any],
     assignments: Sequence[Mapping[str, Any]],
@@ -519,8 +539,8 @@ def build_section_role_needs(
                     "also_answers": [],
                 }
             )
-        if not listed and posting and section_id.endswith("_bullets"):
-            own = _own_work_need(statements[section_id], posting)
+        if not listed and posting and (section_id.endswith("_bullets") or section_id == "competencies"):
+            own = _own_skills_need(statements[section_id], posting) if section_id == "competencies" else _own_work_need(statements[section_id], posting)
             listed, tiers[section_id] = [own] if own else [], OWN_WORK_TIER
         needs[section_id] = listed
 
