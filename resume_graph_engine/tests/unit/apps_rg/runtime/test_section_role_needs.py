@@ -302,6 +302,11 @@ def test_separate_work_is_not_given_as_the_means_of_other_work(sentence: str, pa
     row = rows[NARRATIVE_WORK_BINDING_GATE_ID]
     assert row["pass"] is passes
     assert passes or "KEEP SEPARATE WORK SEPARATE" in row["failure_reason"]
+    quoted = {
+        False: "meeting core depot safety targets with standardized delivery checklists",
+        True: "standardized delivery checklists that met core depot safety targets",
+    }[" that met " in sentence]
+    assert passes or (quoted in sentence and f"'{quoted}'" in row["failure_reason"])  # the draft's own words
 
 
 # --- a summary result stays with all the work its statement credits ---

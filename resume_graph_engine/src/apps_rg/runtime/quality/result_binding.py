@@ -281,17 +281,19 @@ def _statement_clauses(text: str) -> list[str]:
     return out
 
 
-def _tied_work(sentence: str) -> list[tuple[str, str]]:
-    """(result, means) for every link of ``sentence`` that says one piece of work produced another."""
-    ties: list[tuple[str, str]] = []
+def _tied_work(sentence: str) -> list[tuple[str, str, str]]:
+    """(result, means, the sentence's own words for the tie) for every link of ``sentence`` that says one
+    piece of work produced another."""
+    ties: list[tuple[str, str, str]] = []
     for clause in _work_clauses(sentence):
         means = _MEANS_LINK_RE.search(clause)
         if means and _opens_with_action(clause) and not _SIDE_BY_SIDE_RE.search(sentence.partition(clause[means.start() :])[0]):
-            ties.append((clause[: means.start()], clause[means.end() :]))
+            ties.append((clause[: means.start()], clause[means.end() :], clause.strip()))
         for link in _PRODUCED_LINK_RE.finditer(clause):
             after = _PRODUCED_LINK_RE.split(clause[link.end() :])[0]
             if _opens_with_past_verb(after):
-                ties.append((after, re.split(r",\s+|\s+(?:with|through|by|using|via|for|of|at|in|on)\s+", clause[: link.start()])[-1]))
+                cause = re.split(r",\s+|\s+(?:with|through|by|using|via|for|of|at|in|on)\s+", clause[: link.start()])[-1]
+                ties.append((after, cause, clause[link.start() - len(cause) : link.end() + len(after)].strip()))
     return ties
 
 
@@ -304,7 +306,7 @@ def narrative_work_binding_violations(sentence: str, evidence_texts: Sequence[tu
     def _share(words: set[str], clause: set[str]) -> float:
         return len(words & clause) / len(words)
 
-    for result, means in _tied_work(sentence):
+    for result, means, words in _tied_work(sentence):
         sides = _content(result), _content(means)
         if min(len(s) for s in sides) < 2:
             continue
@@ -317,7 +319,7 @@ def narrative_work_binding_violations(sentence: str, evidence_texts: Sequence[tu
                     "narrative",
                     "one piece of work is given as the means of another, and the evidence states them only as separate work",
                     owners[0][0],
-                    f"{result.strip()} / {means.strip()}",
+                    words,
                     owners[1][0],
                 )
             )
