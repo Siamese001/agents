@@ -884,7 +884,7 @@ def test_materialization_uses_distinct_bound_surfaces_for_revenue_assignments() 
             "skill_id": "skill_partner_sales_revenue_targets",
             "fact_id": "fact_revenue_ops_003",
             "root_bundle_theme": "Revenue-target execution and solution leadership against quota",
-            "root_claim_text": "Owned the technical solution work, measured against a sales quota, on enterprise sales pursuits and account-growth efforts",
+            "root_claim_text": "Led the technical solution work, measured against a sales quota, on enterprise sales pursuits and account-growth efforts",
             "root_claim_scope": "IBM partner role with quota and revenue-target accountability for enterprise financial-services solution motions.",
         },
         {
@@ -894,7 +894,7 @@ def test_materialization_uses_distinct_bound_surfaces_for_revenue_assignments() 
             "skill_id": "skill_partner_enterprise_negotiations",
             "fact_id": "fact_revenue_ops_002",
             "root_bundle_theme": "Revenue-target execution and solution leadership against quota",
-            "root_claim_text": "Owned the technical solution work, measured against a sales quota, on enterprise sales pursuits and account-growth efforts",
+            "root_claim_text": "Led the technical solution work, measured against a sales quota, on enterprise sales pursuits and account-growth efforts",
             "root_claim_scope": "IBM partner role with quota and revenue-target accountability for enterprise financial-services solution motions.",
         },
     ]
@@ -905,7 +905,7 @@ def test_materialization_uses_distinct_bound_surfaces_for_revenue_assignments() 
             {
                 "role_episode_bundle_id": "reb_ibm_revenue_sales_target_execution",
                 "bundle_theme": "Revenue-target execution and solution leadership against quota",
-                "claim_text": "Owned the technical solution work, measured against a sales quota, on enterprise sales pursuits and account-growth efforts",
+                "claim_text": "Led the technical solution work, measured against a sales quota, on enterprise sales pursuits and account-growth efforts",
                 "claim_scope": "IBM partner role with quota and revenue-target accountability for enterprise financial-services solution motions.",
             }
         ],
