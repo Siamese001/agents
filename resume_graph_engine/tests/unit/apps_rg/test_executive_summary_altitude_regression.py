@@ -574,7 +574,8 @@ def test_wave25_exec_summary_claim01_allocation_binding(tmp_path: Path) -> None:
         {"claim_text": "Combines Fellow of the Society of Actuaries (FSA) depth with cloud platform leadership to scale trusted advisor-facing AI.", "source_fact_ids": ["reb_early_career_credentials_quantitative_pedigree"]},
     ]
     bound_ledger = [
-        {**orphan_ledger[0], "source_fact_ids": ["reb_unify_platform_commercialization_leadership", "reb_unify_regulated_enterprise_ai_governance"]},
+        # The opener binds claim:01's one fact and declares the verified result it states (opener binding gate).
+        {**orphan_ledger[0], "source_fact_ids": ["reb_unify_platform_commercialization_leadership"], "opener_result": "20% gross margin"},
         *orphan_ledger[1:],
     ]
     fail_gates = _gate_map(

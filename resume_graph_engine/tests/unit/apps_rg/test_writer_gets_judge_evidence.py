@@ -252,3 +252,26 @@ def test_the_compiled_prompts_teach_the_source_wording_rule() -> None:
     assert SOURCE_WORDING_RESTATEMENT_RULE in executive_summary_taught_checks_rule()
     assert SOURCE_WORDING_RESTATEMENT_RULE in competencies_taught_checks_rule()
 
+
+
+def test_result_binding_accepts_a_chain_each_statement_states() -> None:
+    from apps_rg.runtime.quality.result_binding import result_binding_violations
+
+    statements = judge_evidence_statements(
+        [
+            {"fact_id": "w", "claim_text": "Executive architecture workshops and validation pilots aligning C-suite buyers on ROI."},
+            {"fact_id": "m", "claim_text": "Executive C-suite architecture alignments drove $10M in net-new revenue."},
+            {"fact_id": "x", "claim_text": "Re-hosted legacy relational database systems to AWS for insurance platforms."},
+        ]
+    )
+    chained = {
+        "bullet_id": "b1",
+        "bullet_text": "Led pre-sales engineering and executive workshops, which secured C-suite architecture and ROI "
+        "alignments driving $10M in net-new revenue.",
+    }
+    joined = {
+        "bullet_id": "b2",
+        "bullet_text": "Re-hosted legacy relational databases to AWS, which secured C-suite architecture alignments "
+        "driving $10M in net-new revenue.",
+    }
+    assert [v.bullet_id for v in result_binding_violations([chained, joined], statements)] == ["b2"]

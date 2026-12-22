@@ -325,8 +325,13 @@ def headline_pillar_contract_block() -> str:
         "- Choose the facts by the mandate, not the mandate by the facts: first name the target role's "
         "most emphasized asks in JD_TEXT and BRIEFING, including how its work is supervised (who approves "
         "it, how it is evaluated, what is escalated to a person); then give X, Y, Z to the asks an "
-        "allowed fact answers, most emphasized first. A pillar for an ask no allowed fact answers is "
-        "invented positioning.\n"
+        "allowed fact answers, most emphasized first; the role's first listed duty is its top ask, so "
+        "Segment 1 or X answers it when an allowed fact does. A pillar for an ask no allowed fact answers "
+        "is invented positioning.\n"
+        "- A pillar names what the candidate built, ran or owned (a platform, an architecture, a team, a "
+        "control) in words a cold reader can picture. Modifiers before an abstract noun (a qualifier, an "
+        "adjective and 'governance', 'systems' or 'advisory') leave the reader guessing what was built; "
+        "name the thing itself and who it served.\n"
         "- For each cited fact, decide which requirement of the target mandate it answers (TARGET_TITLE "
         "and JD_TEXT say what the role must own; they are targeting only, never proof), then name the "
         "capability area in the plain words a reader of that job description would use for it.\n"
@@ -819,7 +824,8 @@ def executive_summary_s1_opener_rule() -> str:
         "opening verb from SENTENCE OPENERS below. The capability area before the role noun must not begin with one of "
         "the inanimate datasheet subjects listed there. An S1 that opens on the work itself (a noun phrase such as "
         "'Agentic AI systems that ...' or 'Production AI platforms ...') with no role noun in its first "
-        f"{EXEC_SUMMARY_ROLE_NOUN_WINDOW_WORDS} words, or with a verb outside the accepted list, is sent back."
+        f"{EXEC_SUMMARY_ROLE_NOUN_WINDOW_WORDS} words, or with a verb outside the accepted list, is sent back. "
+        f"{EXEC_SUMMARY_OPENER_BINDING_RULE} (deterministic X2 gate {EXEC_SUMMARY_OPENER_BINDING_GATE_ID})"
     )
 
 
@@ -1306,6 +1312,41 @@ def evaluate_executive_summary_budget_ownership(
     return False, f"jd_budget_mandate_unanswered:verified={verified.group(0)}"
 
 
+EXEC_SUMMARY_OPENER_BINDING_GATE_ID = "x2_executive_summary_opener_states_one_fact_result"
+EXEC_SUMMARY_OPENER_BINDING_RULE = (
+    "OPENER BINDING: the first sentence states one verified piece of work from one role with that work's "
+    "own result: its claim_ledger row cites exactly one source_fact_id and carries opener_result, the "
+    "result as one statement of that fact words it, which the sentence states in substance. It never joins "
+    "work from two roles, and never previews the later sentences without a result of its own."
+)
+_OPENER_RESULT_MIN_SHARE = 0.6
+
+
+def evaluate_executive_summary_opener_binding(
+    first_sentence: str, claim_ledger: object, verified_corpus_lower: str = ""
+) -> tuple[bool, str]:
+    """Whether the opener cites one fact and states the verified result it declares (opener_result)."""
+    rows = [r for r in claim_ledger or () if isinstance(r, Mapping)] if isinstance(claim_ledger, (list, tuple)) else []
+    if not rows:
+        return False, "opener_has_no_claim_ledger_row"
+    row = rows[0]
+    fact_ids = [str(f).strip() for f in row.get("source_fact_ids") or () if str(f).strip()]
+    if len(fact_ids) != 1:
+        return False, f"opener_cites_{len(fact_ids)}_facts:{fact_ids}"
+    words = [w for w in re.findall(r"[a-z0-9$%]+", str(row.get("opener_result") or "").lower()) if len(w) > 2]
+    if not words:
+        return False, "opener_result_missing"
+    said = set(re.findall(r"[a-z0-9$%]+", str(first_sentence or "").lower()))
+    in_sentence = sum(1 for w in words if w in said) / len(words)
+    corpus = str(verified_corpus_lower or "")
+    in_evidence = sum(1 for w in words if w in corpus) / len(words) if corpus else 1.0
+    if in_sentence < _OPENER_RESULT_MIN_SHARE:
+        return False, f"opener_does_not_state_its_result:{in_sentence:.2f}"
+    if in_evidence < _OPENER_RESULT_MIN_SHARE:
+        return False, f"opener_result_not_in_verified_evidence:{in_evidence:.2f}"
+    return True, "opener_states_one_fact_result"
+
+
 def evaluate_executive_summary_altitude_x2_gates(
     *,
     resume_display_text: str,
@@ -1334,7 +1375,15 @@ def evaluate_executive_summary_altitude_x2_gates(
     jargon_ok = not zero_tol_hits and len(jargon_hits) <= 1
     cred_ok, cred_detail = evaluate_executive_summary_credential_elevation(resume_display_text, credential_elevation_ids)
     copy_ok, copy_sim, copy_detail = evaluate_executive_summary_template_copy_guard(first_sentence)
+    opener_ok, opener_detail = evaluate_executive_summary_opener_binding(first_sentence, claim_ledger, verified_corpus_lower)
     return [
+        _g(
+            EXEC_SUMMARY_OPENER_BINDING_GATE_ID,
+            opener_ok,
+            opener_detail,
+            "the opener cites one fact and states the verified result its opener_result names",
+            None if opener_ok else f"{opener_detail}. {EXEC_SUMMARY_OPENER_BINDING_RULE}",
+        ),
         _g(
             "x2_executive_summary_budget_ownership_surfaced",
             budget_ok,
@@ -1440,7 +1489,10 @@ __all__ = [
     "NARRATIVE_CONSULTING_PHRASES",
     "NARRATIVE_STRONG_VERBS",
     "NARRATIVE_WEAK_VERBS",
+    "EXEC_SUMMARY_OPENER_BINDING_GATE_ID",
+    "EXEC_SUMMARY_OPENER_BINDING_RULE",
     "evaluate_executive_summary_altitude_x2_gates",
+    "evaluate_executive_summary_opener_binding",
     "evaluate_executive_summary_credential_elevation",
     "evaluate_executive_summary_budget_ownership",
     "evaluate_executive_summary_leadership_scope",
@@ -2610,11 +2662,18 @@ SOURCE_WORDING_RESTATEMENT_RULE: str = (
     "what result), keeping its meaning, scope and figures exactly; never copy the phrase as it stands, "
     "never stack three or more modifiers before a noun, and spell out an acronym or leave it out."
 )
+# Judge-packet fields that name a capability rather than state work (judges/judge_evidence_statements.py
+# marks their statements as capability labels; "skill_*" keys are labels too).
+CAPABILITY_LABEL_FIELDS: tuple[str, ...] = (
+    "architecture_scope_signals", "executive_scope_signals", "domain", "bundle_theme", "surface_tokens",
+)
+
 # Result binding (runtime/quality/result_binding.py): the words that make the clause before them the
 # cause of the figure clause after them, and the irregular past-tense verbs that open an action clause.
 RESULT_BINDING_CAUSAL_LINKS: tuple[str, ...] = (
     "establishing", "enabling", "driving", "resulting in", "leading to", "which", "thereby",
     "that drove", "that enabled", "that produced", "that converted", "producing", "yielding",
+    "that",
 )
 RESULT_BINDING_IRREGULAR_PAST_VERBS: tuple[str, ...] = (
     "led", "built", "drove", "grew", "ran", "set", "cut", "oversaw", "won", "made", "took",
@@ -2849,6 +2908,11 @@ def experience_bullet_mandatory_proof(row: Any) -> tuple[str, str]:
 # (text_units.extract_normalized_number_units). Run 2186a600ca45 handed bul_slalom_001 and
 # bul_slalom_002 stated results that both carried "100%", and the first draft failed that check.
 BULLET_SIBLING_FIGURES_KEY = "bullet_sibling_owned_figures"
+
+
+def bullet_result_figures(text: str) -> tuple[str, ...]:
+    """The result figures ``text`` states: its normalized proof figures, calendar years left out."""
+    return tuple(f for f in bullet_proof_figures(text) if not re.fullmatch(r"(?:19|20)\d\d", f.strip("$+")))
 
 
 def bullet_proof_figures(text: str) -> list[str]:

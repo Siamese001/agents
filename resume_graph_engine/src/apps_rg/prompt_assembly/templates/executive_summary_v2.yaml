@@ -42,7 +42,7 @@ system_prompt: |
        "executive_strategy_thesis": "<1 cohesive C-suite investment thesis sentence advancing business & governance value>",
        "resume_display_text": "<paragraph advancing executive_strategy_thesis within the length limits above>",
        "claim_ledger": [
-         {"claim_text": "<verbatim sentence 1>", "source_fact_ids": ["<id from ALLOWED_SOURCE_FACT_IDS>"]},
+         {"claim_text": "<verbatim sentence 1>", "source_fact_ids": ["<the one id from ALLOWED_SOURCE_FACT_IDS the opener draws on>"], "opener_result": "<the result the opener states, worded as one statement of that fact words it>"},
          {"claim_text": "<verbatim sentence 2>", "source_fact_ids": ["<id from ALLOWED_SOURCE_FACT_IDS>"]},
          {"claim_text": "<verbatim sentence 3>", "source_fact_ids": ["<id from ALLOWED_SOURCE_FACT_IDS>"]},
          {"claim_text": "<verbatim sentence 4>", "source_fact_ids": ["<id from ALLOWED_SOURCE_FACT_IDS>"]},

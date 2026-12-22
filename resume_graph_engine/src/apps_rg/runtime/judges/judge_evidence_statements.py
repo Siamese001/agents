@@ -162,6 +162,24 @@ def statement_ids(statements: tuple[EvidenceStatement, ...]) -> dict[str, Eviden
     return ids
 
 
+# Packet fields that name a capability rather than state work: skill names ("skill_*" keys) and the
+# bundle's scope signals, domain and theme. The judges read them as names, never as delivered work.
+CAPABILITY_LABEL_MARK = "(capability label)"
+CAPABILITY_LABEL_RULE = (
+    f"CAPABILITY LABELS: a statement marked {CAPABILITY_LABEL_MARK} names a capability the fact's skills "
+    "cover; it proves no delivered work or result. A label may name a capability (a Skills term, a headline "
+    "pillar); a sentence or bullet that says the work was built, run or delivered, or what it achieved, rests "
+    "on an unmarked statement of the same fact that states it."
+)
+
+
+def is_capability_label(statement: EvidenceStatement) -> bool:
+    """True for a statement from a field that names a capability rather than states work."""
+    from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import CAPABILITY_LABEL_FIELDS
+
+    return statement.field.startswith("skill_") or statement.field in CAPABILITY_LABEL_FIELDS
+
+
 def render_judge_evidence_block(statements: tuple[EvidenceStatement, ...]) -> str:
     """The writer's copy of the judge-visible statements, grouped by the fact that states them, each
     with its ``fact_id#n`` id. The writing rules come before the block marker: they are instructions,
@@ -172,6 +190,7 @@ def render_judge_evidence_block(statements: tuple[EvidenceStatement, ...]) -> st
     lines = [
         RESULT_BINDING_RULE,
         ROLE_ASK_COVERAGE_RULE,
+        *([CAPABILITY_LABEL_RULE] if any(is_capability_label(st) for st in statements) else []),
         f"{JUDGE_EVIDENCE_BLOCK_MARKER} (the reviewers grade this section against exactly these verified "
         "statements and nothing else; choose what to say from them, in the order the target role needs it):",
     ]
@@ -180,7 +199,8 @@ def render_judge_evidence_block(statements: tuple[EvidenceStatement, ...]) -> st
         if statement.fact_id != current:
             current = statement.fact_id
             lines.append(f"[{current}]")
-        lines.append(f"  - {ids[id(statement)]}: {statement.text}")
+        mark = f" {CAPABILITY_LABEL_MARK}" if is_capability_label(statement) else ""
+        lines.append(f"  - {ids[id(statement)]}: {statement.text}{mark}")
     lines.append(JUDGE_EVIDENCE_BLOCK_END)
     return "\n".join(lines)
 
@@ -263,7 +283,9 @@ __all__ = [
     "JUDGE_EVIDENCE_BLOCK_END",
     "statement_key",
     "statements_missing_from",
+    "CAPABILITY_LABEL_RULE",
     "RESULT_BINDING_RULE",
+    "is_capability_label",
     "ROLE_ASK_COVERAGE_RULE",
     "statement_ids",
 ]

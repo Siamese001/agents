@@ -132,14 +132,28 @@ def result_binding_violations(
             stating = [st for st in statements if set(figures) <= set(_figures(st.text))]
             if not stating:
                 continue
+        # Walk the causal chain from the figure back: each link's cause clause must be supported by a
+        # statement that supports the clause it causes (for the nearest link, a statement stating the
+        # figure). "A, which secured B driving $10M" holds when one statement ties A to B; "re-hosted A,
+        # which converted B (62%)" fails when no statement ties re-hosting to the conversion.
+        effect_statements = list(stating)
         for clause in _cause_clauses(text):
             words = _content(clause)
-            # Benefit of the doubt: any statement that states the figure and supports the cause passes.
-            # The walk goes on through earlier links: work linked to a supported cause is still credited
-            # with the figure ("re-hosted X, establishing traction that converted 62%").
-            if not words or any(_support(words, st) >= CAUSE_MIN_OWN_SUPPORT for st in stating):
+            if not words:
                 continue
-            other = max((st for st in statements if st not in stating), key=lambda st: _support(words, st), default=None)
+            # A cause that lists several pieces of work ("pre-sales engineering, executive workshops")
+            # holds when one listed piece is what the effect's statement credits.
+            items = [_content(item) for item in re.split(r",\s+|\s+and\s+", clause)]
+            if any(
+                _support(item, st) >= CAUSE_MIN_OWN_SUPPORT
+                for item in [words, *[i for i in items if i]]
+                for st in effect_statements
+            ):
+                # The next link's cause must come from a statement that states this clause, so a
+                # statement joins the chain only when it supports at least half the clause's words.
+                effect_statements = [st for st in statements if _support(words, st) >= CAUSE_MIN_OTHER_SUPPORT]
+                continue
+            other = max((st for st in statements if st not in effect_statements), key=lambda st: _support(words, st), default=None)
             if other is not None and _support(words, other) >= CAUSE_MIN_OTHER_SUPPORT:
                 found.append(
                     ResultBindingViolation(
@@ -150,7 +164,7 @@ def result_binding_violations(
                         ids[id(other)],
                     )
                 )
-                break
+            break
     return found
 
 
