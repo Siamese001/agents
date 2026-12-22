@@ -93,6 +93,10 @@ _HEADLINE_OUTPUT_SCHEMA_JSON = json.dumps(
                     "additionalProperties": True,
                     "properties": {
                         "claim_text": {"type": "string", "minLength": 1},
+                        "statement_id": {
+                            "type": "string",
+                            "description": "For an X, Y or Z row: the fact_id#n of the one verified statement the pillar names.",
+                        },
                         "source_fact_ids": {
                             "type": "array",
                             "minItems": 1,

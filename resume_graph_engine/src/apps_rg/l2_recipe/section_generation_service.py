@@ -337,6 +337,7 @@ class SectionGenerationService:
         # The writers read the research brief; without a usable one the run stops here, before the
         # plan and the lanes, with a receipt naming the reason.
         from apps_rg.prerequisites.research_brief_usability import require_usable_research_brief
+        from apps_rg.runtime.c0.brief_source_facts import load_brief_source_facts
 
         alloc_out_dir = modular_root / "resume_graph_allocation"
         require_usable_research_brief(effective_briefing_text, output_dir=alloc_out_dir)
@@ -360,6 +361,8 @@ class SectionGenerationService:
             repo_root=repo, target_role=tr or str(input_package.target_role or ""),
             jd_text=effective_jd_text, briefing_text=effective_briefing_text,
             embedding_skill_scores_by_section=graph_skill_embedding_scores,
+            # The brief's numbered source facts, from the research record this run's bridge wrote.
+            brief_source_facts=load_brief_source_facts(art),
         )
         resume_graph_allocation_refs = write_whole_resume_graph_allocation_bundle(
             resume_graph_bundle, output_dir=alloc_out_dir,

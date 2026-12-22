@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 from typing import Any
 from apps_rg.runtime.claim_ledger.headline_claim_ledger import _headline_positioning_segments
-from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import HEADLINE_PILLAR_GROUNDING_RULE, headline_pillar_revision_rule, headline_pillar_word_range_rule
+from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import HEADLINE_PILLAR_GROUNDING_RULE, HEADLINE_PILLAR_STATEMENT_GATE_ID, HEADLINE_PILLAR_STATEMENT_RULE, headline_pillar_revision_rule, headline_pillar_word_range_rule
 from apps_rg.runtime.section_repair_ledger import KIND_REGEN_LLM, load_ledger, record_repair
 from apps_rg.runtime.sections.lane_perf_sync_helpers import extract_all_headline_graph_allocations, format_headline_clarity_reason
 from apps_rg.runtime.sections.section_generation import generate_section, tag_reasoning_lane
@@ -79,6 +79,26 @@ def retry_headline_proof_shape(messages: list[dict[str, str]], provider_payload:
     new_p["change_log"] = [*list(failed_snapshot.get("change_log") or []), *list(new_p.get("change_log") or []), {"operation": "headline_proof_shape_retry", "reason": reason}]
     return json.dumps(new_p, sort_keys=True, separators=(",", ":")), new_p, raw_snap
 
+def _pillar_statement_state(hl: str, parsed: dict[str, Any] | None, runtime_payload: dict[str, Any], allowed_fact_ids: set[str]) -> tuple[bool, str | None]:
+    """x2_headline_pillar_names_its_statement against the packet the headline judges read (and the writer was shown)."""
+    from apps_rg.runtime.sections.headline_v2.evidence_firewall import build_headline_allowed_fact_packet
+    from apps_rg.runtime.validators.headline_x2 import check_headline_pillar_statement_binding
+
+    sfp = runtime_payload.get("selected_fact_plan")
+    pp_meta = runtime_payload.get("proof_pool_metadata")
+    packet = build_headline_allowed_fact_packet(
+        selected_fact_plan=sfp if isinstance(sfp, dict) else {},
+        proof_pool_ref="",
+        proof_pool_digest="",
+        allowed_fact_ids=sorted(str(x) for x in allowed_fact_ids),
+        proof_pool_metadata=pp_meta if isinstance(pp_meta, dict) else None,
+    )
+    ok, _obs, reason = check_headline_pillar_statement_binding(
+        headline_line=hl, claim_ledger=list((parsed or {}).get("claim_ledger") or []), allowed_fact_packet=packet
+    )
+    return ok, reason
+
+
 def _content_signal_emphasis(trigger_arm: str, families_matched_pre: list[str], narrowing_labels_pre: list[str] | None = None, missing_abstraction_pre: list[str] | None = None, grounding_failure_pre: str | None = None, clarity_report_pre: dict[str, Any] | None = None, graph_binding_context_pre: list[dict[str, Any]] | None = None, all_graph_allocations: list[dict[str, Any]] | None = None) -> str:
     arms = _content_signal_arms(trigger_arm)
     parts: list[str] = []
@@ -94,6 +114,8 @@ def _content_signal_emphasis(trigger_arm: str, families_matched_pre: list[str], 
         parts.append(f"CONTENT_SIGNAL_REVISION (x2_headline_executive_abstraction_floor): segment(s) {list(missing_abstraction_pre or [])} lack an executive operating abstraction (platform, architecture, governance, ecosystem, commercialization, regulated systems, partner, enterprise, runtime, infrastructure, productization, controls, co-sell).")
     if "literal_grounding" in arms:
         parts.append(f"CONTENT_SIGNAL_REVISION (x2_headline_xyz_literal_grounding): {str(grounding_failure_pre or 'one or more segments are not grounded')}. Grounding rule: {HEADLINE_PILLAR_GROUNDING_RULE}.")
+    if "pillar_statement" in arms:
+        parts.append(f"CONTENT_SIGNAL_REVISION ({HEADLINE_PILLAR_STATEMENT_GATE_ID}): {str((clarity_report_pre or {}).get('pillar_statement_failure') or 'a pillar does not name its statement')}. {HEADLINE_PILLAR_STATEMENT_RULE}.")
     if "resume_native_clarity" in arms:
         parts.append(f"CONTENT_SIGNAL_REVISION (headline_pre_x1d_resume_native_clarity): opaque={list((clarity_report_pre or {}).get('opaque_segments') or [])}; overlap={list((clarity_report_pre or {}).get('semantic_overlap_issues') or [])}. Length rule: {headline_pillar_word_range_rule()}; do not repeat runtime/governance/policy/controls across segments.")
     if "graph_claim_binding" in arms:
@@ -139,6 +161,7 @@ def retry_headline_content_signal(
         final_grounding_ok, _, _ = evaluate_headline_literal_grounding(headline_line=final_hl, parsed_output=new_p, claim_ledger=rep_led, proof_pool_metadata=runtime_payload.get("proof_pool_metadata") if isinstance(runtime_payload.get("proof_pool_metadata"), dict) else None, allowed_fact_ids=allowed_fact_ids, fallback_facts=fb_facts)
         fg_gate, _ = headline_graph_binding_repair_state(new_p, runtime_payload)
         final_graph_ok = bool(fg_gate is None or fg_gate.get("pass") is True)
+        final_grounding_ok = final_grounding_ok and _pillar_statement_state(final_hl, new_p, runtime_payload, allowed_fact_ids)[0]
     final_sig_missing = bool(not platform_or_runtime_signal_families_matched(final_hl) or not governance_signal_families_matched(final_hl) or len(positioning_families_matched(final_hl)) < POSITIONING_FAMILY_FLOOR or narrowing_labels_found(final_hl) or final_abs.get("segments_missing_executive_abstraction"))
     cl_fin = headline_resume_native_clarity_report(final_hl)
     final_clarity_ok = not cl_fin.get("opaque_segments") and (bool(cl_fin.get("pass")) if graph_active else True)
@@ -156,6 +179,9 @@ def _evaluate_content_signal_state(hl: str, parsed: dict[str, Any] | None, runti
     g_ok, g_obs, g_fail = evaluate_headline_literal_grounding(headline_line=hl, parsed_output=parsed or {}, claim_ledger=list((parsed or {}).get("claim_ledger") or []), proof_pool_metadata=pp_meta, allowed_fact_ids=allowed_fact_ids, fallback_facts=fb_facts) if graph_active else (True, {}, None)
     gb_gate, gb_ctx = headline_graph_binding_repair_state(parsed, runtime_payload) if graph_active else (None, [])
     clarity = headline_resume_native_clarity_report(hl)
+    pillar_ok, pillar_fail = _pillar_statement_state(hl, parsed, runtime_payload, allowed_fact_ids) if graph_active else (True, None)
+    if not pillar_ok:
+        clarity = {**clarity, "pillar_statement_failure": pillar_fail}
     arms, gates, reasons = [], [], []
     if not pr:
         arms.append("platform_runtime_signal"); gates.append("x2_headline_platform_or_runtime_signal_required"); reasons.append("x2_headline_platform_or_runtime_signal_required:none")
@@ -169,6 +195,8 @@ def _evaluate_content_signal_state(hl: str, parsed: dict[str, Any] | None, runti
         arms.append("executive_abstraction"); gates.append("x2_headline_executive_abstraction_floor"); reasons.append("x2_headline_executive_abstraction_floor:" + "|".join(missing_abs))
     if graph_active and not g_ok:
         arms.append("literal_grounding"); gates.append("x2_headline_xyz_literal_grounding"); reasons.append("x2_headline_xyz_literal_grounding:failed")
+    if not pillar_ok:
+        arms.append("pillar_statement"); gates.append(HEADLINE_PILLAR_STATEMENT_GATE_ID); reasons.append(f"{HEADLINE_PILLAR_STATEMENT_GATE_ID}:failed")
     if clarity.get("opaque_segments") or (graph_active and not bool(clarity.get("pass"))):
         arms.append("resume_native_clarity"); gates.append("headline_pre_x1d_resume_native_clarity"); reasons.append(format_headline_clarity_reason(clarity))
     if graph_active and gb_gate is not None and gb_gate.get("pass") is not True:

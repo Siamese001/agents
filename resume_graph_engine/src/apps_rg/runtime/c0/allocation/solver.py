@@ -46,6 +46,10 @@ from apps_rg.runtime.c0.c0_fact_anchor import select_disjoint_narrative_candidat
 # from one role-episode root, so one strongly aligned episode cannot crowd out a category. The cap
 # is per category for bundle-bound term slots (a root may still evidence several categories).
 COMPETENCIES_MAX_TERMS_PER_ROOT = 2
+# Bullets: a row that repeats a result its section already states ranks after new-result rows only
+# when the best of those reaches this share of its alignment, so the preference never trades a
+# well-fitting root for a weak one.
+RESULT_REPEAT_MIN_ALIGNMENT_SHARE = 0.5
 
 # Across the whole competencies section, at most this many terms may share one theme: one cited
 # source fact, or one theme word of the skill wording the writer is shown (``competency_row_theme_words``).
@@ -498,6 +502,17 @@ def allocate_candidate_sets(
             and float(row.get("target_alignment_score") or 0.0) >= coverage_alignment_floor_by_slot[slot.slot_id]
         )
 
+    def _outside_category_field(row: Mapping[str, Any], slot: _Slot) -> int:
+        """1 for a competencies row whose skill reaches the slot's category only through a bound root."""
+        if slot.section_id != "competencies":
+            return 0
+        bundle_id = str(row.get("competency_bundle_id") or "")
+        if not bundle_id:
+            return 0
+        from apps_rg.runtime.sections.competency_term_slots import competency_bundle_fit
+
+        return competency_bundle_fit(bundle_id, str(row.get("skill_id") or ""))
+
     def _defers_to_executive_term(row: Mapping[str, Any], slot: _Slot) -> int:
         """1 for a competencies row ranked behind competitive confirmed-executive rows; 0 otherwise.
 
@@ -669,15 +684,31 @@ def allocate_candidate_sets(
         rank_similarity = {
             str(row["candidate_id"]): requirement_rank_similarity(row, pending, alignment_floor) for row in rows
         } if pending else {}
+        # A repeated result yields only to a new-result row of comparable fit: the best new-result row
+        # must reach RESULT_REPEAT_MIN_ALIGNMENT_SHARE of the repeating row's alignment.
+        best_new_result_alignment = max(
+            (float(r.get("target_alignment_score") or 0.0) for r in rows if not _repeats_section_result(r, slot)),
+            default=0.0,
+        )
+
+        def _defers_repeated_result(r: Mapping[str, Any]) -> int:
+            if not _repeats_section_result(r, slot):
+                return 0
+            own = float(r.get("target_alignment_score") or 0.0)
+            return 1 if best_new_result_alignment >= RESULT_REPEAT_MIN_ALIGNMENT_SHARE * own else 0
+
         rows.sort(
             key=lambda row: (
                 # Competencies: a term that would give a theme a third term, or repeat the meaning
                 # of a picked term, comes last (see COMPETENCIES_MAX_TERMS_PER_THEME and
                 # COMPETENCIES_MAX_TERMS_PER_MEANING); one that does both comes after either.
                 _breaks_competencies_theme_cap(row, slot) + _repeats_competencies_meaning(row, slot),
+                # Competencies: a term in the category's own field comes before one that reaches the
+                # category only through a bound root (a preference: the category keeps its floor).
+                _outside_category_field(row, slot),
                 # Bullets: a row that would tell a result another bullet already tells comes after
                 # rows that add a new one (a preference, so no section becomes unsatisfiable).
-                _repeats_section_result(row, slot),
+                _defers_repeated_result(row),
                 # Competencies: a competitive term the operator confirmed as an executive capability
                 # comes before hands-on and untagged terms (COMPETENCIES_SENIORITY_PREFERENCE_POLICY).
                 _defers_to_executive_term(row, slot),

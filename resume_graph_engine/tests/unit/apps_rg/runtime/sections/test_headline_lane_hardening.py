@@ -1266,6 +1266,12 @@ def test_graph_content_repair_triggers_and_accepts_full_x2_content_contract(
             "claim_text": "Runtime reliability, governance, telemetry, evaluation, rollback",
         },
     ]
+    # Each repaired pillar names the statement it comes from (x2_headline_pillar_names_its_statement).
+    pillar_statement = {
+        "Quota-Aligned Platform Leadership": "reb_ibm_revenue_sales_target_execution#1",
+        "Runtime Reliability Governance": "reb_unify_runtime_reliability_governance#1",
+        "Enterprise Partner Portfolio": "reb_ibm_revenue_sales_target_execution#1",
+    }
     ledger = [
         {
             "claim_text": segment,
@@ -1273,6 +1279,7 @@ def test_graph_content_repair_triggers_and_accepts_full_x2_content_contract(
                 "reb_ibm_revenue_sales_target_execution",
                 "reb_unify_runtime_reliability_governance",
             ],
+            "statement_id": pillar_statement[segment],
         }
         for segment in repaired.split(" | ")[1:]
     ]
@@ -1369,7 +1376,8 @@ def test_retry29_recomputes_trigger_after_abstraction_fix_exposes_opaque_segment
             {
                 "headline_line": headline,
                 "claim_ledger": [
-                    {"claim_text": segment, "source_fact_ids": source_ids}
+                    # Each pillar names the statement it comes from (x2_headline_pillar_names_its_statement).
+                    {"claim_text": segment, "source_fact_ids": source_ids, "statement_id": f"{source_ids[0]}#1"}
                     for segment, source_ids in zip(
                         headline.split(" | ")[1:], segment_fact_ids, strict=True
                     )
@@ -1499,13 +1507,15 @@ def test_retry32_repairs_orphan_frozen_headline_allocation_before_acceptance(
         ],
     }
 
-    def parsed_for(headline: str, source_ids_by_segment: list[list[str]]) -> dict:
+    def parsed_for(headline: str, source_ids_by_segment: list[list[str]], statement_ids: list[str] | None = None) -> dict:
+        # Each pillar names the statement it comes from (x2_headline_pillar_names_its_statement).
+        sids = statement_ids or [f"{ids[0]}#1" for ids in source_ids_by_segment]
         return {
             "headline_line": headline,
             "claim_ledger": [
-                {"claim_text": segment, "source_fact_ids": source_ids}
-                for segment, source_ids in zip(
-                    headline.split(" | ")[1:], source_ids_by_segment, strict=True
+                {"claim_text": segment, "source_fact_ids": source_ids, "statement_id": sid}
+                for segment, source_ids, sid in zip(
+                    headline.split(" | ")[1:], source_ids_by_segment, sids, strict=True
                 )
             ],
             "selected_fact_plan": plan,
@@ -1525,6 +1535,11 @@ def test_retry32_repairs_orphan_frozen_headline_allocation_before_acceptance(
             ["reb_ibm_aws_alliance_partner_cosell_gtm", "reb_unify_runtime_reliability_governance"],
             ["reb_ibm_aws_alliance_partner_cosell_gtm", "reb_unify_runtime_reliability_governance"],
             ["reb_ibm_aws_alliance_partner_cosell_gtm", "reb_unify_runtime_reliability_governance"],
+        ],
+        [
+            "reb_unify_runtime_reliability_governance#1",
+            "reb_unify_runtime_reliability_governance#1",
+            "reb_ibm_aws_alliance_partner_cosell_gtm#1",
         ],
     )
     candidate = parsed_for(

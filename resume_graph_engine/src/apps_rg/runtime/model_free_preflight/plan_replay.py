@@ -102,6 +102,7 @@ def rederive_recorded_bundle(run: SavedRun) -> AllocationBundle:
 
 def resolve_bundle(run: SavedRun, repo_root: Path) -> AllocationBundle:
     from apps_rg.runtime.c0.allocation.orchestration import build_whole_resume_graph_allocation
+    from apps_rg.runtime.c0.brief_source_facts import load_brief_source_facts
 
     bundle = build_whole_resume_graph_allocation(
         repo_root=repo_root,
@@ -109,6 +110,7 @@ def resolve_bundle(run: SavedRun, repo_root: Path) -> AllocationBundle:
         jd_text=run.jd_text,
         briefing_text=run.briefing_text,
         embedding_skill_scores_by_section=None,
+        brief_source_facts=load_brief_source_facts(run.run_dir),
     )
     return AllocationBundle(
         allocation_plan=dict(bundle["allocation_plan"]),

@@ -796,6 +796,71 @@ def check_headline_xyz_literal_grounding(
     return overall, observed, failure
 
 
+def _segment_content_tokens(segment: str) -> set[str]:
+    tokens = _tokenize_for_grounding(segment)
+    return {
+        tok
+        for tok in tokens
+        if not (len(tok) > 4 and tok.endswith("s") and not tok.endswith(("ss", "us", "is")) and tok[:-1] in tokens)
+    }
+
+
+def check_headline_pillar_statement_binding(
+    *, headline_line: str, claim_ledger: list[dict[str, Any]], allowed_fact_packet: Any
+) -> tuple[bool, dict[str, Any], str | None]:
+    """Each X/Y/Z pillar names the one verified statement it comes from (``statement_id``).
+
+    The statement must be one the headline judges read, state delivered work (not a capability
+    label), belong to a fact the row cites, and hold most of the pillar's content words. A pillar
+    made only of generic words names nothing a statement says was built, so it fails too.
+    """
+    from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import HEADLINE_PILLAR_STATEMENT_KEY
+    from apps_rg.runtime.judges.grade_only_judge_packet import attach_episode_evidence
+    from apps_rg.runtime.judges.judge_evidence_statements import (
+        is_capability_label,
+        judge_evidence_statements,
+        statement_ids,
+    )
+
+    parts = [p.strip() for p in str(headline_line or "").split(" | ")]
+    if len(parts) < 4:
+        return True, {"reason": "skipped_not_four_segments"}, None
+    by_id = statement_ids(judge_evidence_statements(attach_episode_evidence(allowed_fact_packet)))
+    rows = {
+        str(r.get("claim_text") or "").strip().lower(): r for r in claim_ledger or [] if isinstance(r, dict)
+    }
+    per_segment: list[dict[str, Any]] = []
+    failures: list[str] = []
+    for seg in parts[1:4]:
+        row = rows.get(seg.lower()) or {}
+        sid = str(row.get(HEADLINE_PILLAR_STATEMENT_KEY) or "").strip()
+        statement = by_id.get(sid)
+        cited = {str(f).strip() for f in row.get("source_fact_ids") or [] if str(f).strip()}
+        tokens = _segment_content_tokens(seg)
+        grounded = sorted(tokens & _tokenize_for_grounding(statement.text)) if statement else []
+        if not sid:
+            problem = "declares no statement_id"
+        elif statement is None:
+            problem = f"names {sid}, which is not a statement the judges read"
+        elif is_capability_label(statement):
+            problem = f"names {sid}, a capability label, not delivered work"
+        elif statement.fact_id not in cited:
+            problem = f"names {sid}, whose fact {statement.fact_id} the row does not cite"
+        elif not tokens:
+            problem = "is made only of generic words, so it names nothing its statement says was built"
+        elif not grounded or len(grounded) * 2 < len(tokens):
+            problem = f"shares {len(grounded)}/{len(tokens)} content words with {sid}"
+        else:
+            problem = ""
+        per_segment.append(
+            {"segment": seg, "statement_id": sid, "grounded_tokens": grounded, "content_tokens": sorted(tokens), "problem": problem}
+        )
+        if problem:
+            failures.append(f"{seg!r} {problem}")
+    observed = {"segments": per_segment, "statements_known": len(by_id)}
+    return not failures, observed, ("; ".join(failures) or None)
+
+
 def evaluate_headline_literal_grounding(
     *,
     headline_line: str,
@@ -1006,7 +1071,10 @@ def run_headline_x2_gates(
     proof_pool_metadata: dict[str, Any] | None = None,
     proof_pool_ref: str = "",
     proof_pool_digest: str = "",
+    allowed_fact_packet: Any = None,
 ) -> list[X2GateResult]:
+    """``allowed_fact_packet``: the packet the headline judges read; when given, each pillar must
+    name the statement of it that it comes from (x2_headline_pillar_names_its_statement)."""
     gates: list[X2GateResult] = []
 
     def add(
@@ -1387,6 +1455,19 @@ def run_headline_x2_gates(
         "each X/Y/Z segment shares >=1 content noun with its cited fact's claim_text",
         grounding_fail,
     )
+    if allowed_fact_packet is not None:
+        from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import HEADLINE_PILLAR_STATEMENT_GATE_ID
+
+        bind_pass, bind_obs, bind_fail = check_headline_pillar_statement_binding(
+            headline_line=h, claim_ledger=claim_ledger, allowed_fact_packet=allowed_fact_packet
+        )
+        add(
+            HEADLINE_PILLAR_STATEMENT_GATE_ID,
+            bind_pass,
+            bind_obs,
+            "each X/Y/Z names one delivered-work statement it is drawn from",
+            bind_fail,
+        )
 
     sfp = parsed_output.get("selected_fact_plan") if isinstance(parsed_output, dict) else None
     req_ids = set(sfp.get("required_fact_ids") or []) if isinstance(sfp, dict) else set()
@@ -1763,6 +1844,7 @@ def run_headline_x2_gates(
 
 
 __all__ = [
+    "check_headline_pillar_statement_binding",
     "check_headline_xyz_literal_grounding",
     "evaluate_headline_literal_grounding",
     "headline_executive_abstraction_report",

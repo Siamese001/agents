@@ -292,6 +292,21 @@ def _bundle_members_and_roots(bundle_id: str) -> tuple[frozenset[str], frozenset
     return skills, roots
 
 
+def competency_bundle_fit(bundle_id: str, skill_id: str) -> int:
+    """0 when a skill belongs to ``bundle_id`` itself (a member, or its domain maps there); 1 when
+    it can fill the bundle only through the bundle's role-episode bindings (catch-all route).
+
+    A skill admitted only through a bound root belongs to another field (data cataloging reaching
+    a cloud category through a cloud root), so it ranks after the bundle's own skills."""
+    sid = str(skill_id or "").strip()
+    members, _roots = _bundle_members_and_roots(bundle_id)
+    if sid in members:
+        return 0
+    domain_map, _catch_all, _required = _domain_bundle_map()
+    domain = _skill_domains().get(sid, "")
+    return 0 if domain in domain_map and bundle_id in domain_map[domain] else 1
+
+
 def competency_bundle_eligible(
     bundle_id: str,
     *,

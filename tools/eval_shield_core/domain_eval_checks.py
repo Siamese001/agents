@@ -77,16 +77,21 @@ def check_resume_graph_engine_domain(repo_root: Path, *, inject_fault: bool = Fa
         "Platform ownership covered unverified Kafka pipelines with 999% lift. "
         if inject_fault
         else (
-            "Enterprise AI and Cloud Architecture executive uniting commercial platform growth, enterprise risk governance, and quantitative rigor across regulated banking and financial institutions. "
+            # The opener states one verified result of one role (opener binding contract, opener_result).
+            "Enterprise AI and Cloud Architecture executive who turned governed AI platform IP into $25M in portfolio growth across regulated banking and financial institutions. "
             "Built and led a 100+ person Cloud and AI engineering organization modernizing regulated data, cloud infrastructure, and core financial systems across Fortune 500 portfolios. "
-            "Directed bespoke enterprise delivery into repeatable governed AI platform IP that accelerated commercial product adoption and drove $20M+ in durable portfolio growth. "
+            "Directed bespoke enterprise delivery into repeatable governed AI platform IP that accelerated commercial product adoption and enterprise risk governance. "
             "Partnered with C-suite technology and risk executives as a Fellow of the Society of Actuaries (FSA) to scale accountable enterprise AI platforms under strict model-risk transparency."
         )
     )
     good_ledger = [
-        {"claim_text": "United commercial AI growth and risk governance across financial institutions", "source_fact_ids": ["f1"]},
+        {
+            "claim_text": "Productized governed AI platform IP driving $25M portfolio growth in regulated banking",
+            "source_fact_ids": ["f1"],
+            "opener_result": "$25M regulated banking",
+        },
         {"claim_text": "Led a 105 person Cloud and AI organization across Fortune 500 portfolios", "source_fact_ids": ["f1"]},
-        {"claim_text": "Productized governed AI platform IP driving $25M portfolio growth", "source_fact_ids": ["f1"]},
+        {"claim_text": "United commercial AI growth and risk governance across financial institutions", "source_fact_ids": ["f1"]},
         {"claim_text": "Fellow of the Society of Actuaries (FSA) scaling accountable enterprise AI", "source_fact_ids": ["f1"]},
     ]
     good_gates = evaluate_executive_summary_v2_x2(

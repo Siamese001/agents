@@ -307,6 +307,17 @@ def headline_pillar_revision_rule() -> str:
     )
 
 
+HEADLINE_PILLAR_STATEMENT_KEY = "statement_id"
+HEADLINE_PILLAR_STATEMENT_GATE_ID = "x2_headline_pillar_names_its_statement"
+HEADLINE_PILLAR_STATEMENT_RULE = (
+    "PILLAR STATEMENT: each X, Y and Z claim_ledger row carries statement_id, the one statement id "
+    "(fact_id#n) from the verified statements below that the pillar comes from. That statement must "
+    "state delivered work (never one marked as a capability label), its fact must be among the row's "
+    "source_fact_ids, and most of the pillar's content words must be words of that statement: the pillar "
+    "names the thing that statement says was built, run or owned"
+)
+
+
 def headline_pillar_contract_block() -> str:
     """Writer-prompt block that defines a headline pillar (rendered into I0 by headline_pa)."""
     return (
@@ -339,6 +350,7 @@ def headline_pillar_contract_block() -> str:
         "every pillar without the fact beside it and be able to say which mandate requirement it "
         "answers. A pillar that needs its fact to be understood, or that would be read as an internal "
         "tool, component or method, is renamed at capability level.\n"
+        f"- {HEADLINE_PILLAR_STATEMENT_RULE}.\n"
         f"- Length: {headline_pillar_word_range_rule()}.\n"
         f"- Grounding: {HEADLINE_PILLAR_GROUNDING_RULE}. Generic capability words: "
         f"{', '.join(HEADLINE_PILLAR_GENERIC_WORDS_SHOWN)}. If the cited evidence has no capability-level word for the theme "
@@ -1314,25 +1326,46 @@ def evaluate_executive_summary_budget_ownership(
 
 EXEC_SUMMARY_OPENER_BINDING_GATE_ID = "x2_executive_summary_opener_states_one_fact_result"
 EXEC_SUMMARY_OPENER_BINDING_RULE = (
-    "OPENER BINDING: the first sentence states one verified piece of work from one role with that work's "
-    "own result: its claim_ledger row cites exactly one source_fact_id and carries opener_result, the "
+    "OPENER BINDING: the first sentence states verified work from one role with that work's own result: "
+    "every source_fact_id its claim_ledger row cites comes from the same employer, and the row carries opener_result, the "
     "result as one statement of that fact words it, which the sentence states in substance. It never joins "
     "work from two roles, and never previews the later sentences without a result of its own."
 )
 _OPENER_RESULT_MIN_SHARE = 0.6
 
 
+def _fact_roles(selected_fact_plan: Mapping[str, object] | None) -> dict[str, str]:
+    """fact_id -> the employment it comes from, as the section's selected fact plan records it."""
+    facts = (selected_fact_plan or {}).get("facts") if isinstance(selected_fact_plan, Mapping) else None
+    roles: dict[str, str] = {}
+    for row in facts if isinstance(facts, (list, tuple)) else ():
+        if isinstance(row, Mapping):
+            role = str(row.get("employer_node_id") or row.get("employer_lane") or "").strip()
+            if role:
+                roles[str(row.get("fact_id") or "").strip()] = role
+    return roles
+
+
 def evaluate_executive_summary_opener_binding(
-    first_sentence: str, claim_ledger: object, verified_corpus_lower: str = ""
+    first_sentence: str,
+    claim_ledger: object,
+    verified_corpus_lower: str = "",
+    selected_fact_plan: Mapping[str, object] | None = None,
 ) -> tuple[bool, str]:
-    """Whether the opener cites one fact and states the verified result it declares (opener_result)."""
+    """Whether the opener's facts come from one role and it states the verified result it declares
+    (opener_result). Several facts of one role are one track record; facts of two roles merged into
+    one sentence are the fault. A fact whose role the plan does not record counts as its own role."""
     rows = [r for r in claim_ledger or () if isinstance(r, Mapping)] if isinstance(claim_ledger, (list, tuple)) else []
     if not rows:
         return False, "opener_has_no_claim_ledger_row"
     row = rows[0]
     fact_ids = [str(f).strip() for f in row.get("source_fact_ids") or () if str(f).strip()]
-    if len(fact_ids) != 1:
-        return False, f"opener_cites_{len(fact_ids)}_facts:{fact_ids}"
+    if not fact_ids:
+        return False, "opener_cites_no_fact"
+    known = _fact_roles(selected_fact_plan)
+    roles = sorted({known.get(f, f"unrecorded:{f}") for f in fact_ids})
+    if len(roles) > 1:
+        return False, f"opener_merges_{len(roles)}_roles:{roles}"
     words = [w for w in re.findall(r"[a-z0-9$%]+", str(row.get("opener_result") or "").lower()) if len(w) > 2]
     if not words:
         return False, "opener_result_missing"
@@ -1355,8 +1388,9 @@ def evaluate_executive_summary_altitude_x2_gates(
     credential_elevation_ids: tuple[str, ...] | list[str] | None = None,
     jd_text: str = "",
     verified_corpus_lower: str = "",
+    selected_fact_plan: Mapping[str, object] | None = None,
 ) -> list[dict[str, object]]:
-    """Return the 4 deterministic executive-altitude X2 gate dicts (leadership, jargon, credentials, copy-guard)."""
+    """Return the deterministic executive-altitude X2 gate dicts (opener binding, leadership, jargon, credentials, copy-guard)."""
     def _g(gid: str, ok: bool, obs: object, thresh: str, reason: str | None = None) -> dict[str, object]:
         return {
             "gate_id": gid,
@@ -1375,13 +1409,15 @@ def evaluate_executive_summary_altitude_x2_gates(
     jargon_ok = not zero_tol_hits and len(jargon_hits) <= 1
     cred_ok, cred_detail = evaluate_executive_summary_credential_elevation(resume_display_text, credential_elevation_ids)
     copy_ok, copy_sim, copy_detail = evaluate_executive_summary_template_copy_guard(first_sentence)
-    opener_ok, opener_detail = evaluate_executive_summary_opener_binding(first_sentence, claim_ledger, verified_corpus_lower)
+    opener_ok, opener_detail = evaluate_executive_summary_opener_binding(
+        first_sentence, claim_ledger, verified_corpus_lower, selected_fact_plan
+    )
     return [
         _g(
             EXEC_SUMMARY_OPENER_BINDING_GATE_ID,
             opener_ok,
             opener_detail,
-            "the opener cites one fact and states the verified result its opener_result names",
+            "the opener draws on one role and states the verified result its opener_result names",
             None if opener_ok else f"{opener_detail}. {EXEC_SUMMARY_OPENER_BINDING_RULE}",
         ),
         _g(
@@ -1491,6 +1527,9 @@ __all__ = [
     "NARRATIVE_WEAK_VERBS",
     "EXEC_SUMMARY_OPENER_BINDING_GATE_ID",
     "EXEC_SUMMARY_OPENER_BINDING_RULE",
+    "HEADLINE_PILLAR_STATEMENT_GATE_ID",
+    "HEADLINE_PILLAR_STATEMENT_KEY",
+    "HEADLINE_PILLAR_STATEMENT_RULE",
     "evaluate_executive_summary_altitude_x2_gates",
     "evaluate_executive_summary_opener_binding",
     "evaluate_executive_summary_credential_elevation",
