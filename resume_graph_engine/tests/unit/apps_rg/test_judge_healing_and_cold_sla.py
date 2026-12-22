@@ -803,6 +803,22 @@ def test_evra_competencies_6_to_8_and_headline_prefixes_with_fact_prompts(
     assert "Led regulated cloud delivery." in captured_prompts[1]
 
 
+def _declared_headline_rows(headline_line: str) -> list[dict[str, Any]]:
+    """Claim rows as a rewrite must return them: each pillar names the statement it comes from."""
+    return [
+        {"claim_text": seg, "source_fact_ids": ["bul_unify_001"], "statement_id": "bul_unify_001#1"}
+        for seg in headline_line.split(" | ")[1:]
+    ]
+
+
+_HEADLINE_REWRITE_PACKET = [
+    {
+        "fact_id": "bul_unify_001",
+        "claim_text": "Governed agentic platforms, distributed cloud infrastructure, enterprise risk controls, and regulated scale delivery.",
+    }
+]
+
+
 def test_headline_healing_reverts_when_rejudge_score_does_not_improve(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -846,7 +862,7 @@ def test_headline_healing_reverts_when_rejudge_score_does_not_improve(
         ExecutiveVoiceRepairAgent,
         "repair_section_with_executive_voice_agent",
         lambda **_kw: (
-            {"headline_line": cand_hl, "claim_ledger": orig_ledger},
+            {"headline_line": cand_hl, "claim_ledger": _declared_headline_rows(cand_hl)},
             SimpleNamespace(repair_succeeded=True),
         ),
     )
@@ -889,7 +905,7 @@ def test_headline_healing_reverts_when_rejudge_score_does_not_improve(
         judge_mode="mocked",
         judge_allowed_mock=True,
         artifact_dir=tmp_path,
-        allowed_fact_packet=[],
+        allowed_fact_packet=_HEADLINE_REWRITE_PACKET,
         target_title="SVP",
         target_company="Truist",
         word_min=HEADLINE_WORD_MIN,
@@ -4152,7 +4168,7 @@ def test_headline_voice_repair_replaces_the_drafts_self_check_with_its_own(
     monkeypatch.setattr(
         evra,
         "repair_section_with_executive_voice_agent",
-        lambda **_kw: ({"headline_line": cand_hl, "claim_ledger": orig_ledger, "self_check": repair_sc}, SimpleNamespace(repair_succeeded=True)),
+        lambda **_kw: ({"headline_line": cand_hl, "claim_ledger": _declared_headline_rows(cand_hl), "self_check": repair_sc}, SimpleNamespace(repair_succeeded=True)),
     )
     scores = iter([0.6, 1.0])
 
@@ -4178,7 +4194,7 @@ def test_headline_voice_repair_replaces_the_drafts_self_check_with_its_own(
             "jd_text": "Lead AI", "briefing": "Brief",
         },
         judge_keys=["slot1_judge"], companion_context="", judge_mode="mocked", judge_allowed_mock=True,
-        artifact_dir=tmp_path, allowed_fact_packet=[], target_title="SVP", target_company="Acme",
+        artifact_dir=tmp_path, allowed_fact_packet=_HEADLINE_REWRITE_PACKET, target_title="SVP", target_company="Acme",
         word_min=HEADLINE_WORD_MIN, word_max=HEADLINE_WORD_MAX, word_count_fn=headline_word_count,
         has_valid_prefix_fn=has_valid_headline_prefix, clarity_report_fn=headline_resume_native_clarity_report,
         evaluate_grounding_fn=evaluate_headline_literal_grounding, coerce_segment_ledger_fn=_coerce_segment_claim_ledger_rows,

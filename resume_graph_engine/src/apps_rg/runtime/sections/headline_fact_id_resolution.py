@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import HEADLINE_PILLAR_STATEMENT_KEY
 from apps_rg.runtime.validators.unify_bullets_x2 import UNIFY_BULLET_IDS
 
 MAPPING_SOURCE_INDEX_PARITY_V1 = "canonical_unify_bullet_index_parity_v1"
@@ -201,6 +202,11 @@ def apply_headline_claim_ledger_fact_id_resolution(
             "claim_text": str(row.get("claim_text") or "").strip(),
             "source_fact_ids": canonical_ids,
         }
+        # The writer's own declaration of the statement a pillar comes from is not a fact id to resolve:
+        # dropping it here made every graph-backed headline fail the statement gate (run 47).
+        declared = str(row.get(HEADLINE_PILLAR_STATEMENT_KEY) or "").strip()
+        if declared:
+            new_row[HEADLINE_PILLAR_STATEMENT_KEY] = declared
         if aliases:
             new_row["raw_source_fact_aliases"] = sorted(aliases)
             new_row["source_fact_aliases"] = sorted(aliases)

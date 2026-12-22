@@ -28,6 +28,8 @@ from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     COMPETENCY_TERM_EVIDENCE_RULE,
     HEADLINE_EXECUTIVE_ABSTRACTION_NOUNS,
     HEADLINE_FORBIDDEN_PLUMBING_LABELS,
+    HEADLINE_PILLAR_STATEMENT_KEY,
+    HEADLINE_PILLAR_STATEMENT_RULE,
     HEADLINE_SIGNAL_FLOOR_GOVERNANCE_TOKENS,
     HEADLINE_SIGNAL_FLOOR_PLATFORM_TOKENS,
     headline_pillar_revision_rule,
@@ -169,11 +171,34 @@ Return a JSON object with this exact schema:
     return prompt + _role_needs_text("executive_summary")
 
 
+def _headline_reply_ledger(resp: dict[str, Any]) -> list[dict[str, Any]]:
+    """The rewrite's own claim rows: segment text, cited facts, and the statement each pillar names.
+
+    Only what the reply declares is carried. A pillar without a declaration stays without one, so the
+    statement gate refuses it; the draft's rows described other text and are never reused for it.
+    """
+    rows: list[dict[str, Any]] = []
+    for raw in resp.get("claim_ledger") or []:
+        if not isinstance(raw, dict) or not isinstance(raw.get("source_fact_ids"), list):
+            continue
+        row = {
+            "claim_text": str(raw.get("claim_text") or "").strip(),
+            "source_fact_ids": [str(x).strip() for x in raw["source_fact_ids"] if str(x).strip()],
+        }
+        declared = str(raw.get(HEADLINE_PILLAR_STATEMENT_KEY) or "").strip()
+        if declared:
+            row[HEADLINE_PILLAR_STATEMENT_KEY] = declared
+        if row["claim_text"] and row["source_fact_ids"]:
+            rows.append(row)
+    return rows
+
+
 def _build_headline_repair_prompt(
     current_headline: str,
     diagnostic: dict[str, Any],
     allowed_facts: list[dict[str, Any]] | None,
     targeting_context: dict[str, Any] | None,
+    evidence_block: str = "",
 ) -> str:
     findings = diagnostic.get("findings") or []
     suggestions = diagnostic.get("remediation_suggestions") or []
@@ -214,9 +239,10 @@ RULES:
 3. Word count must be strictly between 10 and 14 words total.
 4. Avoid noun stacks, buzzword salads, narrow hardware/plumbing labels ({forbidden_plumbing_str}), and clichés.
 5. Every X/Y/Z segment (segments 2, 3, and 4) MUST include an executive operating abstraction noun ({abstraction_nouns_str}), with zero digits, $, %, or employer/company names.
-6. HARD SIGNAL FLOOR: At least ONE segment MUST contain {platform_floor_str} (e.g., 'Agentic AI Platforms', 'AI Platform Architecture', or 'Runtime Governance'), AND at least ONE segment MUST contain {governance_floor_str} (e.g., 'Runtime Governance' or 'Governed AI Deployment').
+6. HARD SIGNAL FLOOR: At least ONE segment MUST contain {platform_floor_str}, AND at least ONE segment MUST contain {governance_floor_str}. These words alone do not make a pillar: rule 9 asks for the specific word beside them.
 7. Do NOT repeat the token 'AI' in more than 2 of the 4 segments, never invert English modifier ordering (e.g., write 'AI Partner Ecosystems' or 'Platform Commercialization', never 'Licensing AI Platform' or 'Partner AI Ecosystem'), and align segments to the Target Role (e.g., for Applied AI Architecture & Partnerships, pair AI Platform Architecture + Partner Ecosystems + Runtime Governance rather than off-target financial vertical modernization).
 8. Ground all terms in the ALLOWED GROUNDED FACTS above (claim text or capability theme) and executive engineering leadership.
+9. {HEADLINE_PILLAR_STATEMENT_RULE}. claim_ledger has one row per segment, claim_text copied exactly from your repaired headline; the first segment's row cites the facts it rests on and carries no statement_id.
 
 OUTPUT FORMAT:
 Return a JSON object. self_check reports YOUR repaired headline exactly as written (count every
@@ -225,11 +251,18 @@ with the text:
 {{
   "repaired_headline": "Enterprise AI Transformation Leader | ... | ... | ...",
   "rationale": "Explanation of fixes",
+  "claim_ledger": [
+    {{"claim_text": "<segment 1>", "source_fact_ids": ["<fact_id>"]}},
+    {{"claim_text": "<X>", "source_fact_ids": ["<fact_id>"], "{HEADLINE_PILLAR_STATEMENT_KEY}": "<fact_id>#<n>"}},
+    {{"claim_text": "<Y>", "source_fact_ids": ["<fact_id>"], "{HEADLINE_PILLAR_STATEMENT_KEY}": "<fact_id>#<n>"}},
+    {{"claim_text": "<Z>", "source_fact_ids": ["<fact_id>"], "{HEADLINE_PILLAR_STATEMENT_KEY}": "<fact_id>#<n>"}}
+  ],
   "self_check": {{"word_count": 0, "segment_count": 4, "separator_count": 3, "word_count_in_range": true,
     "fixed_prefix": true, "no_metrics": true, "no_employer_names": true, "no_company_names": true}}
 }}
 """
-    return prompt + _role_needs_text("headline")
+    # The evidence block carries the fixed needs and every statement with the id a pillar declares.
+    return prompt + (f"\n{evidence_block}\n" if evidence_block else _role_needs_text("headline"))
 
 
 def _build_competencies_repair_prompt(
@@ -681,6 +714,7 @@ class ExecutiveVoiceRepairAgent:
         targeting_context: dict[str, Any] | None = None,
         mock_mode: bool = False,
         artifact_dir: Path | None = None,
+        evidence_block: str = "",
     ) -> tuple[dict[str, Any], ExecutiveVoiceRepairReceipt]:
         return repair_section_with_executive_voice_agent(
             section_id=section_id,
@@ -690,6 +724,7 @@ class ExecutiveVoiceRepairAgent:
             targeting_context=targeting_context,
             mock_mode=mock_mode,
             artifact_dir=artifact_dir,
+            evidence_block=evidence_block,
         )
 
 
@@ -702,8 +737,12 @@ def repair_section_with_executive_voice_agent(
     targeting_context: dict[str, Any] | None = None,
     mock_mode: bool = False,
     artifact_dir: Path | None = None,
+    evidence_block: str = "",
 ) -> tuple[dict[str, Any], ExecutiveVoiceRepairReceipt]:
-    """Execute bounded executive voice repair for executive_summary, headline, or competencies."""
+    """Execute bounded executive voice repair for executive_summary, headline, or competencies.
+
+    ``evidence_block`` (headline) is the statement view the headline judges read, each statement with the
+    id a pillar must declare."""
     sec = str(section_id).strip().lower()
     if sec not in {"executive_summary", "headline", "competencies"}:
         return candidate_data, ExecutiveVoiceRepairReceipt(
@@ -854,7 +893,7 @@ def repair_section_with_executive_voice_agent(
         )
 
         prompt = _build_headline_repair_prompt(
-            str(candidate_data.get("headline_line") or ""), diagnostic, allowed_facts, targeting_context,
+            str(candidate_data.get("headline_line") or ""), diagnostic, allowed_facts, targeting_context, evidence_block,
         )
         resp = _call_llm_repair(sec, prompt, model=DEFAULT_REPAIR_MODEL)
         if resp and isinstance(resp.get("repaired_headline"), str):
@@ -867,6 +906,7 @@ def repair_section_with_executive_voice_agent(
                 and HEADLINE_WORD_MIN <= wc <= HEADLINE_WORD_MAX
             ):
                 updated_data["headline_line"] = hl
+                updated_data["claim_ledger"] = _headline_reply_ledger(resp)
                 # The repaired headline's own self-report; the draft's self_check described other text.
                 if isinstance(resp.get("self_check"), dict):
                     updated_data["self_check"] = dict(resp["self_check"])

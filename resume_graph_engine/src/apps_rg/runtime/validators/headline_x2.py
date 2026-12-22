@@ -407,6 +407,15 @@ def _extract_plan_fact_text_map(
     return out
 
 
+def _keep_declared_statement_fact(row: dict[str, Any], before: list[str], after: list[str]) -> list[str]:
+    """``after`` with the fact of the statement the writer declared for this pillar, when the row cited it:
+    a re-citation adds better evidence and never contradicts the writer's own declaration."""
+    from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import HEADLINE_PILLAR_STATEMENT_KEY
+
+    declared = str(row.get(HEADLINE_PILLAR_STATEMENT_KEY) or "").strip().rsplit("#", 1)[0]
+    return [*after, declared] if declared and declared in before and declared not in after else after
+
+
 def repair_headline_segment_citations_for_grounding(
     *,
     headline_line: str,
@@ -520,7 +529,7 @@ def repair_headline_segment_citations_for_grounding(
             or bool(disallowed_current_ids)
         )
         if needs_repair:
-            covering = _best_covering_fact_ids(seg_tokens, current_ids)
+            covering = _keep_declared_statement_fact(existing, current_ids, _best_covering_fact_ids(seg_tokens, current_ids))
             after_union = set().union(*(fact_tokens.get(fid, set()) for fid in covering))
             after_grounded = after_union & seg_tokens
             if covering != current_ids and (len(after_grounded) > len(current_grounded) or disallowed_current_ids):
@@ -582,6 +591,7 @@ def recite_canonical_segments_to_bundle_facts(
             # proof-pool gates.
             canonical = [f for f in linked if (not pool or f in pool)]
             before = [str(f).strip() for f in (row.get("source_fact_ids") or []) if str(f).strip()]
+            canonical = _keep_declared_statement_fact(row, before, canonical) if canonical else canonical
             if canonical and set(canonical) != set(before):
                 updated = dict(row)
                 updated["source_fact_ids"] = list(canonical)
@@ -803,6 +813,12 @@ def _segment_content_tokens(segment: str) -> set[str]:
         for tok in tokens
         if not (len(tok) > 4 and tok.endswith("s") and not tok.endswith(("ss", "us", "is")) and tok[:-1] in tokens)
     }
+
+
+def pillar_names_something_specific(pillar: str) -> bool:
+    """True when ``pillar`` has a word that is not generic; the statement gate refuses every other pillar,
+    so a prompt never recommends one."""
+    return bool(_segment_content_tokens(pillar))
 
 
 def check_headline_pillar_statement_binding(
@@ -1845,6 +1861,7 @@ def run_headline_x2_gates(
 
 __all__ = [
     "check_headline_pillar_statement_binding",
+    "pillar_names_something_specific",
     "check_headline_xyz_literal_grounding",
     "evaluate_headline_literal_grounding",
     "headline_executive_abstraction_report",
