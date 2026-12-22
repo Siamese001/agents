@@ -34,8 +34,8 @@ _PLAN = {
     "assignments": [
         {
             "section_id": "executive_summary",
-            "metric_fingerprint_tokens": ["zero:red escalations"],
-            "root_claim_text": "Led 100+ engineers across outcome-led pods with zero red escalations.",
+            "metric_fingerprint_tokens": ["zero:workstreams escalated"],
+            "root_claim_text": "Led 100+ engineers across outcome-led pods with zero workstreams escalated as off track.",
         },
         {
             "section_id": "executive_summary",
@@ -98,7 +98,7 @@ def test_gate_names_each_detail_another_section_owns_for_the_retry() -> None:
 
 def test_summary_keeps_its_allocated_details_and_other_percentage_contexts() -> None:
     draft = (
-        "Led 100+ engineers across outcome-led pods with zero red escalations. "
+        "Led 100+ engineers across outcome-led pods with zero workstreams escalated as off track. "
         "Delivered 40% faster regulatory compliance submissions and raised partner revenue 35%."
     )
 
@@ -130,7 +130,7 @@ def test_prompt_names_the_reserved_details_and_locked_sentences() -> None:
     assert "<DETAILS_OWNED_BY_OTHER_SECTIONS>" in body
     assert all(label in body for label in ('"GraphRAG"', '"BCBS 239"', '"35% (reduction regulatory findings)"'))
     assert f"- {locked[0]}" in body
-    assert '"zero red escalations"' not in body
+    assert '"zero workstreams escalated"' not in body
     assert "<DETAILS_OWNED_BY_OTHER_SECTIONS>" not in _user({})
 
 

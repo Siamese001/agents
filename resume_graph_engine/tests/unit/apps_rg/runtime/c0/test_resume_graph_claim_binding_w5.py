@@ -706,7 +706,7 @@ def test_three_node_root_claim_metrics_bind_exact_and_reject_unallocated() -> No
                 "metric_unit": "",
                 "root_claim_text": (
                     "Led 105 software engineers across 33 charters, stewarding $25M+ "
-                    "in cumulative SOW portfolio value with zero red escalations"
+                    "in cumulative SOW portfolio value with zero workstreams escalated as off track"
                 ),
                 "counts_toward_global_uniqueness": True,
             },

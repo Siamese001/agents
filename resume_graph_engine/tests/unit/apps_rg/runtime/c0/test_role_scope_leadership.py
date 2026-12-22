@@ -38,7 +38,7 @@ from apps_rg.runtime.quality.resume_details import names_who_was_led, role_scope
 _LED_ROOT = "reb_led"
 _TEAM = "105 software engineers and data leaders"
 _LED_TEXT = "Led 105 software engineers and data leaders across 33 enterprise AI charters for a Fortune 200 utility."
-_LED_OUTCOME = "Sustained 11 core workstreams with zero red escalations."
+_LED_OUTCOME = "Sustained 11 core workstreams with zero workstreams escalated as off track."
 
 
 @pytest.mark.parametrize(
@@ -127,7 +127,7 @@ def test_narrative_of_a_summary_allocated_leadership_fact_states_its_team_size_a
     assert shared == {_TEAM}
     reserved = {row["label"] for row in narrative["reserved_details"]}
     # The fact's charter count is the summary's, like its outcome details.
-    assert {"33 enterprise AI charters", "11 core workstreams", "zero red escalations", "Fortune"} <= reserved
+    assert {"33 enterprise AI charters", "11 core workstreams", "zero workstreams escalated", "Fortune"} <= reserved
     assert not shared & reserved
     # The lent row is not evidence against the summary: the summary keeps every detail it had.
     baseline = decide_detail_ownership({"assignments": [r for r in _plan()["assignments"] if r["section_id"] != "acme_narrative"]})
@@ -189,9 +189,9 @@ def test_prompt_and_gate_share_the_role_scope_rule() -> None:
     assert rows[0]["pass"] is False
     assert rows[1]["pass"] is False and "reuses the wording" in rows[1]["failure_reason"]
     assert "105 software engineers and data leaders" not in str(rows[1]["observed_value"]["reused_word_runs"])
-    owned = "Directed 105 software engineers for a Fortune 200 utility with zero red escalations."
+    owned = "Directed 105 software engineers for a Fortune 200 utility with zero workstreams escalated as off track."
     rows = reserved_detail_gates(owned, plan)
-    assert rows[0]["pass"] is False and "zero red escalations" in rows[0]["failure_reason"]
+    assert rows[0]["pass"] is False and "zero workstreams escalated" in rows[0]["failure_reason"]
     assert ROLE_SCOPE_GATE_ID in RESERVED_DETAIL_GATE_IDS
 
 

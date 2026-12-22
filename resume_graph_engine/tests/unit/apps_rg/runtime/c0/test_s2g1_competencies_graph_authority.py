@@ -710,7 +710,7 @@ def test_partner_allocation_routes_units_without_density_or_family_orphans() -> 
         }
         for index, root_id, skill_id, fact_id, theme in (
             (1, "reb_ibm_presales_solution_engineering", "skill_partner_pre_sales", "fact_revenue_ops_004", "Technical pre-sales solution engineering and buyer-specific architecture mapping"),
-            (2, "reb_ibm_revenue_sales_target_execution", "skill_partner_enterprise_negotiations", "fact_revenue_ops_001", "Revenue target execution and quota-aligned solution leadership"),
+            (2, "reb_ibm_revenue_sales_target_execution", "skill_partner_enterprise_negotiations", "fact_revenue_ops_001", "Revenue-target execution and solution leadership against quota"),
             (4, "reb_ibm_devsecops_release_resilience", "skill_ibm_automated_release_pipelines", "fact_engineering_platform_002", "DevSecOps release resilience and governed delivery automation"),
             (5, "reb_ibm_aws_alliance_partner_cosell_gtm", "skill_partner_alliance_gtm_execution", "fact_partnerships_gtm_002", "AWS partnership, alliance co-sell, and joint GTM execution"),
             (6, "reb_ibm_customer_success_value_realization", "skill_p2_gtm_presales_delivery_handoff", "fact_revenue_ops_004", "Customer success and value-realization operating cadence"),
@@ -883,8 +883,8 @@ def test_materialization_uses_distinct_bound_surfaces_for_revenue_assignments() 
             "root_id": "reb_ibm_revenue_sales_target_execution",
             "skill_id": "skill_partner_sales_revenue_targets",
             "fact_id": "fact_revenue_ops_003",
-            "root_bundle_theme": "Revenue target execution and quota-aligned solution leadership",
-            "root_claim_text": "Owned quota-aligned solution leadership across enterprise pursuits and client portfolio expansion motions",
+            "root_bundle_theme": "Revenue-target execution and solution leadership against quota",
+            "root_claim_text": "Owned the technical solution work, measured against a sales quota, on enterprise sales pursuits and account-growth efforts",
             "root_claim_scope": "IBM partner role with quota and revenue-target accountability for enterprise financial-services solution motions.",
         },
         {
@@ -893,8 +893,8 @@ def test_materialization_uses_distinct_bound_surfaces_for_revenue_assignments() 
             "root_id": "reb_ibm_revenue_sales_target_execution",
             "skill_id": "skill_partner_enterprise_negotiations",
             "fact_id": "fact_revenue_ops_002",
-            "root_bundle_theme": "Revenue target execution and quota-aligned solution leadership",
-            "root_claim_text": "Owned quota-aligned solution leadership across enterprise pursuits and client portfolio expansion motions",
+            "root_bundle_theme": "Revenue-target execution and solution leadership against quota",
+            "root_claim_text": "Owned the technical solution work, measured against a sales quota, on enterprise sales pursuits and account-growth efforts",
             "root_claim_scope": "IBM partner role with quota and revenue-target accountability for enterprise financial-services solution motions.",
         },
     ]
@@ -904,8 +904,8 @@ def test_materialization_uses_distinct_bound_surfaces_for_revenue_assignments() 
         "facts": [
             {
                 "role_episode_bundle_id": "reb_ibm_revenue_sales_target_execution",
-                "bundle_theme": "Revenue target execution and quota-aligned solution leadership",
-                "claim_text": "Owned quota-aligned solution leadership across enterprise pursuits and client portfolio expansion motions",
+                "bundle_theme": "Revenue-target execution and solution leadership against quota",
+                "claim_text": "Owned the technical solution work, measured against a sales quota, on enterprise sales pursuits and account-growth efforts",
                 "claim_scope": "IBM partner role with quota and revenue-target accountability for enterprise financial-services solution motions.",
             }
         ],
@@ -934,8 +934,8 @@ def test_materialization_uses_distinct_bound_surfaces_for_revenue_assignments() 
         for term in category["terms"]
     }
     assert receipt["pass"] is True
-    assert "Revenue target execution and quota-aligned solution leadership" in visible
-    assert "Enterprise pursuit execution across portfolio expansion motions" in visible
+    assert "Revenue-target execution and solution leadership against quota" in visible
+    assert "Enterprise pursuit execution across account-growth efforts" in visible
     assert reconciliation["pass"] is True
 
 

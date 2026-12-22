@@ -39,7 +39,7 @@ SUMMARY_PLAN = {"detail_ownership": {"section_id": "executive_summary", "reserve
 # Run 40 executive summary claim 2, as written, and as the shared team size requires.
 RUN40_ROUNDED = (
     "Led 100+ software engineers and data leaders for a Fortune 200 energy and utility company through "
-    "outcome-led pods and embedded co-delivery teams, with zero red escalations across core workstreams."
+    "outcome-led pods and embedded co-delivery teams, with zero workstreams escalated as off track across core workstreams."
 )
 RUN40_EXACT = RUN40_ROUNDED.replace("100+", "105")
 VERIFIED = frozenset({"105", "200", "35%", "$22m", "22m", "20%"})
@@ -100,7 +100,7 @@ def _binding_failures(text: str, plan: dict) -> list[str]:
 
 
 def test_claim_binding_gives_a_shared_team_size_no_lower_bound() -> None:
-    text = "Directed 100+ engineers across outcome-led pods with zero red escalations."
+    text = "Directed 100+ engineers across outcome-led pods with zero workstreams escalated as off track."
     assert _binding_failures(text, _binding_plan()) == []  # not shared: the floor binds, as before
     shared = {**_binding_plan(), **copy.deepcopy(SUMMARY_PLAN)}
     assert any("rendered_metric_exact_value_unit_binding_failed" in f for f in _binding_failures(text, shared))

@@ -39,7 +39,7 @@ RUN35_REJECTED_FIRST_DRAFT = (
     "architecture with regulated governance discipline and the leadership range to scale the engineering "
     "organization behind them. Led 100+ software engineers and data leaders through outcome-led pods and "
     "embedded co-delivery teams for a Fortune 200 energy and utility enterprise and sustained core workstreams "
-    "with zero red escalations. Architected and owned a multi-layer agentic AI platform control plane whose "
+    "with zero workstreams escalated as off track. Architected and owned a multi-layer agentic AI platform control plane whose "
     "deterministic route policy and sandboxed tool execution keep agent behavior predictable and safe. "
     "Instituted regulated financial-services AI governance, model-risk controls, and automated compliance "
     "verification workflows that cut regulatory findings 35% across banking AI rollouts."

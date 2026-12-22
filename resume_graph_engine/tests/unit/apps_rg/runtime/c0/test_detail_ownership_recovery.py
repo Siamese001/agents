@@ -147,7 +147,7 @@ def test_real_allocation_slice_reaches_the_selector_filter() -> None:
 _OWNED_GATE = {
     "gate_id": ROLE_SECTION_RESERVED_DETAIL_GATE_ID,
     "pass": False,
-    "failure_reason": 'states detail(s) the executive summary owns: "zero red escalations"; drop them or describe the work in new words',
+    "failure_reason": 'states detail(s) the executive summary owns: "zero workstreams escalated"; drop them or describe the work in new words',
 }
 
 
@@ -158,13 +158,13 @@ def test_role_episode_critique_keeps_the_detail_past_its_message_cap() -> None:
     critique = rewrite_critique([*others, _OWNED_GATE], [])
 
     assert critique.startswith(f"{ROLE_SECTION_RESERVED_DETAIL_GATE_ID}: states detail(s)")
-    assert '"zero red escalations"' in critique
+    assert '"zero workstreams escalated"' in critique
     assert critique.count("; ") <= REWRITE_CRITIQUE_MAX_MESSAGES + 1  # cap kept (the reason has one "; ")
 
 
 def test_rewrite_note_carries_the_failed_gate_reason_only() -> None:
     note = reserved_detail_rewrite_note([{"gate_id": "x2_overlap_engine", "pass": False}, _OWNED_GATE])
-    assert ROLE_SECTION_RESERVED_DETAIL_GATE_ID in note and '"zero red escalations"' in note
+    assert ROLE_SECTION_RESERVED_DETAIL_GATE_ID in note and '"zero workstreams escalated"' in note
     assert reserved_detail_rewrite_note([{**_OWNED_GATE, "pass": True}]) == ""
     assert reserved_detail_rewrite_note([{"gate_id": EXEC_SUMMARY_RESERVED_DETAIL_GATE_ID, "pass": False, "failure_reason": "x"}]).strip()
 
@@ -185,13 +185,13 @@ def test_unify_narrative_pre_judge_rewrite_prompt_names_the_detail(monkeypatch: 
     monkeypatch.setattr(loop, "call_section_model_provider", _fake_provider)
     loop.run_unify_narrative_v2_healing_loop(
         messages=[{"role": "user", "content": "write"}], provider_payload={"messages": []}, provider_name="anthropic",
-        raw_output="{}", parsed={"narrative_sentence": "Led delivery with zero red escalations.", "claim_ledger": []},
+        raw_output="{}", parsed={"narrative_sentence": "Led delivery with zero workstreams escalated as off track.", "claim_ledger": []},
         runtime_payload={"run_id": "t"}, artifact_dir=tmp_path, runtime_generation_status="REAL_LLM", companion_text="",
         judge_keys=[], judge_mode="blocked_if_unavailable", allowed_fact_packet=None, targeting_context=None,
         run_x2_fn=lambda _cp, _px2: [_OWNED_GATE],
     )
 
-    assert len(sent) == 1 and '"zero red escalations"' in sent[0]
+    assert len(sent) == 1 and '"zero workstreams escalated"' in sent[0]
 
 
 # The IBM narrative pre-judge rewrite is driven through the real lane in

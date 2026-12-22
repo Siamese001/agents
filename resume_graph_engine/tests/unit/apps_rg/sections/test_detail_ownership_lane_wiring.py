@@ -1,7 +1,7 @@
 """apps-test-model: LAW. Every role-section writer and its X2 read the same detail-ownership slice.
 
 A role section must not state a detail the executive summary owns (for example the summary's
-allocated "zero red escalations", which a Slalom bullet restated from its own root prose in five
+allocated "zero workstreams escalated as off track", which a Slalom bullet restated from its own root prose in five
 of nine archived runs). Each lane reads the decision from its C0 slice: role-episode lanes and the
 Unify/IBM bullet lanes from ``selected_fact_plan``, the Unify/IBM narrative lanes from
 ``proof_pool_metadata.selected_graph_evidence_plan`` (their ``selected_fact_plan`` is rebuilt).
@@ -27,7 +27,7 @@ from apps_rg.runtime.validators.unify_bullets_x2 import run_unify_bullets_x2_gat
 from apps_rg.runtime.validators.unify_narrative_x2 import run_unify_narrative_x2_gates
 
 _BLOCK = "<DETAILS_OWNED_BY_EXECUTIVE_SUMMARY>"
-_STATING = "Moved fragmented pilots into governed production with zero red escalations across regulated programs."
+_STATING = "Moved fragmented pilots into governed production with zero workstreams escalated as off track across regulated programs."
 _CLEAN = "Moved fragmented pilots into governed production across regulated programs."
 
 
@@ -36,9 +36,9 @@ def _ownership(section_id: str) -> dict[str, Any]:
         "section_id": section_id,
         "reserved_details": [
             {
-                "key": "zero:red escalations",
+                "key": "zero:workstreams escalated",
                 "context": [],
-                "label": "zero red escalations",
+                "label": "zero workstreams escalated",
                 "owner_section_id": "executive_summary",
                 "rule": "allocated_to_summary",
             }
@@ -75,7 +75,7 @@ def _assert_role_gate(gates: list[Any], *, passed: bool) -> None:
     gate = next(g for g in rows if g["gate_id"] == ROLE_SECTION_RESERVED_DETAIL_GATE_ID)
     assert gate["pass"] is passed
     if not passed:
-        assert '"zero red escalations"' in gate["failure_reason"]
+        assert '"zero workstreams escalated"' in gate["failure_reason"]
 
 
 _ROLE_EPISODE_SECTIONS = sorted(_ROLE_LANES)
@@ -86,7 +86,7 @@ def test_role_episode_prompt_names_the_summary_owned_detail(section_id: str) -> 
     payload = {"run_id": "t", "selected_fact_plan": _plan(section_id, "bul_x_001")}
 
     prompt = _compiled_prompt(_ROLE_LANES[section_id], payload)
-    assert _BLOCK in prompt and '"zero red escalations"' in prompt
+    assert _BLOCK in prompt and '"zero workstreams escalated"' in prompt
     assert _BLOCK not in _compiled_prompt(_ROLE_LANES[section_id], {**payload, "selected_fact_plan": _plan(section_id, "bul_x_001", owned=False)})
 
 
@@ -120,7 +120,7 @@ def test_unify_and_ibm_bullet_prompts_name_the_summary_owned_detail() -> None:
     ibm = {"ibm_header": _ibm_header(), "selected_fact_plan": _plan("ibm_bullets", "bul_ibm_001")}
 
     for body in (unify_bullets_i0(unify), ibm_bullets_i0(ibm)):
-        assert _BLOCK in body and '"zero red escalations"' in body
+        assert _BLOCK in body and '"zero workstreams escalated"' in body
     assert _BLOCK not in unify_bullets_i0({**unify, "selected_fact_plan": _plan("unify_bullets", "bul_unify_001", owned=False)})
     assert _BLOCK not in ibm_bullets_i0({**ibm, "selected_fact_plan": _plan("ibm_bullets", "bul_ibm_001", owned=False)})
 
@@ -153,7 +153,7 @@ def test_unify_and_ibm_narrative_prompts_read_the_c0_slice_from_proof_pool_metad
     ibm = {"ibm_header": _ibm_header(), "allowed_fact_ids": ["bul_ibm_001"], "proof_pool_metadata": _meta("ibm_narrative")}
 
     for body in (unify_narrative_i0(unify), ibm_narrative_i0(ibm, "")):
-        assert _BLOCK in body and '"zero red escalations"' in body
+        assert _BLOCK in body and '"zero workstreams escalated"' in body
     assert _BLOCK not in unify_narrative_i0({**unify, "proof_pool_metadata": _meta("unify_narrative", owned=False)})
     assert _BLOCK not in ibm_narrative_i0({**ibm, "proof_pool_metadata": _meta("ibm_narrative", owned=False)}, "")
 

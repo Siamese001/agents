@@ -37,8 +37,8 @@ from apps_rg.runtime.quality.overlap_engine import ResumeUnit, evaluate_resume_o
 _LED_ROOT = "reb_led"
 _TEAM = "105 software engineers and data leaders"
 _LED_THEME = f"Leadership of {_TEAM} across 33 enterprise AI charters and a $25M+ SOW portfolio"
-_LED_OUTCOME = "Sustained 11 core workstreams with zero red escalations and $6.77M quarterly AI engineering SOW."
-_SUMMARY_ONLY = {"33 enterprise AI charters", "$25M", "11 core workstreams", "zero red escalations", "$6.77M"}
+_LED_OUTCOME = "Sustained 11 core workstreams with zero workstreams escalated as off track and $6.77M quarterly AI engineering SOW."
+_SUMMARY_ONLY = {"33 enterprise AI charters", "$25M", "11 core workstreams", "zero workstreams escalated", "$6.77M"}
 
 
 def _plan() -> dict[str, Any]:

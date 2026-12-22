@@ -375,7 +375,7 @@ def test_wave24_exec_summary_attempt1_commercial_scale_and_900s_headroom(monkeyp
         "Led 105 software engineers and data leaders across 33 enterprise AI and analytics charters "
         "(29 active across 6 outcome-led pods and 26 embedded co-delivery charters) for a Fortune 200 "
         "energy and utility company, stewarding $25M+ in cumulative SOW portfolio value and sustaining "
-        "11 core workstreams with zero red escalations"
+        "11 core workstreams with zero workstreams escalated as off track"
     )
     compact_rows, verified_nums, _ = verify_and_compact_fact_slice(
         selected_fact_plan={
@@ -408,7 +408,7 @@ def test_wave24_exec_summary_attempt1_commercial_scale_and_900s_headroom(monkeyp
     )
     by_fid = {row["fact_id"]: row for row in compact_rows}
     assert "$25M+" in by_fid["reb_slalom_engineering_practice_leadership"]["claim"]
-    assert "zero red escalations" in by_fid["reb_slalom_engineering_practice_leadership"]["claim"]
+    assert "zero workstreams escalated as off track" in by_fid["reb_slalom_engineering_practice_leadership"]["claim"]
     unify_metrics_joined = " ".join(by_fid["reb_unify_regulated_enterprise_ai_governance"]["verified_metrics"])
     assert "35%" in unify_metrics_joined
     assert "40%" in unify_metrics_joined

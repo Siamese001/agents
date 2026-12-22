@@ -278,7 +278,7 @@ class TestX2RoleEpisodeGates:
                 "claim_unit_id": "ibm_bullets:bul_ibm_003",
                 "root_id": "reb_ibm_revenue_sales_target_execution",
                 "skill_id": "skill_partner_pnl_oversight",
-                "root_claim_text": "Owned quota-aligned solution leadership across enterprise pursuits and client portfolio expansion motions",
+                "root_claim_text": "Owned the technical solution work, measured against a sales quota, on enterprise sales pursuits and account-growth efforts",
             },
             {
                 "section_id": "ibm_bullets",
@@ -424,7 +424,7 @@ def test_current_ibm_presales_and_deal_support_allocations_surface_mechanisms() 
                 (
                     "reb_ibm_revenue_sales_target_execution",
                     "skill_p2_gtm_enterprise_deal_support",
-                    "Owned quota-aligned solution leadership across enterprise pursuits",
+                    "Owned the technical solution work, measured against a sales quota, on enterprise sales pursuits",
                 ),
                 ("root_5", "skill_5", "Architected AI reference architectures"),
             ),

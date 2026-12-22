@@ -128,14 +128,15 @@ def _collect_corpus_units_and_header_tokens(fact_dir: Path) -> tuple[list[str], 
 
 
 
-# Absolute zero outcomes ("zero red escalations", "zero-rollback cutovers") carry no digits,
-# so the numeric fingerprint misses them; two sections surfacing the same one read as an echo.
+# Absolute zero outcomes ("zero workstreams escalated as off track", "zero-rollback cutovers")
+# carry no digits, so the numeric fingerprint misses them; two sections surfacing the same one
+# read as an echo.
 _ZERO_OUTCOME_RE = re.compile(r"\bzero(-|\s+)([a-z]+(?:-[a-z]+)?)(?:\s+([a-z]+))?", re.IGNORECASE)
 
 
 def extract_zero_outcomes(text: str) -> tuple[str, ...]:
     """Normalized absolute zero outcomes: hyphenated forms key on the outcome word, spaced
-    forms on the two-word outcome ("zero red escalations" -> "red escalations")."""
+    forms on the two-word outcome ("zero workstreams escalated" -> "workstreams escalated")."""
     out: list[str] = []
     for sep, first, second in _ZERO_OUTCOME_RE.findall(str(text or "")):
         first_l = first.lower()

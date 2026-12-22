@@ -1425,6 +1425,8 @@ _NON_PARTNER_LEAKED_PHRASES: Final[tuple[str, ...]] = (
     "revenue forecasting",
     "sales forecasting",
     "quota-aligned",
+    "sales quota",
+    "against quota",
     "revenue operations",
     "portfolio forecasting",
 )
