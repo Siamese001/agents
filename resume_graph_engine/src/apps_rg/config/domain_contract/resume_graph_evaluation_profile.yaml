@@ -59,7 +59,8 @@ retrieval:
   primary_k: 10
   frontier_k: 10
   maximum_selected_audit_extras: 1
-  allocator_candidate_budget: 64
+  # Equals DEFAULT_MAX_CANDIDATES_PER_SLOT, the planner's own limit.
+  allocator_candidate_budget: 256
   relevance_positive_floor: 2.0
   relevance_grade_minimum: 0.0
   relevance_grade_maximum: 3.0

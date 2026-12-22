@@ -28,6 +28,7 @@ from apps_rg.runtime.c0.resume_graph_allocation import (
 
 REPO = Path(__file__).resolve().parents[4]
 TARGET_MANIFEST = REPO / "src/apps_rg/evals/c03_human_eval/target_cases.v1.yaml"
+_OVER_BUDGET_COUNT = DEFAULT_MAX_CANDIDATES_PER_SLOT + 6
 SECTION_COUNTS = {
     "competencies": 8,
     "unify_bullets": 6,
@@ -153,7 +154,7 @@ def _fake_bundle() -> tuple[dict[str, Any], dict[str, list[dict[str, Any]]]]:
             candidate_count = (
                 8
                 if claim_unit_id == "headline:claim:01"
-                else 70 if claim_unit_id == "headline:claim:02" else 12
+                else _OVER_BUDGET_COUNT if claim_unit_id == "headline:claim:02" else 12
             )
             rows = [
                 _candidate(
@@ -172,7 +173,7 @@ def _fake_bundle() -> tuple[dict[str, Any], dict[str, list[dict[str, Any]]]]:
             selected["counts_toward_global_uniqueness"] = True
             assignments.append(selected)
             for ordinal, candidate in enumerate(rows, 1):
-                if ordinal > 64:
+                if ordinal > DEFAULT_MAX_CANDIDATES_PER_SLOT:
                     reason = "allocation_candidate_budget"
                 elif ordinal == selected_ordinal:
                     reason = "selected_by_global_allocation"
@@ -350,7 +351,7 @@ def test_freezer_builds_six_packet_ready_cases_without_score_leakage(monkeypatch
                     "candidate_text"
                 ]
                 assert candidate["system_fields"]["binding"]["fact_id"]
-                assert len(claim["candidate_frontier"]) <= 64
+                assert len(claim["candidate_frontier"]) <= DEFAULT_MAX_CANDIDATES_PER_SLOT
                 assert sum(
                     bool(row["selected"]) for row in claim["candidate_frontier"]
                 ) == 1
@@ -401,7 +402,7 @@ def test_freezer_builds_six_packet_ready_cases_without_score_leakage(monkeypatch
         assert displaced["candidate_frontier_metadata"] == {
             "candidate_universe_size": 12,
             "raw_eligible_candidate_count": 12,
-            "allocator_candidate_budget": 64,
+            "allocator_candidate_budget": DEFAULT_MAX_CANDIDATES_PER_SLOT,
             "allocator_budget_truncated": False,
             "frontier_k": 10,
             "frontier_exhausted": False,
@@ -422,7 +423,7 @@ def test_freezer_builds_six_packet_ready_cases_without_score_leakage(monkeypatch
         assert exhausted["candidate_frontier_metadata"] == {
             "candidate_universe_size": 8,
             "raw_eligible_candidate_count": 8,
-            "allocator_candidate_budget": 64,
+            "allocator_candidate_budget": DEFAULT_MAX_CANDIDATES_PER_SLOT,
             "allocator_budget_truncated": False,
             "frontier_k": 10,
             "frontier_exhausted": True,
@@ -437,14 +438,14 @@ def test_freezer_builds_six_packet_ready_cases_without_score_leakage(monkeypatch
             for row in frontier_claims
             if row["claim_unit_id"] == "headline:claim:02"
         )
-        assert budgeted["candidate_frontier_metadata"]["candidate_universe_size"] == 64
+        assert budgeted["candidate_frontier_metadata"]["candidate_universe_size"] == DEFAULT_MAX_CANDIDATES_PER_SLOT
         assert budgeted["candidate_frontier_metadata"][
             "raw_eligible_candidate_count"
-        ] == 70
+        ] == _OVER_BUDGET_COUNT
         assert budgeted["candidate_frontier_metadata"][
             "allocator_budget_truncated"
         ] is True
-        assert len(budgeted["candidate_frontier"]) == 64
+        assert len(budgeted["candidate_frontier"]) == DEFAULT_MAX_CANDIDATES_PER_SLOT
         metric_claim = next(
             row
             for row in case["claims"]
@@ -560,8 +561,7 @@ def test_freezer_fails_closed_without_canonical_skill_evidence(monkeypatch: Any)
 def test_freezer_rejects_allocator_candidate_budget_drift() -> None:
     fake_bundle, candidate_sets = _fake_bundle()
     plan = copy.deepcopy(fake_bundle["allocation_plan"])
-    plan["solver_metadata"]["max_candidates_per_slot"] = 63
-    assert DEFAULT_MAX_CANDIDATES_PER_SLOT == 64
+    plan["solver_metadata"]["max_candidates_per_slot"] = DEFAULT_MAX_CANDIDATES_PER_SLOT - 1
     with pytest.raises(SourceBundleFreezeError, match="candidate budget disagrees"):
         source_bundle._allocator_bounded_candidate_sets(
             raw_candidate_sets=candidate_sets,

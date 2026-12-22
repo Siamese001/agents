@@ -94,10 +94,6 @@ def _create_clean_sandbox(sandbox: Path) -> None:
         "---\nname: demo\ndescription: Short skill.\n---\n# Demo\n",
         encoding="utf-8",
     )
-    (sandbox / ".agents" / "hooks.json").write_text(
-        (REPO_ROOT / ".agents" / "hooks.json").read_text(encoding="utf-8"),
-        encoding="utf-8",
-    )
     (sandbox / ".antigravity").mkdir()
     boundary_raw = (REPO_ROOT / ".antigravity" / "runtime-boundary.json").read_text(encoding="utf-8")
     (sandbox / ".antigravity" / "runtime-boundary.json").write_text(boundary_raw, encoding="utf-8")

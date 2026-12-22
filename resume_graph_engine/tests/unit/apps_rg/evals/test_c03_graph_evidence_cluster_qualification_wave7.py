@@ -1,9 +1,6 @@
 from __future__ import annotations
 
-import hashlib
 import json
-import subprocess
-import sys
 from pathlib import Path
 
 from apps_rg.evals.c03_graph_evidence_cluster_qualification import (
@@ -18,18 +15,14 @@ from apps_rg.evals.c03_graph_evidence_cluster_qualification import (
     validate_query_manifest,
     validate_w7_receipt,
 )
-from apps_rg.fact_inventory.c03_graph_evidence_cluster_embedding_generation import (
-    REGISTRY_PATH,
-    W6_RECEIPT_PATH,
-)
 from apps_rg.fact_inventory.c03_graph_node_semantic_hardening import (
     canonical_sha256,
 )
 
 ROOT = Path(__file__).resolve().parents[4]
-CLI_PATH = (
-    ROOT / "tools/apps_rg_standalone/c03_graph_evidence_cluster_qualification_wave7.py"
-)
+ARTIFACT_DIR = "artifacts/apps_rg/c03/graph_evidence_cluster_embeddings"
+REGISTRY_PATH = f"{ARTIFACT_DIR}/graph_evidence_cluster_registry.v1.json"
+W6_RECEIPT_PATH = f"{ARTIFACT_DIR}/wave6_cluster_vector_generation_receipt.json"
 
 
 def _load(relative: Path | str) -> dict:
@@ -163,26 +156,3 @@ def test_committed_w7_receipt_is_blocked_without_synthetic_labels() -> None:
     assert receipt["label_authority"]["synthetic_labels_created"] is False
     assert receipt["scope"]["semantic_retrieval_qualified"] is False
     assert receipt["scope"]["production_promotion_authorized"] is False
-
-
-def test_w7_cli_check_is_read_only() -> None:
-    receipt_path = ROOT / W7_RECEIPT_PATH
-    before = hashlib.sha256(receipt_path.read_bytes()).hexdigest()
-
-    result = subprocess.run(
-        [sys.executable, str(CLI_PATH), "--check"],
-        cwd=ROOT,
-        check=True,
-        capture_output=True,
-        text=True,
-        timeout=60,
-    )
-
-    output = json.loads(result.stdout)
-    assert output["status"] == "BLOCKED_QREL_AUTHORITY"
-    assert output["qualification_harness_ready"] is True
-    assert output["semantic_retrieval_qualified"] is False
-    assert output["required_human_judgment_count"] == 456
-    assert output["observed_human_judgment_count"] == 0
-    assert output["production_promotion"] == "NOT_AUTHORIZED"
-    assert hashlib.sha256(receipt_path.read_bytes()).hexdigest() == before

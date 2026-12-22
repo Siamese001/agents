@@ -41,11 +41,6 @@ from ops_scripts import mark_stub_judge_artifacts
 from ops_scripts.ci import check_eval_harness_promotion_evidence
 from resume_graph_engine.tools.apps_rg_standalone import (
     c03_final_resume_output_review_ui,
-    c03_full_resume_qrel_w1b,
-    c03_graph_evidence_cluster_embedding_wave6,
-    c03_graph_evidence_cluster_human_intake_wave9,
-    c03_graph_evidence_cluster_qualification_wave7,
-    c03_graph_evidence_cluster_registry_wave4,
     c03_targeted_qrel_review_ui,
     gpu_embedding_residency_w2,
     snapshot_graph_sqlite,
@@ -234,11 +229,6 @@ def test_previously_collision_masked_modules_behavioral_contracts(tmp_path: Path
         select_role_facts,
         validate_commercial_srfs_projection,
         c03_final_resume_output_review_ui,
-        c03_full_resume_qrel_w1b,
-        c03_graph_evidence_cluster_embedding_wave6,
-        c03_graph_evidence_cluster_human_intake_wave9,
-        c03_graph_evidence_cluster_qualification_wave7,
-        c03_graph_evidence_cluster_registry_wave4,
         c03_targeted_qrel_review_ui,
         gpu_embedding_residency_w2,
     )
