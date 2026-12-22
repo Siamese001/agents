@@ -22,6 +22,7 @@ from apps_rg.runtime.sections.executive_summary_v2 import (
     run_bounded_v2_generation_and_judge_loop,
     run_executive_summary_v2,
 )
+from tests.helpers.frozen_allocation import bind_whole_resume_allocation, freeze_whole_resume_allocation
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
 V2_DIR = REPO_ROOT / "resume_graph_engine/src/apps_rg/runtime/sections/executive_summary_v2"
@@ -303,9 +304,6 @@ def test_bounded_loop_skips_judge_on_x2_fail_and_forwards_decisive_judge_feedbac
 def test_contract_emitter_writes_all_15_required_lane_contract_artifacts(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    local_chroma = tmp_path / "chromadb"
-    monkeypatch.setenv("CHROMA_PERSIST_DIR", str(local_chroma))
-
     contract = json.loads(LANE_CONTRACT_PATH.read_text(encoding="utf-8"))
     fmap = contract["artifact_role_filename_map"]
     required_files = [
@@ -317,6 +315,18 @@ def test_contract_emitter_writes_all_15_required_lane_contract_artifacts(
 
     jd_text = (REPO_ROOT / "resume_graph_engine/src/apps_rg/config/targeting/truist_head_forward_deployed_engineering_jd.txt").read_text(encoding="utf-8")
     brief_text = (REPO_ROOT / "resume_graph_engine/src/apps_rg/config/targeting/truist_head_forward_deployed_engineering_briefing.md").read_text(encoding="utf-8")
+    # The lane drafts only against the allocation a full run froze (no section-only fallback). A vector
+    # store path without embeddings enabled is refused at freeze time, so freeze first.
+    bind_whole_resume_allocation(
+        monkeypatch,
+        freeze_whole_resume_allocation(
+            tmp_path / "resume_graph_allocation",
+            target_role="Head of Forward Deployed Engineering",
+            jd_text=jd_text,
+            briefing_text=brief_text,
+        ),
+    )
+    monkeypatch.setenv("CHROMA_PERSIST_DIR", str(tmp_path / "chromadb"))
 
     def _stub_product_turn(**kwargs: Any) -> GenerationTurnOutput:
         att = int(kwargs["attempt"])
@@ -350,17 +360,18 @@ def test_contract_emitter_writes_all_15_required_lane_contract_artifacts(
         uniq_fids = list(dict.fromkeys(alloc_fids))
         ibm_fids = [f for f in uniq_fids if "ibm" in f][:5]
         platform_fids = [f for f in uniq_fids if "platform" in f or "commercialization" in f][:5]
-        # The stub writer only states numbers the allocated fact carries: the team-scaling metric belongs
+        # The stub writer leaves out details another section owns (GraphRAG, 99.9% uptime), as the prompt tells
+        # the live one, and only states numbers the allocated fact carries: the team-scaling metric belongs
         # to the commercialization episode, while a mandate-aligned agentic-platform episode is metric-free.
         if ibm_fids:
             s2_text = (
-                "Led cloud modernization and executive architecture alignments sustaining 99.9% production uptime "
+                "Led cloud modernization and executive architecture alignments sustaining resilient production "
                 "and repeatable delivery across global financial institutions. "
             )
         elif any("commercialization" in f for f in platform_fids):
             s2_text = "Productized core agentic AI platform capabilities into repeatable commercial delivery, scaling the engineering organization from 8 to 28 across enterprise mandates. "
         else:
-            s2_text = "Architected and owned the agentic AI platform control plane with deterministic routing, GraphRAG grounding, and sandboxed tool execution for regulated enterprise workflows. "
+            s2_text = "Architected and owned the agentic AI platform control plane with deterministic routing, evidence grounding, and sandboxed tool execution for regulated enterprise workflows. "
         s_lines = _split(
             "Enterprise AI and platform engineering executive directing 105 software engineers and data leaders "
             "across regulated enterprise programs by standardizing governed delivery. "

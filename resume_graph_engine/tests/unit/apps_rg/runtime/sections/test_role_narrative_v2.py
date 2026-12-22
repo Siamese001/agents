@@ -25,13 +25,14 @@ from apps_rg.runtime.sections.role_narrative_v2 import (
 )
 
 
-def test_role_narrative_v2_specs_cover_all_five_employers_and_vocab_ssot() -> None:
+def test_role_narrative_v2_specs_cover_every_employer_and_vocab_ssot() -> None:
     assert set(EMPLOYER_NARRATIVE_SPECS.keys()) == {
         "slalom_narrative",
         "unify_narrative",
         "ibm_narrative",
         "insurtech_narrative",
         "ey_narrative",
+        "early_career_narrative",
     }
     for sid in EMPLOYER_NARRATIVE_SPECS:
         spec = get_employer_narrative_spec(sid)
