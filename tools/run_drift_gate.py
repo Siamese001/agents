@@ -7,7 +7,7 @@ defects. A scanner that silently goes blind fails this stage.
 
 Each check runs under `run_bounded` (own process group, nested deadline, SIGUSR1 stack dump on expiry), so a
 slow check fails alone with rc 124 and a stack tail while the other checks still report. The standalone CLI
-takes the host-wide heavy-gate lease first; under the readiness gate it inherits the parent's lease.
+takes the agents-only heavy-gate lease first; under the readiness gate it inherits the parent's lease.
 """
 
 from __future__ import annotations

@@ -2,8 +2,9 @@
 
 `run_bounded` runs a child in its own process group under a nested deadline (rc 124 on expiry, never raises);
 `remaining_budget` sizes inner limits from the inherited `AG_DEADLINE_EPOCH`; `HostGateLease` serializes heavy
-gates host-wide across repos. The standalone bundle is generated from core-governance `mcp/bounded_execution.py`
-and drift-checked by the fleet autosync, exactly like `tools/atomic_concurrency.py`. The helpers defined here
+gates across this repository's worktrees only: agents queues in its own lock directory, so its readiness runs
+and merges never wait behind another repository's gates, nor they behind ours. The standalone bundle is
+generated from core-governance `mcp/bounded_execution.py` and drift-checked by the fleet autosync, exactly like `tools/atomic_concurrency.py`. The helpers defined here
 (`failure_tail`, `find_timeout_evidence`, `host_load_snapshot`) are agents-local: they turn a bounded run into
 receipt evidence (what failed, whether a limit was hit inside it, how loaded the host was).
 """
@@ -12,8 +13,10 @@ from __future__ import annotations
 import json
 import os
 import re
+from pathlib import Path
 from typing import Any
 
+from tools._standalone_bounded_execution import HostGateLease as _SharedHostGateLease
 from tools._standalone_bounded_execution import (
     CORE_GOVERNANCE_LINTERS_SHA256,
     DEADLINE_ENV,
@@ -23,13 +26,31 @@ from tools._standalone_bounded_execution import (
     LEASE_ID_ENV,
     TIMEOUT_RC,
     BoundedResult,
-    HostGateLease,
     install_stack_dump_handler,
     is_pid_alive,
     remaining_budget,
     resolve_host_gate_dir,
     run_bounded,
 )
+
+AGENTS_GATE_DIR_NAME = "agents"
+
+
+class HostGateLease(_SharedHostGateLease):
+    """FIFO lease for this repository's heavy gates, held apart from every other repository's queue.
+
+    The vendored lease defaults to one directory shared by all repositories on the host. Agents uses its own
+    `agents` directory under it (also under `AG_HOST_GATE_DIR`), so only agents worktrees queue with each other.
+    """
+
+    def __init__(self, name: str, *, timeout_sec: float | None = None, lock_dir: Path | str | None = None) -> None:
+        own_dir = resolve_host_gate_dir() / AGENTS_GATE_DIR_NAME if lock_dir is None else lock_dir
+        super().__init__(name, timeout_sec=timeout_sec, lock_dir=own_dir)
+
+    def _can_inherit(self) -> bool:
+        # A lease id exported by another repository's gate is not ours: with no agents record there is no parent.
+        return self.meta_path.exists() and super()._can_inherit()
+
 
 _STACK_MARKERS = ("Current thread 0x", "Thread 0x")
 
@@ -135,6 +156,7 @@ def describe_host_load(snapshot: dict[str, Any] | None) -> str:
 
 
 __all__ = [
+    "AGENTS_GATE_DIR_NAME",
     "CORE_GOVERNANCE_LINTERS_SHA256",
     "DEADLINE_ENV",
     "DEFAULT_HOST_GATE_WAIT_SECONDS",
