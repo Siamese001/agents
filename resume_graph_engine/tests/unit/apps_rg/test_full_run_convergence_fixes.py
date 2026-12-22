@@ -5732,7 +5732,7 @@ def test_derived_narrative_row_rebuilds_evidence_from_its_own_root() -> None:
     )
     assert rows and rows[0]["root_id"] == alt_root
     assert "knowledge graph" not in rows[0]["raw_chunk"]
-    assert "fragmented AI pilots into governed production" in rows[0]["raw_chunk"]
+    assert "enterprise multi-agent runtime and typed Agent-to-Agent" in rows[0]["raw_chunk"]
     assert rows[0]["fact_anchor"]["resolved_raw_chunk"] == rows[0]["raw_chunk"]
 
 
