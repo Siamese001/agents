@@ -68,7 +68,7 @@ for result in results['results']:
 
 ### Environment Variables
 ```bash
-# No provider API key is needed (LLM calls are keyless via the headless Antigravity CLI).
+# No provider API key is needed (drafts run on the keyless Claude CLI, judges on the keyless OpenAI CLI).
 
 # Redis (optional - uses in-memory fallback if not available)
 export REDIS_URL=redis://localhost:6379

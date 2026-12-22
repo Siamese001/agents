@@ -308,7 +308,7 @@ def provision_isolated_worktree(
 ) -> Path:
     """
     Provisions a new git worktree with relative dependency symlinks.
-    Accepts <root>/.worktrees/<slug> and native Antigravity worktree roots.
+    Accepts <root>/.worktrees/<slug> and leftover external IDE chat worktree roots.
     """
     from tools.prune_merged_chat_worktrees import is_antigravity_chat_worktree
 

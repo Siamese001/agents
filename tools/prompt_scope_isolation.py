@@ -647,7 +647,7 @@ def evaluate_prompt_stage_write_scope(
     now_ts: float | None = None,
 ) -> tuple[bool, str]:
     """Return (blocked, reason) if an active agents-* stage collides with a running peer stage's owned paths."""
-    effective_id = (agent_id if agent_id is not None else os.environ.get("AGY_SIDECAR_AGENT_ID", "")).strip()
+    effective_id = (agent_id if agent_id is not None else os.environ.get("SIDECAR_AGENT_ID", "")).strip()
     if not effective_id:
         return False, "no active sidecar agent stage"
 
@@ -665,7 +665,7 @@ def evaluate_prompt_stage_write_scope(
             if paths_overlap(rel, prefix):
                 return False, f"allowed within stage scope '{effective_id}'"
 
-    strict_parallel = os.environ.get("AGY_PARALLEL_STAGE_STRICT", "").strip() == "1"
+    strict_parallel = os.environ.get("SIDECAR_PARALLEL_STAGE_STRICT", "").strip() == "1"
     active_peers: set[str] = set()
     if strict_parallel:
         active_peers = {peer for peer in PROMPT_STAGE_ALLOWED_WRITE_PATHS if peer != effective_id}
@@ -710,9 +710,6 @@ def _is_pid_alive(pid: int) -> bool:
 
 def resolve_persistent_caller_pid() -> int:
     """Resolve persistent parent/host PID across direct subprocesses and transient '-c' shell wrappers."""
-    env_pid = os.environ.get("AGY_HOST_PID", "").strip()
-    if env_pid.isdigit() and int(env_pid) > 1:
-        return int(env_pid)
     pid = os.getppid() if os.getppid() > 1 else os.getpid()
     for _ in range(4):
         if pid <= 1:
@@ -743,8 +740,6 @@ def resolve_persistent_caller_pid() -> int:
 
 def is_subagent_turn(steps: list[dict[str, Any]], payload: dict[str, Any] | None = None) -> bool:
     """Return True when post_invocation is evaluating a delegated /boost or /swarm subagent turn."""
-    if os.environ.get("AGY_SUBAGENT_TASK_ID", "").strip():
-        return True
     if isinstance(payload, dict) and bool(payload.get("is_subagent", False)):
         return True
     for step in steps:
@@ -876,24 +871,8 @@ def release_subagent_scope(repo_root: Path, task_id: str) -> bool:
 
 
 def _resolve_worktree_lease_task_id(repo_root: Path) -> str:
-    env_tid = os.environ.get("AGY_SUBAGENT_TASK_ID", "").strip()
-    if env_tid:
-        return env_tid
-    try:
-        git_marker = repo_root / ".git"
-        git_dir = git_marker
-        if git_marker.is_file():
-            raw = git_marker.read_text(encoding="utf-8").strip()
-            if raw.startswith("gitdir:"):
-                git_dir = Path(raw.split("gitdir:", 1)[1].strip())
-                if not git_dir.is_absolute():
-                    git_dir = (repo_root / git_dir).resolve()
-        lease_file = git_dir / "agy_active_lease.json"
-        if lease_file.is_file():
-            data = json.loads(lease_file.read_text(encoding="utf-8"))
-            return str(data.get("task_id", "")).strip()
-    except (OSError, json.JSONDecodeError, ValueError):
-        pass
+    """No host sets a worktree lease task id any more (the old IDE lease file is retired)."""
+    del repo_root
     return ""
 
 
@@ -951,7 +930,7 @@ def evaluate_active_subagent_write_scope(
 
 def _sync_teamwork_request_atomic(repo_root: Path, prompt_text: str, run_id: str | None = None) -> None:
     """Atomically sync .agents/teamwork/ORIGINAL_REQUEST.md and optional per-run request file."""
-    effective_run = (run_id or os.environ.get("AGY_TEAMWORK_RUN_ID", "")).strip()
+    effective_run = (run_id or os.environ.get("TEAMWORK_RUN_ID", "")).strip()
     targets = [repo_root / ".agents" / "teamwork" / "ORIGINAL_REQUEST.md"]
     if effective_run:
         targets.append(repo_root / ".agents" / "teamwork" / "runs" / effective_run / "ORIGINAL_REQUEST.md")

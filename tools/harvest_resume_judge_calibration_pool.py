@@ -29,15 +29,6 @@ DEFAULT_POOL_REL = Path("artifacts/eval_harness/blind_packets/resume_exec_summar
 DEFAULT_LIVE_QUEUE_REL = Path("artifacts/eval_harness/blind_packets/resume_exec_summary_live_queue_v3.json")
 DEFAULT_LEDGER_REL = Path("evals/ide_judge_resume_exec_summary_human_labels_v3.json")
 DEFAULT_SEEDS_REL = Path("evals/resume_exec_summary_seed_candidates_v3.json")
-DEFAULT_CARBON_RUNS_DIR = (
-    Path.home()
-    / ".gemini"
-    / "antigravity"
-    / "brain"
-    / "d44ceec7-07e6-4677-85ab-b62c6d250882"
-    / "scratch"
-    / "wave3_carbon_runs"
-)
 
 V2_BASELINE_SHA256: dict[str, str] = {
     "evals/resume_blind_pool_v2.json": "a1692160387533b220cfaa750fbab8d5addeae38770a3735240c3c06fcdb3560",
@@ -522,7 +513,10 @@ def build_round_a_pool_payload(
     presentation_seed: int = DEFAULT_PRESENTATION_SEED,
 ) -> dict[str, Any]:
     root = (repo_root or _default_repo_root()).resolve()
-    c_dir = (carbon_runs_dir or DEFAULT_CARBON_RUNS_DIR).resolve()
+    if carbon_runs_dir is None:
+        # The saved runs lived in a retired IDE scratch folder; pass their copy explicitly.
+        raise ValueError("carbon_runs_dir is required: no default location exists since the IDE scratch folder was retired")
+    c_dir = Path(carbon_runs_dir).resolve()
     s_path = (seeds_path or (root / DEFAULT_SEEDS_REL)).resolve()
 
     carbon = _load_carbon_candidates(c_dir)

@@ -4,6 +4,6 @@ description: "Agents Repo: Core Runtime & Orchestration. Manual on-demand Core R
 disable-model-invocation: true
 ---
 
-Ported Antigravity sidecar `agents-core-runtime-orchestration` (on demand only).
+Ported sidecar `agents-core-runtime-orchestration` (on demand only).
 
 Read and execute the task specification defined at `automations/prompts/agents_core_runtime_orchestration_agent.md` following all rules and invariants within.

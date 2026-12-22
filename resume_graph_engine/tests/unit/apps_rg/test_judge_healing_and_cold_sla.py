@@ -154,11 +154,11 @@ def test_ibm_narrative_judge_feedback_rewrite_accepts_only_on_rank_improvement(
         return [
             JudgeOutput(
                 judge_id="j1",
-                provider_name="Gemini",
+                provider_name="OpenAI CLI judge (Slot 1)",
                 provider_key="slot1_judge",
                 evaluator_mode="MODEL_BACKED",
                 provider_status="MODEL_BACKED_PASS",
-                model_name="gemini-4-argon-high",
+                model_name="gpt-6.2-sol",
                 provider_available=True,
                 provider_blocked=False,
                 exact_provider_error=None,
@@ -211,7 +211,7 @@ def test_bullet_judge_llm_rewrite_reverts_when_rejudge_does_not_improve(
             provider_available=True,
             exact_provider_error=None,
             runtime_generation_status="REAL_LLM",
-            model="gemini-4-neon-medium",
+            model="claude-sonnet-5-5",
             raw_model_output='{"bullets": [{"bullet_id": "bul_ibm_001", "bullet_text": "Led cloud pipelines."}]}',
             provider_response={},
         ),
@@ -857,11 +857,11 @@ def test_headline_healing_reverts_when_rejudge_score_does_not_improve(
         return [
             JudgeOutput(
                 judge_id="j1",
-                provider_name="Gemini",
+                provider_name="OpenAI CLI judge (Slot 1)",
                 provider_key="slot1_judge",
                 evaluator_mode="MODEL_BACKED",
                 provider_status="MODEL_BACKED_FAIL",
-                model_name="gemini-4-argon-medium",
+                model_name="gpt-6.2-sol",
                 provider_available=True,
                 provider_blocked=False,
                 exact_provider_error=None,
@@ -979,11 +979,11 @@ def test_unify_narrative_line979_runs_x1d_rewrite_after_pre_judge_rewrite_and_pr
         lambda **_kw: [
             JudgeOutput(
                 judge_id="j1",
-                provider_name="Gemini",
+                provider_name="OpenAI CLI judge (Slot 1)",
                 provider_key="slot1_judge",
                 evaluator_mode="MODEL_BACKED",
                 provider_status="MODEL_BACKED_FAIL",
-                model_name="gemini-4-argon-medium",
+                model_name="gpt-6.2-sol",
                 provider_available=True,
                 provider_blocked=False,
                 exact_provider_error=None,
@@ -1437,11 +1437,11 @@ def test_competencies_lane_x2_before_x1d_and_revert_on_worse(
         return [
             JudgeOutput(
                 judge_id="x1d_slot1_judge_competencies",
-                provider_name="Gemini",
+                provider_name="OpenAI CLI judge (Slot 1)",
                 provider_key="slot1_judge",
                 evaluator_mode="MODEL_BACKED",
                 provider_status="MODEL_BACKED_FAIL",
-                model_name="gemini-4-argon-medium",
+                model_name="gpt-6.2-sol",
                 provider_available=True,
                 provider_blocked=False,
                 exact_provider_error=None,
@@ -1724,7 +1724,7 @@ def test_unify_narrative_full_execution_invokes_judges_after_pre_judge_rewrite_f
                 provider_key=jk,
                 evaluator_mode="MODEL_BACKED",
                 provider_status="MODEL_BACKED_PASS",
-                model_name="gemini-4-argon-medium",
+                model_name="gpt-6.2-sol",
                 provider_available=True,
                 provider_blocked=False,
                 exact_provider_error=None,
@@ -2183,11 +2183,11 @@ def test_ibm_narrative_judge_feedback_rewrite_restores_usage_ledger_on_rejudge_n
         lambda **_k: [
             JudgeOutput(
                 judge_id="j1",
-                provider_name="Gemini",
+                provider_name="OpenAI CLI judge (Slot 1)",
                 provider_key="slot1_judge",
                 evaluator_mode="MODEL_BACKED",
                 provider_status="MODEL_BACKED_FAIL",
-                model_name="gemini-4-argon-medium",
+                model_name="gpt-6.2-sol",
                 provider_available=True,
                 provider_blocked=False,
                 exact_provider_error=None,
@@ -2333,11 +2333,11 @@ def test_evra_competencies_parity_and_judge_packet_rollback_on_rejudge_not_impro
         return [
             JudgeOutput(
                 judge_id="j1",
-                provider_name="Gemini",
+                provider_name="OpenAI CLI judge (Slot 1)",
                 provider_key="slot1_judge",
                 evaluator_mode="MODEL_BACKED",
                 provider_status="MODEL_BACKED_FAIL",
-                model_name="gemini-4-argon-medium",
+                model_name="gpt-6.2-sol",
                 provider_available=True,
                 provider_blocked=False,
                 exact_provider_error=None,
@@ -2487,11 +2487,11 @@ def test_evra_competencies_parity_and_judge_packet_rollback_on_rejudge_not_impro
         return [
             JudgeOutput(
                 judge_id="x1d_slot1_judge_competencies",
-                provider_name="Gemini",
+                provider_name="OpenAI CLI judge (Slot 1)",
                 provider_key="slot1_judge",
                 evaluator_mode="MODEL_BACKED",
                 provider_status="MODEL_BACKED_FAIL",
-                model_name="gemini-4-argon-medium",
+                model_name="gpt-6.2-sol",
                 provider_available=True,
                 provider_blocked=False,
                 exact_provider_error=None,
@@ -2636,7 +2636,7 @@ def test_headline_real_llm_execution_retries_preserve_prose_verbatim_under_produ
                     provider_key=jk,
                     evaluator_mode="MODEL_BACKED",
                     provider_status="MODEL_BACKED_PASS",
-                    model_name="gemini-4-argon-medium",
+                    model_name="gpt-6.2-sol",
                     provider_available=True,
                     provider_blocked=False,
                     exact_provider_error=None,
@@ -3298,11 +3298,11 @@ def test_competencies_evra_active_allocation_accept_persists_receipts_and_reject
             return [
                 JudgeOutput(
                     judge_id="x1d_slot1_judge_competencies",
-                    provider_name="Gemini",
+                    provider_name="OpenAI CLI judge (Slot 1)",
                     provider_key="slot1_judge",
                     evaluator_mode="MODEL_BACKED",
                     provider_status="MODEL_BACKED_PASS" if sc >= 4.0 else "MODEL_BACKED_FAIL",
-                    model_name="gemini-4-argon-medium",
+                    model_name="gpt-6.2-sol",
                     provider_available=True,
                     provider_blocked=False,
                     exact_provider_error=None,
@@ -4160,7 +4160,7 @@ def test_headline_voice_repair_replaces_the_drafts_self_check_with_its_own(
         sc = next(scores)
         return [
             JudgeOutput(
-                judge_id="j1", provider_name="Gemini", provider_key="slot1_judge", evaluator_mode="MODEL_BACKED",
+                judge_id="j1", provider_name="OpenAI CLI judge (Slot 1)", provider_key="slot1_judge", evaluator_mode="MODEL_BACKED",
                 provider_status="MODEL_BACKED_PASS" if sc >= 0.8 else "MODEL_BACKED_FAIL", model_name="m",
                 provider_available=True, provider_blocked=False, exact_provider_error=None, score=sc,
                 normalized_score=sc, threshold=0.8, normalized_threshold=0.8, pass_=sc >= 0.8,

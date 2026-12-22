@@ -1741,7 +1741,7 @@ def persist_apps_rg_targeting_brief_artifacts(
 
 
 def build_handoff_judge_agent_config(response_schema: Any = None) -> dict[str, Any]:
-    """Return Antigravity SDK LocalAgentConfig metadata with response_schema for handoff judge."""
+    """Return SDK-shaped LocalAgentConfig metadata with response_schema for handoff judge."""
     from tools.unified_agent_architecture import TemplatedSystemInstructions
 
     instr = TemplatedSystemInstructions(

@@ -1,7 +1,7 @@
-"""Rigorous test suite for Model Registry and Antigravity IDE execution.
+"""Rigorous test suite for Model Registry and keyless IDE execution.
 
 Verifies:
-1. When no model is specified, execution runs in Antigravity IDE hermetically with NO API key required.
+1. When no model is specified, execution runs in the IDE hermetically with NO API key required.
 2. Provider boundary strictly fails closed when unauthenticated live external calls are attempted without an API key.
 3. Model registry enforces capability-only metadata (routing_allowed=False) and parameter immunity for reasoning models.
 4. Operator-specified 'gpt-astra-6' is validated, rejected from unapproved catalogs, and banned from default fallback tiers.

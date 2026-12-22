@@ -98,7 +98,7 @@ def try_unwrap_raw_text_to_resume(raw_text: str) -> tuple[dict[str, Any] | None,
 async def unwrap_structured_response_async(
     response: Any,
 ) -> tuple[dict[str, Any] | None, dict[str, Any]]:
-    """Prefer native Antigravity SDK `await response.structured_output()` before raw-text unwrap."""
+    """Prefer native SDK-shaped `await response.structured_output()` before raw-text unwrap."""
     if hasattr(response, "structured_output") and callable(response.structured_output):
         parsed = await response.structured_output()
         if hasattr(parsed, "model_dump") and callable(parsed.model_dump):

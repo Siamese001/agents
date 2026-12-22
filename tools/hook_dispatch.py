@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Antigravity Lifecycle Hook Dispatcher for .agents/hooks.json."""
+"""IDE Lifecycle Hook Dispatcher for .agents/hooks.json."""
 from __future__ import annotations
 
 import argparse
@@ -157,12 +157,12 @@ def _evaluate_pre_edit_plan(payload: Dict[str, Any], repo_root: Path) -> Tuple[b
 
     if not is_valid:
         error_msg = f"Plan validation rejected for {target_path.name}:\n" + "\n".join(f"- {e}" for e in errors)
-        sys.stderr.write(f"\n[Antigravity Hook BLOCK] {error_msg}\n")
+        sys.stderr.write(f"\n[Hook BLOCK] {error_msg}\n")
         return True, error_msg
 
     entries, _ = extract_wave_summary_entries(content)
     if entries:
-        sys.stderr.write(f"\n[Antigravity Hook PASS] Plan satisfies wave governance ({len(entries)} wave(s) validated).\n")
+        sys.stderr.write(f"\n[Hook PASS] Plan satisfies wave governance ({len(entries)} wave(s) validated).\n")
 
     return False, "Plan satisfies wave governance requirements."
 
@@ -182,7 +182,7 @@ def _emit_turn_trace_safe(
     *,
     hook_name: str,
 ) -> None:
-    """Fail-safe observer emitting redacted Antigravity turn traces to RunTraceCollector."""
+    """Fail-safe observer emitting redacted IDE turn traces to RunTraceCollector."""
     if os.environ.get("PYTEST_CURRENT_TEST") and os.environ.get("AGENTS_TRACE_IN_PYTEST") != "1":
         return
     try:
@@ -259,7 +259,7 @@ def handle_pre_run_command(payload: Dict[str, Any], repo_root: Path = ROOT) -> i
     """PreToolUse guard on run_command, read_file, search, and MCP calls enforcing repo-scoped isolation."""
     blocked, reason = _evaluate_repo_scope_pre_tool(payload, repo_root)
     if blocked:
-        sys.stderr.write(f"\n[Antigravity Hook BLOCK] {reason}\n")
+        sys.stderr.write(f"\n[Hook BLOCK] {reason}\n")
         return emit_decision("deny", reason=reason)
     return emit_decision("allow")
 
@@ -276,7 +276,7 @@ def handle_pre_model_neutral(payload: Dict[str, Any], repo_root: Path = ROOT) ->
     path_violations = check_path_model_neutrality(Path(target_file), repo_root)
     if path_violations:
         reason = f"Model-neutral path violation: {'; '.join(path_violations)}"
-        sys.stderr.write(f"\n[Antigravity Hook BLOCK] {reason}\n")
+        sys.stderr.write(f"\n[Hook BLOCK] {reason}\n")
         return emit_decision("deny", reason=reason)
     return emit_decision("allow")
 
@@ -295,7 +295,7 @@ def handle_pre_model_registry(payload: Dict[str, Any], repo_root: Path = ROOT) -
         is_valid, unapproved, _ = validate_model_token_registry(content, repo_root=repo_root)
         if not is_valid and unapproved:
             reason = f"Unapproved model identifier(s) in plan: {', '.join(unapproved)}. Resolve against config/provider_profiles.yaml."
-            sys.stderr.write(f"\n[Antigravity Hook BLOCK] {reason}\n")
+            sys.stderr.write(f"\n[Hook BLOCK] {reason}\n")
             return emit_decision("deny", reason=reason)
     except Exception:  # guardian: allow-silent-swallow -- fail open only if import/helper unavailable
         pass
@@ -586,8 +586,6 @@ def evaluate_main_worktree_write(target_path_str: str, repo_root: Path) -> Tuple
     """Return (is_blocked, reason) if target_path writes directly to primary repo root on branch main."""
     if not target_path_str:
         return False, ""
-    if any(os.environ.get(k) for k in ("AGY_SWARM_WORKER", "ANTIGRAVITY_SWARM_ROLE", "AGY_SUBAGENT_TASK_ID")):
-        return False, ""
     try:
         p = Path(target_path_str)
         resolved = p.resolve() if p.is_absolute() else (repo_root / p).resolve()
@@ -708,13 +706,13 @@ def handle_pre_file_write(payload: Dict[str, Any], repo_root: Path) -> int:
 
     scope_blocked, scope_reason = _evaluate_repo_scope_pre_tool(payload, repo_root)
     if scope_blocked:
-        sys.stderr.write(f"\n[Antigravity Hook BLOCK] {scope_reason}\n")
+        sys.stderr.write(f"\n[Hook BLOCK] {scope_reason}\n")
         return emit_decision("deny", reason=scope_reason)
     content_blob = str(args.get("CodeContent") or args.get("Content") or args.get("Replacement") or "")
 
     html_blocked, html_reason = evaluate_centralized_labeling_studio_guard(target_file, content_blob)
     if html_blocked:
-        sys.stderr.write(f"\n[Antigravity Hook BLOCK] {html_reason}\n")
+        sys.stderr.write(f"\n[Hook BLOCK] {html_reason}\n")
         return emit_decision("deny", reason=html_reason)
 
     blocked, reason = evaluate_main_worktree_write(target_file, repo_root)
@@ -746,7 +744,7 @@ def handle_pre_file_write(payload: Dict[str, Any], repo_root: Path) -> int:
                 return emit_decision(
                     "deny",
                     reason=(
-                        "[Antigravity Hook BLOCK] config/governance/risk_lanes_policy.json "
+                        "[Hook BLOCK] config/governance/risk_lanes_policy.json "
                         "must preserve fail-closed 'default_unrecognized_lane: 2' (INV-RISK-TIERED-CHANGE-LANES)."
                     ),
                 )
@@ -758,7 +756,7 @@ def handle_pre_file_write(payload: Dict[str, Any], repo_root: Path) -> int:
         path_violations = check_path_model_neutrality(Path(target_file), repo_root)
         if path_violations:
             reason = f"Model-neutral path violation: {'; '.join(path_violations)}"
-            sys.stderr.write(f"\n[Antigravity Hook BLOCK] {reason}\n")
+            sys.stderr.write(f"\n[Hook BLOCK] {reason}\n")
             return emit_decision("deny", reason=reason)
 
         # 2. Implementation plan wave validation guard
@@ -775,7 +773,7 @@ def handle_pre_file_write(payload: Dict[str, Any], repo_root: Path) -> int:
                 is_valid, unapproved, _ = validate_model_token_registry(content_blob, repo_root=repo_root)
                 if not is_valid and unapproved:
                     reason = f"Unapproved model identifier(s) in plan: {', '.join(unapproved)}. Resolve against config/provider_profiles.yaml."
-                    sys.stderr.write(f"\n[Antigravity Hook BLOCK] {reason}\n")
+                    sys.stderr.write(f"\n[Hook BLOCK] {reason}\n")
                     return emit_decision("deny", reason=reason)
             except Exception:  # guardian: allow-silent-swallow -- fail open only if import/helper unavailable
                 pass
@@ -851,9 +849,7 @@ def handle_post_invocation(payload: Dict[str, Any], repo_root: Path) -> int:
         candidate_text = str(last_step.get("content") or "").strip()
 
     asked_question = bool(payload.get("invoked_question_tool", False))
-    is_swarm_or_subagent = any(
-        os.environ.get(k) for k in ("AGY_SWARM_WORKER", "AGY_WORKFLOW_RUN", "ANTIGRAVITY_SWARM_ROLE", "AGY_SUBAGENT_TASK_ID")
-    )
+    is_swarm_or_subagent = False
     disjunctive_retries = 0
     model_replies: List[str] = []
 
@@ -951,7 +947,7 @@ def handle_post_invocation(payload: Dict[str, Any], repo_root: Path) -> int:
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
-    parser = argparse.ArgumentParser(description="Antigravity Lifecycle Hook Dispatcher.")
+    parser = argparse.ArgumentParser(description="IDE Lifecycle Hook Dispatcher.")
     choices = [
         "pre_edit_plan", "stop_wave_summary", "pre_run_command", "pre_model_neutral", "pre_model_registry",
         "pre_ask_question", "post_ask_question", "pre_subagent_delegation", "post_subagent_delegation",

@@ -54,12 +54,12 @@ Production code is partitioned across 11 executable package roots with zero unow
 
 Cross-subsystem direct imports are blocked by `tools/ssot_boundary_auditor.py` and `tools/lint_architecture_boundaries.py`.
 
-## Antigravity Execution Adapter
+## IDE Execution Adapter
 
 Repo-owned governance assets live under `.agents/`, `.antigravity/`, `.githooks/`, `config/governance/`, and `tools/`:
 
 - **Rules & Skills**: `.agents/rules/*.md` and `.agents/skills/*/SKILL.md` (`AGENTS.md <= 200 lines`, skill descriptions `<= 4000 tokens`).
-- **Lifecycle Hooks**: Centralized in the core-governance lifecycle spine (`~/.gemini/config/plugins/core-governance/hooks.json` for Antigravity; the Claude plugin's `hooks/hooks.json` via `scripts/claude_hook_adapter.py`), which runs `scripts/lifecycle_hook_spine.py` and `scripts/hitl_lifecycle_hook.py`. The repo `.agents/hooks.json` is retired and no hook invokes `tools/hook_dispatch.py` (kept as a tested library); repo turn gates run from `.githooks/pre-commit` and `.githooks/pre-push`.
+- **Lifecycle Hooks**: Centralized in the core-governance lifecycle spine (the Claude plugin's `hooks/hooks.json` via `scripts/claude_hook_adapter.py`), which runs `scripts/lifecycle_hook_spine.py` and `scripts/hitl_lifecycle_hook.py`. The repo `.agents/hooks.json` is retired and no hook invokes `tools/hook_dispatch.py` (kept as a tested library); repo turn gates run from `.githooks/pre-commit` and `.githooks/pre-push`.
 - **Turn & Commit Gates**: `tools/validate_turn_gates.py`, Tier 1 `tools/verify_commit.py`, and Tier 2 `tools/verify_main_readiness.py` (risk-tiered stages per lane in `config/governance/risk_lanes_policy.json` `lanes.<N>.readiness_stages`, including `tools/audit_governance_harmonization.py` and `tools/testing_gaps_auditor.py`).
 - **MCP & Runtime Boundary**: Root `.mcp.json` and `.antigravity/runtime-boundary.json`.
 - **On-Demand Assurance Workflows (`INV-REPO-SEPARATION-AGENTS-ONLY`)**: Unattended daily background schedules are disabled (`enabled: false`, `0` active schedules). 7 consolidated manual launchers live in `automations/prompts/agents_*_agent.md` (`_shared_governance_contract.md`, `.agents/rules/sidecar-automation-routing.md`, validated by `tools/validate_sidecar_separation.py`).

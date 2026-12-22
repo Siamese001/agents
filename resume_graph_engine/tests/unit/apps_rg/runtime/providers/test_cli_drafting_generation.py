@@ -1,6 +1,6 @@
 """Section drafting runs on an approved Claude model through the keyless headless Claude CLI.
 
-Operator policy (12/13/2026): Claude drafts, agy judges. These tests drive ``ExternalProvider.generate``
+Operator policy (12/20/2026): Claude drafts, the OpenAI CLI judges. These tests drive ``ExternalProvider.generate``
 (the apps_rg drafting seam) against a fixture ``claude`` executable and check that:
 
 - the child receives an approved model id, the section's reasoning effort, no tools, no MCP servers,
@@ -8,7 +8,7 @@ Operator policy (12/13/2026): Claude drafts, agy judges. These tests drive ``Ext
 - the drafted text feeds the lane's existing JSON parser unchanged;
 - provenance (transport, drafting model label, reported model, session id) reaches the receipt;
 - an unapproved model or a missing binary fails closed before any subprocess runs;
-- a drafting section can never fall through to agy under the Claude CLI transport.
+- a drafting section can never fall through to the OpenAI CLI under the Claude CLI transport.
 """
 
 from __future__ import annotations

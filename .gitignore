@@ -228,7 +228,7 @@ apps_rg/scripts/generated_resume_*.json
 
 # Worktree-per-chat opt-out marker — per-worktree local file (added 2026-06-14, worktree-lifecycle-streamline)
 .keep-worktree
-# Antigravity Ephemeral / State
+# IDE Ephemeral / State
 plans/
 .agents/teamwork/
 .zero_loss_backups/

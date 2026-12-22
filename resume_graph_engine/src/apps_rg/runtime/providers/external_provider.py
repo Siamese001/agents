@@ -982,7 +982,7 @@ class ExternalProvider:
 
 
 def build_external_system_instructions(system_text: str, *, identity: str = "") -> Any:
-    """Wrap system prompts into Antigravity SDK TemplatedSystemInstructions or CustomSystemInstructions."""
+    """Wrap system prompts into SDK-shaped TemplatedSystemInstructions or CustomSystemInstructions."""
     from tools.unified_agent_architecture import CustomSystemInstructions, TemplatedSystemInstructions
 
     if identity:

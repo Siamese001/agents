@@ -197,7 +197,7 @@ class Image:
 
 
 class ToolContext:
-    """Typed Antigravity SDK ToolContext for stateful tool execution."""
+    """Typed SDK-shaped ToolContext for stateful tool execution."""
 
     def __init__(self, initial_state: dict[str, Any] | None = None) -> None:
         self._state: dict[str, Any] = dict(initial_state or {})
@@ -212,11 +212,8 @@ class ToolContext:
         return dict(self._state)
 
 
-try:
-    from google.antigravity.errors import AntigravityCancelledError  # type: ignore[import-not-found]
-except ImportError:
-    class AntigravityCancelledError(BaseException):
-        """Raised when an Antigravity SDK response stream is cancelled."""
+class ResponseStreamCancelledError(BaseException):
+    """Raised when an in-flight model response stream is cancelled."""
 
 
 @dataclass
@@ -229,7 +226,7 @@ class SubAgentDefinition:
     returns_results_upstream: bool = True
     assigned_skills: list[str] = field(default_factory=list)
 
-    def to_antigravity_subagent_config(
+    def to_subagent_config(
         self,
         contract: dict[str, Any] | None = None,
         *,
@@ -277,7 +274,7 @@ class SubAgentDefinition:
 
 
 def contract_to_subagent_config(contract: dict[str, Any]) -> SubagentConfig:
-    """Validate a 10-field delegation contract and project it to an Antigravity SubagentConfig."""
+    """Validate a 10-field delegation contract and project it to an SubagentConfig."""
     errs = validate_delegation_contract(contract)
     if errs:
         raise ValueError(f"Invalid delegation contract: {errs}")
@@ -286,7 +283,7 @@ def contract_to_subagent_config(contract: dict[str, Any]) -> SubagentConfig:
         parent_agent_id=str(contract["parent_task_id"]),
         domain_focus=str(contract["objective"]),
     )
-    return sub_def.to_antigravity_subagent_config(contract)
+    return sub_def.to_subagent_config(contract)
 
 
 @dataclass
@@ -414,7 +411,7 @@ if __name__ == "__main__":
     sample_contract = {
         "task_id": "subtask-verify-01",
         "parent_task_id": "wave-3",
-        "objective": "Verify Antigravity SubagentConfig projection",
+        "objective": "Verify SubagentConfig projection",
         "scope_in": ["tools/"],
         "scope_out": ["resume_graph_engine/"],
         "allowed_tools": [BuiltinTools.VIEW_FILE.value, BuiltinTools.START_SUBAGENT.value],

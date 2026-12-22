@@ -197,25 +197,25 @@ def test_wave3_subagent_config_and_swarm_capabilities() -> None:
 def test_wave3_structured_output_multimodal_toolcontext_and_cancel(tmp_path: Path) -> None:
     """Verify structured_output(), TemplatedSystemInstructions, ToolContext, and cancel()."""
     import asyncio
-    from agents.orchestration.primitives import AntigravityCancelledError, ToolContext
+    from agents.orchestration.primitives import ResponseStreamCancelledError, ToolContext
     from apps_research.integrations.apps_rg_handoff import build_handoff_judge_agent_config
     from apps_rg.l2_recipe.raw_text_json_unwrap import unwrap_structured_response_async
     from apps_rg.runtime.providers.external_provider import build_external_system_instructions
-    from apps_rg.runtime.providers.wallclock_http_guard import cancel_antigravity_response_async
+    from apps_rg.runtime.providers.wallclock_http_guard import cancel_response_stream_async
 
     class _FakeResponse:
         async def structured_output(self) -> dict[str, str]:
             return {"headline": "SVP AI", "status": "ok"}
 
         async def cancel(self) -> None:
-            raise AntigravityCancelledError("stream cancelled")
+            raise ResponseStreamCancelledError("stream cancelled")
 
     parsed, receipt = asyncio.run(unwrap_structured_response_async(_FakeResponse()))
     assert parsed == {"headline": "SVP AI", "status": "ok"}
     assert receipt["repair_type"] == "NATIVE_STRUCTURED_OUTPUT"
 
-    assert issubclass(AntigravityCancelledError, BaseException)
-    assert asyncio.run(cancel_antigravity_response_async(_FakeResponse())) is True
+    assert issubclass(ResponseStreamCancelledError, BaseException)
+    assert asyncio.run(cancel_response_stream_async(_FakeResponse())) is True
 
     ctx = ToolContext({"counter": 1})
     assert ctx.get_state("counter") == 1

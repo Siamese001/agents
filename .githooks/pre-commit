@@ -1,5 +1,5 @@
 #!/bin/sh
-# Native Pre-Commit Hook for Antigravity Governance (Fast Staged-Only Mode)
+# Native Pre-Commit Hook for Repo Governance (Fast Staged-Only Mode)
 set -e
 export PYTHONDONTWRITEBYTECODE=1
 

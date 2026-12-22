@@ -1,5 +1,5 @@
 #!/bin/sh
-# Native Post-Merge Hook for Antigravity Governance
+# Native Post-Merge Hook for Repo Governance
 # Automatically prunes merged secondary worktrees and local feature branches
 # when a merge completes on local main / master.
 set -e

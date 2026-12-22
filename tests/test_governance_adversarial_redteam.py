@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Adversarial Red-Team Test Suite for Antigravity Governance Architecture.
+"""Adversarial Red-Team Test Suite for the Agent Governance Architecture.
 
 Simulates rogue agent behaviors, injection attacks, and governance circumvention attempts:
 1. Synthetic Stop-Hook Approval Forgery & Plan-Only Firewall Evasion
@@ -273,7 +273,7 @@ def test_adversarial_agents_md_constitutional_stripping(tmp_path: Path) -> None:
     stripped_content = """# Minimal Agent Guidance
 ## Pytest
 Autoload ON.
-## Antigravity Execution Adapter
+## IDE Execution Adapter
 Primary adapter.
 """
     stripped_file.write_text(stripped_content, encoding="utf-8")

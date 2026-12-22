@@ -45,7 +45,7 @@ class TokenBudgetPolicy:
         if self.max_reserved_tokens_per_run < self.max_input_tokens_per_attempt:
             raise ValueError("max_reserved_tokens_per_run must cover one input attempt")
 
-    def to_antigravity_budget_config(
+    def to_budget_config(
         self,
         *,
         max_output_tokens: int = 8192,

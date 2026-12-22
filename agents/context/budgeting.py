@@ -82,7 +82,7 @@ class TokenBudget:
             max_token_budget=self.max_context_tokens,
         )
 
-    def to_antigravity_budget_config(self, *, scope: str = "forward_looking") -> Any:
+    def to_budget_config(self, *, scope: str = "forward_looking") -> Any:
         """Project context TokenBudget into a ``live_governor.BudgetConfig``."""
         from infrastructure.live_governor import BudgetConfig, BudgetScope
 

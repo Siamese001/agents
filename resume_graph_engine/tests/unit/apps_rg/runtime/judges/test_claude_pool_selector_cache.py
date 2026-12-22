@@ -13,7 +13,7 @@ def test_anthropic_pool_selector_is_refused_even_with_a_key_and_never_calls_http
     monkeypatch,
     tmp_path,
 ) -> None:
-    """Selectors run on agy only: a Claude selector pin fails closed before any HTTP request is built."""
+    """Selectors run on the OpenAI CLI only: a Claude selector pin fails closed before any HTTP request is built."""
     monkeypatch.setenv("APPS_RG_ANTHROPIC_PROMPT_CACHE", "1")
     monkeypatch.setattr(x1d, "_judge_live_https_allowed_under_pytest", lambda: True)
 

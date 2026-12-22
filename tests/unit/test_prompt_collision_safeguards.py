@@ -86,7 +86,7 @@ def test_wave1_prompt_stage_manifests_and_write_scope(tmp_path: Path) -> None:
     assert len(prompt_files) == 7
     run_sidecar_text = (REPO_ROOT / "tools" / "run_sidecar.py").read_text(encoding="utf-8")
     assert "PYTHONDONTWRITEBYTECODE" in run_sidecar_text
-    assert "AGY_SIDECAR_AGENT_ID" in run_sidecar_text
+    assert "SIDECAR_AGENT_ID" in run_sidecar_text
     assert "token_hex(3)" in run_sidecar_text
     for pf in prompt_files:
         text = pf.read_text(encoding="utf-8")
@@ -266,8 +266,7 @@ def test_wave4_subagent_scope_hooks_and_prompt_catalog_parity(tmp_path: Path, mo
     assert ok_s2 is False and "PARALLEL_SUBAGENT_SCOPE_CONFLICT" in reason_s2
     assert evaluate_active_subagent_write_scope("docs/foo.md", tmp_path, task_id="strict-1")[0] is True
     assert evaluate_active_subagent_write_scope("agents/foo.py", tmp_path, task_id="other-sub")[0] is True
-    # Delegated subagent inside Antigravity (without AGY_SUBAGENT_TASK_ID) writes its own scope_in without self-deadlock
-    monkeypatch.delenv("AGY_SUBAGENT_TASK_ID", raising=False)
+    # Delegated subagent (no host-set task id) writes its own scope_in without self-deadlock
     sub_turn_payload = {
         "Path": "agents/foo.py",
         "steps": [{"type": "USER_INPUT", "content": "<subagent_reminder>delegated worker</subagent_reminder>"}],
@@ -361,13 +360,13 @@ def test_wave4_subagent_scope_hooks_and_prompt_catalog_parity(tmp_path: Path, mo
     assert (tmp_path / ".agents" / "teamwork" / "ORIGINAL_REQUEST.md").read_text(encoding="utf-8") == "Coordinate multi-file fix\n"
 
     # File write hook allows known and custom stage root-cause writes and releases subagent leases cleanly
-    monkeypatch.setenv("AGY_SIDECAR_AGENT_ID", "agents-architecture-cost-governance")
+    monkeypatch.setenv("SIDECAR_AGENT_ID", "agents-architecture-cost-governance")
     allow_write_stage = _run_hook(handle_pre_file_write, {"Path": "agents/foo.py"}, tmp_path)
     assert allow_write_stage["decision"] == "allow"
-    monkeypatch.setenv("AGY_SIDECAR_AGENT_ID", "custom-swarm-stage")
+    monkeypatch.setenv("SIDECAR_AGENT_ID", "custom-swarm-stage")
     allow_custom_stage = _run_hook(handle_pre_file_write, {"Path": "agents/foo.py"}, tmp_path)
     assert allow_custom_stage["decision"] == "allow"
-    monkeypatch.delenv("AGY_SIDECAR_AGENT_ID", raising=False)
+    monkeypatch.delenv("SIDECAR_AGENT_ID", raising=False)
     allow_write_sub = _run_hook(handle_pre_file_write, {"Path": "agents/foo.py"}, tmp_path)
     assert allow_write_sub["decision"] == "allow"
     assert release_subagent_scope(tmp_path, "sub-1") is True
@@ -459,10 +458,10 @@ def test_parallel_active_stage_leases_block_peer_code_stepping_while_solo_allows
     assert allowed_own is False
 
     # PreToolUse hook inside wt_a enforces the parallel conflict fail-closed across worktrees
-    monkeypatch.setenv("AGY_SIDECAR_AGENT_ID", "agents-core-runtime-orchestration")
+    monkeypatch.setenv("SIDECAR_AGENT_ID", "agents-core-runtime-orchestration")
     hook_deny = _run_hook(handle_pre_file_write, {"Path": str(wt_a / "tools/lint_secrets.py")}, wt_a)
     assert hook_deny["decision"] == "deny" and "PARALLEL_STAGE_OWNERSHIP_CONFLICT" in hook_deny["reason"]
-    monkeypatch.delenv("AGY_SIDECAR_AGENT_ID", raising=False)
+    monkeypatch.delenv("SIDECAR_AGENT_ID", raising=False)
 
     # 3. Release peer lease -> solo mode restored cleanly
     assert release_active_stage_lease(repo, branch_name="chore/agents-arch-1") == 1

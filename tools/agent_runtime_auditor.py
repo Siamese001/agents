@@ -295,7 +295,7 @@ def audit_pillar_3_context_budget_compaction(repo_root: Path) -> dict[str, Any]:
         compaction = CompactionConfig(**budget.to_compaction_config(ratio=0.8))
         if compaction.token_threshold != 1200:
             gaps.append(f"CompactionConfig token_threshold expected 1200, got {compaction.token_threshold}")
-        sdk_budget = budget.to_antigravity_budget_config()
+        sdk_budget = budget.to_budget_config()
         if sdk_budget.max_total_tokens != 2000:
             gaps.append(f"BudgetConfig max_total_tokens expected 2000, got {sdk_budget.max_total_tokens}")
 

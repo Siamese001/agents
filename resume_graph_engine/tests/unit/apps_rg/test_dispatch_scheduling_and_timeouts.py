@@ -212,7 +212,7 @@ def _run_loop_with_failing_x2(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, *
         calls.append(int(kwargs["attempt"]))
         return GenerationTurnOutput(
             attempt=int(kwargs["attempt"]), messages=[], compiled_prompt="p", prompt_hash="h",
-            model_name="gemini-4-carbon-high", temperature=0.4, runtime_generation_status="REAL_LLM",
+            model_name="claude-sonnet-5-5", temperature=0.4, runtime_generation_status="REAL_LLM",
             raw_output="draft", parsed_output={}, resume_display_text="draft", claim_ledger=[],
             parse_error="", provider_request_data={}, provider_result_data={},
         )

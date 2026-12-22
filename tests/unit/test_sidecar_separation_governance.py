@@ -306,7 +306,7 @@ def test_testing_gaps_auditor_passes_on_live_repo_and_rejects_hardcoded_root(tmp
 
 
 def test_prefix_prewarm_semantic_fact_digest_and_shared_disk_briefing_cache(tmp_path: Path) -> None:
-    """Verify prefix pre-warming, semantic fact-digest cache gate, 30-day disk briefing reuse, and Argon 4 routing."""
+    """Verify prefix pre-warming, semantic fact-digest cache gate, 30-day disk briefing reuse, and reasoning-tier CLI routing."""
     from tools.cost_token_budget_auditor import run_eight_pillar_cost_token_audit
     from tools.cost_token_budget_probes import load_repo_module, load_yaml_strict
 
