@@ -42,7 +42,7 @@ def _row(section_id: str, *, tokens: tuple[str, ...] = (), metric_text: str = ""
 
 _PLAN = {
     "assignments": [
-        _row("executive_summary", tokens=("zero:red escalations",), claim="Led 100+ engineers across outcome-led pods with zero red escalations."),
+        _row("executive_summary", tokens=("zero:workstreams escalated",), claim="Led 100+ engineers across outcome-led pods with zero workstreams escalated as off track."),
         _row(
             "executive_summary",
             tokens=("num:40%",),
@@ -53,7 +53,7 @@ _PLAN = {
             "slalom_bullets",
             tokens=("num:99%",),
             metric_text="99% policy-gate auditability",
-            claim="Moved fragmented pilots into governed production with zero red escalations using GraphRAG retrieval.",
+            claim="Moved fragmented pilots into governed production with zero workstreams escalated as off track using GraphRAG retrieval.",
         ),
         _row(
             "unify_bullets",
@@ -93,16 +93,16 @@ def test_summary_must_not_state_role_allocated_details_nor_shared_unallocated_on
 
 def test_summary_keeps_every_detail_it_was_allocated() -> None:
     reserved = [ResumeDetail.from_mapping(r) for r in decide_detail_ownership(_PLAN)["executive_summary"]["reserved_details"]]
-    own = extract_details("Led pods with zero red escalations and 40% faster regulatory compliance submissions.")
+    own = extract_details("Led pods with zero workstreams escalated as off track and 40% faster regulatory compliance submissions.")
 
-    assert {d.key for d in own} == {"zero:red escalations", "num:40%"}
+    assert {d.key for d in own} == {"zero:workstreams escalated", "num:40%"}
     assert not any(r.same_detail(d) for r in reserved for d in own)
 
 
 def test_role_section_gets_only_the_summary_owned_details_its_own_evidence_names() -> None:
     decided = decide_detail_ownership(_PLAN)
 
-    assert _reserved(decided, "slalom_bullets") == {"zero red escalations": ("executive_summary", "allocated_to_summary")}
+    assert _reserved(decided, "slalom_bullets") == {"zero workstreams escalated": ("executive_summary", "allocated_to_summary")}
     assert _reserved(decided, "unify_bullets") == {"40% (faster regulatory compliance)": ("executive_summary", "allocated_to_summary")}
     # The IBM evidence names 40% only for audit remediation: a different detail from the summary's 40%.
     assert _reserved(decided, "ibm_bullets") == {}
@@ -137,11 +137,11 @@ def test_derived_narrative_rows_add_evidence_but_own_no_detail() -> None:
 
     plan = {
         "assignments": [
-            _row("executive_summary", tokens=("zero:red escalations",)),
-            _row("slalom_narrative", claim="Kept delivery pods at zero red escalations.", counts=False),
+            _row("executive_summary", tokens=("zero:workstreams escalated",)),
+            _row("slalom_narrative", claim="Kept delivery pods at zero workstreams escalated as off track.", counts=False),
         ]
     }
-    assert _reserved(decide_detail_ownership(plan), "slalom_narrative") == {"zero red escalations": ("executive_summary", "allocated_to_summary")}
+    assert _reserved(decide_detail_ownership(plan), "slalom_narrative") == {"zero workstreams escalated": ("executive_summary", "allocated_to_summary")}
 
 
 @pytest.mark.parametrize(

@@ -55,8 +55,8 @@ def _bind(text: str) -> list[str]:
 @pytest.mark.parametrize(
     "text",
     [
-        "Directed 105 engineers across a $25M+ client portfolio with zero red escalations.",
-        "Directed 100+ engineers across a $20M+ client portfolio with zero red escalations.",
+        "Directed 105 engineers across a $25M+ client portfolio with zero workstreams escalated as off track.",
+        "Directed 100+ engineers across a $20M+ client portfolio with zero workstreams escalated as off track.",
     ],
 )
 def test_verified_or_sanctioned_lower_bound_binds(text: str) -> None:
@@ -66,9 +66,9 @@ def test_verified_or_sanctioned_lower_bound_binds(text: str) -> None:
 @pytest.mark.parametrize(
     "text",
     [
-        "Directed 105 engineers across a $20M client portfolio with zero red escalations.",
-        "Directed 105 engineers across a $10M+ client portfolio with zero red escalations.",
-        "Directed 105 engineers across a $30M+ client portfolio with zero red escalations.",
+        "Directed 105 engineers across a $20M client portfolio with zero workstreams escalated as off track.",
+        "Directed 105 engineers across a $10M+ client portfolio with zero workstreams escalated as off track.",
+        "Directed 105 engineers across a $30M+ client portfolio with zero workstreams escalated as off track.",
     ],
 )
 def test_unsanctioned_dollar_figures_still_fail(text: str) -> None:

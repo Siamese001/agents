@@ -1,6 +1,6 @@
 """apps-test-model: LAW. Absolute zero outcomes join the cross-section metric fingerprint.
 
-"zero red escalations" carries no digits, so the numeric fingerprint left it empty and two
+"zero workstreams escalated as off track" carries no digits, so the numeric fingerprint left it empty and two
 visible sections (an executive summary claim restating its role episode's outcome and a bullet
 metric) could both surface it; the whole-resume coherence panel fails that as a metric echo.
 """
@@ -15,8 +15,8 @@ from apps_rg.runtime.quality.rare_term_lexicon import RareTermLexicon, extract_z
 
 
 def test_zero_outcomes_normalize_spaced_and_hyphenated_forms() -> None:
-    assert extract_zero_outcomes("delivered with zero red escalations") == ("red escalations",)
-    assert extract_zero_outcomes("11 workstreams with zero red escalations across transitions") == ("red escalations",)
+    assert extract_zero_outcomes("delivered with zero workstreams escalated as off track") == ("workstreams escalated",)
+    assert extract_zero_outcomes("11 workstreams with zero workstreams escalated as off track across transitions") == ("workstreams escalated",)
     assert extract_zero_outcomes("7 zero-rollback AWS migration waves") == ("rollback",)
     assert extract_zero_outcomes("zero silent data corruption") == ("silent data",)
     assert extract_zero_outcomes("zero across the board") == ()
@@ -25,10 +25,10 @@ def test_zero_outcomes_normalize_spaced_and_hyphenated_forms() -> None:
 
 def test_metric_fingerprint_collides_on_shared_zero_outcome_only() -> None:
     lex = RareTermLexicon.from_default_fact_inventory()
-    a = lex.extract_metric_fingerprint("utility modernization charters delivered with zero red escalations")
-    b = lex.extract_metric_fingerprint("multi-SOW utility portfolio with zero red escalations")
+    a = lex.extract_metric_fingerprint("utility modernization charters delivered with zero workstreams escalated as off track")
+    b = lex.extract_metric_fingerprint("multi-SOW utility portfolio with zero workstreams escalated as off track")
     c = lex.extract_metric_fingerprint("cutovers completed with zero silent data corruption")
-    assert "zero:red escalations" in a & b
+    assert "zero:workstreams escalated" in a & b
     assert not ({t for t in a if t.startswith("zero:")} & c)
 
 
@@ -59,11 +59,11 @@ def _row(section: str, slot_id: str, skill: str, root: str, *, metric_text: str 
 def test_summary_claims_its_root_outcome_zero_tokens_but_bullets_use_metric_only() -> None:
     summary = _slot_from_row({"slot_id": "executive_summary:claim:02", "section_id": "executive_summary"})
     bullet = _slot_from_row({"slot_id": "slalom_bullets:bul_slalom_004", "section_id": "slalom_bullets"})
-    outcome = "Stewarded $25M+ portfolio with zero red escalations across quarterly transitions"
+    outcome = "Stewarded $25M+ portfolio with zero workstreams escalated as off track across quarterly transitions"
     s_row, _ = _normalize_candidate(_row("executive_summary", summary.slot_id, "s1", "reb_a", outcome=outcome), slot=summary)
     b_row, _ = _normalize_candidate(_row("slalom_bullets", bullet.slot_id, "b1", "reb_b", outcome=outcome), slot=bullet)
-    assert "zero:red escalations" in s_row["metric_fingerprint_tokens"]
-    assert "zero:red escalations" not in b_row["metric_fingerprint_tokens"]
+    assert "zero:workstreams escalated" in s_row["metric_fingerprint_tokens"]
+    assert "zero:workstreams escalated" not in b_row["metric_fingerprint_tokens"]
 
 
 def test_allocator_never_surfaces_the_same_zero_outcome_in_two_visible_sections() -> None:
@@ -76,11 +76,11 @@ def test_allocator_never_surfaces_the_same_zero_outcome_in_two_visible_sections(
     candidates = {
         summary_slot: [
             _row("executive_summary", summary_slot, "lead", "reb_lead",
-                 outcome="Led 11 workstreams with zero red escalations across quarterly transitions"),
+                 outcome="Led 11 workstreams with zero workstreams escalated as off track across quarterly transitions"),
         ],
         bullet_slot: [
             {**_row("slalom_bullets", bullet_slot, "deliver", "reb_deliver",
-                    metric_text="client charters delivered with zero red escalations"), "target_alignment_score": 9.0},
+                    metric_text="client charters delivered with zero workstreams escalated as off track"), "target_alignment_score": 9.0},
             _row("slalom_bullets", bullet_slot, "graph", "reb_graph", metric_text="3,500+ governed entities"),
         ],
     }

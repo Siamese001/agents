@@ -37,8 +37,8 @@ def test_normalize_competency_surface_term_lowercases_non_acronyms_and_preserves
         == "enterprise solution architecture mapping for pursuits"
     )
     assert (
-        normalize_competency_surface_term("Revenue target execution and quota-aligned solution leadership")
-        == "revenue target execution and quota-aligned solution leadership"
+        normalize_competency_surface_term("Revenue-target execution and solution leadership against quota")
+        == "revenue-target execution and solution leadership against quota"
     )
     assert (
         normalize_competency_surface_term("Quota-aligned enterprise deal support and execution")
@@ -118,7 +118,7 @@ def test_ensure_allocation_plan_coverage_eliminates_midline_capitalized_splices_
                 "resume_display_label": "Engineering Leadership & Operating Model",
                 "terms": [
                     {"text": "enterprise operating model for governed agentic delivery"},
-                    {"text": "Revenue target execution and quota-aligned solution leadership"},
+                    {"text": "Revenue-target execution and solution leadership against quota"},
                     {"text": "Quota-aligned enterprise deal support and execution"},
                 ],
             },

@@ -313,8 +313,8 @@ def test_competencies_allocation_visible_surface_deal_support_composition() -> N
         "root_id": "reb_ibm_revenue_sales_target_execution",
         "skill_id": "skill_p2_gtm_enterprise_deal_support",
         "fact_id": "fact_revenue_ops_003",
-        "root_bundle_theme": "Revenue target execution and quota-aligned solution leadership",
-        "root_claim_text": "Owned quota-aligned solution leadership across enterprise pursuits and client portfolio expansion motions",
+        "root_bundle_theme": "Revenue-target execution and solution leadership against quota",
+        "root_claim_text": "Owned the technical solution work, measured against a sales quota, on enterprise sales pursuits and account-growth efforts",
         "root_claim_scope": "IBM partner role with quota and revenue-target accountability for enterprise financial-services solution motions.",
         "root_claim_outcome": "Frame as quota-aware technical leadership: pipeline discipline and executive deal support without inventing revenue figures.",
     }

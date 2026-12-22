@@ -40,8 +40,8 @@ _PLAN_7EF6 = {
         {
             "section_id": "executive_summary",
             "root_id": "reb_slalom_engineering_practice_leadership",
-            "metric_fingerprint_tokens": ["zero:red escalations"],
-            "root_claim_text": "Led 100+ software engineers across outcome-led pods with 11 core workstreams and zero red escalations.",
+            "metric_fingerprint_tokens": ["zero:workstreams escalated"],
+            "root_claim_text": "Led 100+ software engineers across outcome-led pods with 11 core workstreams and zero workstreams escalated as off track.",
         },
         {
             "section_id": "slalom_bullets",
