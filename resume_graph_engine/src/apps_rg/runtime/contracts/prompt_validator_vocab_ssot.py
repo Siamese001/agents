@@ -314,7 +314,10 @@ HEADLINE_PILLAR_STATEMENT_RULE = (
     "(fact_id#n) from the verified statements below that the pillar comes from. That statement must "
     "state delivered work (never one marked as a capability label), its fact must be among the row's "
     "source_fact_ids, and most of the pillar's content words must be words of that statement: the pillar "
-    "names the thing that statement says was built, run or owned"
+    "names the thing that statement says was built, run or owned. A pillar made only of generic capability "
+    f"words ({', '.join(HEADLINE_PILLAR_GENERIC_WORDS_SHOWN)}) names nothing the statement says was built and "
+    "is refused, so each pillar carries at least one other word of its statement; family names and example "
+    "pillars elsewhere show altitude and are not wording to copy"
 )
 
 
@@ -2694,12 +2697,26 @@ EMPLOYMENT_BULLET_TAUGHT_JUDGE_CHECKS: tuple[WriterTaughtJudgeCheck, ...] = (
     BULLET_DISTINCT_MECHANISM_CHECK,
 )
 
+# Run 47: "meeting core carrier recovery targets with standardized incident runbooks" (the source says the
+# role met targets and standardized runbooks), "commercialized a delivery lifecycle alongside the evaluation
+# harnesses" (the harnesses were engineered, not sold), "built the engineering function" (no fact says so).
+# quality/result_binding.py checks the first by structure; the rest is taught here and judged.
+NARRATIVE_WORK_BINDING_GATE_ID: str = "x2_narrative_work_bound_to_its_statement"
+NARRATIVE_WORK_BINDING_RULE: str = (
+    "KEEP SEPARATE WORK SEPARATE: say one piece of work was done with, through or by another, or that it produced "
+    "a result, only when one allowed statement says so; work two statements state, or one statement joins with "
+    "'and', is joined with 'and'"
+)
 NARRATIVE_EPISODE_GROUNDING_CHECK = WriterTaughtJudgeCheck(
     check_id="narrative_episode_grounding",
     rule=(
         "THIS EPISODE'S FACTS ONLY: every role title, remit, team scope, and date the narrative states or "
         "implies must be entailed by ROLE_HEADER and the allowed facts of this one role episode; never "
-        "invent or stretch any of them."
+        "invent or stretch any of them. " + NARRATIVE_WORK_BINDING_RULE + ". Each piece of work keeps the verb "
+        "its own statement uses for it, or a plainer word for the same act: give each its own verb rather than let "
+        "one verb cover both, and never name a larger thing than the statement does (a system, never the whole function). End a piece of "
+        "work where its statement ends: add no clause saying what it proved, justified, enabled or was for unless "
+        "that statement says so."
     ),
 )
 NARRATIVE_EPISODE_BOUNDARY_CHECK = WriterTaughtJudgeCheck(
@@ -2720,7 +2737,9 @@ NARRATIVE_MANDATE_RULE: str = (
     "single project's purpose or result never becomes the team's mandate. Name each responsibility as a "
     "concrete thing the role owned, built, ran, or sold (the platform, the P&L, the engineering teams), never "
     "as a metaphor over an abstract noun ('set the course of the roadmap', 'steward the commercial charter', "
-    "'anchor runtime governance'), internal jargon, or filler."
+    "'anchor runtime governance'), internal jargon, or filler. Give each responsibility its own short clause and "
+    "its own everyday verb, two or three in all. A hyphenated modifier the source coined is insider wording: "
+    "say what it means in ordinary words."
 )
 NARRATIVE_NATURAL_FLOW_CHECK = WriterTaughtJudgeCheck(
     check_id="natural_narrative_flow",
@@ -2829,6 +2848,15 @@ _PROOF_GRAPH_IDENTIFIER_RE: re.Pattern[str] = re.compile(r"\b[a-z0-9]+(?:_[a-z0-
 _IRREGULAR_PAST_ACTION_VERBS: frozenset[str] = frozenset({"led", "built", "drove", "grew", "ran", "set", "cut", "oversaw"})
 
 
+def states_delivered_result(outcome: str) -> bool:
+    """True when a role episode's outcome opens with a past-tense verb and names no graph identifier, so it
+    is a stated result and not writing guidance stored where the outcome belongs."""
+    first = _EXPERIENCE_BULLET_FIRST_WORD_RE.match(" ".join(str(outcome or "").split()))
+    opener = first.group(1).lower() if first else ""
+    past_tense_opener = opener.endswith("ed") or opener in _IRREGULAR_PAST_ACTION_VERBS
+    return past_tense_opener and not _PROOF_GRAPH_IDENTIFIER_RE.search(str(outcome))
+
+
 def business_outcome_proof_text(outcome: str) -> str:
     """A role episode's outcome as a bullet's mandatory proof, or "" when it states no result.
 
@@ -2837,10 +2865,7 @@ def business_outcome_proof_text(outcome: str) -> str:
     ("Surface the slot's allocated ... metric_outcome_id", "Frame as ...") gets no outcome proof.
     """
     text = " ".join(str(outcome or "").split())
-    first = _EXPERIENCE_BULLET_FIRST_WORD_RE.match(text)
-    opener = first.group(1).lower() if first else ""
-    past_tense_opener = opener.endswith("ed") or opener in _IRREGULAR_PAST_ACTION_VERBS
-    if not text or not past_tense_opener or _PROOF_GRAPH_IDENTIFIER_RE.search(text):
+    if not states_delivered_result(text):
         return ""
     return text if experience_bullet_states_outcome(text) else ""
 

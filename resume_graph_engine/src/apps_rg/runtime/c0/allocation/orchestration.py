@@ -14,6 +14,7 @@ from typing import Any, Mapping, Sequence
 from apps_rg.runtime.c0.brief_source_facts import brief_source_facts_digest, coerce_brief_source_facts
 
 from apps_rg.runtime.c0.allocation.contracts_and_validation import (
+    finalize_resume_graph_allocation_plan,
     ALL_CLAIM_BEARING_SECTIONS,
     LEGACY_CLAIM_BEARING_SECTIONS,
     NARRATIVE_DERIVATION_POLICY,
@@ -26,7 +27,7 @@ from apps_rg.runtime.c0.allocation.role_scope_coverage import (
     ROLE_SCOPE_COVERAGE_KEY,
     cover_role_scope_requirements,
 )
-from apps_rg.runtime.c0.allocation.section_role_needs import SECTION_ROLE_NEEDS_KEY, build_section_role_needs
+from apps_rg.runtime.c0.allocation.section_role_needs import SECTION_ROLE_NEEDS_KEY, add_narrative_role_needs, build_section_role_needs
 from apps_rg.runtime.c0.allocation.slot_candidates import (
     _bind_assignment_embedding_scores,
     _bind_embedding_candidates,
@@ -272,6 +273,10 @@ def build_whole_resume_graph_allocation(
         for section_id, section_plan in sorted(section_plans.items())
     }
     plan = _append_derived_narrative_assignments(plan, section_plans=section_plans)
+    plan[SECTION_ROLE_NEEDS_KEY] = add_narrative_role_needs(
+        plan[SECTION_ROLE_NEEDS_KEY], plan["assignments"], jd_text=jd_text, brief_source_facts=brief_source_facts
+    )
+    plan = finalize_resume_graph_allocation_plan(plan)
     if embedding_skill_scores_by_section is not None:
         plan = _bind_assignment_embedding_scores(
             plan,
