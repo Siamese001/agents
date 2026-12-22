@@ -41,6 +41,14 @@
       "section": "insurtech_bullets",
       "gate_id": "x2_insurtech_bullets_result_bound_to_its_statement",
       "defect": "The InsurTech bullet credits the 62% pilot-to-paid conversion to \"re-hosted legacy relational databases\", work that a different statement owns; no source links the two."
+    },
+    {
+      "run_id": "full_resume_a452a17305bc",
+      "track": "drafts",
+      "stage": "x2_saved_drafts",
+      "section": "insurtech_narrative",
+      "gate_id": "x2_narrative_work_bound_to_its_statement",
+      "defect": "The InsurTech narrative says \"meeting core carrier recovery targets with standardized incident runbooks\"; no source says the runbooks met those targets."
     }
   ]
 }
