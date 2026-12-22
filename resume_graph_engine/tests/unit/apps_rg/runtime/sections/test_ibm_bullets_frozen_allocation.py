@@ -208,7 +208,7 @@ def test_frozen_allocation_materialization_preserves_evidence_density_for_every_
             "claim_unit_id": "ibm_bullets:bul_ibm_004",
             "root_id": "reb_ibm_revenue_sales_target_execution",
             "skill_id": "skill_p2_gtm_enterprise_deal_support",
-            "root_claim_text": "Owned the technical solution work, measured against a sales quota, on enterprise sales pursuits",
+            "root_claim_text": "Led the technical solution work, measured against a sales quota, on enterprise sales pursuits",
         },
         {
             "section_id": "ibm_bullets",

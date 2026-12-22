@@ -117,7 +117,7 @@ def test_literal_grounding_normalizes_simple_noun_plural_inflection() -> None:
         {"claim_text": "Partner Portfolio Expansion", "source_fact_ids": ["fact_partner"]},
     ]
     facts = {
-        "fact_pursuits": "Owned the technical solution work, measured against a sales quota, on enterprise sales pursuits",
+        "fact_pursuits": "Led the technical solution work, measured against a sales quota, on enterprise sales pursuits",
         "fact_runtime": "Runtime reliability, governance, telemetry, evaluation, rollback",
         "fact_partner": "Led partner portfolio expansion",
     }
@@ -346,7 +346,7 @@ def test_retry32_runtime_reliability_is_an_evidence_bearing_grounding_token() ->
             "Runtime reliability, governance, telemetry, evaluation, rollback"
         ),
         "reb_ibm_revenue_sales_target_execution": (
-            "Owned the technical solution work, measured against a sales quota, on enterprise sales "
+            "Led the technical solution work, measured against a sales quota, on enterprise sales "
             "pursuits and account-growth efforts"
         ),
         "reb_ibm_aws_alliance_partner_cosell_gtm": (
