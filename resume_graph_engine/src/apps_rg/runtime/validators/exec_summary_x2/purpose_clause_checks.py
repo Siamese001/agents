@@ -1,7 +1,7 @@
 """X2 gates: an executive-summary purpose clause, or a live-use claim, its cited facts do not state.
 
 The writer is told ``executive_summary_purpose_clause_rule`` (``executive_summary_v2`` system prompt)
-and ``executive_summary_live_use_rule``; these gates fail the clause closed before any judge is called.
+``executive_summary_live_use_rule`` and ``executive_summary_growth_rule``; these gates fail the clause closed before any judge is called.
 """
 from __future__ import annotations
 
@@ -10,17 +10,29 @@ from typing import Any, Iterator, Mapping, Sequence
 
 from apps_rg.runtime.contracts.metric_lexical_primitives import STOPWORDS, WORD_TOKEN_RE, stem_token
 from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
+    EXEC_SUMMARY_GROWTH_VERBS,
     EXEC_SUMMARY_LIVE_USE_CLAIM_RE,
     EXEC_SUMMARY_LIVE_USE_SUPPORT_RE,
     EXEC_SUMMARY_PURPOSE_CLAUSE_MIN_SUPPORT,
     EXEC_SUMMARY_PURPOSE_CLAUSE_MIN_WORDS,
     EXEC_SUMMARY_PURPOSE_CONNECTORS,
+    executive_summary_growth_rule,
     executive_summary_live_use_rule,
     executive_summary_purpose_clause_rule,
 )
 
 EXEC_SUMMARY_PURPOSE_CLAUSE_GATE_ID = "x2_v2_no_unstated_purpose_clause"
 EXEC_SUMMARY_LIVE_USE_GATE_ID = "x2_v2_no_unstated_live_use"
+EXEC_SUMMARY_GROWTH_GATE_ID = "x2_v2_no_unstated_growth"
+_GROWTH_VERB_RE = re.compile(rf"\b(?:{'|'.join(EXEC_SUMMARY_GROWTH_VERBS)})\b", re.IGNORECASE)
+# What grew is the noun phrase right after the verb: it stops at punctuation or the next small word.
+_GROWN_THING_RE = re.compile(
+    r"\s+([^,.;:]+?)(?=\s+(?:and|or|by|from|to|for|with|within|across|through|at|in|into|on|of|over|while|as|per)\b|[,.;:]|$)",
+    re.IGNORECASE,
+)
+# A size or a change ("$4M", "20%", "from 8"); a bare count may belong to another thing in the clause.
+_GROWTH_FIGURE_RE = re.compile(r"\$\s?\d|\d\s?%|\bfrom\s+\d", re.IGNORECASE)
+_CLAUSE_BREAK_RE = re.compile(r"[,;:]|\.(?=\s|$)")
 _PURPOSE_CONNECTOR_RE = re.compile(
     r"(?:,\s*|\s)("
     + "|".join(re.escape(c).replace(r"\ ", r"\s+") for c in sorted(EXEC_SUMMARY_PURPOSE_CONNECTORS, key=len, reverse=True))
@@ -76,6 +88,27 @@ def unstated_live_use_claims(
     ]
 
 
+def unstated_growth_claims(
+    sentences: Sequence[str], claim_ledger: Sequence[Mapping[str, Any]], selected_fact_plan: Mapping[str, Any] | None,
+) -> list[dict[str, Any]]:
+    """Claims that a thing grew ("grew the sales pipeline") whose cited facts name that thing and nowhere
+    say, in one clause, that it grew or by what figure. A thing the cited facts do not name is left to the
+    entailment check."""
+    found: list[dict[str, Any]] = []
+    for number, sentence, cited_text in _sentences_with_cited_text(sentences, claim_ledger, selected_fact_plan):
+        clauses = [
+            ({stem for _w, stem in _purpose_words(c)}, bool(_GROWTH_VERB_RE.search(c) or _GROWTH_FIGURE_RE.search(c)))
+            for c in _CLAUSE_BREAK_RE.split(cited_text)
+        ]
+        for verb in _GROWTH_VERB_RE.finditer(sentence):
+            thing = _GROWN_THING_RE.match(sentence, verb.end())
+            words = _purpose_words(thing.group(1)) if thing else []
+            naming = [states_growth for stems, states_growth in clauses if words and words[-1][1] in stems]
+            if naming and not any(naming):
+                found.append({"sentence": number, "clause": sentence[verb.start() : thing.end()].strip()})
+    return found
+
+
 def unstated_purpose_clauses(
     sentences: Sequence[str], claim_ledger: Sequence[Mapping[str, Any]], selected_fact_plan: Mapping[str, Any] | None,
 ) -> list[dict[str, Any]]:
@@ -105,8 +138,12 @@ def unstated_purpose_clauses(
 def executive_summary_purpose_clause_gates(
     sentences: Sequence[str], claim_ledger: Sequence[Mapping[str, Any]], selected_fact_plan: Mapping[str, Any] | None,
 ) -> list[dict[str, Any]]:
-    """The X2 rows for ``executive_summary_purpose_clause_rule`` and ``executive_summary_live_use_rule``:
-    each fails closed before any judge."""
+    """The X2 rows for ``executive_summary_purpose_clause_rule``, ``executive_summary_live_use_rule`` and
+    ``executive_summary_growth_rule``: each fails closed before any judge."""
+    grown = unstated_growth_claims(sentences, claim_ledger, selected_fact_plan)
+    grown_reason = "; ".join(
+        f'sentence {f["sentence"]} says "{f["clause"]}", a growth its cited facts do not state' for f in grown
+    )
     live = unstated_live_use_claims(sentences, claim_ledger, selected_fact_plan)
     live_reason = "; ".join(
         f'sentence {f["sentence"]} says "{f["clause"]}", a live use its cited facts do not state' for f in live
@@ -129,13 +166,21 @@ def executive_summary_purpose_clause_gates(
         "threshold": "a system is said to run or be in use only where a cited fact says so",
         "failure_reason": f"{live_reason}. {executive_summary_live_use_rule()}" if live else None,
         "evidence_ref": "l2_output.json",
+    }, {
+        "gate_id": EXEC_SUMMARY_GROWTH_GATE_ID, "gate_type": "DETERMINISTIC_V2", "pass": not grown,
+        "observed_value": grown or "clean",
+        "threshold": "a thing is said to have grown only where a cited fact says so or gives the figure",
+        "failure_reason": f"{grown_reason}. {executive_summary_growth_rule()}" if grown else None,
+        "evidence_ref": "l2_output.json",
     }]
 
 
 __all__ = [
+    "EXEC_SUMMARY_GROWTH_GATE_ID",
     "EXEC_SUMMARY_LIVE_USE_GATE_ID",
     "EXEC_SUMMARY_PURPOSE_CLAUSE_GATE_ID",
     "executive_summary_purpose_clause_gates",
+    "unstated_growth_claims",
     "unstated_live_use_claims",
     "unstated_purpose_clauses",
 ]

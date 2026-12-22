@@ -2880,6 +2880,25 @@ def executive_summary_live_use_rule() -> str:
     )
 
 
+# Round 4 of run 48's fixes: a repaired sentence said "grew the sales pipeline", where the cited facts say the
+# candidate was managing the sales pipeline (one of them, "managing ... sales pipeline growth"). Being
+# responsible for a thing is not a result. The writer is told the rule and ``unstated_growth_claims`` fails
+# such a claim before any judge.
+EXEC_SUMMARY_GROWTH_VERBS: tuple[str, ...] = (
+    "grew", "growing", "increased", "increasing", "expanded", "expanding", "doubled", "tripled", "boosted", "multiplied",
+)
+
+
+def executive_summary_growth_rule() -> str:
+    """The summary writer's rule for saying a thing grew."""
+    verbs = ", ".join(f"'{v}'" for v in EXEC_SUMMARY_GROWTH_VERBS if not v.endswith("ing"))
+    return (
+        "Managed is not grown: a statement that the candidate managed, led, or owned a thing, or managed its "
+        f"growth, does not say it grew. Keep the statement's own verb; use {verbs} only when a cited statement "
+        "says that same thing grew or gives the figure."
+    )
+
+
 def taught_judge_checks_rule(
     checks: Sequence[WriterTaughtJudgeCheck],
     judge_questions: Mapping[str, str],
