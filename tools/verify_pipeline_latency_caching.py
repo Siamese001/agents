@@ -44,14 +44,21 @@ def _ensure_paths(repo_root: Path) -> None:
 
 
 def _approved_models(repo_root: Path) -> tuple[str, str]:
+    """The approved (OpenAI, Claude) models the cache probes replay, read from the provider profiles.
+
+    OpenAI models only judge, so the OpenAI pin is Slot 1 of ``openai_cli_judge_pairing``; the
+    ``external_openai_generator`` profile owns no pins by design. Claude models draft, one per section.
+    """
+    from infrastructure.sdks_mcps.openai_cli_judge_pairing import parse_openai_cli_judge_pairing
+
     profiles_path = repo_root / "config" / "provider_profiles.yaml"
     data = yaml.safe_load(profiles_path.read_text(encoding="utf-8")) or {}
-    profiles = data.get("profiles") or {}
-    openai_models = (profiles.get("external_openai_generator") or {}).get("model_by_section") or {}
-    claude_models = (profiles.get("external_claude_generator") or {}).get("model_by_section") or {}
-    if not openai_models or not claude_models:
-        raise RuntimeError("Missing approved generator models in config/provider_profiles.yaml")
-    return str(next(iter(openai_models.values()))), str(next(iter(claude_models.values())))
+    openai_model = parse_openai_cli_judge_pairing(data, source=str(profiles_path)).slot1_model
+    claude_profile = (data.get("profiles") or {}).get("external_claude_generator") or {}
+    claude_models = claude_profile.get("model_by_section") or {}
+    if not claude_models:
+        raise RuntimeError(f"Missing external_claude_generator.model_by_section pins in {profiles_path}")
+    return openai_model, str(next(iter(claude_models.values())))
 
 
 def _require_module(repo_root: Path, rel_path: str) -> Any:

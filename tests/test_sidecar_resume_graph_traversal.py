@@ -3,10 +3,14 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 from tools.run_resume_graph_traversal_probe import run_resume_graph_traversal_probe
 from tools.validate_sidecar_separation import validate_sidecar_separation
 
 
+# The first graph build in a process encodes about 600 texts on the local model; use pytest.ini's own limit.
+@pytest.mark.timeout(180)
 def test_resume_graph_traversal_probe_executes_multi_hop_sandbox_walk() -> None:
     receipt = run_resume_graph_traversal_probe(max_paths=100)
     assert receipt["status"] == "PASS"

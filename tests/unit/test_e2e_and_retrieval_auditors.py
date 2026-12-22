@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
+
 from tools.e2e_functionality_auditor import (
     main as e2e_main,
     scan_unguarded_silent_swallows,
@@ -14,6 +16,7 @@ from tools.retrieval_surface_auditor import (
     scan_untyped_public_retrieval_callables,
 )
 from tools.verify_pipeline_latency_caching import (
+    _approved_models,
     verify_compiler_cache_alignment,
     verify_live_cache_probes,
 )
@@ -32,7 +35,7 @@ def test_e2e_functionality_auditor_passes_read_only_without_dirtying_reports(tmp
 
     report = json.loads(out_path.read_text(encoding="utf-8"))
     assert report["is_clean"] is True, f"Unexpected E2E audit gaps: {report['gaps']}"
-    assert report["passing_pillars"] == 6
+    assert report["passing_pillars"] == report["total_pillars"] == 7
     assert report["total_gaps"] == 0
 
     after_mtime = tracked_receipt.stat().st_mtime_ns if tracked_receipt.exists() else None
@@ -47,7 +50,7 @@ def test_retrieval_surface_auditor_passes_live_without_static_receipt(tmp_path: 
 
     report = json.loads(out_path.read_text(encoding="utf-8"))
     assert report["is_clean"] is True, f"Unexpected retrieval audit gaps: {report['gaps']}"
-    assert report["passing_pillars"] == 7
+    assert report["passing_pillars"] == report["total_pillars"] == 8
     assert report["total_gaps"] == 0
 
     live_cache = verify_live_cache_probes(REPO_ROOT, quiet=True)
@@ -96,3 +99,27 @@ def test_fault_injection_broken_compiler_cache_slot_order_detected(tmp_path: Pat
     )
     res = verify_compiler_cache_alignment(tmp_path, quiet=True)
     assert res["passed"] is False
+
+
+def test_latency_gate_models_come_from_the_judge_pairing_and_the_claude_drafting_pins(tmp_path: Path) -> None:
+    """The OpenAI generator profile owns no pins by design, so the gate reads the OpenAI judge pairing."""
+    import yaml
+
+    source = REPO_ROOT / "config" / "provider_profiles.yaml"
+    profiles = yaml.safe_load(source.read_text(encoding="utf-8"))
+    assert "model_by_section" not in profiles["profiles"]["external_openai_generator"]
+    openai_model, claude_model = _approved_models(REPO_ROOT)
+    assert openai_model == profiles["openai_cli_judge_pairing"]["slot1"]["model"]
+    assert claude_model in profiles["profiles"]["external_claude_generator"]["model_by_section"].values()
+
+    target = tmp_path / "config" / "provider_profiles.yaml"
+    target.parent.mkdir()
+    for section, key in (("openai_cli_judge_pairing", None), ("profiles", "external_claude_generator")):
+        broken = yaml.safe_load(source.read_text(encoding="utf-8"))
+        if key is None:
+            del broken[section]
+        else:
+            del broken[section][key]
+        target.write_text(yaml.safe_dump(broken), encoding="utf-8")
+        with pytest.raises(RuntimeError):
+            _approved_models(tmp_path)

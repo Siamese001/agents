@@ -18,6 +18,7 @@ from apps_rg.runtime.bge_embedding import (
     load_bge_m3_linear_heads,
     project_multi_head_from_dense_and_text,
 )
+from apps_rg.runtime.bge_multi_head import resolve_local_bge_m3_model_dir
 from apps_rg.runtime.embedding_settings import BGE_M3_DIMENSION
 
 
@@ -75,10 +76,13 @@ def test_embed_multi_head_returns_dense_sparse_and_colbert() -> None:
 
 
 def test_resident_runtime_encode_multi_head_supports_head_subset(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    # A named model folder is authoritative, so the neural heads need the real one; only dense is mocked.
+    model_dir = resolve_local_bge_m3_model_dir()
+    assert model_dir is not None
     monkeypatch.setattr(bge_embedding, "load_local_bge_model", lambda _key: _MockBgeModel())
-    runtime = get_bge_runtime(model_path=tmp_path, device="cpu", dtype="float32")
+    runtime = get_bge_runtime(model_path=model_dir, device="cpu", dtype="float32")
     results = runtime.encode_multi_head(
         ["Enterprise AI platform governance and partner co-sell execution"],
         heads=("dense", "colbert"),
