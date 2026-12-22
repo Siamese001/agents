@@ -73,7 +73,7 @@ profiles:
     provider: anthropic
     provider_class: host_cli
     transport: claude_cli
-    model: claude-sonnet-5-5
+    model: claude-sonnet-5-6
     reasoning_effort: medium
     thinking_budget_tokens: 2048
     max_output_tokens: 4096
@@ -81,14 +81,14 @@ profiles:
     proof_eligible: false
     pin_owner: outreach_engine.generator.executive
     pin_review_after: "2027-02-25"
-    description: "Peer-to-peer executive outreach drafts by Claude Sonnet 5.5 via the keyless headless Claude CLI (no backup lane)"
+    description: "Peer-to-peer executive outreach drafts by Claude Sonnet 5.6 via the keyless headless Claude CLI (no backup lane)"
 
   recruiter_outreach_generator:
     profile_id: outreach_engine::provider::recruiter_outreach_generator::v3
     provider: anthropic
     provider_class: host_cli
     transport: claude_cli
-    model: claude-sonnet-5-5
+    model: claude-sonnet-5-6
     reasoning_effort: medium
     thinking_budget_tokens: 2048
     max_output_tokens: 4096
@@ -96,7 +96,7 @@ profiles:
     proof_eligible: false
     pin_owner: outreach_engine.generator.recruiter
     pin_review_after: "2027-02-25"
-    description: "Scannable executive recruiter outreach drafts by Claude Sonnet 5.5 via the keyless headless Claude CLI (no backup lane)"
+    description: "Scannable executive recruiter outreach drafts by Claude Sonnet 5.6 via the keyless headless Claude CLI (no backup lane)"
 
   rubric_judge_panel:
     profile_id: outreach_engine::provider::rubric_judge_panel::v3

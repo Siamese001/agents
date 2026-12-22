@@ -4,7 +4,7 @@ Covers:
 1. 8-slot S0>D0>I0>C0>E0>Y0>U0>R0 prompt assembly, NO FABRICATION oath, <untrusted_data> XML fencing
    with breakout neutralization, untagged/unallocated C0 fact rejection, R0 JSON schema, and deterministic prompt_hash.
 2. Zero synthetic placeholder PII ("Jane Doe", "Sarah Jenkins", "WidgetCorp") in outreach_engine/config/prompt_templates/*.yaml.
-3. OutreachProviderGateway model pin resolution (Claude Sonnet 5.5 on the keyless Claude CLI with no keyed backup,
+3. OutreachProviderGateway model pin resolution (Claude Sonnet 5.6 on the keyless Claude CLI with no keyed backup,
    OpenAI CLI advisory panel, dual OpenAI CLI proof judges) and thinking_budget_tokens cap enforcement.
 4. R1AExactCacheAdapter exact hit/miss/--no-cache bypass and R1BSemanticCacheAdapter opt-in gate, >=0.95 cosine threshold,
    and mandatory allocation_plan_digest + candidate_graph_db_sha256 + model_id match check.
@@ -197,9 +197,9 @@ def test_provider_gateway_model_pins_and_judge_orthogonality() -> None:
     pairing = load_openai_cli_judge_pairing()
     gateway = OutreachProviderGateway()
 
-    # Drafter: Claude Sonnet 5.5 through the keyless Claude CLI; no keyed backup lane (policy 12/13/2026)
+    # Drafter: Claude Sonnet 5.6 through the keyless Claude CLI; no keyed backup lane (policy 12/13/2026)
     drafter_pin = gateway.resolve_lane_pin("executive_outreach_generator")
-    assert drafter_pin.model == "claude-sonnet-5-5"
+    assert drafter_pin.model == "claude-sonnet-5-6"
     assert drafter_pin.provider == "anthropic"
     assert drafter_pin.transport == "claude_cli"
     assert drafter_pin.backup_model == ""
@@ -251,11 +251,11 @@ def test_provider_gateway_primary_dispatch_and_fault_fails_closed_without_backup
     )
     gateway = OutreachProviderGateway()
 
-    # 1. Healthy primary dispatch -> claude-sonnet-5-5
+    # 1. Healthy primary dispatch -> claude-sonnet-5-6
     monkeypatch.delenv("APPS_LIC_TEST_FAULT_INJECT", raising=False)
     resp_primary = gateway.dispatch(compiled, lane="executive_outreach_generator")
     assert isinstance(resp_primary, GatewayDispatchResponse)
-    assert resp_primary.model_id == "claude-sonnet-5-5"
+    assert resp_primary.model_id == "claude-sonnet-5-6"
     assert resp_primary.provider_id == "anthropic"
     assert resp_primary.used_fallback is False
     assert resp_primary.drafter_family == "anthropic"

@@ -74,7 +74,7 @@ def test_provider_and_judge_profiles_are_the_only_requested_pin_sources() -> Non
 
     assert generation.role == "company_brief_generation"
     assert generation.owner == "apps_research.company_brief"
-    assert generation.model == "claude-sonnet-5-5"
+    assert generation.model == "claude-sonnet-5-6"
     approved_drafting_model_label(generation.model)
     assert (generation.provider_key, generation.provider) == (GENERATION_PROVIDER, GENERATION_PROVIDER)
     assert GENERATION_PROVIDER == "claude_cli"

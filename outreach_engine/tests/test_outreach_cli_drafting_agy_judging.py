@@ -167,7 +167,7 @@ def test_profiles_route_drafting_to_cli_and_every_judge_to_openai_cli() -> None:
     for role in ("executive_outreach_generator", "recruiter_outreach_generator"):
         pin = OutreachModelRegistry.get_model_pin(role)
         assert pin.transport == "claude_cli" and pin.provider_family == "anthropic"
-        assert pin.model == "claude-sonnet-5-5" and not pin.backup_model and not pin.backup_provider
+        assert pin.model == "claude-sonnet-5-6" and not pin.backup_model and not pin.backup_provider
     for role in ("rubric_judge_panel", "x1d_proof_judge_primary", "x1d_proof_judge_secondary"):
         pin = OutreachModelRegistry.get_model_pin(role)
         # A judge profile names a pairing role, never a slug: its model and effort come from the shared pairing.
@@ -185,7 +185,7 @@ def test_profiles_route_drafting_to_cli_and_every_judge_to_openai_cli() -> None:
     with pytest.raises(lic_ide.LicIdeCliJudgeConfigError):
         lic_ide.resolve_lic_ide_judge_slots("openai")
     with pytest.raises(lic_ide.LicIdeCliJudgeConfigError, match="UNAPPROVED_JUDGE_MODEL"):
-        lic_ide.assert_outreach_judge_models(["claude-sonnet-5-5"])
+        lic_ide.assert_outreach_judge_models(["claude-sonnet-5-6"])
     with pytest.raises(lic_ide.LicIdeCliJudgeConfigError, match="UNAPPROVED_JUDGE_MODEL"):
         lic_ide.assert_outreach_judge_models(["gemini-4-carbon-high"])
     for role in ("x1d_proof_judge_primary", "x1d_proof_judge_secondary"):
@@ -203,7 +203,7 @@ def test_fixture_cli_drafts_all_three_touches_with_provenance(fake_cli: Path) ->
     for call in calls:
         argv = call["argv"]
         assert call["leaked"] == []
-        assert argv[argv.index("--model") + 1] == "claude-sonnet-5-5"
+        assert argv[argv.index("--model") + 1] == "claude-sonnet-5-6"
         assert argv[argv.index("--tools") + 1] == ""
         schema = json.loads(argv[argv.index("--json-schema") + 1])
         assert set(schema["required"]) >= {"touch_number", "subject", "body", "cited_fact_ids", "metric_bindings"}
@@ -214,14 +214,14 @@ def test_fixture_cli_drafts_all_three_touches_with_provenance(fake_cli: Path) ->
     for touch in seq.touches:
         prov = touch.draft.metadata["drafting_provenance"]
         assert prov["model_drafted"] is True and prov["transport"] == "claude_cli"
-        assert prov["drafting_model_label"] == "Claude Sonnet 5.5" and prov["drafter_family"] == "anthropic"
+        assert prov["drafting_model_label"] == "Claude Sonnet 5.6" and prov["drafter_family"] == "anthropic"
         assert prov["session_id"].startswith("sess-") and prov["usage"]["output_tokens"] == 180
         assert set(touch.draft.grounded_facts_used) <= {"fact_cli_1", "fact_cli_2", "fact_cli_3"}
         assert touch.draft.body.startswith("Hi Jordan,")
     assert seq.touches[1].draft.subject.startswith("Re: ")
     drafting = seq.metadata["drafting"]
     assert drafting["model_drafted"] is True and drafting["execution_label"] == "MODEL_DRAFTED"
-    assert drafting["drafting_model_labels"] == ["Claude Sonnet 5.5"]
+    assert drafting["drafting_model_labels"] == ["Claude Sonnet 5.6"]
 
 
 def test_regeneration_recalls_cli_with_failure_feedback(fake_cli: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -352,7 +352,7 @@ def test_x1d_quorum_on_openai_cli_reports_anthropic_writer_vs_openai_judges(monk
     monkeypatch.setattr(lic_ide, "run_openai_cli_structured", fake_run_openai_cli)
     packet = GradeOnlyJudgePacket(
         touches=({"touch_number": 1, "subject": "s", "body": "Cut incidents by 38% [fact_id:fact_cli_1]. Worth comparing notes?", "cited_fact_ids": ["fact_cli_1"]},),
-        allocated_fact_ids_by_touch={1: ["fact_cli_1"]}, drafter_model_id="claude-sonnet-5-5", drafter_family="anthropic",
+        allocated_fact_ids_by_touch={1: ["fact_cli_1"]}, drafter_model_id="claude-sonnet-5-6", drafter_family="anthropic",
     )
     report = evaluate_x1d_judge_quorum(packet, transport="ide_cli", openai_cli_bin="/fake/codex")
     assert models == [PAIRING.slot1().model, PAIRING.slot2().model]

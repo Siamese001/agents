@@ -126,7 +126,7 @@ def test_active_manifest_includes_governed_selectors_and_apps_research() -> None
         ("apps_research", "generator", "company_brief_generation")
     ]
     # The research brief is drafting: an approved Claude model on the Claude CLI.
-    assert research_generator["model"] == "claude-sonnet-5-5"
+    assert research_generator["model"] == "claude-sonnet-5-6"
     assert research_generator["effort"] == "medium"
     assert research_generator["endpoint"] == "claude_cli"
     # Both research judges and both apps_rg judge slots come from the one OpenAI CLI pairing (operator 12/20/2026:
