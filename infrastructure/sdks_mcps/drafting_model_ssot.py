@@ -7,7 +7,8 @@ Operator policy (12/13/2026, mirrors the DIE 12/11/2026 policy) for ``resume_gra
    :func:`block_commercial_llm`, which raises :class:`CommercialLLMEgressBlocked` with the
    ``FAIL_CLOSED_NO_COMMERCIAL_LLM`` code.
 2. Drafting happens in the operator's host Claude chat (a Claude Code session), and only with an
-   approved model: Claude Haiku 4.5, Sonnet 5.5, Opus 5.5 or Opus 5.6 (added 12/21/2026). Any other
+   approved model: Claude Haiku 4.5, Haiku 5.5, Sonnet 5.5, Sonnet 5.6, Opus 5.5 or Opus 5.6 (Haiku 5.5,
+   Sonnet 5.6 and Opus 5.6 added 12/21/2026). Any other
    model (Fable, a non-Claude model, an unapproved Claude version, unknown or missing) fails closed with
    :class:`UnapprovedDraftingModelError` (code ``UNAPPROVED_DRAFTING_MODEL``).
 3. Judging, selecting and auditing run only on the keyless headless OpenAI CLI
@@ -174,7 +175,7 @@ UNAPPROVED_DRAFTING_MODEL = "UNAPPROVED_DRAFTING_MODEL"
 
 #: (family, version) pairs the operator approved for host-chat drafting.
 APPROVED_CLAUDE_DRAFTING_MODELS: frozenset[tuple[str, str]] = frozenset(
-    {("Haiku", "4.5"), ("Sonnet", "5.5"), ("Opus", "5.5"), ("Opus", "5.6")}
+    {("Haiku", "4.5"), ("Haiku", "5.5"), ("Sonnet", "5.5"), ("Sonnet", "5.6"), ("Opus", "5.5"), ("Opus", "5.6")}
 )
 
 #: Display labels of the approved models, sorted for stable messages.

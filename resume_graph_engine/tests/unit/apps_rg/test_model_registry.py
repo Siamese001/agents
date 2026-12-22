@@ -32,6 +32,8 @@ def test_list_roles_and_models_non_empty() -> None:
     assert "claude-sonnet-5-5" in models
     assert "claude-opus-5-5" in models
     assert "claude-opus-5-6" in models
+    assert "claude-sonnet-5-6" in models
+    assert "claude-haiku-5-5" in models
     assert "BAAI/bge-m3" in models
     # Google models have no row at all (not even retired): a role that names one fails as an unknown model.
     assert not [m for m in models if "gemini" in m.lower()]
