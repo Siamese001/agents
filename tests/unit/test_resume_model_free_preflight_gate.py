@@ -708,3 +708,242 @@ def test_the_repository_ledger_is_valid() -> None:
     assert errors == []
     for ack in acks:
         assert ack.gate_id.startswith("x2_") and ack.run_id.startswith("full_resume_")
+
+
+# --- corrected checks: a gate that refused a correct saved draft live and passes it today -------------
+
+_DRAFT_WORDS = "from 8 to 28 engineers"
+_TEST_FILE = "resume_graph_engine/tests/unit/test_corrected.py"
+_PROOF = "import pytest\n\ndef test_wrong_figure_refused():\n    assert True\n"
+
+
+def _flip_row(gate_id: str = "x2_binding", change: str = "passes_now", **overrides: object) -> dict:
+    row = _row("full_resume_a", gate.FLIP_STAGE, f"{gate_id}:{change}", track="drafts")
+    row["section"] = "unify_bullets"
+    row.update(overrides)
+    return row
+
+
+def _replay_row(gates: tuple[str, ...] = ("x2_a", "x2_binding")) -> dict:
+    row = _draft_row(status="PASS", replayed=list(gates))
+    row["section"] = "unify_bullets"
+    return row
+
+
+def _entry(**overrides: str) -> dict:
+    return {
+        "run_id": "full_resume_a",
+        "section": "unify_bullets",
+        "gate_id": "x2_binding",
+        "draft_quote": _DRAFT_WORDS,
+        "why_the_refusal_was_wrong": "the verified statement gives this range",
+        "still_refuses_test": f"{_TEST_FILE}::test_wrong_figure_refused",
+        **overrides,
+    }
+
+
+def _corrections(tmp_path: Path, *entries: dict, raw: object = None) -> None:
+    path = tmp_path / gate.CORRECTION_LEDGER_REL
+    path.parent.mkdir(parents=True, exist_ok=True)
+    doc = raw if raw is not None else {"schema": gate.CORRECTION_SCHEMA, "corrected_checks": list(entries)}
+    path.write_text(json.dumps(doc), encoding="utf-8")
+
+
+@pytest.fixture
+def corrected(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
+    """A saved draft, an engine source defining the gate and the test that proves it still refuses."""
+    lane = tmp_path / "full_resume_a" / "lanes" / "unify_bullets"
+    lane.mkdir(parents=True)
+    (lane / "x2_gate_outputs.json").write_text("{}", encoding="utf-8")
+    (lane / "parsed_output.json").write_text(json.dumps({"bullets": [{"bullet_text": f"Grew the team {_DRAFT_WORDS}."}]}), encoding="utf-8")
+    # Source facts travel in l2_output.json; words found only there are not the draft's.
+    (lane / "l2_output.json").write_text(json.dumps({"facts": ["words only a source states"]}), encoding="utf-8")
+    source = tmp_path / "resume_graph_engine/src/apps_rg/binding.py"
+    source.parent.mkdir(parents=True)
+    source.write_text('GATE = "x2_binding"\n', encoding="utf-8")
+    proof = tmp_path / _TEST_FILE
+    proof.parent.mkdir(parents=True)
+    proof.write_text(_PROOF, encoding="utf-8")
+    return tmp_path
+
+
+def _correction_verdict(monkeypatch: pytest.MonkeyPatch, root: Path, rows: list[dict] | None = None) -> int:
+    _flow(monkeypatch, root, rows if rows is not None else [_flip_row(), _replay_row()], [_replay_row()])
+    return gate.main(["--repo-root", str(root), "--all"])
+
+
+def test_a_proven_corrected_check_passes_and_is_reported_on_its_own(
+    monkeypatch: pytest.MonkeyPatch, corrected: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _corrections(corrected, _entry())
+    assert _correction_verdict(monkeypatch, corrected) == 0
+    out = capsys.readouterr().out
+    assert "corrected check, not blocking" in out and _DRAFT_WORDS in out
+
+
+def test_a_flip_without_an_entry_blocks(monkeypatch: pytest.MonkeyPatch, corrected: Path) -> None:
+    assert _correction_verdict(monkeypatch, corrected) == 1
+
+
+def test_a_second_flipped_gate_blocks_beside_a_proven_one(
+    monkeypatch: pytest.MonkeyPatch, corrected: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _corrections(corrected, _entry())
+    assert _correction_verdict(monkeypatch, corrected, [_flip_row(), _flip_row("x2_a"), _replay_row()]) == 1
+    assert "x2_a:passes_now" in capsys.readouterr().err
+
+
+def test_a_row_carrying_two_flips_is_not_covered_by_one_entry(monkeypatch: pytest.MonkeyPatch, corrected: Path) -> None:
+    _corrections(corrected, _entry())
+    both = _flip_row(gate_ids=["x2_a:passes_now", "x2_binding:passes_now"])
+    assert _correction_verdict(monkeypatch, corrected, [both, _replay_row()]) == 1
+
+
+def test_a_gate_no_longer_run_cannot_be_accepted(monkeypatch: pytest.MonkeyPatch, corrected: Path) -> None:
+    _corrections(corrected, _entry())
+    assert _correction_verdict(monkeypatch, corrected, [_flip_row(change="no_longer_checked"), _replay_row(("x2_a",))]) == 1
+
+
+@pytest.mark.parametrize("rows", [[_flip_row()], [_flip_row(), _replay_row(("x2_a",))]])
+def test_the_replay_must_show_the_gate_still_runs(
+    monkeypatch: pytest.MonkeyPatch, corrected: Path, capsys: pytest.CaptureFixture[str], rows: list[dict]
+) -> None:
+    _corrections(corrected, _entry())
+    assert _correction_verdict(monkeypatch, corrected, rows) == 1
+    assert "the replay does not run this gate on this draft" in capsys.readouterr().err
+
+
+def test_a_gate_deleted_from_the_engine_cannot_be_accepted(
+    monkeypatch: pytest.MonkeyPatch, corrected: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _corrections(corrected, _entry())
+    (corrected / "resume_graph_engine/src/apps_rg/binding.py").write_text("GATE = None\n", encoding="utf-8")
+    assert _correction_verdict(monkeypatch, corrected) == 1
+    assert "no engine source defines this gate" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("quote", ["from 8 to 38 engineers", "words only a source states"])
+def test_the_quote_must_be_in_the_saved_draft(
+    monkeypatch: pytest.MonkeyPatch, corrected: Path, capsys: pytest.CaptureFixture[str], quote: str
+) -> None:
+    _corrections(corrected, _entry(draft_quote=quote))
+    assert _correction_verdict(monkeypatch, corrected) == 1
+    assert "is not in the saved draft" in capsys.readouterr().err
+
+
+def test_a_missing_saved_draft_cannot_be_quoted(monkeypatch: pytest.MonkeyPatch, corrected: Path) -> None:
+    _corrections(corrected, _entry())
+    (corrected / "full_resume_a/lanes/unify_bullets/parsed_output.json").unlink()
+    assert _correction_verdict(monkeypatch, corrected) == 1
+
+
+@pytest.mark.parametrize("rows", [[_replay_row()], [_flip_row(section="ibm_bullets"), _replay_row()]])
+def test_a_stale_or_unmatched_correction_fails(
+    monkeypatch: pytest.MonkeyPatch, corrected: Path, capsys: pytest.CaptureFixture[str], rows: list[dict]
+) -> None:
+    _corrections(corrected, _entry())
+    branch_rc = 1 if len(rows) > 1 else 0
+    _flow(monkeypatch, corrected, rows, [_replay_row()], branch_rc=branch_rc)
+    assert gate.main(["--repo-root", str(corrected), "--all"]) == 1
+    assert "matches no such verdict flip" in capsys.readouterr().err
+
+
+def test_a_correction_for_a_run_not_replayed_forgives_nothing(
+    monkeypatch: pytest.MonkeyPatch, corrected: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _corrections(corrected, _entry(run_id="full_resume_elsewhere"))
+    assert _correction_verdict(monkeypatch, corrected) == 1
+    assert "corrected check not replayed" in capsys.readouterr().out
+
+
+def test_a_guard_row_is_never_accepted_as_a_correction(monkeypatch: pytest.MonkeyPatch, corrected: Path) -> None:
+    _corrections(corrected, _entry())
+    assert _correction_verdict(monkeypatch, corrected, [_flip_row(), _flip_row(track="guard"), _replay_row()]) == 1
+
+
+def test_a_corrected_check_does_not_cover_a_new_failure_of_the_same_gate(monkeypatch: pytest.MonkeyPatch, corrected: Path) -> None:
+    _corrections(corrected, _entry())
+    failing = _draft_row("x2_binding", replayed=["x2_a", "x2_binding"])
+    assert _correction_verdict(monkeypatch, corrected, [_flip_row(), _replay_row(), failing]) == 1
+
+
+@pytest.mark.parametrize(
+    ("source", "reference"),
+    [
+        (_PROOF, f"{_TEST_FILE}::test_gone"),
+        (_PROOF, "resume_graph_engine/tests/unit/test_gone.py::test_wrong_figure_refused"),
+        (_PROOF, "tests/unit/test_corrected.py::test_wrong_figure_refused"),
+        (_PROOF, "resume_graph_engine/tests/../tests/unit/test_corrected.py::test_wrong_figure_refused"),
+        (_PROOF, _TEST_FILE),
+        (_PROOF.replace("def ", '@pytest.mark.skip(reason="x")\ndef '), f"{_TEST_FILE}::test_wrong_figure_refused"),
+        (_PROOF.replace("def ", 'pytestmark = pytest.mark.skip(reason="x")\n\ndef '), f"{_TEST_FILE}::test_wrong_figure_refused"),
+        (_PROOF.replace("assert True", "pass"), f"{_TEST_FILE}::test_wrong_figure_refused"),
+    ],
+)
+def test_the_named_test_must_exist_and_assert(
+    monkeypatch: pytest.MonkeyPatch, corrected: Path, source: str, reference: str
+) -> None:
+    (corrected / _TEST_FILE).write_text(source, encoding="utf-8")
+    _corrections(corrected, _entry(still_refuses_test=reference))
+    assert _correction_verdict(monkeypatch, corrected) == 1
+
+
+@pytest.mark.parametrize(
+    "ledger",
+    [
+        [],
+        {"schema": gate.ACK_SCHEMA, "corrected_checks": []},
+        {"schema": gate.CORRECTION_SCHEMA, "corrected_checks": [_entry(), _entry()]},
+        {"schema": gate.CORRECTION_SCHEMA, "corrected_checks": [{**_entry(), "track": "guard"}]},
+        *(
+            {"schema": gate.CORRECTION_SCHEMA, "corrected_checks": [{k: v for k, v in _entry().items() if k != field}]}
+            for field in gate.CORRECTION_FIELDS
+        ),
+        *({"schema": gate.CORRECTION_SCHEMA, "corrected_checks": [_entry(**{field: " "})]} for field in gate.CORRECTION_FIELDS),
+        *({"schema": gate.CORRECTION_SCHEMA, "corrected_checks": [_entry(**{field: "*"})]} for field in ("run_id", "section", "gate_id")),
+        {"schema": gate.CORRECTION_SCHEMA, "corrected_checks": [_entry(gate_id="x2_a,x2_binding")]},
+        {"schema": gate.CORRECTION_SCHEMA, "corrected_checks": [_entry(draft_quote="8 to 28")]},
+    ],
+)
+def test_an_invalid_corrected_check_ledger_fails_even_with_no_fail_row(
+    monkeypatch: pytest.MonkeyPatch, corrected: Path, capsys: pytest.CaptureFixture[str], ledger: object
+) -> None:
+    _corrections(corrected, raw=ledger)
+    _flow(monkeypatch, corrected, [_replay_row()], None, branch_rc=0)
+    assert gate.main(["--repo-root", str(corrected), "--all"]) == 1
+    assert "invalid corrected-check ledger" in capsys.readouterr().err
+
+
+def test_an_earlier_attempt_is_quoted_from_its_own_draft(corrected: Path) -> None:
+    attempt = corrected / "full_resume_a/modular_r4/sections/unify_bullets/real/p_1"
+    attempt.mkdir(parents=True)
+    (attempt / "x2_gate_outputs.json").write_text("{}", encoding="utf-8")
+    (attempt / "parsed_output.json").write_text(json.dumps({"text": "an earlier draft"}), encoding="utf-8")
+    run = corrected / "full_resume_a"
+    assert gate.draft_states(run, "unify_bullets@p_1", "an earlier draft")
+    assert not gate.draft_states(run, "unify_bullets@p_1", _DRAFT_WORDS)
+    assert not gate.draft_states(run, "unify_bullets", "an earlier draft")
+
+
+def test_a_changed_correction_ledger_makes_the_stage_apply() -> None:
+    assert gate.applies([gate.CORRECTION_LEDGER_REL])
+
+
+def test_the_flip_names_match_the_replay_harness() -> None:
+    from apps_rg.runtime.model_free_preflight import draft_checks
+    from apps_rg.runtime.model_free_preflight.contracts import FAIL, TRACK_DRAFTS, RowSink
+
+    sink = RowSink("full_resume_a")
+    draft_checks.verdict_flips(sink, "unify_bullets", [{"gate_id": "x2_binding", "pass": True}], {"x2_binding": {"pass": False}}, {})
+    (row,) = sink.rows
+    entry = gate.CorrectedCheck(**_entry())
+    assert row.status == FAIL and (TRACK_DRAFTS, draft_checks.FLIP_STAGE) == (gate.FLIP_TRACK, gate.FLIP_STAGE)
+    assert (row.run_id, row.track, row.stage, row.section, tuple(row.gate_ids)) == entry.key
+
+
+def test_the_repository_corrected_check_ledger_is_valid() -> None:
+    entries, errors = gate.load_corrected_checks(gate._REPO_ROOT)
+    assert errors == []
+    assert [(entry.run_id, entry.section, entry.gate_id) for entry in entries] == [
+        ("full_resume_a452a17305bc", "unify_bullets", "x2_resume_graph_claim_binding")
+    ]

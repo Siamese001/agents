@@ -53,6 +53,7 @@ DEFAULT_CHECKER_LOCKED_PATTERNS: tuple[str, ...] = (
     "tools/resume_model_free_preflight_gate.py",
     "ops_scripts/resume_model_free_preflight.py",
     "config/governance/resume_preflight_new_gate_acknowledgments.json",
+    "config/governance/resume_preflight_corrected_check_acknowledgments.json",
 )
 
 CHECKER_SURFACE_GLOBS: tuple[str, ...] = (

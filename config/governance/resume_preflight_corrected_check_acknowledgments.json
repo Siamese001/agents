@@ -1,0 +1,14 @@
+{
+  "schema": "resume_preflight_corrected_check_acknowledgments.v1",
+  "policy": "Readiness stage 13 (tools/resume_model_free_preflight_gate.py). Each entry records one check that wrongly refused a correct saved draft and was then corrected, so the same draft passes today. It covers exactly one run, section and gate, with no wildcards. The gate accepts it only for a 'passes_now' verdict flip, and only while 'draft_quote' is verbatim in that saved draft, the replay still runs the gate on it, an engine source still defines the gate, and 'still_refuses_test' names an existing, unskipped test proving the corrected gate still refuses a wrong figure of the same shape. An entry for a replayed run that proves less, or matches no flip, fails the stage; any flip without its own entry blocks. A gate that is no longer run and a guard row can never be accepted. Each entry needs the operator's approval. Correct catches by new checks belong in resume_preflight_new_gate_acknowledgments.json, never here.",
+  "corrected_checks": [
+    {
+      "run_id": "full_resume_a452a17305bc",
+      "section": "unify_bullets",
+      "gate_id": "x2_resume_graph_claim_binding",
+      "draft_quote": "from 8 to 28 engineers",
+      "why_the_refusal_was_wrong": "The verified statement says the engineering organization was scaled from 8 to 28; the old check read the bullet's \"28 engineers\" as a separate, unverified figure.",
+      "still_refuses_test": "resume_graph_engine/tests/unit/apps_rg/runtime/test_claim_binding_counted_range.py::test_any_other_figure_is_still_refused"
+    }
+  ]
+}
