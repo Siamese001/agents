@@ -92,6 +92,9 @@ def test_eligible_skills_bind_exact_fact_edges_and_node_source_refs() -> None:
 
 def test_reconciled_graph_has_no_canonical_shape_issue() -> None:
     reconciled = reconcile_graph_authority(_ledger())
+    # The seals describe the ledger on disk; a reconciled copy is resealed before it is written.
+    for seal in ("node_semantic_hardening", "edge_semantic_hardening", "authority_reconciliation"):
+        reconciled["graph_metadata"].pop(seal)
     assert collect_canonical_graph_issues(reconciled) == []
     assert reconciled["graph_metadata"]["node_count"] == len(reconciled["graph_nodes"])
     assert reconciled["graph_metadata"]["edge_count"] == len(reconciled["graph_edges"])

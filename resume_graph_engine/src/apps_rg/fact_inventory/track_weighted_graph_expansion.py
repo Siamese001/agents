@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-import subprocess
 from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -265,18 +264,6 @@ APPROVED_EDGE_TYPES = frozenset(
 
 GRAPH_EXPANSION_MODE_TRACK_WEIGHTED = "TRACK_WEIGHTED_MULTI_HOP"
 C03_BINDING_SURFACE = "apps_rg/fact_inventory/track_weighted_graph_expansion"
-
-P1_W4_CLOSEOUT_FILE_PREFIXES = (
-    "apps_rg/fact_inventory/track_weighted_graph_expansion.py",
-    "apps_rg/fact_inventory/validate_p1_w4_track_weighted_closeout.py",
-    "apps_rg/runtime/proof_pool_resolver.py",
-    "tests/unit/apps_rg/fact_inventory/test_track_weighted_graph_expansion_p1_w4.py",
-    "tests/_apps_contract/test_career_track_p1_w4_weighted_expansion_contract.py",
-    "docs/reports/apps_rg/career_track_p1_w4",
-    "docs/reports/apps_rg/fixtures/p1_w4",
-    ".codex/plans/graph-skills-hardening-f3a8c1.md",
-)
-
 
 def _sha256_hex(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
@@ -908,48 +895,6 @@ def build_track_weighted_expansion(
     return meta
 
 
-def capture_apps_rg_isolation(*, repo_root: Path | None = None) -> dict[str, Any]:
-    """Record apps_rg git state and whether P1-W4 paths touched it."""
-    root = repo_root or ROOT
-    diff = subprocess.run(  # guardian: allow-chokepoint-bypass -- isolation receipt captures read-only git diff; no runtime tool egress
-        ["git", "diff", "--name-only", "--", "apps_rg"],
-        cwd=str(root),
-        capture_output=True,
-        text=True,
-        check=False,
-        timeout=30,
-    )
-    status = subprocess.run(  # guardian: allow-chokepoint-bypass -- isolation receipt captures read-only git status; no runtime tool egress
-        ["git", "status", "--short", "--", "apps_rg"],
-        cwd=str(root),
-        capture_output=True,
-        text=True,
-        check=False,
-        timeout=30,
-    )
-    diff_names = [ln.strip() for ln in diff.stdout.splitlines() if ln.strip()]
-    status_lines = [ln.strip() for ln in status.stdout.splitlines() if ln.strip()]
-    p1_files = list(P1_W4_CLOSEOUT_FILE_PREFIXES)
-    touched = any(p.startswith("apps_rg/") for p in p1_files)
-    return {
-        "git_diff_name_only_apps_rg": diff_names,
-        "git_status_short_apps_rg": status_lines,
-        "dirty_files": diff_names,
-        "touched_by_this_wave": touched,
-        "p1_w4_changed_file_prefixes": p1_files,
-        "workspace_guard_clean": len(diff_names) == 0,
-        "isolation_verdict": (
-            "ISOLATED_PREEXISTING_CHURN"
-            if diff_names and not touched
-            else ("CLEAN" if not diff_names else "BLOCKED_WAVE_TOUCHED_APP_RUNTIME")
-        ),
-        "evidence": (
-            "P1-W4 closeout changed only apps_rg/fact_inventory, apps_rg/runtime/proof_pool_resolver.py, "
-            "tests, docs/reports/apps_rg, and plan markdown — no apps_rg paths in scope."
-        ),
-    }
-
-
 def write_p1_w4_receipts(
     *,
     repo_root: Path | None = None,
@@ -969,7 +914,6 @@ def write_p1_w4_receipts(
         bind_c03=True,
         repo_root=root,
     )
-    isolation = capture_apps_rg_isolation(repo_root=root)
     ts = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     reports_dir = Path(out_dir) if out_dir is not None else REPORTS_DIR
     receipt_mode = "TEST_ONLY_NONCANONICAL_OUTPUT" if out_dir is not None else "CANONICAL"
@@ -996,8 +940,6 @@ def write_p1_w4_receipts(
             "graph_expansion_mode": hybrid.get("graph_expansion_mode"),
             "graph_hop_edge_types_used": hybrid.get("graph_hop_edge_types_used"),
         },
-        "apps_rg_isolation": isolation,
-        "apps_rg_runtime_isolation": isolation,
     }
     receipt_path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
     closeout_path.write_text(
@@ -1010,8 +952,6 @@ def write_p1_w4_receipts(
                 "receipt_mode": receipt_mode,
                 "certification_eligible": out_dir is None,
                 "c03_binding_proof": payload["c03_binding_proof"],
-                "apps_rg_isolation": isolation,
-                "apps_rg_runtime_isolation": isolation,
                 "hybrid_tracks_with_facts": hybrid.get("tracks_with_facts"),
             },
             indent=2,
@@ -1067,12 +1007,6 @@ def write_p1_w4_receipts(
             f"- cross_track_causal_claims: **{hybrid.get('cross_track_causal_claims')}**",
             f"- tracks_with_facts: **{hybrid.get('tracks_with_facts')}**",
             "",
-            "## apps_rg isolation",
-            "",
-            f"- isolation_verdict: **{isolation.get('isolation_verdict')}**",
-            f"- touched_by_this_wave: **{isolation.get('touched_by_this_wave')}**",
-            f"- dirty_files: `{isolation.get('dirty_files')}`",
-            "",
         ]
     )
     md_path.write_text("\n".join(md_lines), encoding="utf-8")
@@ -1081,7 +1015,6 @@ def write_p1_w4_receipts(
         "receipt_md": str(md_path),
         "closeout_json": str(closeout_path),
         "hybrid": hybrid,
-        "isolation": isolation,
     }
 
 

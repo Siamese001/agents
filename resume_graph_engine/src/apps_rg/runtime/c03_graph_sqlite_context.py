@@ -600,11 +600,13 @@ def assemble_c03_graph_sqlite_context(
             )
 
         pillar_ids: list[str] = []
+        pillar_weights: dict[str, float] = {}
         try:
             targeting = json.loads(prof[4] or "[]")
             for item in targeting:
                 if isinstance(item, dict) and item.get("pillar_id"):
                     pillar_ids.append(str(item["pillar_id"]))
+                    pillar_weights[str(item["pillar_id"])] = float(item.get("weight") or 1.0)
                 elif isinstance(
                     item, str
                 ):  # guardian: allow-silent-swallow -- P2 burndown: fail-soft optional boundary
@@ -638,10 +640,13 @@ def assemble_c03_graph_sqlite_context(
             selected_pillars = []
 
         role_key_for_weights = str(prof[1] or rf or "")
-        pillar_placeholders = ",".join("?" * len(pillar_ids)) if pillar_ids else "''"
+        # Many skills tie on role weight, so the role's own pillar weights order the ties; a skill from a
+        # lightly weighted pillar must not lead on alphabetical order.
+        pillar_rank_sql = "".join(" WHEN f.pillar = ? THEN ?" for _ in pillar_ids)
+        pillar_rank_sql = f"CASE{pillar_rank_sql} ELSE 0.0 END" if pillar_ids else "0.0"
         skill_query_args: list[Any] = [role_key_for_weights]
-        if pillar_ids:
-            skill_query_args.extend(pillar_ids)
+        for pillar_id in pillar_ids:
+            skill_query_args.extend((pillar_id, pillar_weights.get(pillar_id, 1.0)))
         skill_query_args.append(max_skills)
 
         skill_rows = conn.execute(
@@ -660,7 +665,7 @@ def assemble_c03_graph_sqlite_context(
               )
             ORDER BY
               COALESCE(w.weight, 0.0) DESC,
-              CASE WHEN f.pillar IN ({pillar_placeholders}) THEN 1.0 ELSE 0.0 END DESC,
+              {pillar_rank_sql} DESC,
               n.external_eligible DESC,
               n.node_id ASC
             LIMIT ?

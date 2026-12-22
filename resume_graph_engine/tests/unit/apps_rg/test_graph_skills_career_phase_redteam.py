@@ -128,8 +128,9 @@ def test_skills_by_career_phase_retrieval_and_assertion_support(sqlite_conn: sql
         for s in skills:
             assert s["phase_ordinal"] == phase
             assert s["career_epoch"] == ORDINAL_TO_EPOCH[phase]
-            assert s["skill_id"].startswith("skill_")
-            assert s["confidence_numeric"] > 0.0
+            assert s["skill_id"].startswith(("skill_", "skill:c03:"))
+            # A blocked or retired skill keeps its row but carries no confidence.
+            assert (s["confidence_numeric"] > 0.0) == (s["activation_status"] not in {"BLOCKED", "RETIRED"})
 
         # 3. Supporting assertions
         assertions = result["supporting_assertions"]

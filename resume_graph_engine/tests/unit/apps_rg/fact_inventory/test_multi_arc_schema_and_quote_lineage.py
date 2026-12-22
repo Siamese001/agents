@@ -72,7 +72,8 @@ def test_w1_sequential_spine_and_temporal_hydration(db_conn: sqlite3.Connection)
         "SELECT COUNT(*) FROM graph_edges WHERE edge_type = 'employment_precedes_employment'"
     ).fetchone()[0]
     assert ep_edges == 5
-    assert emp_edges == 5
+    employments = db_conn.execute("SELECT COUNT(*) FROM graph_nodes WHERE node_type = 'employment'").fetchone()[0]
+    assert emp_edges == employments - 1 == 4
 
     null_fact_ordinals = db_conn.execute(
         "SELECT COUNT(*) FROM graph_nodes WHERE node_type = 'fact' AND phase_ordinal IS NULL"

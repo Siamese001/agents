@@ -95,7 +95,11 @@ def test_derived_commercial_skills_link_medium_or_high_facts_only(ledger: dict, 
         for f in candidate.get("candidate_facts") or []
     }
     row = next(r for r in ledger["skill_rows"] if r["skill_id"] == skill_id)
-    assert row["support_level"] == "DERIVED_SUPPORTED"
+    # Promoted from derived once a résumé archive snippet backed it.
+    assert row["support_level"] == "DERIVED_SUPPORTED" or (
+        row["support_level"] == "DIRECT_FROM_RESUME_ARCHIVE" and row["source_snippets"]
+    )
+    assert row["fact_id_links"]
     for fid in row["fact_id_links"]:
         assert conf.get(fid) in ("MEDIUM", "HIGH"), f"{fid} too weak for {skill_id}"
 

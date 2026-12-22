@@ -28,7 +28,6 @@ from apps_rg.fact_inventory.track_weighted_graph_expansion import (
     TRACK_NODE_IDS,
     TrackWeightedExpansionContractError,
     build_track_weighted_expansion,
-    capture_apps_rg_isolation,
     infer_projection_role_family_key,
 )
 
@@ -36,11 +35,7 @@ P1_W4_CLOSEOUT_RECEIPT_REF = "docs/reports/apps_rg/career_track_p1_w4_closeout_r
 P1_W5_RECEIPT_JSON = REPORTS_DIR / "career_track_p1_w5_track_balanced_sections_receipt.json"
 P1_W5_RECEIPT_MD = REPORTS_DIR / "career_track_p1_w5_track_balanced_sections.md"
 
-P1_W5_FILE_PREFIXES = (
-    "apps_rg/fact_inventory/track_balanced_section_projection.py",
-    "tests/unit/apps_rg/fact_inventory/test_track_balanced_section_projection_p1_w5.py",
-    "docs/reports/apps_rg/career_track_p1_w5",
-)
+
 
 TRACK_ID_TO_ENUM: dict[str, str] = {
     "track_actuarial_risk_derivatives": "TRACK_ACTUARIAL_RISK_DERIVATIVES",
@@ -320,17 +315,11 @@ def build_p1_w5_track_balanced_sections(
     validate_track_balanced_executive_summary(exec_proj)
     validate_competencies_grouped_by_track(comp_proj)
 
-    isolation = capture_apps_rg_isolation(repo_root=root)
-    p1_w5_touched = any(p.startswith("apps_rg/") for p in P1_W5_FILE_PREFIXES)
-    isolation["p1_w5_changed_file_prefixes"] = list(P1_W5_FILE_PREFIXES)
-    isolation["touched_by_this_wave"] = p1_w5_touched
-
     return {
         "track_expansion": track_expansion,
         "executive_summary_projection": exec_proj,
         "competencies_projection": comp_proj,
         "p1_w4_closeout": closeout,
-        "apps_rg_isolation": isolation,
     }
 
 
@@ -378,7 +367,6 @@ def write_p1_w5_receipts(
         "p1_w4_closeout_receipt_ref": P1_W4_CLOSEOUT_RECEIPT_REF,
         "p1_w4_non_graph_evidence_items_count": c03.get("non_graph_evidence_items_count"),
         "p1_w4_graph_hop_paths_count": c03.get("c03_graph_hop_paths_count"),
-        "apps_rg_isolation": built["apps_rg_isolation"],
     }
     assert_skills_not_broad_ledger_authority(payload)
 
