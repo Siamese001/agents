@@ -176,7 +176,8 @@ def test_x3_block_still_chain_complete(tmp_path: Path):
             runtime_generation_status="REAL_LLM",
         )["proof_eligibility_receipt"].read_text(encoding="utf-8")
     )
-    assert pe["x3_code"] == "X3_BLOCK"
+    # The L1 review of the empty draft names why it blocked.
+    assert pe["x3_code"] == "X3_BLOCK_L1_REVIEW_INSUFFICIENT_REPLAN"
     cert = json.loads((tmp_path / ONE_SPINE_CERTIFICATION_RECEIPT_ARTIFACT).read_text(encoding="utf-8"))
     assert cert["x3_allow_required_for_chain"] is False
 

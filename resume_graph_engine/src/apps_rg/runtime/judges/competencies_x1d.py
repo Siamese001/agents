@@ -1,14 +1,12 @@
 """Clean-Slate Judge v3 Binding for `competencies` (`<= 90L`, zero prose wall)."""
 from __future__ import annotations
 
-from apps_rg.config.runtime_env import get_runtime_env_str
 import os
 import copy
 from pathlib import Path
-import sys
 from typing import Any
 
-from apps_rg.runtime.judges.executive_summary_x1d import JudgeOutput
+from apps_rg.runtime.judges.executive_summary_x1d import JudgeOutput, _is_test_environment  # noqa: F401 -- one mock-judge rule for every lane
 from apps_rg.runtime.judges.policy_backed_section_judges import run_policy_section_judges
 from apps_rg.runtime.judges.v3_section_judge import (
     build_section_v3_response_schema,
@@ -24,11 +22,6 @@ COMPETENCIES_RUBRIC_DIMENSION_IDS: tuple[str, ...] = tuple(
 )
 COMPETENCIES_JUDGE_RESPONSE_SCHEMA = build_section_v3_response_schema("competencies")
 COMPETENCIES_RUBRIC = render_section_v3_rubric("competencies")
-
-
-
-def _is_test_environment() -> bool:
-    return bool(get_runtime_env_str("PYTEST_CURRENT_TEST") or ("pytest" in sys.modules))
 
 
 def _competencies_display_text(categories: list[dict[str, Any]]) -> str:

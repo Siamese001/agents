@@ -48,6 +48,7 @@ TEST_FILES: tuple[str, ...] = (
     "resume_graph_engine/tests/unit/apps_rg/validators/test_x2_x1d_mandate_differentiation_blocking_w5.py",
     "resume_graph_engine/tests/unit/apps_rg/test_executive_summary_x1d_dimension_verdicts.py",
     "resume_graph_engine/tests/unit/apps_rg/test_product_entry.py",
+    "resume_graph_engine/tests/unit/apps_rg/test_insurtech_ey_role_episode_wiring.py",
     "resume_graph_engine/tests/unit/apps_rg/test_narrative_pa_opener_gate_consistency.py",
     "resume_graph_engine/tests/unit/apps_rg/test_apps_research_bridge_contract_gate.py",
     "resume_graph_engine/tests/unit/apps_rg/runtime/sections/test_role_narrative_v2.py",

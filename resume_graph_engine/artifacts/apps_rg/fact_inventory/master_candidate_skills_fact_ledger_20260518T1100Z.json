@@ -967,11 +967,10 @@
       "candidate_fact_id": "fact_data_analytics_003",
       "domain_family": "DATA_ANALYTICS_LEADERSHIP",
       "capability_tags": [
-        "confluent",
         "real_time_risk",
         "streaming_pipelines"
       ],
-      "claim_text": "Unified disparate infrastructures under Confluent-based pipelines, enabling real-time risk scoring and reducing downtime by 25%.",
+      "claim_text": "Unified disparate infrastructures under streaming pipelines, enabling real-time risk scoring and reducing downtime by 25%.",
       "metric_values": [
         "25% downtime reduction"
       ],

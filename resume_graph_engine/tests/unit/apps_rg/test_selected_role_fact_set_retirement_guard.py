@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import importlib
+import importlib.util
 import inspect
 from pathlib import Path
 
@@ -59,7 +60,6 @@ def test_resolver_does_not_accept_selected_role_fact_set_argument() -> None:
 
 
 def test_retired_executive_summary_prompt_symbols_are_not_exported() -> None:
-    import apps_rg.runtime.dispatch.executive_summary_pa as dispatch_pa
     import apps_rg.runtime.sections.executive_summary_pa as section_pa
 
     retired_symbols = (
@@ -71,9 +71,10 @@ def test_retired_executive_summary_prompt_symbols_are_not_exported() -> None:
         "format_srfs_forbidden_phrase_guardrails_block",
         "format_srfs_role_adaptive_appendix",
     )
-    for module in (dispatch_pa, section_pa):
-        for symbol in retired_symbols:
-            assert not hasattr(module, symbol), f"{module.__name__}.{symbol} should stay retired"
+    for symbol in retired_symbols:
+        assert not hasattr(section_pa, symbol), f"{section_pa.__name__}.{symbol} should stay retired"
+    # The dispatch copy left with the executive summary v2 rebuild (34e7fba24b).
+    assert importlib.util.find_spec("apps_rg.runtime.dispatch.executive_summary_pa") is None
 
 
 @pytest.mark.parametrize(

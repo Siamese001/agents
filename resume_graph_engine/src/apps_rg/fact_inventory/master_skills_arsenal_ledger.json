@@ -529,10 +529,10 @@
       "edge_identity_sha256_after": "1849fb206fa826607a0ec8ba91ae865e621cebf1b3e4884e2411737d616faae5",
       "edge_topology_sha256_before": "5c1967feadf2b48036c09f0841314214b127e60e34f6e98f8669a023096aca86",
       "edge_topology_sha256_after": "5c1967feadf2b48036c09f0841314214b127e60e34f6e98f8669a023096aca86",
-      "graph_nodes_sha256_before": "d6eb117f41811c1fb26adfda402ab7bafd97d6eb9d685282bc72d7afacac5c72",
-      "graph_nodes_sha256_after": "d6eb117f41811c1fb26adfda402ab7bafd97d6eb9d685282bc72d7afacac5c72",
-      "skill_rows_sha256_before": "045a8c9ba9800abaad3bc99edadb27008d2d69de689e78f3b47c53023b55958d",
-      "skill_rows_sha256_after": "045a8c9ba9800abaad3bc99edadb27008d2d69de689e78f3b47c53023b55958d",
+      "graph_nodes_sha256_before": "9f8e7bc66f2d6fee5f65b8354109680a443a23ebe7b6872d0ede9b8e59047d4a",
+      "graph_nodes_sha256_after": "9f8e7bc66f2d6fee5f65b8354109680a443a23ebe7b6872d0ede9b8e59047d4a",
+      "skill_rows_sha256_before": "27dd4e71933accf8e3b1205eea7dab21e78856ffdc726233e03e85a4f672062c",
+      "skill_rows_sha256_after": "27dd4e71933accf8e3b1205eea7dab21e78856ffdc726233e03e85a4f672062c",
       "production_promotion_authorized": false
     },
     "authority_reconciliation": {
@@ -540,14 +540,14 @@
       "wave_id": "C03_CLUSTER_EMBEDDING_W3",
       "source_edge_count": 2289,
       "source_graph_edges_sha256": "461088038febbcd90a7a65ffd2a4b76660a30ae08d717c6d448e8487affe8e82",
-      "source_graph_nodes_sha256": "d6eb117f41811c1fb26adfda402ab7bafd97d6eb9d685282bc72d7afacac5c72",
-      "source_skill_rows_sha256": "045a8c9ba9800abaad3bc99edadb27008d2d69de689e78f3b47c53023b55958d",
+      "source_graph_nodes_sha256": "9f8e7bc66f2d6fee5f65b8354109680a443a23ebe7b6872d0ede9b8e59047d4a",
+      "source_skill_rows_sha256": "27dd4e71933accf8e3b1205eea7dab21e78856ffdc726233e03e85a4f672062c",
       "source_w1_marker_sha256": "0e43ebfc0496aa8b83cf8b74e7b381785c003b70ed9cdc7ef9ef0ccbedbc83ad",
-      "source_w2_marker_sha256": "9b5fd7fd39ba20db3a601edbd7ea21b62d71597bd528830385921d3690db60e2",
+      "source_w2_marker_sha256": "ba2839a1cee92bcb72ccb70e92c1b5ec62c00c30244034141b25fa39ddbee807",
       "current_edge_count": 2737,
       "current_graph_edges_sha256": "f3f9e81af6369b0511a8477112dbcd86b57cba2a628d75418e10df8267e9cbee",
-      "current_graph_nodes_sha256": "d6eb117f41811c1fb26adfda402ab7bafd97d6eb9d685282bc72d7afacac5c72",
-      "current_skill_rows_sha256": "045a8c9ba9800abaad3bc99edadb27008d2d69de689e78f3b47c53023b55958d",
+      "current_graph_nodes_sha256": "9f8e7bc66f2d6fee5f65b8354109680a443a23ebe7b6872d0ede9b8e59047d4a",
+      "current_skill_rows_sha256": "27dd4e71933accf8e3b1205eea7dab21e78856ffdc726233e03e85a4f672062c",
       "retired_edge_count": 0,
       "retired_edge_reason_counts": {},
       "retired_edge_inventory_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
@@ -9531,7 +9531,7 @@
       "node_type": "skill",
       "pillar": "pillar_interoperability_integration_ecosystem",
       "label": "Streaming Data Platforms",
-      "description": "integrating CPQ automations with real-time data ingestion, collaborating with Confluent and AWS to unify customer intelligence",
+      "description": "integrating CPQ automations with real-time data ingestion, collaborating with AWS to unify customer intelligence",
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE_CONFIRMED",
@@ -9547,7 +9547,7 @@
       "retrieval_eligible": true,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "integrating CPQ automations with real-time data ingestion, collaborating with Confluent and AWS to unify customer intelligence",
+      "canonical_assertion_text": "integrating CPQ automations with real-time data ingestion, collaborating with AWS to unify customer intelligence",
       "authority_refs": [
         "AI and Data Governance - Amit Ayer.docx",
         "Amit Ayer Resume - Strategic Account Executive.docx",
@@ -13623,7 +13623,7 @@
       "node_id": "skill_cpq_deal_velocity_automation",
       "node_type": "skill_row",
       "label": "CPQ and Deal Automation",
-      "description": "integrating CPQ automations with real-time data ingestion, collaborating with Confluent and AWS to unify customer intelligence across finance, risk, and compliance teams",
+      "description": "integrating CPQ automations with real-time data ingestion, collaborating with AWS to unify customer intelligence across finance, risk, and compliance teams",
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE_CONFIRMED",
@@ -13639,7 +13639,7 @@
       "retrieval_ineligibility_reason": "LIFECYCLE_NOT_ACTIVE",
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "integrating CPQ automations with real-time data ingestion, collaborating with Confluent and AWS to unify customer intelligence across finance, risk, and compliance teams",
+      "canonical_assertion_text": "integrating CPQ automations with real-time data ingestion, collaborating with AWS to unify customer intelligence across finance, risk, and compliance teams",
       "authority_refs": [
         "Revenue Operations - Amit Ayer.docx",
         "fact_revenue_ops_001",
@@ -95483,7 +95483,7 @@
         "Revenue Operations - Amit Ayer.docx"
       ],
       "source_snippets": [
-        "integrating CPQ automations with real-time data ingestion, collaborating with Confluent and AWS to unify customer intelligence across finance, risk, and compliance teams"
+        "integrating CPQ automations with real-time data ingestion, collaborating with AWS to unify customer intelligence across finance, risk, and compliance teams"
       ],
       "user_confirmed": true,
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
@@ -95741,10 +95741,10 @@
         "AI and Data Governance - Amit Ayer.docx"
       ],
       "source_snippets": [
-        "integrating CPQ automations with real-time data ingestion, collaborating with Confluent and AWS to unify customer intelligence",
-        "partnering with Confluent and AWS, enhancing real-time data ingestion for financial risk assessments",
+        "integrating CPQ automations with real-time data ingestion, collaborating with AWS to unify customer intelligence",
+        "partnering with AWS, enhancing real-time data ingestion for financial risk assessments",
         "Transitioned batch-only data processing into streaming analytics ecosystems, enabling near-real-time risk monitoring.",
-        "Unified disparate data infrastructures under Confluent-based pipelines, enabling real-time risk scoring."
+        "Unified disparate data infrastructures under streaming pipelines, enabling real-time risk scoring."
       ],
       "user_confirmed": false,
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
@@ -95755,8 +95755,6 @@
         "BANKING_PLATFORM_AI": 0.7
       },
       "allowed_phrases": [
-        "Confluent",
-        "Apache Kafka",
         "streaming data",
         "real-time data ingestion",
         "event-driven",
@@ -95767,7 +95765,9 @@
       ],
       "forbidden_phrases": [
         "25% system downtime",
-        "25%"
+        "25%",
+        "Confluent",
+        "Kafka"
       ],
       "allowed_sections": [
         "competencies",
@@ -95786,25 +95786,21 @@
       "domain": "Interoperability & Integration Ecosystem",
       "capability": "Streaming Data Platforms",
       "source_concepts": [
-        "Confluent",
-        "Kafka",
         "streaming",
         "real-time data"
       ],
       "repo_evidence_files": [],
       "node_type": "skill_row",
       "ats_keywords": [
-        "Confluent",
-        "Apache Kafka",
         "streaming data",
         "real-time ingestion",
         "event-driven"
       ],
-      "achievement_framing_guidance": "Frame Confluent/streaming with latency improvement, throughput, and business impact.",
+      "achievement_framing_guidance": "Frame streaming with latency improvement, throughput, and business impact.",
       "quantification_policy": "No invented numbers; require metric-bound fact_id or approved derivative.",
       "narrative_synthesis_guidance": "Synthesize only from confirmed snippets; name specific platform when verified.",
       "claim_verification_policy": "External resume claims allowed only when external_claim_policy permits.",
-      "zero_hallucination_guardrail": "Do not claim deep Confluent engineering expertise beyond partnership/integration evidence.",
+      "zero_hallucination_guardrail": "Name no streaming vendor: the operator holds the vendor names as unconfirmed (12/22/2026).",
       "career_track_id": "TRACK_PARTNERSHIPS_GTM",
       "confidence_grade": "HIGH",
       "confidence_grade_derived": "HIGH",

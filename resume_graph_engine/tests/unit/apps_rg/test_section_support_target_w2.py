@@ -58,16 +58,15 @@ def test_c03_bound_support_target_met_aligned() -> None:
 def test_graph_lane_support_target_requires_proof_pool_prefix() -> None:
     target = graph_lane_proof_support_target()
     sources = proof_pool_retrieval_sources(["fact_a"], proof_source="augmented_skills_graph")
-    assert target.required_source_prefixes == ("proof_pool",)
+    assert target.prefixes == ("proof_pool",)
     met = derive_graph_lane_support_target_met(
         support_status="PASS",
         allowed_fact_ids=["fact_a"],
         evidence_item_count=1,
     )
     assert met is True
-    from apps_rg_runtime.runtime.c0.evidence_metrics_extractor import _compute_target_met
-
-    assert _compute_target_met(sources, target) is True
+    assert any(target.matches(source) for source in sources)
+    assert not target.matches("jd:requirement_1")
 
 
 def test_graph_selection_rationale_digest_full_payload() -> None:

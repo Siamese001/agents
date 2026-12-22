@@ -165,7 +165,7 @@ def _check_graph_projection(sink: RowSink, repo_root: Path) -> None:
             gate_ids=(fault[0],),
             reasons=(
                 f"the skills graph projection at {graph_db} is not current for this checkout's ledger and "
-                f"materializer: {fault[2]}. Rebuild it (python -m apps_rg graph materialize) or let the readiness "
+                f"materializer: {fault[2]}. Rebuild it (python -m apps_rg.fact_inventory.run_materialize_augmented_skills_graph_sqlite) or let the readiness "
                 "gate rebuild it for this side, then replay again",
             ),
         )

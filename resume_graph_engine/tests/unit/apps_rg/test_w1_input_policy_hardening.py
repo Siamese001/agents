@@ -68,6 +68,9 @@ def test_product_entry_blocks_reference_before_preflight(
 
     run_dir = tmp_path / "run"
     monkeypatch.setattr(product_entry, "find_repo_root", lambda: tmp_path)
+    # The path policy has its own tests; this one is about what happens to a remote input reference.
+    monkeypatch.setattr("apps_rg.runtime.runtime_boundary.configure_apps_rg_runtime_boundary", lambda **_kw: object())
+    monkeypatch.setattr("apps_rg.runtime.runtime_boundary.write_apps_rg_runtime_boundary_receipt", lambda *_a: None)
     monkeypatch.setattr(
         product_entry, "allocate_product_full_resume_artifact_dir", lambda _repo, _explicit: run_dir
     )
@@ -87,7 +90,7 @@ def test_product_entry_blocks_reference_before_preflight(
 
 
 def test_u0_ignores_caller_profile_manifest_policy_override() -> None:
-    from apps_rg_runtime.runtime.contracts.apps_rg_ingress_payload import (
+    from apps_rg.runtime.spine_contracts import (
         AppsRgIngressPayload,
         RequestEnvelope,
     )
@@ -127,15 +130,15 @@ def test_u0_ignores_caller_profile_manifest_policy_override() -> None:
 def test_u0_package_rejects_foreign_identity_and_digest_drift(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from apps_rg_runtime.runtime.contracts.runtime_customization_package import (
+    from apps_rg.runtime.spine_contracts import (
         RuntimeCustomizationPackage,
     )
     from apps_rg.runtime.bindings import u0_package_ingest
 
     with pytest.raises(u0_package_ingest.U0PackageValidationError, match="app_id"):
-        u0_package_ingest.ingest_apps_rg_runtime_package(app_id="other_app")
+        u0_package_ingest.ingest_apps_rg_package(app_id="other_app")
 
-    valid = u0_package_ingest.ingest_apps_rg_runtime_package().package.to_dict()
+    valid = u0_package_ingest.ingest_apps_rg_package().package.to_dict()
     valid["package_digest"] = "0" * 64
     tampered = RuntimeCustomizationPackage.from_dict(valid)
     monkeypatch.setattr(
@@ -144,7 +147,7 @@ def test_u0_package_rejects_foreign_identity_and_digest_drift(
         lambda _self, _ref: tampered,
     )
     with pytest.raises(u0_package_ingest.U0PackageValidationError, match="digest"):
-        u0_package_ingest.ingest_apps_rg_runtime_package()
+        u0_package_ingest.ingest_apps_rg_package()
 
 
 def test_external_evidence_is_escaped_inside_untrusted_data() -> None:

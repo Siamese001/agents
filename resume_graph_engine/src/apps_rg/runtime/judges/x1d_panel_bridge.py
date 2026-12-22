@@ -2,19 +2,12 @@
 
 from __future__ import annotations
 
-from apps_rg.config.runtime_env import get_runtime_env_str, get_runtime_environ
+from apps_rg.config.runtime_env import get_runtime_environ
 import json
 import os
-import sys
 from dataclasses import asdict, replace
 from pathlib import Path
 from typing import Any
-
-
-def _is_test_environment() -> bool:
-    if get_runtime_env_str("APPS_RG_PRODUCTION_RUN", "").strip() == "1":
-        return False
-    return bool(get_runtime_env_str("PYTEST_CURRENT_TEST") or ("pytest" in sys.modules))
 
 from apps_rg.runtime.judges.executive_summary_judge_packet import (
     judge_contract_hash as exec_judge_contract_hash,
@@ -22,6 +15,7 @@ from apps_rg.runtime.judges.executive_summary_judge_packet import (
 from apps_rg.runtime.judges.executive_summary_x1d import (
     PROVIDERS,
     JudgeOutput,
+    _is_test_environment,
     _make_blocked_output,
     _mocked_output,
     _section_x1d_judge_max_attempts,
