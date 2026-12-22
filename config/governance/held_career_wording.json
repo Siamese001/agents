@@ -2615,7 +2615,7 @@
       "file": "resume_graph_engine/src/apps_rg/fact_inventory/slalom_role_episode_bundles.json",
       "audit_status": "REWRITTEN_2026-11-19",
       "held_text": "Stopped commitments and risks raised in meetings from being lost afterward across a 50-user enterprise account team, delivering sub-250ms real-time executive guidance and 0% silent signal loss under strict acoustic airgap privacy.",
-      "text_in_use": "Architected a 100% local audio airgap (<200ms startup), <250ms Dual-Track Live Executive Copilot",
+      "text_in_use": "Architected a 100% local audio airgap (<200ms startup)",
       "operator_items": [
         "S18",
         "S19"

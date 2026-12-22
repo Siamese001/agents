@@ -156,7 +156,7 @@ def test_slalom_graph_outcomes_flow_into_evidence_packet_and_prompt() -> None:
         block = _role_episode_evidence_block({"proof_pool_metadata": pkt, "selected_fact_plan": {}})
         assert "graph_business_outcome:" in block
         assert "graph_business_outcome: Led 105 software engineers" in block
-        assert "<250ms Dual-Track Live Executive Copilot" in block
+        assert "graph_business_outcome: Architected a 100% local audio airgap (<200ms startup)" in block
         # Held until the operator confirms them (config/governance/held_career_wording.json).
         assert not [held for held in ("90% primary-field", "$25M+", "50-user") if held in block]
 
