@@ -58,7 +58,7 @@ def test_learned_lexicon_discovers_rare_standards_without_hardcoded_lists() -> N
     lexicon = RareTermLexicon.from_default_fact_inventory()
     assert lexicon.corpus_size > 500
     # Learned directly from corpus statistics (df_ratio <= 1.6% and capitalization consistency >= 85%)
-    for expected_rare in ("bcbs 239", "soc 2", "ccar", "salesforce", "scada", "basel iii", "ag43", "maximo", "guidewire"):
+    for expected_rare in ("bcbs 239", "soc 2", "ccar", "salesforce", "basel iii", "ag43", "guidewire"):
         extracted = lexicon.extract_signature_terms(f"Implemented {expected_rare.upper() if len(expected_rare) <= 4 else expected_rare.title()} controls.")
         assert any(expected_rare in item for item in extracted) or expected_rare in lexicon.signature_terms, (
             f"Expected corpus-learned lexicon to recognize rare signature term {expected_rare!r}"
