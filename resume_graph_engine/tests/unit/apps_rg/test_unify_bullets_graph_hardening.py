@@ -222,7 +222,7 @@ def test_promoted_commercial_and_governance_metrics_pass_x2_detector() -> None:
 
     assert not detect_unsupported_metric_claims([
         "Grew $5M ACV and $3M partner-derived revenue with 93% annual renewal and 30% upsell.",
-        "Lowered regulatory findings by 35% and accelerated regulatory submissions by 40% across 120+ service dependencies with 18 patterns gated.",
+        "Lowered regulatory findings by 35% and accelerated regulatory submissions by 40%.",
     ])
     assert detect_unsupported_metric_claims(["Generated $99M revenue and 87% margin."]) == ["$99m", "87%"]
 

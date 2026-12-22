@@ -101,7 +101,7 @@ _BUNDLE_AXIS_TOKEN_BY_ID: dict[str, str] = {
 }
 _AXIS_DETECTION_TOKENS: dict[str, tuple[str, ...]] = {
     "agentic_platform_architecture": ("control plane", "multi-agent", "graphrag", "route-policy", "sandbox"),
-    "dependency_graph_accelerator": ("dependency graph", "120+ service dependencies", "18 architecture violation", "blast-radius"),
+    "dependency_graph_accelerator": ("dependency graph", "dependency chains", "blast-radius"),
     "runtime_reliability_governance": ("telemetry", "evaluation", "rollback", "observability"),
     "production_adoption_lifecycle": ("six months to three weeks", "lab-to-production", "lifecycle"),
     "distributed_ecosystem_engineering": ("databricks", "lakehouse", "vector", "high-availability", "distributed"),
@@ -716,9 +716,9 @@ def format_unify_role_episode_evidence_pack(
             "change_log.metric_outcome_ids; set metric_raw to that one ID; do not invent numbers."
             if _outcome_proof
             else "  metric_outcome_usage_contract: use exactly the selected_metric_outcome_id for this "
-            "bullet; surface its surface_tokens AND explicitly state a concrete business, operational, "
-            "reliability, adoption, or risk-reduction result from graph_business_outcome (never stop "
-            "at a bare architecture/feature description); record that one ID in "
+            "bullet and surface its surface_tokens. The approved evidence states no measured result for "
+            "this work: say what the finished work provides (its availability, reliability, or adoption) "
+            "in the evidence's own words, and never add a result no statement states; record that one ID in "
             "change_log.metric_outcome_ids; set metric_raw to that one ID; do not invent numbers."
         )
         lines = [

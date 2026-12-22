@@ -63,11 +63,11 @@
       "claim_text": "Architected and led production agentic AI client delivery and A2A multi-agent orchestration across enterprise transformations, advancing a $3.5M modernization program, SCADA grid-restoration intelligence, and customer outage self-service targeting 20% call-center deflection",
       "claim_action": "Architected and led production agentic AI client delivery and typed A2A multi-agent orchestration engagements",
       "claim_scope": "Enterprise AI delivery spanning a $3.5M multi-agent modernization program, dynamic fault-code grid restoration correlating SCADA and IBM Maximo history, and customer outage self-service with Salesforce escalation workflows.",
-      "claim_outcome": "Moved fragmented AI pilots into governed production across 11 core workstreams with zero workstreams escalated as off track, set up outage self-service designed to divert a targeted 20% of calls from the call center, and compressed prototype-to-production delivery cycles.",
+      "claim_outcome": "Architected and delivered enterprise multi-agent runtime and typed Agent-to-Agent (A2A) orchestration protocols (LangGraph, AWS Bedrock/AgentCore)",
       "support_level": "verified_operator_confirmed",
       "executive_scope_signals": [
         "Architected and delivered production multi-agent orchestration across a $3.5M enterprise modernization program, dynamic SCADA/Maximo grid-restoration engine, and customer outage self-service MVP targeting 20% call-center deflection",
-        "Replaced ad-hoc agent prototypes with typed A2A orchestration contracts, deterministic route policies, and feature-velocity benchmarks across 11 core delivery workstreams with zero workstreams escalated as off track"
+        "Typed A2A orchestration contracts, deterministic route policies, and feature-velocity benchmarks across 11 core delivery workstreams with zero workstreams escalated as off track"
       ],
       "architecture_scope_signals": [
         "LangGraph and AWS Bedrock/AgentCore multi-agent orchestration with typed A2A handoff contracts and side-effect bounded tool execution",
@@ -120,11 +120,11 @@
       "claim_text": "Commercialized an enterprise AI Product Delivery Lifecycle (AI-PDLC) operating model and value-modeled 7-workflow agentic charter framework, expanding a $6.77M quarterly AI engineering delivery SOW and shipping production regulatory compliance and automated document classification workflows",
       "claim_action": "Commercialized enterprise AI-PDLC standards and value-modeled agentic charter blueprints into repeatable production offerings",
       "claim_scope": "Enterprise AI-PDLC operating model, $6.77M quarterly AI engineering delivery SOW, Volume-x-Price labor efficiency and NAV break-even charter valuation, regulatory compliance automation, and production Documentum classification.",
-      "claim_outcome": "Expanded quarterly AI engineering delivery SOW to $6.77M, converted fragmented pilots into value-modeled product charters, and shipped production regulatory compliance and Documentum classification under human-in-the-loop cost controls.",
+      "claim_outcome": "Lead client delivery, practice scaling, and systems architecture for next-generation agentic AI solutions",
       "support_level": "verified_operator_confirmed",
       "executive_scope_signals": [
         "Commercialized an enterprise AI-PDLC operating model and Volume-x-Price / NAV charter valuation framework across 33 AI and analytics charters, driving $25M+ in cumulative SOW portfolio value ($6.77M quarterly AI engineering SOW)",
-        "Delivered production GCP regulatory compliance intelligence and automated document classification writing directly to enterprise content management (Documentum) under human-in-the-loop cost and confidence controls"
+        "Delivered production GCP regulatory compliance intelligence and automated document classification writing directly to enterprise content management (Documentum)"
       ],
       "architecture_scope_signals": [
         "Enterprise AI-PDLC specification-driven delivery standards, continuous context hydration, and reusable cross-charter agentic blueprints",
@@ -176,7 +176,7 @@
       "claim_text": "Engineered outcome-based agentic evaluation harnesses, fail-closed validation meshes, and audit-grade OpenTelemetry lineage enforcing 100% deterministic gate conformance, 100% citation accuracy, 100% abstention precision, and 100% provenance coverage across regulated enterprise AI workloads",
       "claim_action": "Engineered outcome-based agentic evaluation harnesses, deterministic validation meshes, and audit-grade execution lineage",
       "claim_scope": "Enterprise runtime safety, sandboxed egress controls, ground-truth evaluation harnesses, and distributed telemetry across regulated energy and consulting AI platforms.",
-      "claim_outcome": "Achieved 100% deterministic gate conformance, 100% citation accuracy, 100% abstention precision, and 100% provenance coverage with zero leakage across regulated production workflows.",
+      "claim_outcome": "Designed and implemented outcome-based agentic evaluation harnesses, deterministic fail-closed validation meshes, and OpenTelemetry execution lineage achieving 100% deterministic gate conformance",
       "support_level": "verified_operator_confirmed",
       "executive_scope_signals": [
         "Built outcome-based agentic evaluation harnesses and fail-closed validation meshes delivering 100% deterministic gate conformance, 100% citation accuracy, and 100% abstention precision in regulated enterprise environments",
@@ -295,11 +295,11 @@
       "claim_text": "Directed technical architecture and functional remediation of a six-figure multi-modal visual asset intelligence SOW for power generation equipment nameplates, decoupling optical confidence from business rules with vision-LLM extraction and deterministic Python adjudication to achieve 90% primary-field accuracy, 92% OCR accuracy, and 100% full-plate high-confidence auto-acceptance into IBM Maximo",
       "claim_action": "Architected and remediated a production multi-modal visual asset intelligence platform for power generation equipment nameplates",
       "claim_scope": "Six-figure commercial SOW automating field-to-office turbine nameplate extraction across generation sites using single-call vision-LLM reading, deterministic Python business-rule adjudication, vendor allowlists, and IBM Maximo integration.",
-      "claim_outcome": "Achieved 90% primary-field extraction accuracy and 92% OCR accuracy on golden validation datasets while enforcing a 100% full-plate accuracy high-confidence auto-acceptance standard into IBM Maximo, cutting manual technician review while preventing serial-number misreads.",
+      "claim_outcome": "a six-figure visual asset intelligence platform SOW",
       "support_level": "verified_operator_confirmed",
       "executive_scope_signals": [
         "Directed architecture and functional remediation of a six-figure visual asset intelligence SOW, reaching 90% primary-field accuracy and 92% OCR accuracy across power generation field imagery",
-        "Established a 100% full-plate accuracy high-confidence auto-acceptance gate into IBM Maximo while routing medium/low-confidence items to human review, preventing costly asset-data corruption"
+        "Established a 100% full-plate accuracy high-confidence auto-acceptance gate into IBM Maximo while routing medium/low-confidence items to human review"
       ],
       "architecture_scope_signals": [
         "Single-call vision-LLM Read paired with deterministic Python Decide adjudication, 3-field serial gating, strict vendor allowlists, and no fuzzy tie-snapping",
@@ -347,13 +347,13 @@
       "root_capability_node_id": "engineering_practice_leadership",
       "bundle_theme": "Leadership of 105 software engineers and data leaders across 33 enterprise AI charters, $25M+ SOW portfolio, and outcome-governed delivery execution",
       "claim_text": "Led 105 software engineers and data leaders across 33 enterprise AI and analytics charters (29 active across 6 outcome-led pods and 26 embedded co-delivery charters) for a Fortune 200 energy and utility company, stewarding $25M+ in cumulative SOW portfolio value and sustaining 11 core workstreams with zero workstreams escalated as off track",
-      "claim_action": "Led 105 software engineers and data leaders across 33 enterprise AI charters, converting fixed-capacity staffing into outcome-governed delivery",
+      "claim_action": "Led 105 software engineers and data leaders across 33 enterprise AI charters",
       "claim_scope": "105 software engineers and data leaders spanning 33 AI and analytics charters (power generation, renewables/nuclear, power delivery, regulatory compliance, customer operations, corporate services) and $25M+ in cumulative multi-SOW value.",
-      "claim_outcome": "Stewarded $25M+ in cumulative SOW portfolio value ($6.77M quarterly AI engineering SOW), sustained 11 core outcome-led workstreams with zero workstreams escalated as off track across quarterly transitions, and elevated client positioning from staff augmentation to strategic AI engineering transformation partner.",
+      "claim_outcome": "Led 105 software engineers and data leaders across a leading energy and utility company, managing all client relationships, delivery execution, and sales pipeline",
       "support_level": "verified_operator_confirmed",
       "executive_scope_signals": [
         "Directed 105 software engineers and data leaders across 33 enterprise AI and analytics charters (29 active across 6 outcome-led pods and 26 co-delivery charters) and $25M+ in cumulative SOW portfolio value for a Fortune 200 utility client",
-        "Sustained 11 core outcome-led engineering workstreams with zero workstreams escalated as off track while shifting client commercial posture from fixed-capacity hours to outcome-governed AI product engineering"
+        "Sustained 11 core outcome-led engineering workstreams with zero workstreams escalated as off track"
       ],
       "architecture_scope_signals": [
         "Co-hydrated Product and Engineering operating model with explicit workstream-to-charter engineering lead accountability across 33 charters",
@@ -536,10 +536,10 @@
       "claim_text": "Engineered a multi-stage strategic decision intelligence engine orchestrating 18 specialized reasoning roles across 6 analytical modalities with independent cross-provider LLM judge panels and confidence-calibrated Bayesian human-in-the-loop (HITL) escalation, cutting executive review bottlenecks while achieving 99% policy-gate auditability and 100% abstention precision",
       "claim_action": "Engineered a multi-role strategic decision engine, cross-provider LLM judge panels, and confidence-calibrated Bayesian HITL escalation gates",
       "claim_scope": "Regulated enterprise decision synthesis and model-risk governance pairing 18 specialized reasoning roles, orthogonal cross-provider evaluation judges, and Bayesian posterior ambiguity gating (20% margin, 65% floor).",
-      "claim_outcome": "Cut executive review bottlenecks by auto-resolving high-conviction decisions while escalating genuine ambiguities, achieving 99% policy-gate auditability, 100% abstention precision, and zero ungrounded claim releases.",
+      "claim_outcome": "Built a 7-wave, 18-role strategic decision intelligence engine across 6 cognitive modalities with independent cross-provider LLM judge panels and confidence-calibrated Bayesian human-in-the-loop (HITL) escalation (20% ambiguity margin, 65% floor)",
       "support_level": "verified_operator_confirmed",
       "executive_scope_signals": [
-        "Built a 7-wave, 18-role strategic decision intelligence engine with independent cross-provider LLM judge panels that eliminated ungrounded executive recommendations",
+        "Built a 7-wave, 18-role strategic decision intelligence engine with independent cross-provider LLM judge panels",
         "Operationalized confidence-calibrated Bayesian HITL escalation (20% ambiguity margin, 65% confidence floor), cutting manual review bottlenecks while maintaining 99% policy-gate auditability and 100% abstention precision"
       ],
       "architecture_scope_signals": [
@@ -601,7 +601,7 @@
       "claim_text": "Built a production 7-layer modular agentic software delivery platform with 26 autonomous governance sidecar agents, 38 fail-closed release-readiness gates, warm in-process Model Context Protocol (MCP) tool servers, closed-loop learning across 8 telemetry surfaces, and a 50-user executive intelligence portal, compressing engineering turnaround and enforcing zero-drift governance",
       "claim_action": "Built a production 7-layer agentic software delivery platform, autonomous governance agent mesh, MCP tool servers, and 50-user intelligence portal",
       "claim_scope": "End-to-end autonomous engineering control plane spanning 26 governance sidecar agents, 38 fail-closed release gates, custom MCP servers, worktree-isolated merge pipelines, memory-governed test orchestration, and a 50-user enterprise portal.",
-      "claim_outcome": "Compressed engineering turnaround and eliminated silent governance drift across live consulting operations, delivering a 50-user executive intelligence portal and continuous closed-loop improvement across 8 production telemetry surfaces.",
+      "claim_outcome": "Engineered a 7-layer modular agentic software delivery platform",
       "support_level": "verified_operator_confirmed",
       "executive_scope_signals": [
         "Built a production autonomous engineering control plane with 26 governance sidecar agents, 38 fail-closed release gates, and warm in-process MCP servers that compressed delivery turnaround and eliminated silent drift",
@@ -1366,7 +1366,7 @@
     },
     "metric_slalom_dialectical_judge_rubric_calibration": {
       "metric_outcome_id": "metric_slalom_dialectical_judge_rubric_calibration",
-      "metric": "independent cross-provider LLM judge panels with closed-loop rubric calibration eliminating ungrounded claims before executive release",
+      "metric": "independent cross-provider LLM judge panels with closed-loop rubric calibration",
       "metric_type": "judge_calibration_metric",
       "employer": "Slalom",
       "employer_node_id": "employment_exp_slalom_001",
@@ -1376,7 +1376,7 @@
       "bundle_bindings": [
         "reb_slalom_dialectical_decision_bayesian_hitl"
       ],
-      "claim_text": "Graph evidence supports independent cross-provider LLM judge panels with closed-loop rubric calibration eliminating ungrounded claims before executive release.",
+      "claim_text": "Graph evidence supports independent cross-provider LLM judge panels with closed-loop rubric calibration.",
       "surface_tokens": [
         "multi-model evaluation",
         "rubric calibration",
@@ -1430,7 +1430,7 @@
     },
     "metric_slalom_18agent_6stage_32gate_autonomous_sdlc": {
       "metric_outcome_id": "metric_slalom_18agent_6stage_32gate_autonomous_sdlc",
-      "metric": "autonomous governance sidecar agents, fail-closed release gates, and warm in-process MCP tool servers compressing engineering turnaround across live delivery",
+      "metric": "autonomous governance sidecar agents, fail-closed release gates, and warm in-process MCP tool servers compressing engineering turnaround",
       "metric_type": "autonomous_sdlc_metric",
       "employer": "Slalom",
       "employer_node_id": "employment_exp_slalom_001",
@@ -1440,7 +1440,7 @@
       "bundle_bindings": [
         "reb_slalom_autonomous_agentic_sdlc_mcp"
       ],
-      "claim_text": "Graph evidence supports autonomous governance sidecar agents, fail-closed release gates, and warm in-process MCP tool servers compressing engineering turnaround across live delivery.",
+      "claim_text": "Graph evidence supports autonomous governance sidecar agents, fail-closed release gates, and warm in-process MCP tool servers compressing engineering turnaround.",
       "surface_tokens": [
         "SDLC release readiness gates",
         "forward-deployed engineering",

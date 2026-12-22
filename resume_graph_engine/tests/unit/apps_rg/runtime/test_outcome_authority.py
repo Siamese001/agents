@@ -54,6 +54,48 @@ PLATFORM = "reb_unify_agentic_platform_architecture"
 GOVERNANCE = "reb_unify_regulated_enterprise_ai_governance"
 # Fragments of the two refused statements that no approved wording shares.
 REFUSED = ("model-risk approval", "audit-grade proof bundles")
+# The wording the operator held back on 12/22/2026, by row, for him to restore. Test-only reading:
+# no writer, judge or allocator opens it.
+HELD_RECORD = RGE_ROOT.parent / "config/governance/held_career_wording.json"
+# Fragments of the held results that no approved wording shares.
+HELD = (
+    "120+ service dependencies",
+    "18 architecture violation",
+    "silent runtime regressions",
+    "regulated data estates",
+    "enterprise deal expansion",
+    "technical validation cycles",
+    "partner-led modernization pipeline",
+    "fragmented ai pilots",
+    "prototype-to-production delivery cycles",
+    "converted fragmented pilots",
+    "human-in-the-loop cost",
+    "zero leakage",
+    "manual technician review",
+    "serial-number misreads",
+    "asset-data corruption",
+    "staff augmentation",
+    "fixed-capacity",
+    "ungrounded claim",
+    "ungrounded executive recommendations",
+    "live consulting operations",
+    "enterprise carrier traction",
+    "greenfield cloud",
+    "measurable carrier modernization",
+    "classified carrier workloads",
+    "technical debt",
+    "technical-debt",
+    "reserved-instance optimization",
+    "minimized cutover downtime",
+    "control ownership matrices",
+    "security sign-off",
+    "security compliance artifacts",
+    "enabling compliant insurer",
+    "streamline carrier operations",
+    "accelerated pricing decisions",
+    "rto/rpo",
+    "incident runbooks",
+)
 _ROLE = "Chief AI Officer"
 _JD = (
     "Chief AI Officer. Own the enterprise agentic AI platform and its engineering roadmap. Lead AI governance, "
@@ -63,7 +105,7 @@ _JD = (
 
 
 def _refused_in(text: str) -> list[str]:
-    return [phrase for phrase in REFUSED if phrase in text.lower()]
+    return [phrase for phrase in (*REFUSED, *HELD) if phrase in text.lower()]
 
 
 def _plain(value: Any) -> Any:
@@ -176,7 +218,7 @@ def _judge_packet(section: str, pool: Any) -> Any:
 
 @pytest.mark.parametrize("section", GENERATED_LANES)
 @pytest.mark.parametrize("reader", ("writer", "judge"))
-def test_no_section_shows_a_refused_statement(
+def test_no_section_shows_a_refused_or_held_statement(
     section_inputs: dict[str, dict[str, str]], section: str, reader: str
 ) -> None:
     text = section_inputs[section][reader]
@@ -190,6 +232,45 @@ def test_the_refused_bundles_hydrate_clean_for_any_job(bundle_id: str) -> None:
     rows = hydrate_judge_allowed_fact_packet_rows(existing_facts=[], target_ids=[bundle_id], repo_root=RGE_ROOT)
     assert [row["fact_id"] for row in rows] == [bundle_id]
     assert _refused_in(json.dumps(rows)) == []
+
+
+def _held_rows() -> list[dict[str, str]]:
+    return json.loads(HELD_RECORD.read_text(encoding="utf-8"))["rows"]
+
+
+def test_the_held_record_keeps_every_row_and_matches_the_career_data() -> None:
+    """The operator restores a row by putting ``held_text`` back; the record then drops that row."""
+    outcomes = [row for row in _held_rows() if row["field"] == "claim_outcome"]
+    assert len(outcomes) == 24
+    for row in _held_rows():
+        doc = json.loads((INVENTORY / f"{row['employer']}_role_episode_bundles.json").read_text(encoding="utf-8"))
+        owners = {b["role_episode_bundle_id"]: b for b in doc["bundles"]} | doc["metric_outcome_nodes"]
+        field, _, index = row["field"].rstrip("]").partition("[")
+        value = owners[row["id"]][field]
+        assert (value[int(index)] if index else value) == row["text_in_use"] != row["held_text"]
+
+
+def test_held_wording_reaches_no_reader_for_any_job() -> None:
+    """The prompts above cover one job; every held bundle, whichever job selects it, hydrates clean."""
+    ids = sorted({row["id"] for row in _held_rows() if row["id"].startswith("reb_")})
+    rows = hydrate_judge_allowed_fact_packet_rows(existing_facts=[], target_ids=ids, repo_root=RGE_ROOT)
+    assert sorted(row["fact_id"] for row in rows) == ids
+    assert _refused_in(json.dumps(rows)) == []
+    for employer in ("unify", "slalom", "insurtech"):
+        doc = json.loads((INVENTORY / f"{employer}_role_episode_bundles.json").read_text(encoding="utf-8"))
+        approved_nodes = [n for n in doc["metric_outcome_nodes"].values() if n.get("approved") is not False]
+        # A bundle's ``metric_candidates`` are themselves held rows waiting for a source; none is evidence.
+        bundles = [{k: v for k, v in b.items() if k != "metric_candidates"} for b in doc["bundles"]]
+        assert _refused_in(json.dumps([bundles, approved_nodes])) == []
+
+
+def test_no_production_code_reads_the_held_record() -> None:
+    readers = [
+        path
+        for path in (RGE_ROOT / "src").rglob("*.py")
+        if HELD_RECORD.name in path.read_text(encoding="utf-8")
+    ]
+    assert readers == []
 
 
 def _bundles(employer: str) -> dict[str, dict[str, Any]]:
@@ -234,36 +315,12 @@ _WAITING_FOR_A_DECISION = {
     "reb_ibm_customer_success_value_realization": "434ecb007a77",
     "reb_ibm_aws_alliance_partner_cosell_gtm": "36115682af50",
     "reb_ibm_devsecops_release_resilience": "19c00eb4b4da",
-    "reb_insurtech_founder_led_market_creation": "8102ea2c6792",
-    "reb_insurtech_founder_led_gtm_revenue": "1f47226a3495",
-    "reb_insurtech_lean_delivery_operating_model": "74b0c239473d",
-    "reb_insurtech_public_vs_private_cloud_strategy": "63c1545ff2f9",
-    "reb_insurtech_aws_cloud_economics": "e1e8839611c3",
-    "reb_insurtech_aws_migration_execution": "d95df5b90129",
-    "reb_insurtech_aws_shared_responsibility_operating_model": "830bcef9ac0a",
-    "reb_insurtech_insurance_regulatory_cloud_adoption_standards": "ef2cebcf35ec",
-    "reb_insurtech_regulated_aws_control_implementation": "2f9712ab0463",
-    "reb_insurtech_aws_guidewire_core_modernization": "a29871c534df",
-    "reb_insurtech_insurance_data_bi_decisioning": "720b80f644c9",
-    "reb_insurtech_resilient_core_operations": "6d3328575c9c",
-    "reb_slalom_agentic_client_delivery": "bff856a7a240",
-    "reb_slalom_nextgen_ai_solutions": "42597ed39d14",
-    "reb_slalom_governed_runtime_scaling": "4158b7140fdb",
     "reb_slalom_ecosystem_accelerators": "7aa894e68f09",
-    "reb_slalom_visual_asset_intelligence": "ca2a1234337c",
-    "reb_slalom_engineering_practice_leadership": "c0cbd2f3d670",
     "reb_slalom_live_copilot_acoustic_airgap": "9d573c7bbf57",
     "reb_slalom_bitemporal_graphrag_uwg": "74767dfbe03a",
-    "reb_slalom_dialectical_decision_bayesian_hitl": "717111bc6e54",
-    "reb_slalom_autonomous_agentic_sdlc_mcp": "e102e9f78129",
-    "reb_unify_dependency_graph_accelerator": "bd9cfc503615",
-    "reb_unify_runtime_reliability_governance": "f67729e37def",
     "reb_unify_production_adoption_lifecycle": "2f32b042e580",
-    "reb_unify_distributed_ecosystem_engineering": "3036ec7d2e90",
     "reb_unify_platform_commercialization_leadership": "378df4aacc0e",
-    "reb_unify_partner_channel_cosell": "b6ecce4428ed",
     "reb_unify_enterprise_adoption_revenue": "77773109d628",
-    "reb_unify_hyperscaler_joint_solution_architecture": "9d42058e71c9",
 }
 
 

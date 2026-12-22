@@ -213,10 +213,10 @@
       "employer_node_id": "employment_exp_unify_001",
       "root_capability_node_id": "dependency_graph_accelerator",
       "bundle_theme": "Dependency graph intelligence and legacy-to-agentic modernization",
-      "claim_text": "Built a dependency-graph intelligence accelerator mapping 120+ service dependencies and pre-merge semantic boundary checks",
-      "claim_action": "Built a dependency-graph intelligence accelerator mapping 120+ service dependencies and pre-merge semantic boundary checks",
-      "claim_scope": "Built and applied software dependency graph intelligence to accelerate legacy-system analysis and expose dependency chains across 120+ service dependencies",
-      "claim_outcome": "Improved architecture visibility and refactor blast-radius control across 120+ service dependencies with 18 architecture violation patterns gated pre-merge.",
+      "claim_text": "Built and applied software dependency graph intelligence to accelerate legacy-system analysis, expose dependency chains, improve architecture visibility, and reduce refactor risk",
+      "claim_action": "Built and applied software dependency graph intelligence to accelerate legacy-system analysis, expose dependency chains, improve architecture visibility, and reduce refactor risk",
+      "claim_scope": "Built and applied software dependency graph intelligence to accelerate legacy-system analysis, expose dependency chains, improve architecture visibility, and reduce refactor risk",
+      "claim_outcome": "Built and applied software dependency graph intelligence to accelerate legacy-system analysis, expose dependency chains, improve architecture visibility, and reduce refactor risk.",
       "support_level": "verified_base_resume",
       "executive_scope_signals": [
         "Directed dependency-graph-driven modernization of legacy systems toward agentic architecture",
@@ -242,7 +242,7 @@
       "excluded_metrics": [],
       "metric_candidates": [],
       "operating_context": "Legacy-system dependency intelligence, static architecture boundary enforcement, and blast-radius governance",
-      "bullet_intent": "Lead with software dependency graph intelligence and static boundary governance that exposed hidden coupling across 120+ service dependencies and gated 18 architecture violation patterns pre-merge",
+      "bullet_intent": "Lead with software dependency graph intelligence",
       "section_eligibility": [
         "unify_bullets",
         "unify_narrative",
@@ -268,7 +268,7 @@
       "claim_text": "Engineered runtime reliability governance, automated evaluation harnesses, OpenTelemetry observability, and deterministic rollback controls",
       "claim_action": "Engineered runtime reliability governance, automated evaluation harnesses, OpenTelemetry observability, and deterministic rollback controls",
       "claim_scope": "Runtime reliability and governance for production agentic systems; evaluation gates, telemetry, and rollback controls.",
-      "claim_outcome": "Eliminated silent runtime regressions and established audit-grade observability and safe rollback across production AI workloads.",
+      "claim_outcome": "Strengthened enterprise retrieval quality, context assembly, evaluation gates, telemetry instrumentation, rollback controls, and AI CI/CD standards, improving production reliability and making AI behavior more traceable, supportable, and repeatable in live enterprise workflows.",
       "support_level": "verified_base_resume",
       "executive_scope_signals": [
         "Owned runtime reliability and governance for production agentic AI execution",
@@ -369,7 +369,7 @@
       "claim_text": "Architected distributed cloud and data execution infrastructure integrating high-availability services and governed enterprise data pipelines",
       "claim_action": "Architected distributed cloud and data execution infrastructure integrating high-availability services and governed enterprise data pipelines",
       "claim_scope": "Distributed cloud/data execution infrastructure; AWS, Databricks Lakehouse, vector services, identity controls, high availability.",
-      "claim_outcome": "Enabled resilient, high-availability enterprise AI execution across multi-cloud and regulated data estates.",
+      "claim_outcome": "Architected cloud-native microservices across AWS and Databricks Lakehouse, integrating enterprise data pipelines, vector services, API gateways, identity controls, and highly available execution layers supporting parallel decision workflows.",
       "support_level": "verified_base_resume",
       "executive_scope_signals": [
         "Architected distributed cloud and data execution infrastructure for agentic workloads",
@@ -477,7 +477,7 @@
       "claim_text": "Built and scaled AI partner co-sell channel motions, joint solution blueprints, and field enablement assets across cloud alliances",
       "claim_action": "Built and scaled AI partner co-sell channel motions, joint solution blueprints, and field enablement assets across cloud alliances",
       "claim_scope": "Global AI channel program from inception: co-developed analytics frameworks with strategic partners, co-sell bundling with cloud/streaming vendors, consumption-based SaaS licensing driving partner-derived revenue and renewals.",
-      "claim_outcome": "Drove $3M in partner-derived revenue and lifted enterprise deal expansion 30% through co-sell bundling.",
+      "claim_outcome": "Built a global AI channel program from inception, co-developing analytics frameworks with strategic partners, bundling consulting packages with LLM-driven compliance analysis, and using co-marketing campaigns to generate $3M in partner-derived revenue.",
       "support_level": "verified_base_resume",
       "executive_scope_signals": [
         "Built a global AI channel program from inception with strategic partners",
@@ -687,7 +687,7 @@
       "claim_text": "Co-architected joint hyperscaler reference solutions and cloud-native AI deployment blueprints with strategic platform partners",
       "claim_action": "Co-architected joint hyperscaler reference solutions and cloud-native AI deployment blueprints with strategic platform partners",
       "claim_scope": "Forged joint solution roadmaps with cloud and AI vendors, enabled GSI delivery ecosystems, and translated complex AI, data, and cloud architectures into executive value propositions and measurable ROI across enterprise pre-sales pursuits.",
-      "claim_outcome": "Shortened enterprise technical validation cycles and unlocked repeatable partner-led modernization pipeline.",
+      "claim_outcome": "Forged relationships with cloud and AI vendors, combining market influence with solution roadmaps and joint go-to-market strategies to accelerate enterprise adoption of advanced analytics and platform services.",
       "support_level": "verified_base_resume",
       "executive_scope_signals": [
         "Aligned hyperscaler and AI vendor solution roadmaps with enterprise pre-sales pursuits and GSI enablement",

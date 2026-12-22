@@ -1,0 +1,343 @@
+{
+  "schema": "held_career_wording.v1",
+  "ruled_on": "2026-12-22",
+  "ruling": "Yes, hold it all back and send me the list",
+  "purpose": "Career wording that no base resume line or approved ledger claim holds. It is kept here so the operator can restore a true line. No writer, judge or allocator reads this file; to restore a row, put held_text back in the named field of the employer's role-episode bundle file.",
+  "rows": [
+    {
+      "id": "reb_unify_dependency_graph_accelerator",
+      "employer": "unify",
+      "field": "claim_outcome",
+      "audit_status": "PARTLY",
+      "not_backed": "\"120+ service dependencies\", \"18 architecture violation patterns gated pre-merge\"",
+      "held_text": "Improved architecture visibility and refactor blast-radius control across 120+ service dependencies with 18 architecture violation patterns gated pre-merge.",
+      "text_in_use": "Built and applied software dependency graph intelligence to accelerate legacy-system analysis, expose dependency chains, improve architecture visibility, and reduce refactor risk."
+    },
+    {
+      "id": "reb_unify_runtime_reliability_governance",
+      "employer": "unify",
+      "field": "claim_outcome",
+      "audit_status": "PARTLY",
+      "not_backed": "\"Eliminated silent runtime regressions\"",
+      "held_text": "Eliminated silent runtime regressions and established audit-grade observability and safe rollback across production AI workloads.",
+      "text_in_use": "Strengthened enterprise retrieval quality, context assembly, evaluation gates, telemetry instrumentation, rollback controls, and AI CI/CD standards, improving production reliability and making AI behavior more traceable, supportable, and repeatable in live enterprise workflows."
+    },
+    {
+      "id": "reb_unify_distributed_ecosystem_engineering",
+      "employer": "unify",
+      "field": "claim_outcome",
+      "audit_status": "PARTLY",
+      "not_backed": "\"across multi-cloud and regulated data estates\"",
+      "held_text": "Enabled resilient, high-availability enterprise AI execution across multi-cloud and regulated data estates.",
+      "text_in_use": "Architected cloud-native microservices across AWS and Databricks Lakehouse, integrating enterprise data pipelines, vector services, API gateways, identity controls, and highly available execution layers supporting parallel decision workflows."
+    },
+    {
+      "id": "reb_unify_partner_channel_cosell",
+      "employer": "unify",
+      "field": "claim_outcome",
+      "audit_status": "PARTLY",
+      "not_backed": "\"lifted enterprise deal expansion 30% through co-sell bundling\"; ledger has 30% more upsell opportunities",
+      "held_text": "Drove $3M in partner-derived revenue and lifted enterprise deal expansion 30% through co-sell bundling.",
+      "text_in_use": "Built a global AI channel program from inception, co-developing analytics frameworks with strategic partners, bundling consulting packages with LLM-driven compliance analysis, and using co-marketing campaigns to generate $3M in partner-derived revenue."
+    },
+    {
+      "id": "reb_unify_hyperscaler_joint_solution_architecture",
+      "employer": "unify",
+      "field": "claim_outcome",
+      "audit_status": "UNSUPPORTED",
+      "not_backed": "whole sentence",
+      "held_text": "Shortened enterprise technical validation cycles and unlocked repeatable partner-led modernization pipeline.",
+      "text_in_use": "Forged relationships with cloud and AI vendors, combining market influence with solution roadmaps and joint go-to-market strategies to accelerate enterprise adoption of advanced analytics and platform services."
+    },
+    {
+      "id": "reb_unify_dependency_graph_accelerator",
+      "employer": "unify",
+      "field": "claim_text",
+      "held_text": "Built a dependency-graph intelligence accelerator mapping 120+ service dependencies and pre-merge semantic boundary checks",
+      "text_in_use": "Built and applied software dependency graph intelligence to accelerate legacy-system analysis, expose dependency chains, improve architecture visibility, and reduce refactor risk"
+    },
+    {
+      "id": "reb_unify_dependency_graph_accelerator",
+      "employer": "unify",
+      "field": "claim_action",
+      "held_text": "Built a dependency-graph intelligence accelerator mapping 120+ service dependencies and pre-merge semantic boundary checks",
+      "text_in_use": "Built and applied software dependency graph intelligence to accelerate legacy-system analysis, expose dependency chains, improve architecture visibility, and reduce refactor risk"
+    },
+    {
+      "id": "reb_unify_dependency_graph_accelerator",
+      "employer": "unify",
+      "field": "claim_scope",
+      "held_text": "Built and applied software dependency graph intelligence to accelerate legacy-system analysis and expose dependency chains across 120+ service dependencies",
+      "text_in_use": "Built and applied software dependency graph intelligence to accelerate legacy-system analysis, expose dependency chains, improve architecture visibility, and reduce refactor risk"
+    },
+    {
+      "id": "reb_unify_dependency_graph_accelerator",
+      "employer": "unify",
+      "field": "bullet_intent",
+      "held_text": "Lead with software dependency graph intelligence and static boundary governance that exposed hidden coupling across 120+ service dependencies and gated 18 architecture violation patterns pre-merge",
+      "text_in_use": "Lead with software dependency graph intelligence"
+    },
+    {
+      "id": "reb_slalom_agentic_client_delivery",
+      "employer": "slalom",
+      "field": "claim_outcome",
+      "audit_status": "PARTLY",
+      "not_backed": "\"Moved fragmented AI pilots into governed production\", \"compressed prototype-to-production delivery cycles\"",
+      "held_text": "Moved fragmented AI pilots into governed production across 11 core workstreams with zero workstreams escalated as off track, set up outage self-service designed to divert a targeted 20% of calls from the call center, and compressed prototype-to-production delivery cycles.",
+      "text_in_use": "Architected and delivered enterprise multi-agent runtime and typed Agent-to-Agent (A2A) orchestration protocols (LangGraph, AWS Bedrock/AgentCore)"
+    },
+    {
+      "id": "reb_slalom_nextgen_ai_solutions",
+      "employer": "slalom",
+      "field": "claim_outcome",
+      "audit_status": "PARTLY",
+      "not_backed": "\"converted fragmented pilots\", \"under human-in-the-loop cost controls\"",
+      "held_text": "Expanded quarterly AI engineering delivery SOW to $6.77M, converted fragmented pilots into value-modeled product charters, and shipped production regulatory compliance and Documentum classification under human-in-the-loop cost controls.",
+      "text_in_use": "Lead client delivery, practice scaling, and systems architecture for next-generation agentic AI solutions"
+    },
+    {
+      "id": "reb_slalom_governed_runtime_scaling",
+      "employer": "slalom",
+      "field": "claim_outcome",
+      "audit_status": "PARTLY",
+      "not_backed": "\"with zero leakage\"",
+      "held_text": "Achieved 100% deterministic gate conformance, 100% citation accuracy, 100% abstention precision, and 100% provenance coverage with zero leakage across regulated production workflows.",
+      "text_in_use": "Designed and implemented outcome-based agentic evaluation harnesses, deterministic fail-closed validation meshes, and OpenTelemetry execution lineage achieving 100% deterministic gate conformance"
+    },
+    {
+      "id": "reb_slalom_visual_asset_intelligence",
+      "employer": "slalom",
+      "field": "claim_outcome",
+      "audit_status": "PARTLY",
+      "not_backed": "\"cutting manual technician review while preventing serial-number misreads\"",
+      "held_text": "Achieved 90% primary-field extraction accuracy and 92% OCR accuracy on golden validation datasets while enforcing a 100% full-plate accuracy high-confidence auto-acceptance standard into IBM Maximo, cutting manual technician review while preventing serial-number misreads.",
+      "text_in_use": "a six-figure visual asset intelligence platform SOW"
+    },
+    {
+      "id": "reb_slalom_engineering_practice_leadership",
+      "employer": "slalom",
+      "field": "claim_outcome",
+      "audit_status": "PARTLY",
+      "not_backed": "\"elevated client positioning from staff augmentation to strategic AI engineering transformation partner\"",
+      "held_text": "Stewarded $25M+ in cumulative SOW portfolio value ($6.77M quarterly AI engineering SOW), sustained 11 core outcome-led workstreams with zero workstreams escalated as off track across quarterly transitions, and elevated client positioning from staff augmentation to strategic AI engineering transformation partner.",
+      "text_in_use": "Led 105 software engineers and data leaders across a leading energy and utility company, managing all client relationships, delivery execution, and sales pipeline"
+    },
+    {
+      "id": "reb_slalom_dialectical_decision_bayesian_hitl",
+      "employer": "slalom",
+      "field": "claim_outcome",
+      "audit_status": "PARTLY",
+      "not_backed": "\"zero ungrounded claim releases\"",
+      "held_text": "Cut executive review bottlenecks by auto-resolving high-conviction decisions while escalating genuine ambiguities, achieving 99% policy-gate auditability, 100% abstention precision, and zero ungrounded claim releases.",
+      "text_in_use": "Built a 7-wave, 18-role strategic decision intelligence engine across 6 cognitive modalities with independent cross-provider LLM judge panels and confidence-calibrated Bayesian human-in-the-loop (HITL) escalation (20% ambiguity margin, 65% floor)"
+    },
+    {
+      "id": "reb_slalom_autonomous_agentic_sdlc_mcp",
+      "employer": "slalom",
+      "field": "claim_outcome",
+      "audit_status": "PARTLY",
+      "not_backed": "\"across live consulting operations\"",
+      "held_text": "Compressed engineering turnaround and eliminated silent governance drift across live consulting operations, delivering a 50-user executive intelligence portal and continuous closed-loop improvement across 8 production telemetry surfaces.",
+      "text_in_use": "Engineered a 7-layer modular agentic software delivery platform"
+    },
+    {
+      "id": "reb_slalom_agentic_client_delivery",
+      "employer": "slalom",
+      "field": "executive_scope_signals[1]",
+      "held_text": "Replaced ad-hoc agent prototypes with typed A2A orchestration contracts, deterministic route policies, and feature-velocity benchmarks across 11 core delivery workstreams with zero workstreams escalated as off track",
+      "text_in_use": "Typed A2A orchestration contracts, deterministic route policies, and feature-velocity benchmarks across 11 core delivery workstreams with zero workstreams escalated as off track"
+    },
+    {
+      "id": "reb_slalom_nextgen_ai_solutions",
+      "employer": "slalom",
+      "field": "executive_scope_signals[1]",
+      "held_text": "Delivered production GCP regulatory compliance intelligence and automated document classification writing directly to enterprise content management (Documentum) under human-in-the-loop cost and confidence controls",
+      "text_in_use": "Delivered production GCP regulatory compliance intelligence and automated document classification writing directly to enterprise content management (Documentum)"
+    },
+    {
+      "id": "reb_slalom_visual_asset_intelligence",
+      "employer": "slalom",
+      "field": "executive_scope_signals[1]",
+      "held_text": "Established a 100% full-plate accuracy high-confidence auto-acceptance gate into IBM Maximo while routing medium/low-confidence items to human review, preventing costly asset-data corruption",
+      "text_in_use": "Established a 100% full-plate accuracy high-confidence auto-acceptance gate into IBM Maximo while routing medium/low-confidence items to human review"
+    },
+    {
+      "id": "reb_slalom_engineering_practice_leadership",
+      "employer": "slalom",
+      "field": "claim_action",
+      "held_text": "Led 105 software engineers and data leaders across 33 enterprise AI charters, converting fixed-capacity staffing into outcome-governed delivery",
+      "text_in_use": "Led 105 software engineers and data leaders across 33 enterprise AI charters"
+    },
+    {
+      "id": "reb_slalom_engineering_practice_leadership",
+      "employer": "slalom",
+      "field": "executive_scope_signals[1]",
+      "held_text": "Sustained 11 core outcome-led engineering workstreams with zero workstreams escalated as off track while shifting client commercial posture from fixed-capacity hours to outcome-governed AI product engineering",
+      "text_in_use": "Sustained 11 core outcome-led engineering workstreams with zero workstreams escalated as off track"
+    },
+    {
+      "id": "reb_slalom_dialectical_decision_bayesian_hitl",
+      "employer": "slalom",
+      "field": "executive_scope_signals[0]",
+      "held_text": "Built a 7-wave, 18-role strategic decision intelligence engine with independent cross-provider LLM judge panels that eliminated ungrounded executive recommendations",
+      "text_in_use": "Built a 7-wave, 18-role strategic decision intelligence engine with independent cross-provider LLM judge panels"
+    },
+    {
+      "id": "metric_slalom_dialectical_judge_rubric_calibration",
+      "employer": "slalom",
+      "field": "metric",
+      "held_text": "independent cross-provider LLM judge panels with closed-loop rubric calibration eliminating ungrounded claims before executive release",
+      "text_in_use": "independent cross-provider LLM judge panels with closed-loop rubric calibration"
+    },
+    {
+      "id": "metric_slalom_dialectical_judge_rubric_calibration",
+      "employer": "slalom",
+      "field": "claim_text",
+      "held_text": "Graph evidence supports independent cross-provider LLM judge panels with closed-loop rubric calibration eliminating ungrounded claims before executive release.",
+      "text_in_use": "Graph evidence supports independent cross-provider LLM judge panels with closed-loop rubric calibration."
+    },
+    {
+      "id": "metric_slalom_18agent_6stage_32gate_autonomous_sdlc",
+      "employer": "slalom",
+      "field": "metric",
+      "held_text": "autonomous governance sidecar agents, fail-closed release gates, and warm in-process MCP tool servers compressing engineering turnaround across live delivery",
+      "text_in_use": "autonomous governance sidecar agents, fail-closed release gates, and warm in-process MCP tool servers compressing engineering turnaround"
+    },
+    {
+      "id": "metric_slalom_18agent_6stage_32gate_autonomous_sdlc",
+      "employer": "slalom",
+      "field": "claim_text",
+      "held_text": "Graph evidence supports autonomous governance sidecar agents, fail-closed release gates, and warm in-process MCP tool servers compressing engineering turnaround across live delivery.",
+      "text_in_use": "Graph evidence supports autonomous governance sidecar agents, fail-closed release gates, and warm in-process MCP tool servers compressing engineering turnaround."
+    },
+    {
+      "id": "reb_insurtech_founder_led_market_creation",
+      "employer": "insurtech",
+      "field": "claim_outcome",
+      "audit_status": "PARTLY",
+      "not_backed": "\"early enterprise carrier traction\", \"greenfield cloud-analytics concepts\"; base has 62% of pilots converted to signed work",
+      "held_text": "Established early enterprise carrier traction, converting greenfield cloud-analytics concepts into contracted insurer modernization programs.",
+      "text_in_use": "converting 62% of architecture pilots (5 of 8) into $2.4M in signed SOWs"
+    },
+    {
+      "id": "reb_insurtech_founder_led_gtm_revenue",
+      "employer": "insurtech",
+      "field": "claim_outcome",
+      "audit_status": "UNSUPPORTED",
+      "not_backed": "whole sentence",
+      "held_text": "Delivered measurable carrier modernization and governed cloud adoption outcomes for Founder-Led GTM, Pipeline, and Commercial Execution.",
+      "text_in_use": "converting 62% of architecture pilots (5 of 8) into $2.4M in signed SOWs"
+    },
+    {
+      "id": "reb_insurtech_lean_delivery_operating_model",
+      "employer": "insurtech",
+      "field": "claim_outcome",
+      "audit_status": "UNSUPPORTED",
+      "not_backed": "whole sentence",
+      "held_text": "Delivered measurable carrier modernization and governed cloud adoption outcomes for Lean Delivery Operating Model for Regulated Insurer Modernization.",
+      "text_in_use": "Directed an 8-person engineering pod replatforming 9 core policy, billing, and claims workloads"
+    },
+    {
+      "id": "reb_insurtech_public_vs_private_cloud_strategy",
+      "employer": "insurtech",
+      "field": "claim_outcome",
+      "audit_status": "UNSUPPORTED",
+      "not_backed": "whole sentence",
+      "held_text": "Classified carrier workloads by cloud fit and built defensible public-vs-private cloud economics models that unlocked executive AWS adoption.",
+      "text_in_use": "Drove early-stage AWS cloud modernization, re-hosting legacy relational database systems to AWS - establishing the cloud-migration foundation for insurance-technology platforms."
+    },
+    {
+      "id": "reb_insurtech_aws_cloud_economics",
+      "employer": "insurtech",
+      "field": "claim_outcome",
+      "audit_status": "UNSUPPORTED",
+      "not_backed": "whole sentence; base has only a 40% infrastructure cost cut",
+      "held_text": "Retired legacy technical debt and improved cloud unit economics through workload cost modeling, reserved-instance optimization, and transparent cost allocation.",
+      "text_in_use": "Drove early-stage AWS cloud modernization, re-hosting legacy relational database systems to AWS - establishing the cloud-migration foundation for insurance-technology platforms."
+    },
+    {
+      "id": "reb_insurtech_aws_migration_execution",
+      "employer": "insurtech",
+      "field": "claim_outcome",
+      "audit_status": "PARTLY",
+      "not_backed": "\"minimized cutover downtime\"; base has 7 zero-rollback waves",
+      "held_text": "Migrated core monolithic policy-administration workloads to AWS across structured waves with minimized cutover downtime.",
+      "text_in_use": "Directed an 8-person engineering pod replatforming 9 core policy, billing, and claims workloads and 11 Oracle/SQL Server databases (14TB) across 7 zero-rollback AWS migration waves for 3 regional P&C carriers"
+    },
+    {
+      "id": "reb_insurtech_aws_shared_responsibility_operating_model",
+      "employer": "insurtech",
+      "field": "claim_outcome",
+      "audit_status": "UNSUPPORTED",
+      "not_backed": "control ownership matrices, \"accelerating carrier security sign-off\"",
+      "held_text": "Clarified AWS-versus-insurer control ownership matrices and safety operating artifacts, accelerating carrier security sign-off.",
+      "text_in_use": "Mapped 78 AWS IAM, KMS, and VPC controls to SOC 2 Type II and NYDFS 23 NYCRR 500 standards"
+    },
+    {
+      "id": "reb_insurtech_insurance_regulatory_cloud_adoption_standards",
+      "employer": "insurtech",
+      "field": "claim_outcome",
+      "audit_status": "PARTLY",
+      "not_backed": "\"standardized security compliance artifacts to clear production cloud adoption\"; base has 28 objections resolved",
+      "held_text": "Resolved state insurance regulatory cloud objections and standardized security compliance artifacts to clear production cloud adoption.",
+      "text_in_use": "resolving 28 carrier CISO and state regulator cloud-adoption objections"
+    },
+    {
+      "id": "reb_insurtech_regulated_aws_control_implementation",
+      "employer": "insurtech",
+      "field": "claim_outcome",
+      "audit_status": "PARTLY",
+      "not_backed": "\"enabling compliant insurer analytics and ML workloads\"",
+      "held_text": "Mapped SOC 2-aligned AWS controls, audit logging coverage, and sensitive-data protections enabling compliant insurer analytics and ML workloads.",
+      "text_in_use": "Mapped 78 AWS IAM, KMS, and VPC controls to SOC 2 Type II and NYDFS 23 NYCRR 500 standards with 100% CloudTrail audit logging and field-level PII tokenization across 2.8M+ policyholder records"
+    },
+    {
+      "id": "reb_insurtech_aws_guidewire_core_modernization",
+      "employer": "insurtech",
+      "field": "claim_outcome",
+      "audit_status": "PARTLY",
+      "not_backed": "\"to streamline carrier operations\"",
+      "held_text": "Aligned AWS cloud modernization with Guidewire-adjacent policy workflows and core insurance data models to streamline carrier operations.",
+      "text_in_use": "Decoupled 18 Guidewire PolicyCenter, ClaimCenter, and BillingCenter workflows"
+    },
+    {
+      "id": "reb_insurtech_insurance_data_bi_decisioning",
+      "employer": "insurtech",
+      "field": "claim_outcome",
+      "audit_status": "PARTLY",
+      "not_backed": "\"accelerated pricing decisions\"",
+      "held_text": "Enabled real-time ingestion feeds and governed BI/underwriting analytics that cut reporting latency and accelerated pricing decisions.",
+      "text_in_use": "cutting batch reporting latency by 65% (12 hours to <45 minutes), and compressing commercial underwriting turnaround by 52%"
+    },
+    {
+      "id": "reb_insurtech_resilient_core_operations",
+      "employer": "insurtech",
+      "field": "claim_outcome",
+      "audit_status": "UNSUPPORTED",
+      "not_backed": "recovery targets (RTO/RPO) met, \"standardized incident runbooks\"",
+      "held_text": "Met core carrier RTO/RPO resilience targets and standardized incident runbooks across high-availability AWS underwriting operations.",
+      "text_in_use": "Decoupled 18 Guidewire PolicyCenter, ClaimCenter, and BillingCenter workflows and 9 real-time Kinesis/Redshift ingestion feeds across Multi-AZ AWS architectures"
+    },
+    {
+      "id": "reb_insurtech_aws_cloud_economics",
+      "employer": "insurtech",
+      "field": "claim_text",
+      "held_text": "Built insurer AWS modernization business cases around workload economics, cost controls, and technical-debt retirement.",
+      "text_in_use": "Built insurer AWS modernization business cases around workload economics."
+    },
+    {
+      "id": "reb_insurtech_aws_cloud_economics",
+      "employer": "insurtech",
+      "field": "claim_action",
+      "held_text": "Built insurer AWS modernization business cases around workload economics, cost controls, and technical-debt retirement.",
+      "text_in_use": "Built insurer AWS modernization business cases around workload economics."
+    },
+    {
+      "id": "reb_insurtech_aws_cloud_economics",
+      "employer": "insurtech",
+      "field": "executive_scope_signals[0]",
+      "held_text": "Built insurer AWS modernization business cases around workload economics, cost controls, and technical-debt retirement.",
+      "text_in_use": "Built insurer AWS modernization business cases around workload economics."
+    }
+  ]
+}
