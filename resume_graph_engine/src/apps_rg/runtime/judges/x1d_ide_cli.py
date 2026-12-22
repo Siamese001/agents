@@ -21,7 +21,7 @@ from typing import TYPE_CHECKING, Any, Mapping
 from apps_rg.config_root import get_provider_profiles_path
 from apps_rg.runtime.judges.v3_section_judge import V3_JUDGE_SYSTEM_PROMPT, build_section_v3_response_schema
 from apps_rg.runtime.providers.openai_cli_transport import (
-    OPENAI_CLI_ENV_VAR, OPENAI_CLI_EFFORTS, OpenAICliModelUnavailableError, OpenAICliTimeoutError,
+    OPENAI_CLI_ENV_VAR, OPENAI_CLI_EFFORTS, OpenAICliModelUnavailableError, OpenAICliResult, OpenAICliTimeoutError,
     OpenAICliTransportError, openai_cli_ready, is_openai_cli_model_quota_cooled_down, is_openai_cli_quota_failure,
     mark_openai_cli_model_quota_exhausted, resolve_openai_cli_bin, run_openai_cli_structured,
 )
@@ -303,6 +303,14 @@ def call_ide_cli_judge(*, prompt: str, model: str, input_hash: str, provider_key
     from apps_rg.runtime.env_bootstrap import snapshot_process_env
     effective_bin = _resolve_cli_bin_path(snapshot_process_env(), openai_cli_bin) or None
     res, last_exc, quota_exc = None, None, None
+    prompt_sha256 = hashlib.sha256(full_prompt.encode("utf-8")).hexdigest()
+    # A recovery round re-reads the first pass's draft; this very request, already answered, keeps its verdict.
+    from apps_rg.runtime.quality.recovery_base import recovered_judge_answer
+    kept = recovered_judge_answer(sid, provider_key=provider_key, prompt_sha256=prompt_sha256, model=model, reasoning_effort=norm_effort)
+    if kept is not None:
+        doc = kept[0]
+        res = OpenAICliResult(model_requested=model, judge_model_label=model, effort=norm_effort, status="reused", response=json.dumps(doc["structured_output"]), structured_output=doc["structured_output"], thread_id=str(doc.get("thread_id") or ""))
+        ordered = []
     for idx_c, cand in enumerate(ordered):
         has_next = idx_c + 1 < len(ordered)
         try:
@@ -351,7 +359,7 @@ def call_ide_cli_judge(*, prompt: str, model: str, input_hash: str, provider_key
     except (ProviderGatewayError, IdeCliJudgeConfigError) as exc:
         return _blocked_output(x, provider_key, input_hash, "BLOCKED_FORBIDDEN_VENDOR", "BLOCKED_FORBIDDEN_VENDOR", str(exc), observed)
     raw_path = x._artifact_path(provider_key, "provider_response_raw", artifact_base=artifact_base)
-    x._write_artifact(raw_path, {"transport": "ide_cli", "cli_transport": res.transport, "model_requested": observed, "model_reported": res.model_reported, "reasoning_effort": res.effort, "thread_id": res.thread_id, "conversation_id": res.thread_id, "usage": res.usage, "structured_output": res.structured_output})
+    x._write_artifact(raw_path, {"transport": "ide_cli", "cli_transport": res.transport, "model_requested": observed, "model_reported": res.model_reported, "reasoning_effort": res.effort, "thread_id": res.thread_id, "conversation_id": res.thread_id, "usage": res.usage, "provider_key": provider_key, "prompt_sha256": prompt_sha256, **({"reused_from": kept[1]} if kept else {}), "structured_output": res.structured_output})
     text = json.dumps(res.structured_output) if isinstance(res.structured_output, dict) else res.response
     out = x._finish_judge_text_parse(provider_key=provider_key, input_hash=input_hash, model_name=observed, raw_path=raw_path, text=text, finish_reason=None, artifact_base=artifact_base, judge_receipt=judge_receipt, model_requested=model_requested or model, section_id=sid, candidate_text=candidate_text, source_text=source_text)
     out.transport = "ide_cli"

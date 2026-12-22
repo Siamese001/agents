@@ -80,8 +80,15 @@ def strip_derived_narratives(plan: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def rederive_recorded_bundle(run: SavedRun) -> AllocationBundle:
-    from apps_rg.runtime.c0.allocation.contracts_and_validation import build_resume_graph_usage_ledger
-    from apps_rg.runtime.c0.allocation.section_role_needs import SECTION_ROLE_NEEDS_KEY, build_section_role_needs
+    from apps_rg.runtime.c0.allocation.contracts_and_validation import (
+        build_resume_graph_usage_ledger,
+        finalize_resume_graph_allocation_plan,
+    )
+    from apps_rg.runtime.c0.allocation.section_role_needs import (
+        SECTION_ROLE_NEEDS_KEY,
+        add_narrative_role_needs,
+        build_section_role_needs,
+    )
     from apps_rg.runtime.c0.brief_source_facts import load_brief_source_facts
     from apps_rg.runtime.c0.allocation.solver import (
         _append_derived_narrative_assignments,
@@ -92,10 +99,15 @@ def rederive_recorded_bundle(run: SavedRun) -> AllocationBundle:
     solved = strip_derived_narratives(run.recorded_plan)
     # Today's code fixes the role needs from the run's own posting and brief facts, whatever the
     # recorded plan holds (an older run's plan holds none).
+    brief_facts = load_brief_source_facts(run.run_dir)
     solved[SECTION_ROLE_NEEDS_KEY] = build_section_role_needs(
-        solved["assignments"], jd_text=run.jd_text, brief_source_facts=load_brief_source_facts(run.run_dir)
+        solved["assignments"], jd_text=run.jd_text, brief_source_facts=brief_facts
     )
     plan = _append_derived_narrative_assignments(solved, section_plans=section_plans)
+    plan[SECTION_ROLE_NEEDS_KEY] = add_narrative_role_needs(
+        plan[SECTION_ROLE_NEEDS_KEY], plan["assignments"], jd_text=run.jd_text, brief_source_facts=brief_facts
+    )
+    plan = finalize_resume_graph_allocation_plan(plan)
     return AllocationBundle(
         allocation_plan=plan,
         usage_ledger=build_resume_graph_usage_ledger(plan),

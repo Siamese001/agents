@@ -86,7 +86,11 @@ def narrative_team_mandate_scope_gates(
     metric_index: Mapping[str, Mapping[str, Any]] | None = None,
     find_bundle: Callable[[str], Any] | None = None,
 ) -> list[dict[str, Any]]:
-    """One DETERMINISTIC_V2 row: no team-size sentence gives the team a mandate its scope fact does not state."""
+    """Two DETERMINISTIC_V2 rows, both read against the verified text the section was built from: no team-size
+    sentence gives the team a mandate its scope fact does not state, and no sentence says one piece of work
+    produced another when the evidence states them separately (``quality/result_binding.py``)."""
+    from apps_rg.runtime.quality.result_binding import narrative_work_binding_gate_row
+
     evidence = section_evidence_texts(selected_fact_plan, claim_ledger, metric_index=metric_index, find_bundle=find_bundle)
     found = team_mandate_scope_violations(text, evidence)
     reason = None
@@ -107,7 +111,7 @@ def narrative_team_mandate_scope_gates(
         ),
         "failure_reason": reason,
         "evidence_ref": "l2_output.json",
-    }]
+    }, {**narrative_work_binding_gate_row(" ".join(text) if isinstance(text, (list, tuple)) else str(text or ""), evidence), "evidence_ref": "l2_output.json"}]
 
 
 __all__ = [

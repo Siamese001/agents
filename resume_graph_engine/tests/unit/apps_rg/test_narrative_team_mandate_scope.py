@@ -40,7 +40,7 @@ RUN_44_LEDGER = [
 
 def _gate(text: str) -> dict:
     ledger = [{**RUN_44_LEDGER[0], "claim_text": text}]
-    (row,) = narrative_team_mandate_scope_gates(text, {"facts": []}, ledger)
+    (row,) = [r for r in narrative_team_mandate_scope_gates(text, {"facts": []}, ledger) if r["gate_id"] == NARRATIVE_TEAM_MANDATE_SCOPE_GATE_ID]
     assert row["gate_id"] == NARRATIVE_TEAM_MANDATE_SCOPE_GATE_ID and row["gate_type"] == "DETERMINISTIC_V2"
     return row
 

@@ -23,6 +23,15 @@ stop it, so the link is checked here, by structure rather than a phrase list:
 
 The executive summary is read the same way, one sentence at a time (``summary_result_binding_gate_row``).
 
+A role narrative states no figure, so the figure checks above say nothing about it, yet it ties work
+together the same way: run 47's InsurTech narrative read "meeting core carrier recovery targets with
+standardized incident runbooks" where its source says "met targets AND standardized runbooks".
+``narrative_work_binding_violations`` checks that tie by the same structure. When a link word says one
+piece of work produced another, one clause of one statement must support both sides. It is a violation
+when each side is stated by its own clause and no clause states them together. A clause that itself says
+how a result came about supports all its work together, and a side no statement states is the judges' to
+grade (benefit of the doubt).
+
 A bullet with no figure, or whose figure no statement states (other gates own that), is not judged.
 """
 from __future__ import annotations
@@ -33,6 +42,8 @@ from dataclasses import dataclass
 from typing import Any
 
 from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
+    NARRATIVE_WORK_BINDING_GATE_ID,
+    NARRATIVE_WORK_BINDING_RULE,
     RESULT_BINDING_CAUSAL_LINKS as CAUSAL_LINKS,
     RESULT_BINDING_IRREGULAR_PAST_VERBS,
     bullet_proof_figures,
@@ -233,6 +244,88 @@ def result_binding_violations(
     return found
 
 
+# Words that say the work after them produced the work before them. After a comma "with" only adds a
+# remark ("..., with a mandate to"), and "pairing A with B" puts two things side by side.
+_MEANS_LINK_RE = re.compile(r"(?<![,;])\s+(with|through|by|using|via)\s+", re.I)
+_PRODUCED_LINK_RE = re.compile(r"\s+(?:that|which)\s+(?=[a-z]+)", re.I)
+_STATEMENT_TIE_RE = re.compile(r"\b(?:with|through|by|using|via|that|which)\b", re.I)
+_SIDE_BY_SIDE_RE = re.compile(r"\b(?:pair|unit|combin|align|match|integrat|balanc|connect)\w*", re.I)
+_NARRATIVE_PAST_VERBS = (*RESULT_BINDING_IRREGULAR_PAST_VERBS, "met", "kept", "held", "gave", "brought")
+_COORDINATE_RE = re.compile(r"[,;:]\s+(?:and\s+|while\s+)?|\s+and\s+", re.I)
+
+
+def _opens_with_past_verb(segment: str) -> bool:
+    return _opens_with_verb(segment) or (segment.split() or [""])[0].lower() in _NARRATIVE_PAST_VERBS
+
+
+def _opens_with_action(segment: str) -> bool:
+    first = (segment.split() or [""])[0].lower().strip("(\"'")
+    return _opens_with_past_verb(segment) or (first.endswith("ing") and len(first) > 5)
+
+
+def _work_clauses(text: str) -> list[str]:
+    """``text`` as its coordinate clauses, each opening with a verb; list items stay with their verb."""
+    clauses: list[str] = []
+    for segment in (s.strip(" .") for s in _COORDINATE_RE.split(text)):
+        if clauses and segment and not _opens_with_action(segment):
+            clauses[-1] = f"{clauses[-1]}, {segment}"
+        elif segment:
+            clauses.append(segment)
+    return clauses
+
+
+def _statement_clauses(text: str) -> list[str]:
+    out: list[str] = []
+    for sentence in re.split(r"(?<=[.;!?])\s+", text):
+        out.extend([sentence] if _STATEMENT_TIE_RE.search(sentence) or _LINK_RE.search(sentence) else _work_clauses(sentence))
+    return out
+
+
+def _tied_work(sentence: str) -> list[tuple[str, str, str]]:
+    """(result, means, the sentence's own words for the tie) for every link of ``sentence`` that says one
+    piece of work produced another."""
+    ties: list[tuple[str, str, str]] = []
+    for clause in _work_clauses(sentence):
+        means = _MEANS_LINK_RE.search(clause)
+        if means and _opens_with_action(clause) and not _SIDE_BY_SIDE_RE.search(sentence.partition(clause[means.start() :])[0]):
+            ties.append((clause[: means.start()], clause[means.end() :], clause.strip()))
+        for link in _PRODUCED_LINK_RE.finditer(clause):
+            after = _PRODUCED_LINK_RE.split(clause[link.end() :])[0]
+            if _opens_with_past_verb(after):
+                cause = re.split(r",\s+|\s+(?:with|through|by|using|via|for|of|at|in|on)\s+", clause[: link.start()])[-1]
+                ties.append((after, cause, clause[link.start() - len(cause) : link.end() + len(after)].strip()))
+    return ties
+
+
+def narrative_work_binding_violations(sentence: str, evidence_texts: Sequence[tuple[str, str]]) -> list[ResultBindingViolation]:
+    """The ties of a narrative between two pieces of work its evidence, as (fact id, text) pairs, states
+    only separately."""
+    clauses = [(fact_id, _content(clause)) for fact_id, text in evidence_texts for clause in _statement_clauses(text)]
+    found: list[ResultBindingViolation] = []
+
+    def _share(words: set[str], clause: set[str]) -> float:
+        return len(words & clause) / len(words)
+
+    for result, means, words in _tied_work(sentence):
+        sides = _content(result), _content(means)
+        if min(len(s) for s in sides) < 2:
+            continue
+        if any(all(_share(side, clause) >= CAUSE_MIN_OWN_SUPPORT for side in sides) for _sid, clause in clauses):
+            continue
+        owners = [max(clauses, key=lambda c, side=side: _share(side, c[1]), default=None) for side in sides]
+        if all(own is not None and _share(side, own[1]) >= CAUSE_MIN_OTHER_SUPPORT for own, side in zip(owners, sides, strict=True)):
+            found.append(
+                ResultBindingViolation(
+                    "narrative",
+                    "one piece of work is given as the means of another, and the evidence states them only as separate work",
+                    owners[0][0],
+                    words,
+                    owners[1][0],
+                )
+            )
+    return found
+
+
 def result_binding_failure_reason(violations: Sequence[ResultBindingViolation]) -> str:
     if not violations:
         return ""
@@ -288,7 +381,23 @@ def _gate_row(section_id: str, violations: Sequence[ResultBindingViolation]) -> 
     }
 
 
+def narrative_work_binding_gate_row(sentence: str, evidence_texts: Sequence[tuple[str, str]]) -> dict[str, Any]:
+    """The X2 gate row for a role narrative against the verified text its section was built from."""
+    violations = narrative_work_binding_violations(sentence, evidence_texts)
+    parts = [f"'{v.cause_clause}' (stated separately by {v.figure_statement_id} and {v.cause_statement_id})" for v in violations]
+    return {
+        "gate_id": NARRATIVE_WORK_BINDING_GATE_ID,
+        "gate_type": "DETERMINISTIC_V2",
+        "pass": not violations,
+        "observed_value": [v.to_dict() for v in violations],
+        "threshold": {"cause_min_own_support": CAUSE_MIN_OWN_SUPPORT, "cause_min_other_support": CAUSE_MIN_OTHER_SUPPORT},
+        "failure_reason": f"{NARRATIVE_WORK_BINDING_RULE}: " + "; ".join(parts) if violations else None,
+    }
+
+
 __all__ = [
+    "narrative_work_binding_gate_row",
+    "narrative_work_binding_violations",
     "result_binding_gate_row",
     "summary_result_binding_gate_row",
     "CAUSAL_LINKS",

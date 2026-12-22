@@ -21,6 +21,7 @@ from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     taught_judge_checks_rule,
     text_opening_word,
 )
+from apps_rg.runtime.judges.section_role_needs_block import writer_role_needs_text
 from apps_rg.runtime.judges.writer_taught_judge_checks import judge_check_questions
 from apps_rg.runtime.dispatch.input_authority_prompt_block import finalize_section_compiled_with_proof_pool
 from apps_rg.runtime.sections.executive_summary_pa import format_selected_facts_for_c0
@@ -188,6 +189,7 @@ def _legacy_i0(runtime_payload: dict[str, Any], companion_text: str = "") -> str
         "fails metric-cap and bullet-overlap gates.\n"
         "Bad (companion copy): \"partner co-sell motions\" — fails x2_no_companion_ngram_copy; use partner-channel enablement or alliance distribution.\n"
         "Bad: JD-as-proof; bullet-label paste."
+        + writer_role_needs_text("unify_narrative", runtime_payload)
         + reserved_details_prompt_block((runtime_payload.get("proof_pool_metadata") or {}).get("selected_graph_evidence_plan"))
     )
 

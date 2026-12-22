@@ -1051,23 +1051,49 @@ def run_bullet_judge_llm_rewrite(
         for j in proof_failing_rows
         for f in (j.get("findings") or [])
     ]
+    from apps_rg.runtime.judges.section_role_needs_block import section_role_needs
+    from apps_rg.runtime.quality.flagged_unit_repair import (
+        bullet_repair_scope,
+        bullet_units,
+        changed_frozen_bullets,
+        repair_scope_block,
+        splice_bullets,
+    )
+
+    # The judged draft is the lane's current bullets (a reselection may have replaced the writer's reply).
+    raw_draft, _ = (None, "") if bullets else parse_json_fn(prior_raw_output)
+    if isinstance(raw_draft, dict) and raw_draft.get("bullets"):
+        judged_draft = raw_draft
+    else:
+        judged_draft = {**(parsed or {}), "bullets": list(bullets or []), "claim_ledger": list(claim_ledger or [])}
+    judged_bullets = list(judged_draft.get("bullets") or [])
+    plan = (parsed or {}).get("selected_fact_plan")
+    scope = bullet_repair_scope(
+        judged_bullets,
+        required_bullet_ids,
+        x2_failed,
+        proof_failing_rows,
+        role_needs=section_role_needs(section_id, plan if isinstance(plan, dict) else None),
+    )
+    open_slots = ", ".join(scope.open_ids)
     slot_msgs = dropped_slot_pool_rejections(artifact_dir, tuple(required_bullet_ids), list(bullets or []))
     critique = "; ".join((slot_msgs + x2_msgs + x1d_msgs)[:6]) or (
         f"Tighten action-to-mechanism-to-outcome specificity grounded strictly in assigned {section_id} slot facts."
     )
     rewrite_msgs = [
         *list(base_messages),
-        {"role": "assistant", "content": compact_rewrite_anchor(prior_raw_output)},
+        {"role": "assistant", "content": compact_rewrite_anchor(json.dumps(judged_draft, ensure_ascii=False))},
         {
             "role": "user",
             "content": (
                 f"X1D_JUDGE_REVISION: validation/judge review rejected the {section_id} draft: [{critique}]. "
-                f"Return all {len(required_bullet_ids)} required bullet slots ({', '.join(required_bullet_ids)}): "
-                "revise the bullets the review names or quotes so each named defect is gone, and keep every "
-                "other bullet exactly as drafted. Use ONLY each slot's assigned ALLOWED_SOURCE_FACT_IDS and "
+                f"\n{repair_scope_block(scope, bullet_units(judged_bullets), unit_noun='bullet')}\n"
+                f"Return only these bullet slots ({open_slots}), each revised so its named defect is gone; code keeps "
+                "the other bullets. Use ONLY each slot's assigned ALLOWED_SOURCE_FACT_IDS and "
                 f"verified slot metrics, keeping pairwise within-section cosine <= {limit_text(within_section_cosine_max())} "
                 "and zero generic "
-                f"consulting phrases. {_bullet_line_limits()} Return one compact JSON object only."
+                f"consulting phrases. {_bullet_line_limits()} Return one compact JSON object only, with \"bullets\" "
+                "and \"claim_ledger\" holding just those slots."
             ),
         },
     ]
@@ -1085,6 +1111,7 @@ def run_bullet_judge_llm_rewrite(
         "accepted": False,
         "trigger": "x2_failure" if x2_failed else "x1d_judge_feedback",
         "critique": critique,
+        "repair_scope": scope.to_receipt(),
     }
     usage_ledger_path = artifact_dir / "section_input_usage_ledger.json"
     usage_snapshot = _snapshot_bytes(usage_ledger_path)
@@ -1092,6 +1119,8 @@ def run_bullet_judge_llm_rewrite(
         cand_raw = str(rw_res.raw_model_output or "")
         cand_in, _ = parse_json_fn(cand_raw)
         if isinstance(cand_in, dict):
+            cand_in = splice_bullets(judged_draft, cand_in, scope.open_ids, required_bullet_ids)
+            cand_raw = compact_rewrite_anchor(json.dumps(cand_in, ensure_ascii=False))
             cand_parsed = post_chain(cand_in) or cand_in
             cand_state = rebuild_state(cand_parsed)
             write_usage_ledger(cand_state)
@@ -1109,9 +1138,9 @@ def run_bullet_judge_llm_rewrite(
                     {
                         "role": "user",
                         "content": (
-                            f"X2_REVISION: your revision fails these deterministic checks: [{fu_critique}]. Fix only "
-                            "the bullets these checks name, keep every other bullet exactly as in your revision, and "
-                            f"return all {len(required_bullet_ids)} required bullet slots. {_bullet_line_limits()} "
+                            f"X2_REVISION: your revision fails these deterministic checks: [{fu_critique}]. Return "
+                            f"only the bullets you fix, from these slots ({open_slots}); code keeps every other "
+                            f"bullet. {_bullet_line_limits()} "
                             "Return one compact JSON object only."
                         ),
                     },
@@ -1125,6 +1154,7 @@ def run_bullet_judge_llm_rewrite(
                 )
                 fu_in = parse_json_fn(str(fu_res.raw_model_output or ""))[0] if fu_res.runtime_generation_status == "REAL_LLM" else None
                 if isinstance(fu_in, dict):
+                    fu_in = splice_bullets(cand_in, fu_in, scope.open_ids, required_bullet_ids)
                     fu_state = rebuild_state(post_chain(fu_in) or fu_in)
                     write_usage_ledger(fu_state)
                     fu_x2 = run_x2(fu_state, x1d)
@@ -1132,11 +1162,18 @@ def run_bullet_judge_llm_rewrite(
                         str(g.get("gate_id")) for g in fu_x2 if not g.get("pass", True)
                     ]
                     if not rw_receipt["followup_x2_failed"]:
-                        cand_raw, cand_state, cand_x2 = str(fu_res.raw_model_output or ""), fu_state, fu_x2
+                        cand_raw = compact_rewrite_anchor(json.dumps(fu_in, ensure_ascii=False))
+                        cand_state, cand_x2 = fu_state, fu_x2
                         rw_receipt["followup_accepted"] = True
                 else:
                     rw_receipt["followup_x2_failed"] = [f"followup_not_parsed:{fu_res.runtime_generation_status}"]
-            if not [g for g in cand_x2 if not g.get("pass", True)]:
+            frozen_changed = changed_frozen_bullets(judged_bullets, cand_state.bullets, scope.open_ids)
+            if frozen_changed:
+                # A rebuild must never change a bullet nobody flagged; keep the judged draft.
+                _restore_bytes(usage_ledger_path, usage_snapshot)
+                rw_receipt["rejected_reason"] = "unflagged_bullet_changed"
+                rw_receipt["unflagged_bullets_changed"] = frozen_changed
+            elif not [g for g in cand_x2 if not g.get("pass", True)]:
                 policy = get_section_judge_policy(section_id)
                 req_keys = [
                     str(j.get("provider_key") or "")

@@ -14,9 +14,11 @@ from apps_rg.config.runtime_env import get_runtime_env_str
 from apps_rg.runtime.c0.allocation.section_role_needs import (
     BRIEF_SOURCE,
     CLOSEST_TIER,
-    SECTION_NEED_LIMITS,
+    OWN_WORK_TIER,
     SECTION_ROLE_NEEDS_KEY,
+    is_narrative_section,
     role_needs_for_section,
+    takes_role_needs,
 )
 
 ROLE_NEEDS_HEADING = "FIXED ROLE NEEDS"
@@ -27,25 +29,27 @@ OMISSION_CHECK_BY_SECTION: Mapping[str, str] = {
     "competencies": "target_role_relevance",
 }
 BULLETS_OMISSION_CHECK = "mandate_relevant_selection"
+NARRATIVE_OMISSION_CHECK = "remit_and_mandate_framing"
 _SOURCE_LABEL = {BRIEF_SOURCE: "company research, source's own words"}
 _HOW_SHOWN = {
     "headline": "a pillar names that work specifically enough to recognize it",
     "competencies": "a listed term names that work specifically enough to recognize it",
 }
 _HOW_SHOWN_DEFAULT = "a sentence or bullet states that work specifically enough to recognize it"
+_HOW_SHOWN_NARRATIVE = "the sentence says the candidate led, owned or did that work, specifically enough to recognize it"
 
 
 class SectionRoleNeedsMissing(ValueError):
     """A section whose judges grade omissions against the fixed list has no list."""
 
 
-def takes_role_needs(section_id: str) -> bool:
-    """True for a section whose omission check is graded against the fixed list."""
-    return section_id in SECTION_NEED_LIMITS or section_id.endswith("_bullets")
-
-
 def omission_check_id(section_id: str) -> str:
-    return OMISSION_CHECK_BY_SECTION.get(section_id, BULLETS_OMISSION_CHECK)
+    default = NARRATIVE_OMISSION_CHECK if is_narrative_section(section_id) else BULLETS_OMISSION_CHECK
+    return OMISSION_CHECK_BY_SECTION.get(section_id, default)
+
+
+def _how_shown(section_id: str) -> str:
+    return _HOW_SHOWN.get(section_id, _HOW_SHOWN_NARRATIVE if is_narrative_section(section_id) else _HOW_SHOWN_DEFAULT)
 
 
 def section_role_needs(section_id: str, source: Mapping[str, Any] | None = None) -> list[dict[str, Any]]:
@@ -81,13 +85,48 @@ _CLOSEST_ASK_WRITER_RULE = (
 )
 
 
-def _has_closest_ask(needs: Sequence[Mapping[str, Any]]) -> bool:
-    return any(need.get("match_tier") == CLOSEST_TIER for need in needs)
+# A narrative whose role answers no ask still has one need: to say what that role itself was.
+_OWN_WORK_JUDGE_RULE = (
+    "- This role's verified work answers no part of the posting, so its one need is the role's own work named "
+    "below. The narrative shows it by stating that work and its setting plainly. Not doing the posting's work in "
+    "this role is not an omission; wording that presents this role as having done it is off-role, and is a NO."
+)
+_OWN_WORK_WRITER_RULE = (
+    "- This role's verified work answers no part of the posting: state the role's own work named below and its "
+    "setting plainly, and do not borrow the posting's words for work this role did not do."
+)
+# The check's own second half: a narrative frames the remit and leaves wins to the bullets.
+_NARRATIVE_JUDGE_RULE = (
+    "- Naming a listed need's work as part of the role's remit is not a granular win. Still answer NO on "
+    f"{NARRATIVE_OMISSION_CHECK} when the sentence retells a companion bullet's result, figure or step-by-step detail; "
+    "quote those words."
+)
+_NARRATIVE_WRITER_RULE = (
+    "- Name each need's work as what the role was responsible for, in one plain clause a reader outside "
+    "engineering follows at first pass (say what a system does, not its technical name), and leave its results, "
+    "figures and steps to the bullets."
+)
+
+
+def _has_tier(needs: Sequence[Mapping[str, Any]], tier: str) -> bool:
+    return any(need.get("match_tier") == tier for need in needs)
+
+
+def _tier_rules(section_id: str, needs: Sequence[Mapping[str, Any]], *, judge: bool) -> list[str]:
+    rules = (
+        (_has_tier(needs, CLOSEST_TIER), _CLOSEST_ASK_JUDGE_RULE, _CLOSEST_ASK_WRITER_RULE),
+        (_has_tier(needs, OWN_WORK_TIER), _OWN_WORK_JUDGE_RULE, _OWN_WORK_WRITER_RULE),
+        (is_narrative_section(section_id), _NARRATIVE_JUDGE_RULE, _NARRATIVE_WRITER_RULE),
+    )
+    return [for_judge if judge else for_writer for applies, for_judge, for_writer in rules if applies]
 
 
 def _render_needs(needs: Sequence[Mapping[str, Any]]) -> list[str]:
     lines: list[str] = []
     for number, need in enumerate(needs, start=1):
+        if need.get("match_tier") == OWN_WORK_TIER:
+            lines.append(f"{number}. This role's own verified work: {need.get('statement')}")
+            continue
         label = _SOURCE_LABEL.get(str(need.get("source") or ""), "job posting")
         lines.append(f'{number}. Ask ({label}): "{need.get("ask")}"')
         label = "Closest part of the ask" if need.get("match_tier") == CLOSEST_TIER else "Part this section must show"
@@ -109,9 +148,9 @@ def render_judge_role_needs_block(section_id: str, needs: Sequence[Mapping[str, 
         [
             f"{ROLE_NEEDS_HEADING} (set before this draft was written; the writer had the same list):",
             f"For check {check}, what the target role needs from this section is exactly the numbered needs below.",
-            f"- A need is shown when {_HOW_SHOWN.get(section_id, _HOW_SHOWN_DEFAULT)} as an answer to the part named. "
+            f"- A need is shown when {_how_shown(section_id)} as an answer to the part named. "
             "Other wording counts. Its figures, each word of the part named, and the rest of the ask are not required.",
-            *([_CLOSEST_ASK_JUDGE_RULE] if _has_closest_ask(needs) else []),
+            *_tier_rules(section_id, needs, judge=True),
             f"- Answer NO on {check} when any listed need is absent or cannot be recognized, and start the evidence "
             "span with 'OMISSION: need <number>'.",
             f"- Also answer NO on {check} when the draft's content is off-role, or so generic that it could describe "
@@ -132,12 +171,12 @@ def render_writer_role_needs_block(section_id: str, needs: Sequence[Mapping[str,
         [
             f"{ROLE_NEEDS_HEADING} (fixed for this section; both reviewers grade omissions against exactly this list, "
             f"in check {omission_check_id(section_id)}):",
-            f"- Show every numbered need: {_HOW_SHOWN.get(section_id, _HOW_SHOWN_DEFAULT)}. State it from the "
+            f"- Show every numbered need: {_how_shown(section_id)}. State it from the "
             "verified work named with it, in plain words, and never stretch that work to fit the ask.",
             "- When a need is to own, lead or set something and a statement of the named work says the candidate owned, "
             "led or set it, say that: naming only what was built does not show who owned it. A need about strategy is shown by "
             "the roadmap, direction or standards the statement says the candidate owned or set, named as such.",
-            *([_CLOSEST_ASK_WRITER_RULE] if _has_closest_ask(needs) else []),
+            *_tier_rules(section_id, needs, judge=False),
             "- Leaving out a fact that answers no listed need is not an omission. Add one only when it strengthens "
             "the section for this role.",
             *_render_needs(needs),
@@ -145,8 +184,22 @@ def render_writer_role_needs_block(section_id: str, needs: Sequence[Mapping[str,
     )
 
 
+def writer_role_needs_text(section_id: str, runtime_payload: Mapping[str, Any]) -> str:
+    """The writer's block for a prompt that has no judge-evidence block to carry it, set off by blank
+    lines. The list is the one of the plan the payload holds, wherever the lane keeps that plan."""
+    metadata = runtime_payload.get("proof_pool_metadata")
+    plans = (
+        runtime_payload.get("selected_fact_plan"),
+        metadata.get("selected_graph_evidence_plan") if isinstance(metadata, Mapping) else None,
+    )
+    carrying = next((p for p in plans if isinstance(p, Mapping) and p.get(SECTION_ROLE_NEEDS_KEY)), None)
+    block = render_writer_role_needs_block(section_id, section_role_needs(section_id, carrying))
+    return f"\n\n{block}\n\n" if block else ""
+
+
 __all__ = [
     "BULLETS_OMISSION_CHECK",
+    "NARRATIVE_OMISSION_CHECK",
     "OMISSION_CHECK_BY_SECTION",
     "ROLE_NEEDS_HEADING",
     "SectionRoleNeedsMissing",
@@ -156,4 +209,5 @@ __all__ = [
     "require_section_role_needs",
     "section_role_needs",
     "takes_role_needs",
+    "writer_role_needs_text",
 ]

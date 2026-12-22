@@ -11,10 +11,13 @@ import pytest
 from apps_rg.runtime.c0.allocation.contracts_and_validation import ResumeGraphAllocationError
 from apps_rg.runtime.c0.allocation.section_role_needs import (
     CLOSEST_TIER,
+    OWN_WORK_TIER,
     SECTION_ROLE_NEEDS_KEY,
+    add_narrative_role_needs,
     build_section_role_needs,
     judged_need_sections,
 )
+from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import NARRATIVE_WORK_BINDING_GATE_ID
 from apps_rg.runtime.judges.executive_summary_judge_packet import build_executive_summary_judge_packet
 from apps_rg.runtime.judges.executive_summary_judge_packet import render_judge_prompt_from_packet as render_summary
 from apps_rg.runtime.judges.grade_only_judge_packet import build_grade_only_judge_packet, render_judge_prompt_from_packet
@@ -24,8 +27,10 @@ from apps_rg.runtime.judges.section_role_needs_block import (
     render_judge_role_needs_block,
     render_writer_role_needs_block,
     require_section_role_needs,
+    writer_role_needs_text,
 )
 from apps_rg.runtime.quality.result_binding import result_binding_gate_row, summary_result_binding_gate_row
+from apps_rg.runtime.validators.narrative_mandate_scope_x2 import narrative_team_mandate_scope_gates
 
 JD = """Responsibilities
 - Reduce warehouse inventory shrinkage across regional depots.
@@ -148,6 +153,7 @@ def test_only_sections_with_a_judged_omission_check_get_a_list() -> None:
         "executive_summary",
         "headline",
         "ibm_bullets",
+        "ibm_narrative",
     )
 
 
@@ -192,7 +198,115 @@ def test_both_judge_packets_carry_the_list_outside_the_targeting_text() -> None:
 def test_a_judged_section_without_a_list_is_refused_and_others_are_not() -> None:
     with pytest.raises(SectionRoleNeedsMissing):
         require_section_role_needs("headline", [])
-    require_section_role_needs("ibm_narrative", [])
+    with pytest.raises(SectionRoleNeedsMissing):
+        require_section_role_needs("ibm_narrative", [])
+    require_section_role_needs("projects", [])
+
+
+# --- role narratives: their own work only, and never an unchecked list ---
+
+
+def _narrative_row(root: str, text: str, number: int = 1, **extra: Any) -> dict[str, Any]:
+    row = {**_row("insurtech_narrative", root, text), "claim_unit_id": f"insurtech_narrative:derived:{number:02d}"}
+    return {**row, **extra}
+
+
+def _with_narratives(*rows: dict[str, Any], jd: str = JD) -> dict[str, Any]:
+    everything = [*_assignments(), *rows]
+    return add_narrative_role_needs(_build(jd=jd), everything, jd_text=jd)
+
+
+def test_a_narrative_lists_only_what_its_own_rows_state() -> None:
+    record = _with_narratives(_narrative_row(*FREIGHT))
+    (need,) = record["sections"]["insurtech_narrative"]
+    assert need["root_id"] == "r_freight" and need["match_tier"] == "clause"
+    # Demand and shrinkage are asked for and other sections hold them; this role's rows do not.
+    assert "shrinkage" not in render_judge_role_needs_block("insurtech_narrative", [need])
+
+
+def test_a_narrative_never_changes_another_list_and_is_resealed() -> None:
+    before, after = _build(), _with_narratives(_narrative_row(*FREIGHT))
+    assert {k: v for k, v in after["sections"].items() if k != "insurtech_narrative"} == before["sections"]
+    assert after["section_role_needs_digest"] != before["section_role_needs_digest"]
+    again = add_narrative_role_needs(after, [*_assignments(), _narrative_row(*FREIGHT)], jd_text=JD)
+    assert again == after
+
+
+def test_a_narrative_puts_whom_the_role_led_first_and_stops_at_two() -> None:
+    jd = "Responsibilities\n- Warehouse inventory shrinkage.\n- Freight carrier contracts.\n- Lead the depot team.\n"
+    led = _narrative_row("r_led", "Led 40 engineers across nine depots.", 3, root_claim_scope="40 engineers across nine depots.")
+    needs = _with_narratives(_narrative_row(*SHRINK), _narrative_row(*FREIGHT, 2), led, jd=jd)
+    assert [n["root_id"] for n in needs["sections"]["insurtech_narrative"]] == ["r_led", "r_shrink"]
+    left = [o for o in needs["needs_left_off_a_section"] if o["section_id"] == "insurtech_narrative"]
+    assert [(o["ask"], o["reason"]) for o in left] == [("Freight carrier contracts.", "section_list_is_full")]
+
+
+def test_a_role_that_answers_no_ask_must_still_say_what_it_was() -> None:
+    record = _with_narratives(_narrative_row("r_bread", "Opened regional bakeries."), _narrative_row("r_verse", "Wrote limericks.", 2))
+    (need,) = record["sections"]["insurtech_narrative"]
+    assert (need["match_tier"], need["root_id"]) == (OWN_WORK_TIER, "r_bread")  # "regional" is the posting's word
+    judge = render_judge_role_needs_block("insurtech_narrative", [need])
+    assert "This role's own verified work: Opened regional bakeries." in judge
+    assert "is off-role, and is a NO" in judge and "Closest part of the ask" not in judge
+    assert "Answer NO on remit_and_mandate_framing when any listed need is absent" in judge
+    assert "do not borrow the posting's words" in render_writer_role_needs_block("insurtech_narrative", [need])
+
+
+def test_a_judged_narrative_with_no_allocated_work_fails_the_plan() -> None:
+    with pytest.raises(ResumeGraphAllocationError) as err:
+        _with_narratives(_narrative_row("r_none", ""))
+    assert err.value.receipt["empty_sections"] == ["insurtech_narrative"]
+
+
+def test_writing_guidance_in_an_outcome_field_states_no_work() -> None:
+    row = _narrative_row("r_bread", "Opened bakeries.", root_claim_outcome="Frame as freight carrier contracts and customs clearance.")
+    (need,) = _with_narratives(row)["sections"]["insurtech_narrative"]
+    assert need["match_tier"] == OWN_WORK_TIER
+
+
+def test_the_narrative_check_keeps_its_rule_against_bullet_wins() -> None:
+    need = _with_narratives(_narrative_row(*FREIGHT))["sections"]["insurtech_narrative"]
+    assert "retells a companion bullet's result, figure" in render_judge_role_needs_block("insurtech_narrative", need)
+    assert "companion bullet" not in render_judge_role_needs_block("headline", _build()["sections"]["headline"])
+
+
+@pytest.mark.parametrize("section_id", ["unify_narrative", "ibm_narrative"])
+def test_the_writers_text_for_a_prompt_without_an_evidence_block(section_id: str) -> None:
+    need = _with_narratives(_narrative_row(*FREIGHT))["sections"]["insurtech_narrative"]
+    payload = {"proof_pool_metadata": {"selected_graph_evidence_plan": {SECTION_ROLE_NEEDS_KEY: need}}}
+    assert render_writer_role_needs_block(section_id, need) in writer_role_needs_text(section_id, payload)
+    assert writer_role_needs_text(section_id, {}) == ""
+
+
+# --- a narrative never says one piece of work produced another unless its evidence does ---
+
+SEPARATE = "Met core depot safety targets and standardized delivery checklists across nine sites."
+OWN_CAUSE = "Retired old conveyor equipment and lowered unit cost through delivery cost modeling."
+
+
+@pytest.mark.parametrize(
+    ("sentence", "passes"),
+    [
+        ("Ran nine depots, meeting core depot safety targets with standardized delivery checklists.", False),
+        ("Ran nine depots on standardized delivery checklists that met core depot safety targets.", False),
+        ("Met core depot safety targets and standardized delivery checklists across nine sites.", True),
+        ("Ran nine depots, with standardized delivery checklists and core depot safety targets met.", True),
+        ("Paired core depot safety targets with standardized delivery checklists.", True),
+        ("Built delivery cost modeling that retired old conveyor equipment.", True),
+        ("Met core depot safety targets with juggling lessons for managers.", True),  # the judges' to grade
+    ],
+)
+def test_separate_work_is_not_given_as_the_means_of_other_work(sentence: str, passes: bool) -> None:
+    plan = {"facts": [{"fact_id": "f0", "claim_text": SEPARATE}, {"fact_id": "f1", "claim_text": OWN_CAUSE}]}
+    rows = {r["gate_id"]: r for r in narrative_team_mandate_scope_gates(sentence, plan)}
+    row = rows[NARRATIVE_WORK_BINDING_GATE_ID]
+    assert row["pass"] is passes
+    assert passes or "KEEP SEPARATE WORK SEPARATE" in row["failure_reason"]
+    quoted = {
+        False: "meeting core depot safety targets with standardized delivery checklists",
+        True: "standardized delivery checklists that met core depot safety targets",
+    }[" that met " in sentence]
+    assert passes or (quoted in sentence and f"'{quoted}'" in row["failure_reason"])  # the draft's own words
 
 
 # --- a summary result stays with all the work its statement credits ---

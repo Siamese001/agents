@@ -1,22 +1,22 @@
 """Blind dual Judge v3 evaluation & single bounded 3-attempt fresh-turn loop for executive_summary_v2."""
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass, is_dataclass
+from dataclasses import dataclass
 import inspect
 from pathlib import Path
 from typing import Any, Callable, Mapping, Sequence
 
-from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import executive_summary_number_rewrite_rule
 from apps_rg.runtime.judges.executive_summary_judge_packet import build_executive_summary_judge_packet, write_executive_summary_judge_packet
 from apps_rg.runtime.judges.executive_summary_x1d import run_llm_judges
 from apps_rg.runtime.judges.executive_summary_x1d_dimension_verdicts import executive_summary_human_dimension_floor_passes
 from apps_rg.runtime.judges.v3_section_judge import get_apps_rg_v3_profile
 from apps_rg.runtime.providers.wallclock_http_guard import LaneRegenBudget
 from apps_rg.runtime.section_judge_policy import get_section_judge_policy
+from apps_rg.runtime.sections.executive_summary_sentence_repair import SentenceRepair, format_x2_failure_feedback, judge_row_to_dict as _judge_row_to_dict
 
 from .evidence_firewall import APPS_RG_SRC_ROOT, LANE_KEY
 from .prompt_and_generate import GenerationTurnOutput, generate_executive_summary_v2_turn
-from .x2_invariants import evaluate_executive_summary_v2_x2
+from .x2_invariants import evaluate_executive_summary_v2_x2, split_sentences
 
 MAX_V2_ATTEMPTS = 3
 EXEC_SUMMARY_PASS_FLOOR_0_TO_1 = float(get_apps_rg_v3_profile("executive_summary").pass_threshold)
@@ -32,19 +32,6 @@ class LoopExecutionOutcome:
     attempts_used: int
     attempt_history: list[dict[str, Any]]
     winning_attempt: int = 1
-
-
-def _judge_row_to_dict(row: Any) -> dict[str, Any]:
-    if isinstance(row, dict):
-        return dict(row)
-    if hasattr(row, "to_dict") and callable(row.to_dict):
-        return dict(row.to_dict())
-    if is_dataclass(row) and not isinstance(row, type):
-        d = asdict(row)
-        if "pass_" in d and "pass" not in d:
-            d["pass"] = d.pop("pass_")
-        return d
-    return dict(row)
 
 
 def judge_row_passes_4_7_human_bar(row: Mapping[str, Any]) -> bool:
@@ -68,19 +55,8 @@ def judge_row_passes_4_7_human_bar(row: Mapping[str, Any]) -> bool:
     return True
 
 
-# Checks whose failure gets the rewrite turn's rule on numbers (exact figures, sanctioned floors).
-_NUMBER_GATE_IDS: frozenset[str] = frozenset({"x2_resume_graph_claim_binding", "x2_v2_zero_unverified_numbers"})
-
-
-def format_x2_failure_feedback(failed_gates: Sequence[Mapping[str, Any]], *, selected_fact_plan: Mapping[str, Any] | None = None) -> str:
-    obs = [", ".join(map(str, o.get("failure_reasons") or [])) if isinstance(o := g.get("observed_value"), Mapping) else o for g in failed_gates]
-    lines = ["Deterministic X2 invariants failed. Revise the prior draft minimally: fix ONLY these checks and keep every other sentence, figure, and fact unchanged (a full rewrite re-breaks checks that already pass):"] + [f"- {g.get('gate_id')}: {g.get('failure_reason')}" + (f"; observed: {str(o)[:240]}" if o not in (None, "", [], {}, False, 0) else "") + f" (required: {g.get('threshold')})" for g, o in zip(failed_gates, obs)]
-    surfaces = sorted({" ".join(str(a.get("metric_text") or "").split()) for a in (selected_fact_plan or {}).get("allocation_assignments") or [] if isinstance(a, Mapping) and str(a.get("section_id") or "executive_summary") == "executive_summary" and str(a.get("metric_text") or "").strip()})
-    return "\n".join(lines + ([f"- {executive_summary_number_rewrite_rule(selected_fact_plan)} Verified metric surfaces: " + ("; ".join(surfaces) or "only figures stated verbatim in the verified facts")] if any(g.get("gate_id") in _NUMBER_GATE_IDS for g in failed_gates) else []))
-
-
 def format_blind_judge_feedback(x1d_rows: Sequence[Mapping[str, Any]]) -> str:
-    lines = ["Blind Judge v3 hiring-committee feedback (resolve every critique cleanly from scratch):"]
+    lines = ["Blind Judge v3 hiring-committee feedback on the judged draft:"]
     for row in x1d_rows:
         if judge_row_passes_4_7_human_bar(row):
             continue
@@ -153,7 +129,11 @@ def run_bounded_v2_generation_and_judge_loop(
     fn_params = inspect.signature(generate_turn_fn).parameters
     accepts_kw = any(p.kind == inspect.Parameter.VAR_KEYWORD for p in fn_params.values())
     extra_turn_kw = {k: v for k, v in (("diagnostic_focus", diagnostic_focus), ("force_new_seed", force_new_seed), ("reasoning_effort", reasoning_effort), ("credential_elevation_ids", cred_ids), ("selected_fact_plan", selected_fact_plan)) if accepts_kw or k in fn_params}
+    repair, takes_block = SentenceRepair(split_sentences, selected_fact_plan), accepts_kw or "repair_block" in fn_params
     for attempt in range(1, MAX_V2_ATTEMPTS + 1):
+        if repair.active:  # judges have read a draft: repair the best judged one, flagged sentences only
+            prior_draft, rejection_feedback = repair.judged.resume_display_text, "\n".join([*([] if takes_block else [repair.block()]), format_blind_judge_feedback(last_x1d), *repair.notes])
+            extra_turn_kw.update({"repair_block": repair.block()} if takes_block else {})
         turn = budget.turn(
             generate_turn_fn, attempt=attempt, provider_name=provider_name, temperature=temperature, input_payload_hash=input_payload_hash,
             run_id=run_id, artifact_dir=artifact_dir, target_company=target_company, target_title=target_title,
@@ -167,11 +147,20 @@ def run_bounded_v2_generation_and_judge_loop(
             x2 = evaluate_executive_summary_v2_x2(resume_display_text="", claim_ledger=[], parsed_output=None, allowed_fact_ids=allowed_fact_ids, verified_numbers=verified_numbers, verified_corpus_lower=verified_corpus_lower, target_company=target_company, jd_text=jd_text, target_role=target_title, briefing_text=briefing_text, credential_elevation_ids=cred_ids, x1d_judges=[])
             attempt_history.append({"attempt": attempt, "stage": "provider_blocked", "error": turn.parse_error})
             return LoopExecutionOutcome(final_turn=turn, final_x2_gates=x2, final_x1d_rows=[], final_judge_packet=None, attempts_used=attempt, attempt_history=attempt_history, winning_attempt=attempt)
+        if repair.active:
+            if (spliced := repair.apply(turn)) is None:
+                attempt_history.append({"attempt": attempt, "stage": "repair_changed_no_flagged_sentence"})
+                if attempt < MAX_V2_ATTEMPTS and budget.allows():
+                    continue
+                break
+            turn = spliced
         pre_x2 = evaluate_executive_summary_v2_x2(resume_display_text=turn.resume_display_text, claim_ledger=turn.claim_ledger, parsed_output=turn.parsed_output, allowed_fact_ids=allowed_fact_ids, verified_numbers=verified_numbers, verified_corpus_lower=verified_corpus_lower, target_company=target_company, jd_text=jd_text, target_role=target_title, briefing_text=briefing_text, credential_elevation_ids=cred_ids, x1d_judges=None, selected_fact_plan=selected_fact_plan)
         if failed_x2 := [g for g in pre_x2 if not g["pass"]]:
             attempt_history.append({"attempt": attempt, "stage": "x2_failed_fast", "failed_gates": [g["gate_id"] for g in failed_x2]})
             if attempt < MAX_V2_ATTEMPTS and str(provider_name).strip().lower() != "mock" and budget.allows():
                 prior_draft, rejection_feedback = turn.resume_display_text or turn.raw_output, format_x2_failure_feedback(failed_x2, selected_fact_plan=selected_fact_plan)
+                if repair.active:
+                    repair.not_used(turn, "it failed code checks", rejection_feedback)
                 continue
             if best_rank is None:
                 last_turn = turn
@@ -187,17 +176,19 @@ def run_bounded_v2_generation_and_judge_loop(
         both_pass = len(x1d_rows) >= 2 and all(judge_row_passes_4_7_human_bar(r) for r in x1d_rows)
         scores = [float(r.get("score") or 0.0) for r in x1d_rows]
         cur_rank = (1 if both_pass else 0, min(scores, default=0.0), sum(scores))
-        if best_rank is None or cur_rank >= best_rank:
+        if best_rank is None or cur_rank > best_rank:
             best_rank = cur_rank
             last_turn, last_x2, last_x1d, last_packet, winning_attempt = turn, cur_x2, x1d_rows, packet, attempt
+        else:
+            repair.not_used(turn, "the judges scored it no better", format_blind_judge_feedback(x1d_rows))
         attempt_history.append({"attempt": attempt, "stage": "x1d_evaluated", "both_judges_pass": both_pass, "scores": [r.get("score") for r in x1d_rows], "decisive_failures": [bool(r.get("decisive_failure")) for r in x1d_rows]})
         if both_pass or any(bool(r.get("provider_blocked")) for r in x1d_rows) or str(provider_name).strip().lower() == "mock" or (attempt < MAX_V2_ATTEMPTS and not budget.allows()):
             break
         if attempt < MAX_V2_ATTEMPTS:
-            prior_draft, rejection_feedback = turn.resume_display_text, format_blind_judge_feedback(x1d_rows)
+            attempt_history[-1]["next_repair"] = repair.start_from(last_turn, last_x1d, judge_row_passes_4_7_human_bar)
     budget.annotate(attempt_history)
     assert last_turn is not None
     if last_packet is not None and winning_attempt != len(attempt_history):
-        write_executive_summary_judge_packet(artifact_dir / "judge_packet.json", last_packet)
-        write_executive_summary_judge_packet(artifact_dir / "executive_summary_judge_packet.json", last_packet)
+        for name in ("judge_packet.json", "executive_summary_judge_packet.json", "executive_summary_judge_packet_post_x2.json"):
+            write_executive_summary_judge_packet(artifact_dir / name, last_packet)
     return LoopExecutionOutcome(final_turn=last_turn, final_x2_gates=last_x2, final_x1d_rows=last_x1d, final_judge_packet=last_packet, attempts_used=len(attempt_history), attempt_history=attempt_history, winning_attempt=winning_attempt)

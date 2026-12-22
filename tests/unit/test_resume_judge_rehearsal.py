@@ -24,7 +24,7 @@ x1d_ide_cli = rh.x1d_ide_cli
 
 SPAN = "Built the shared evaluation platform"
 SECTIONS = ("headline", "executive_summary", "ibm_bullets", "unify_narrative")
-NEEDS_SECTIONS = ("headline", "executive_summary", "ibm_bullets")
+NEEDS_SECTIONS = SECTIONS
 
 # A fake OpenAI CLI: answers --version, logs every call, and answers the judge's own output schema: every
 # check YES quoting SPAN, except the check named by "no_check", which it answers NO with SPAN. The transport

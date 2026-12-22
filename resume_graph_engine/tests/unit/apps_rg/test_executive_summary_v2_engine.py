@@ -183,12 +183,13 @@ def test_blind_judge_prompt_is_blind_to_x2_and_enforces_inanimate_datasheet_ban(
 def test_bounded_loop_skips_judge_on_x2_fail_and_forwards_decisive_judge_feedback(tmp_path: Path) -> None:
     gen_calls: list[dict[str, Any]] = []
     judge_calls: list[int] = []
+    first_judged = POSITIVE_HUMAN_EXEC_SUMMARY.replace("a durable commercial", "a lasting commercial")
 
     def _fake_gen(**kwargs: Any) -> GenerationTurnOutput:
         gen_calls.append(kwargs)
         att = kwargs["attempt"]
         # Attempt 1 fails X2 (inanimate opener); Attempt 2 passes X2; Attempt 3 passes X2 + judges
-        txt = PINNED_V4_ROBOTIC_DRAFT if att == 1 else POSITIVE_HUMAN_EXEC_SUMMARY
+        txt = {1: PINNED_V4_ROBOTIC_DRAFT, 2: first_judged}.get(att, POSITIVE_HUMAN_EXEC_SUMMARY)
         led = (_valid_ledger() + [{"claim_text": "S4", "source_fact_ids": ["reb_ibm_aws_modernization_architecture"]}]) if att == 1 else _valid_ledger()
         return GenerationTurnOutput(
             attempt=att,
@@ -236,7 +237,7 @@ def test_bounded_loop_skips_judge_on_x2_fail_and_forwards_decisive_judge_feedbac
                     "pass": False,
                     "decisive_failure": True,
                     "rationale": "Sentence 2 cadence feels stiff.",
-                    "findings": ["Tighten S2 cadence"],
+                    "findings": ["Tighten S2 cadence", "spoken_executive_authenticity [STIFF]: as a lasting commercial growth engine"],
                     "remediation_suggestions": ["Make S2 punchier"],
                     "dimension_verdicts": bad_dims,
                 },

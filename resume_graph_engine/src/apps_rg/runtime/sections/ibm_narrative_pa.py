@@ -26,6 +26,7 @@ from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     reserved_details_prompt_block,
     taught_judge_checks_rule,
 )
+from apps_rg.runtime.judges.section_role_needs_block import writer_role_needs_text
 from apps_rg.runtime.judges.writer_taught_judge_checks import judge_check_questions
 from apps_rg.runtime.contracts.writer_limits_ssot import narrative_bullet_cosine_rule, narrative_length_rule
 from apps_rg.runtime.dispatch.input_authority_prompt_block import finalize_section_compiled_with_proof_pool
@@ -425,7 +426,7 @@ def _i0_from_spec(runtime_payload: dict[str, Any], companion_text: str = "") -> 
         f"{layers}"
     )
     ownership = reserved_details_prompt_block((runtime_payload.get("proof_pool_metadata") or {}).get("selected_graph_evidence_plan"))
-    return mechanical.strip() + ownership
+    return mechanical.strip() + writer_role_needs_text("ibm_narrative", runtime_payload) + ownership
 
 
 def _is_partner_alliance_target(runtime_payload: dict[str, Any] | None) -> bool:

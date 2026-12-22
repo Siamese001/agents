@@ -237,11 +237,13 @@ def _format_allocation_authority_block(
     if not rows:
         return ""
     headline_allocs = [f"{r.get('claim_unit_id')}:{r.get('root_id')}" for r in rows]
+    from apps_rg.runtime.validators.headline_x2 import pillar_names_something_specific
+
     recommended_phrases: list[str] = []
     for r in rows:
         rid = str(r.get("root_id") or "").strip()
         rec = _ALLOCATION_ROOT_COMPACT_PHRASES.get(rid)
-        if rec:
+        if rec and pillar_names_something_specific(rec):
             recommended_phrases.append(f"{rid} -> '{rec}'")
     rec_clause = (
         f" Recommended 3-word positioning phrases for assigned roots: {'; '.join(recommended_phrases)}."
@@ -261,9 +263,9 @@ def _format_allocation_authority_block(
         "never spend two segments on one root_id while dropping another."
         + rec_clause
         + f" FORBIDDEN BACK-OFFICE & PLUMBING LABELS: Never emit {forbidden_plumbing}; "
-        "express governance/insurance roots as 'Regulated AI Governance' or 'Runtime Governance Controls', "
-        "and express modernization/platform/delivery roots as 'Agentic AI Platforms', 'Multi-Agent AI Delivery', "
-        "'Cloud Data Modernization', or 'Enterprise AI Architecture'. Every X/Y/Z segment MUST include an executive "
+        "express governance/insurance roots as governance of the specific thing the root's statement names, "
+        "and modernization/platform/delivery roots as the specific platform, architecture or delivery work it "
+        "names (for example 'Multi-Agent AI Delivery' or 'Cloud Data Modernization'). Every X/Y/Z segment MUST include an executive "
         f"abstraction noun ({abstraction_nouns}). "
         "Do NOT repeat 'AI' in more than 2 of the 4 segments and never invert English modifier order (e.g., never write 'Licensing AI Platform' or 'Partner AI Ecosystem'; write 'AI Partner Ecosystems' or 'Platform Commercialization'). "
         f"At least ONE segment MUST include {platform_floor}, AND at least ONE segment MUST include {governance_floor}. "

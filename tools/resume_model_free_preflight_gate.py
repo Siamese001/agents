@@ -47,6 +47,16 @@ acknowledgeable), and the base does not define it (the base replay of the same d
 it and no base engine source spells it; when either cannot be shown, the row blocks). An entry that
 matches no FAIL row of a replayed run fails the stage, an invalid ledger fails the stage, and guard
 rows always block. Acknowledged rows are listed on their own, never passed silently.
+
+The opposite case is a check that refused a correct draft live and was then corrected: the same draft
+passes today, which the replay reports as a verdict flip. A flip blocks unless ``CORRECTION_LEDGER_REL``
+holds an entry for that exact run, section and gate. The entry quotes the draft words the old check
+misread, says why the refusal was wrong and names a test proving the corrected gate still refuses a
+wrong figure of the same shape. Only a ``passes_now`` flip can be accepted, and only while the quote is
+verbatim in that saved draft, the replay still runs the gate there, an engine source still spells it
+and the test exists and is not skipped. Every entry for a replayed run must prove all of this on every
+run of the stage, or the stage fails; a flip without its own entry blocks. A gate that is no longer
+run and a guard row can never be accepted.
 """
 
 from __future__ import annotations
@@ -126,6 +136,27 @@ NEW_GATE_ORIGIN = "new gate since the run"
 GATE_DEFINITION_SUFFIXES: tuple[str, ...] = (".py", ".yaml", ".yml")
 MIN_DEFECT_QUOTE_CHARS = 8
 
+# Corrected checks: a gate that refused a correct saved draft live and passes it today.
+CORRECTION_LEDGER_REL = "config/governance/resume_preflight_corrected_check_acknowledgments.json"
+CORRECTION_SCHEMA = "resume_preflight_corrected_check_acknowledgments.v1"
+CORRECTION_FIELDS: tuple[str, ...] = (
+    "run_id",
+    "section",
+    "gate_id",
+    "draft_quote",
+    "why_the_refusal_was_wrong",
+    "still_refuses_test",
+)
+# ``model_free_preflight.draft_checks``: the flip stage, and the only change an entry can cover.
+FLIP_TRACK = "drafts"
+FLIP_STAGE = "x2_verdict_flip"
+FLIP_PASSES_NOW = "passes_now"
+SAVED_DRAFT_STAGES: tuple[str, ...] = ("x2_saved_drafts", "x2_saved_draft_attempts")
+DRAFT_FILE = "parsed_output.json"
+# Under the engine's own tests, so removing the named test makes this stage apply.
+CORRECTION_TEST_ROOT = "resume_graph_engine/tests/"
+NAME_FORBIDDEN_CHARS = frozenset("*?[]{}|,:/\\ \t\n")
+
 
 def changed_paths(repo_root: Path) -> list[str]:
     from tools.change_lane_classifier import collect_git_changed_paths
@@ -200,7 +231,7 @@ def engine_import_closure(repo_root: Path) -> frozenset[str]:
 def applies(paths: Sequence[str], repo_root: Path | None = None) -> bool:
     """True when a changed path is engine code, a module the engine imports, or a data file beside one."""
     normalized = [str(path).replace("\\", "/") for path in paths]
-    if any(path.startswith(APPLIES_TO_PREFIXES) or path == ACK_LEDGER_REL for path in normalized):
+    if any(path.startswith(APPLIES_TO_PREFIXES) or path in (ACK_LEDGER_REL, CORRECTION_LEDGER_REL) for path in normalized):
         return True
     if not normalized:
         return False
@@ -729,6 +760,181 @@ def report_ledger_problems(errors: Sequence[str], stale: Sequence[Acknowledgment
     return bool(errors or stale)
 
 
+@dataclass(frozen=True)
+class CorrectedCheck:
+    """One gate that refused a correct saved draft live and was corrected since."""
+
+    run_id: str
+    section: str
+    gate_id: str
+    draft_quote: str
+    why_the_refusal_was_wrong: str
+    still_refuses_test: str
+
+    @property
+    def key(self) -> FailKey:
+        """The one FAIL row this entry can cover."""
+        return (self.run_id, FLIP_TRACK, FLIP_STAGE, self.section, (f"{self.gate_id}:{FLIP_PASSES_NOW}",))
+
+    def describe(self) -> str:
+        return f"{self.run_id} {FLIP_TRACK}/{FLIP_STAGE} {self.section} [{self.gate_id}:{FLIP_PASSES_NOW}]"
+
+
+def still_refuses_test_problem(repo_root: Path, reference: str) -> str:
+    """Why ``path::test_name`` is not an existing, unskipped, asserting engine test ('' when it is)."""
+    rel, _, name = reference.partition("::")
+    if not rel.startswith(CORRECTION_TEST_ROOT) or ".." in Path(rel).parts or not name.startswith("test_") or not name.isidentifier():
+        return f"still_refuses_test must be '{CORRECTION_TEST_ROOT}<file>.py::test_<name>', not {reference!r}"
+    try:
+        tree = ast.parse((repo_root / rel).read_text(encoding="utf-8"))
+    except (OSError, SyntaxError, UnicodeDecodeError, ValueError) as exc:
+        return f"the test file {rel} cannot be read: {exc}"
+    found = [node for node in tree.body if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name == name]
+    if len(found) != 1:
+        return f"{rel} defines no single test named {name}"
+    module_marks = [
+        node.value
+        for node in tree.body
+        if isinstance(node, (ast.Assign, ast.AnnAssign)) and node.value is not None and "pytestmark" in ast.dump(node)
+    ]
+    marks = " ".join(ast.dump(node) for node in [*found[0].decorator_list, *module_marks])
+    if any(f"attr='{mark}'" in marks for mark in ("skip", "skipif", "xfail")):
+        return f"{reference} is skipped or expected to fail, so it proves nothing"
+    if not any(isinstance(node, ast.Assert) for node in ast.walk(found[0])):
+        return f"{reference} asserts nothing"
+    return ""
+
+
+def load_corrected_checks(repo_root: Path) -> tuple[list[CorrectedCheck], list[str]]:
+    """The entries of ``CORRECTION_LEDGER_REL`` and every reason the ledger is invalid (no file: none)."""
+    path = repo_root / CORRECTION_LEDGER_REL
+    if not path.is_file():
+        return [], []
+    try:
+        doc = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        return [], [f"{CORRECTION_LEDGER_REL} is not readable JSON: {exc}"]
+    if not isinstance(doc, dict) or doc.get("schema") != CORRECTION_SCHEMA or not isinstance(doc.get("corrected_checks"), list):
+        return [], [f"{CORRECTION_LEDGER_REL} must be an object with schema {CORRECTION_SCHEMA!r} and a 'corrected_checks' list"]
+    entries: list[CorrectedCheck] = []
+    errors: list[str] = []
+    seen: set[FailKey] = set()
+    for index, raw in enumerate(doc["corrected_checks"]):
+        if (
+            not isinstance(raw, dict)
+            or set(raw) != set(CORRECTION_FIELDS)
+            or not all(isinstance(value, str) and value.strip() for value in raw.values())
+        ):
+            errors.append(f"corrected check {index}: needs exactly {', '.join(CORRECTION_FIELDS)} as non-empty strings")
+            continue
+        entry = CorrectedCheck(**raw)
+        names = (entry.run_id, entry.section, entry.gate_id)
+        if any(NAME_FORBIDDEN_CHARS & set(name) or ".." in name for name in names):
+            errors.append(f"corrected check {index}: run_id, section and gate_id must each be one exact name (no wildcard or list)")
+        elif len(entry.draft_quote.strip()) < MIN_DEFECT_QUOTE_CHARS:
+            errors.append(f"corrected check {index}: {entry.describe()}: draft_quote must quote at least {MIN_DEFECT_QUOTE_CHARS} characters")
+        elif entry.key in seen:
+            errors.append(f"corrected check {index}: {entry.describe()} is listed twice")
+        elif problem := still_refuses_test_problem(repo_root, entry.still_refuses_test):
+            errors.append(f"corrected check {index}: {entry.describe()}: {problem}")
+        else:
+            seen.add(entry.key)
+            entries.append(entry)
+    return entries, errors
+
+
+def saved_draft_dir(run: Path, section: str) -> Path | None:
+    """The attempt a flip row's section names, as ``SavedRun.lane_attempt_dirs`` and the runner label it."""
+    lane, _, attempt = section.partition("@")
+    real = run / "modular_r4" / "sections" / lane / "real"
+    if attempt:
+        return real / attempt if (real / attempt / "x2_gate_outputs.json").is_file() else None
+    flat = run / "lanes" / lane
+    if (flat / "x2_gate_outputs.json").is_file():
+        return flat
+    outputs = list(real.glob("*/x2_gate_outputs.json"))
+    return max(outputs, key=lambda path: (path.stat().st_mtime_ns, path.parent.name)).parent if outputs else None
+
+
+def draft_states(run: Path, section: str, quote: str) -> bool:
+    """True when one text value of the saved parsed draft holds ``quote`` verbatim."""
+    draft = saved_draft_dir(run, section)
+    if draft is None:
+        return False
+    try:
+        pending: list[Any] = [json.loads((draft / DRAFT_FILE).read_text(encoding="utf-8"))]
+    except (OSError, ValueError):
+        return False
+    while pending:
+        value = pending.pop()
+        if isinstance(value, str) and quote in value:
+            return True
+        if isinstance(value, dict):
+            pending.extend(value.values())
+        elif isinstance(value, list):
+            pending.extend(value)
+    return False
+
+
+@dataclass(frozen=True)
+class CorrectionVerdict:
+    corrected: list[tuple[FailKey, CorrectedCheck]]
+    blocking: list[FailKey]
+    failures: list[str]
+    unchecked: list[CorrectedCheck]
+
+
+def settle_corrected_checks(
+    blocking: Sequence[FailKey],
+    branch: Mapping[FailKey, Mapping[str, Any]],
+    entries: Sequence[CorrectedCheck],
+    *,
+    runs: Sequence[Path],
+    replayed_gates: Mapping[Place, set[str]],
+    defined: set[str] | None,
+) -> CorrectionVerdict:
+    """Take the proven corrections out of ``blocking``; an entry for a replayed run that proves less is a failure."""
+    run_dirs = {run.name: run for run in runs}
+    proven: dict[FailKey, CorrectedCheck] = {}
+    failures: list[str] = []
+    unchecked: list[CorrectedCheck] = []
+    for entry in entries:
+        run = run_dirs.get(entry.run_id)
+        if run is None:
+            unchecked.append(entry)
+            continue
+        ran = {
+            gate for stage in SAVED_DRAFT_STAGES for gate in replayed_gates.get((entry.run_id, FLIP_TRACK, stage, entry.section), set())
+        }
+        why: list[str] = []
+        if entry.key not in branch:
+            why.append("matches no such verdict flip on the branch (remove it)")
+        if entry.gate_id not in ran:
+            why.append("the replay does not run this gate on this draft")
+        if defined is None or entry.gate_id not in defined:
+            why.append("no engine source defines this gate")
+        if not draft_states(run, entry.section, entry.draft_quote):
+            why.append(f'the quote "{entry.draft_quote}" is not in the saved draft')
+        if why:
+            failures.append(f"{entry.describe()}: {'; '.join(why)}")
+        else:
+            proven[entry.key] = entry
+    corrected = [(key, proven[key]) for key in blocking if key in proven and key[1] not in ALWAYS_BLOCKING_TRACKS]
+    accepted = {key for key, _ in corrected}
+    return CorrectionVerdict(corrected, [key for key in blocking if key not in accepted], failures, unchecked)
+
+
+def report_correction_problems(errors: Sequence[str], verdict: CorrectionVerdict) -> bool:
+    """Print the corrected-check ledger's problems; True when any of them fails the stage."""
+    for error in errors:
+        print(f"{LOG_PREFIX} FAIL: invalid corrected-check ledger: {error}", file=sys.stderr)
+    for failure in verdict.failures:
+        print(f"{LOG_PREFIX} FAIL: corrected check not proven: {failure}", file=sys.stderr)
+    for entry in verdict.unchecked:
+        print(f"{LOG_PREFIX} corrected check not replayed (its run is not in this replay): {entry.describe()}")
+    return bool(errors or verdict.failures)
+
+
 def materialize_base(repo_root: Path, commit: str, dest: Path) -> bool:
     """Check ``commit`` out at ``dest`` (detached) and copy the branch's harness onto it."""
     proc = _git(repo_root, "worktree", "add", "--detach", str(dest), commit)
@@ -875,6 +1081,18 @@ def main(argv: Sequence[str] | None = None) -> int:
         branch_fails = fail_rows(branch_report)
         acks, ledger_errors = load_acknowledgments(repo_root)
         replayed_runs = [run.name for run in all_runs]
+        corrections, correction_errors = load_corrected_checks(repo_root)
+
+        def settle_corrections(blocking: Sequence[FailKey]) -> CorrectionVerdict:
+            return settle_corrected_checks(
+                blocking,
+                branch_fails,
+                corrections,
+                runs=all_runs,
+                replayed_gates=replayed_gates_at(branch_report),
+                defined=base_defined_gate_ids(repo_root, {entry.gate_id for entry in corrections}) if corrections else set(),
+            )
+
         if not branch_fails:
             if rc != 0:
                 print(f"{LOG_PREFIX} FAIL (fail closed): the replay exited {rc} with no FAIL row", file=sys.stderr)
@@ -882,7 +1100,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             empty = settle_acknowledgments(
                 [], {}, {}, acks, replayed_runs=replayed_runs, base_replayed=None, base_defined=None
             )
-            if report_ledger_problems(ledger_errors, empty.stale, empty.unchecked):
+            ledger_failed = report_ledger_problems(ledger_errors, empty.stale, empty.unchecked)
+            if report_correction_problems(correction_errors, settle_corrections([])) or ledger_failed:
                 return 1
             print(f"{LOG_PREFIX} PASS: no FAIL row on {len(all_runs)} run(s) ({time.perf_counter() - started:.0f}s)")
             return 0
@@ -937,12 +1156,22 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(_describe(key, branch_fails[key]))
             for ack in used:
                 print(f"      {ack.gate_id}: {ack.defect}")
-    ledger_failed = report_ledger_problems(ledger_errors, verdict.stale, verdict.unchecked)
-    if verdict.blocking:
-        _print_rows(
-            f"FAIL: introduced by this branch (base {commit[:10]} passes them)", verdict.blocking, branch_fails, stream=sys.stderr
+    settled = settle_corrections(verdict.blocking)
+    if settled.corrected:
+        print(
+            f"{LOG_PREFIX} corrected check, not blocking: the old check refused a correct saved draft "
+            f"({len(settled.corrected)}; {CORRECTION_LEDGER_REL}):"
         )
-        for key in verdict.blocking:
+        for key, entry in settled.corrected:
+            print(_describe(key, branch_fails[key]))
+            print(f'      "{entry.draft_quote}": {entry.why_the_refusal_was_wrong} (still refuses: {entry.still_refuses_test})')
+    ledger_failed = report_ledger_problems(ledger_errors, verdict.stale, verdict.unchecked)
+    ledger_failed = report_correction_problems(correction_errors, settled) or ledger_failed
+    if settled.blocking:
+        _print_rows(
+            f"FAIL: introduced by this branch (base {commit[:10]} passes them)", settled.blocking, branch_fails, stream=sys.stderr
+        )
+        for key in settled.blocking:
             for why in verdict.refusals.get(key, []):
                 print(f"{LOG_PREFIX}   not acknowledgeable: {key[0]} {key[3]}: {why}", file=sys.stderr)
         return 1

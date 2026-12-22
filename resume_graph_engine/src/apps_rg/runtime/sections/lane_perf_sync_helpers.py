@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from functools import lru_cache
 from pathlib import Path
-from typing import Any
+from typing import Any, Mapping
 
 from apps_rg.runtime.contracts.stopword_vocab_ssot import TOKEN_OVERLAP_STOPWORDS
 
@@ -175,6 +175,30 @@ def remap_trimmed_headline_claim_ledger(
     fixed_parsed["claim_ledger"] = rebuilt
 
 
+def _headline_rewrite_binding_issues(
+    headline_line: str, claim_ledger: list[dict[str, Any]], evidence: Mapping[str, Any]
+) -> list[str]:
+    """The final statement gate and graph-claim binding, read on a rewritten headline's own claim rows."""
+    from apps_rg.runtime.c0.resume_graph_claim_binding import validate_claim_rows_against_resume_graph_allocation
+    from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import HEADLINE_PILLAR_STATEMENT_GATE_ID
+    from apps_rg.runtime.validators.headline_x2 import check_headline_pillar_statement_binding
+
+    issues: list[str] = []
+    if evidence.get("allowed_fact_packet") is not None:
+        ok, _observed, reason = check_headline_pillar_statement_binding(
+            headline_line=headline_line, claim_ledger=claim_ledger, allowed_fact_packet=evidence["allowed_fact_packet"]
+        )
+        if not ok:
+            issues.append(f"{HEADLINE_PILLAR_STATEMENT_GATE_ID}:{reason}")
+    issues.extend(
+        f"x2_resume_graph_claim_binding:{failure}"
+        for failure in validate_claim_rows_against_resume_graph_allocation(
+            section_id="headline", claim_rows=claim_ledger, selected_fact_plan=evidence.get("selected_fact_plan")
+        )
+    )
+    return issues
+
+
 def evaluate_final_headline_pre_judge_contract(
     *,
     headline_line: str,
@@ -189,7 +213,13 @@ def evaluate_final_headline_pre_judge_contract(
     has_valid_prefix_fn: Any,
     clarity_report_fn: Any,
     evaluate_grounding_fn: Any,
+    rewrite_evidence: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
+    """The checks a headline passes before it is judged.
+
+    ``rewrite_evidence`` (``allowed_fact_packet`` and ``selected_fact_plan``) is given for a rewrite made
+    after judging: it also answers the statement and allocation checks the final gates run, so a rewrite
+    that lost a declaration is sent back instead of judged, accepted and then blocked."""
     hl = str(headline_line or "").strip()
     pipe_ok = hl.count(" | ") == 3 and "\n" not in hl
     prefix_ok = bool(hl) and bool(has_valid_prefix_fn(hl))
@@ -277,6 +307,8 @@ def evaluate_final_headline_pre_judge_contract(
         issues.append("claim_ledger_ungrounded_or_malformed")
     if not grounding_ok:
         issues.append(f"literal_grounding_failed:{grounding_failure or 'ungrounded_segment'}")
+    if pipe_ok and rewrite_evidence is not None:
+        issues.extend(_headline_rewrite_binding_issues(hl, claim_ledger, rewrite_evidence))
     return {
         "pass": not issues,
         "headline_line": hl,
@@ -404,19 +436,50 @@ def execute_headline_judges_with_final_display_gate(
             if isinstance(allowed_fact_packet, list)
             else list((allowed_fact_packet or {}).get("facts") or fallback_facts or [])
         )
+        from apps_rg.runtime.judges.judge_evidence_statements import judge_evidence_block
+        from apps_rg.runtime.judges.section_role_needs_block import render_writer_role_needs_block, section_role_needs
+        from apps_rg.runtime.sections.headline_v2.evidence_firewall import sync_selected_fact_plan_required_ids
+
+        hl_evidence_block = judge_evidence_block(
+            allowed_fact_packet,
+            role_needs_block=render_writer_role_needs_block(
+                "headline", section_role_needs("headline", sfp if isinstance(sfp, dict) else None)
+            ),
+        )
+        from apps_rg.runtime.quality.flagged_unit_repair import (
+            repair_scope,
+            repair_scope_block,
+            splice_headline,
+            split_headline,
+            text_units,
+        )
+
+        # Only the segments a failing judge flagged may change; every try starts from the judged headline.
+        hl_units = text_units(headline_line, split_headline, claim_ledger)
+        hl_scope = repair_scope(
+            hl_units, x1d, role_needs=section_role_needs("headline", sfp if isinstance(sfp, dict) else None)
+        )
+        hl_diag = {**hl_diag, "repair_scope_block": repair_scope_block(hl_scope, hl_units, unit_noun="segment")}
+        pre_gate["voice_repair_scope"] = hl_scope.to_receipt()
         cur_diag = dict(hl_diag)
-        cur_hl_in = headline_line
-        for _hl_rep_attempt in range(2):
+        for _hl_rep_attempt in range(2 if hl_scope.open_ids else 0):
             repaired_data, hl_repair_receipt = repair_section_with_executive_voice_agent(
                 section_id="headline",
-                candidate_data={"headline_line": cur_hl_in, "claim_ledger": claim_ledger},
+                candidate_data={"headline_line": headline_line, "claim_ledger": claim_ledger},
                 diagnostic=cur_diag,
                 allowed_facts=hl_allowed_facts,
                 targeting_context=hl_targeting_context,
                 mock_mode=judge_allowed_mock,
                 artifact_dir=artifact_dir,
+                evidence_block=hl_evidence_block,
             )
-            cand_hl = str(repaired_data.get("headline_line") or "").strip()
+            cand_hl, cand_rows = splice_headline(
+                headline_line,
+                [r for r in claim_ledger if isinstance(r, dict)],
+                str(repaired_data.get("headline_line") or "").strip(),
+                [r for r in repaired_data.get("claim_ledger") or claim_ledger if isinstance(r, dict)],
+                hl_scope.open_ids,
+            )
             if not (hl_repair_receipt.repair_succeeded and cand_hl and cand_hl != headline_line):
                 break
             all_ids = [
@@ -426,7 +489,13 @@ def execute_headline_judges_with_final_display_gate(
                 for fid in (row.get("source_fact_ids") or [])
                 if str(fid) in allowed_fact_ids
             ]
-            cand_ledger = coerce_segment_ledger_fn(cand_hl, all_ids, repaired_data.get("claim_ledger") or claim_ledger)
+            # The rewrite's own rows, on allowed facts only; a segment it left out cites the draft's facts and
+            # declares no statement, which the statement check below refuses.
+            reply_rows = [
+                {**row, "source_fact_ids": [str(f) for f in row.get("source_fact_ids") or [] if str(f) in allowed_fact_ids]}
+                for row in cand_rows
+            ]
+            cand_ledger = coerce_segment_ledger_fn(cand_hl, all_ids, [r for r in reply_rows if r["source_fact_ids"]])
             # A replaced headline carries the repair's own self_check; the draft's described different text.
             cand_self_check = repaired_data.get("self_check") if isinstance(repaired_data.get("self_check"), dict) else None
             cand_parsed = {
@@ -435,6 +504,8 @@ def execute_headline_judges_with_final_display_gate(
                 "claim_ledger": cand_ledger,
                 "self_check": cand_self_check,
             }
+            if isinstance(sfp, dict):
+                sync_selected_fact_plan_required_ids(cand_parsed, runtime_payload, allowed_fact_ids)
             bundles = proof_pool_metadata.get("headline_positioning_bundles") if isinstance(proof_pool_metadata, dict) else None
             if isinstance(bundles, list) and cand_ledger:
                 recited, b_rec = recite_bundle_fn(
@@ -455,6 +526,8 @@ def execute_headline_judges_with_final_display_gate(
                 if g_rec.get("any_changed"):
                     cand_ledger = rep_led
                     cand_parsed["claim_ledger"] = cand_ledger
+            if isinstance(sfp, dict):
+                sync_selected_fact_plan_required_ids(cand_parsed, runtime_payload, allowed_fact_ids)
             rep_gate = evaluate_final_headline_pre_judge_contract(
                 headline_line=cand_hl,
                 parsed_output=cand_parsed,
@@ -468,6 +541,7 @@ def execute_headline_judges_with_final_display_gate(
                 has_valid_prefix_fn=has_valid_prefix_fn,
                 clarity_report_fn=clarity_report_fn,
                 evaluate_grounding_fn=evaluate_grounding_fn,
+                rewrite_evidence={"allowed_fact_packet": allowed_fact_packet, "selected_fact_plan": sfp},
             )
             if rep_gate["pass"]:
                 hl_packet_path = artifact_dir / "headline_judge_packet.json"
@@ -504,6 +578,11 @@ def execute_headline_judges_with_final_display_gate(
                         parsed["claim_ledger"] = claim_ledger
                         parsed["self_check"] = cand_self_check
                     parsed_for_x2["self_check"] = cand_self_check
+                    # The facts the accepted headline cites, not the ones the replaced draft cited.
+                    if isinstance(cand_parsed.get("selected_fact_plan"), dict):
+                        parsed_for_x2["selected_fact_plan"] = cand_parsed["selected_fact_plan"]
+                        if isinstance(parsed, dict):
+                            parsed["selected_fact_plan"] = cand_parsed["selected_fact_plan"]
                     norm_rows = normalize_ledger_fn(claim_ledger)
                     canon_doc = build_canon_fn(norm_rows, parse_status="OK", invalid_reason=None)
                     coverage = build_coverage_fn(headline_line, claim_ledger, allowed_fact_ids)
@@ -541,7 +620,6 @@ def execute_headline_judges_with_final_display_gate(
             }
             write_json_fn(artifact_dir / "headline_final_display_pre_judge_gate.json", pre_gate)
             if _hl_rep_attempt == 0:
-                cur_hl_in = cand_hl
                 cur_diag = {
                     **hl_diag,
                     "findings": list(hl_diag.get("findings") or [])

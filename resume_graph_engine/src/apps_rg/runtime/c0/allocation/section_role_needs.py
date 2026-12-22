@@ -21,6 +21,17 @@ How a list is built, for any posting:
 - A section no clause matches lists one need: the posting ask that shares the most words with one
   of its statements, non-generic words first. A judged section still without a need fails the plan.
 
+The role narratives get their lists in a second step (``add_narrative_role_needs``), once their rows are
+derived from the solved plan. A narrative is one sentence about one employer, so its list differs in
+three ways:
+
+- It holds only asks the narrative's own rows state outright, at most ``NARRATIVE_NEED_LIMIT``, with a
+  people-leadership ask first when a row's scope says whom the role led. It is never given a "closest" ask: an early role is not asked for work it did not do.
+- A narrative whose work answers no ask is not left unchecked. It lists one need, the role's own allocated
+  work nearest the posting (``OWN_WORK_TIER``), which the narrative must state and must not dress up as
+  an answer to the posting. So a narrative's list is never empty, and a missing list is still refused.
+- It never changes another section's list, and an ask only a narrative answers fails no plan.
+
 Nothing is lost silently. The plan records, for every ask, the statements that answer it and
 each section that leaves it out with the reason; a posting ask some judged section can answer that is
 on no list fails the plan. The lists are part of the allocation plan, so ``allocation_plan_digest``
@@ -38,6 +49,7 @@ from apps_rg.runtime.c0.allocation.detail_ownership import row_role_scope
 from apps_rg.runtime.c0.allocation.jd_requirement_coverage import extract_jd_requirement_lines
 from apps_rg.runtime.c0.brief_source_facts import coerce_brief_source_facts
 from apps_rg.runtime.c0.mandate_routing_engine import affirmed_job_text
+from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import states_delivered_result
 from apps_rg.runtime.contracts.stopword_vocab_ssot import ENGLISH_STOPWORDS, TOKEN_OVERLAP_STOPWORDS
 
 SECTION_ROLE_NEEDS_KEY = "section_role_needs"
@@ -49,9 +61,14 @@ BRIEF_SOURCE = "research_brief_source_fact"
 # from its own statement; a bullet section holds one need per bullet, which its statement count
 # already bounds. A competencies block is read as a scan, so it is asked for the first six.
 SECTION_NEED_LIMITS: Mapping[str, int] = {"headline": 3, "executive_summary": 4, "competencies": 6}
+# One sentence of role scope carries two needs; a third would make it a list of wins, which bullets state.
+NARRATIVE_NEED_LIMIT = 2
+NARRATIVE_SECTION_SUFFIX = "_narrative"
+OWN_WORK_SOURCE = "role_episode"
 MIN_CLAUSE_WORD_SHARE = 0.75
 CLAUSE_TIER = "clause"
 CLOSEST_TIER = "closest_ask"
+OWN_WORK_TIER = "own_role_work"
 MATCH_WINDOW_WORDS = 8
 # A clause made only of words every posting uses ("agents into production") counts when the statement
 # states all of them side by side.
@@ -152,7 +169,10 @@ class _Statement:
         self.root_id = root_id
         self.rows = list(rows)
         # Delivered work only: the scope text describes the setting ("compliance programs at two banks").
-        texts = [str(first.get(k) or "").strip() for k in ("root_claim_action", "root_claim_text", "root_claim_outcome")]
+        # An outcome field that holds writing guidance ("Frame as ...") states no work.
+        outcome = str(first.get("root_claim_outcome") or "").strip()
+        texts = [str(first.get(k) or "").strip() for k in ("root_claim_action", "root_claim_text")]
+        texts.append(outcome if states_delivered_result(outcome) else "")
         self.texts = [t for t in dict.fromkeys(texts) if t]
         self.stems = _content_stems(" ".join(self.texts))
         self.stem_set = frozenset(self.stems)
@@ -244,14 +264,23 @@ def _match(ask: _Ask, statement: _Statement, specific: frozenset[str], *, loose:
     return _Match(tuple(clauses), frozenset(stems), people) if clauses else None
 
 
+def is_narrative_section(section_id: str) -> bool:
+    return section_id.endswith(NARRATIVE_SECTION_SUFFIX)
+
+
+def takes_role_needs(section_id: str) -> bool:
+    """True for a section whose omission check is graded against the fixed list."""
+    return section_id in SECTION_NEED_LIMITS or section_id.endswith("_bullets") or is_narrative_section(section_id)
+
+
 def judged_need_sections(section_ids: Sequence[str]) -> tuple[str, ...]:
-    """The sections of ``section_ids`` whose judges grade an omission check against this list: the
-    headline, the summary, the skills block and every bullet section that has a judge policy."""
+    """The sections of ``section_ids`` whose judges grade an omission check against this list: the headline,
+    the summary, the skills block, and every bullet section and role narrative that has a judge policy."""
     from apps_rg.runtime.section_judge_policy import get_section_judge_policy
 
     out = []
     for section_id in section_ids:
-        if section_id not in SECTION_NEED_LIMITS and not section_id.endswith("_bullets"):
+        if not takes_role_needs(section_id):
             continue
         try:
             policy = get_section_judge_policy(section_id)
@@ -303,34 +332,139 @@ def _entry_ref(ask: _Ask, match: _Match) -> dict[str, Any]:
     }
 
 
-def build_section_role_needs(
-    assignments: Sequence[Mapping[str, Any]], *, jd_text: str, brief_source_facts: Sequence[Any] = ()
-) -> dict[str, Any]:
-    """The needs lists of every judged section, with the record of every posting ask left off one."""
-    from apps_rg.runtime.judges.judge_evidence_statements import section_redactor
-
+def _section_statements(assignments: Sequence[Mapping[str, Any]], sections: Sequence[str]) -> dict[str, list[_Statement]]:
     by_section: dict[str, dict[str, list[Mapping[str, Any]]]] = {}
     for row in assignments:
         if str(row.get("root_claim_text") or "").strip():
             by_section.setdefault(str(row.get("section_id") or ""), {}).setdefault(str(row.get("root_id") or ""), []).append(row)
-    sections = judged_need_sections(sorted({str(r.get("section_id") or "") for r in assignments}))
-    statements = {
-        sid: [_Statement(root, rows) for root, rows in sorted(by_section.get(sid, {}).items())] for sid in sections
-    }
+    return {sid: [_Statement(root, rows) for root, rows in sorted(by_section.get(sid, {}).items())] for sid in sections}
+
+
+def _specific_stems(statements: Mapping[str, Sequence[_Statement]]) -> frozenset[str]:
+    """The words few allocated statements state."""
     documents = {st.root_id: st.stem_set for group in statements.values() for st in group}
     counts: dict[str, int] = {}
     for stems in documents.values():
         for stem in stems:
             counts[stem] = counts.get(stem, 0) + 1
     limit = max(1.0, SPECIFIC_WORD_MAX_SHARE * len(documents))
-    specific = frozenset(s for s, n in counts.items() if n <= limit) - _GENERIC_STEMS
+    return frozenset(s for s, n in counts.items() if n <= limit) - _GENERIC_STEMS
 
+
+def _asks(jd_text: str, brief_source_facts: Sequence[Any]) -> list[_Ask]:
+    """The posting's requirement lines in its own order, then the brief's source facts by number."""
     posting = [
         _Ask(POSTING_SOURCE, line.requirement_id, " ".join(line.text.split()))
         for line in extract_jd_requirement_lines(affirmed_job_text(jd_text)[0]).lines
     ]
-    brief = [_Ask(BRIEF_SOURCE, str(f.fact_id), f.text) for f in coerce_brief_source_facts(brief_source_facts)]
-    asks = [*posting, *brief]
+    return [*posting, *(_Ask(BRIEF_SOURCE, str(f.fact_id), f.text) for f in coerce_brief_source_facts(brief_source_facts))]
+
+
+def _need_entry(ask_ref: Mapping[str, Any], statement: _Statement, text: str, tier: str) -> dict[str, Any]:
+    return {
+        **ask_ref,
+        "statement": text,
+        "root_id": statement.root_id,
+        "claim_unit_ids": sorted(str(r.get("claim_unit_id") or "") for r in statement.rows),
+        "match_tier": tier,
+        "also_answers": [],
+    }
+
+
+def _own_work_need(statements: Sequence[_Statement], posting: Sequence[_Ask]) -> dict[str, Any] | None:
+    """The one need of a narrative whose work answers no ask: the role's own work that shares the most
+    non-generic words with the posting; the allocation's own order breaks ties."""
+    if not statements:
+        return None
+    wanted = frozenset(stem for ask in posting for stem in _content_stems(ask.text)) - _GENERIC_STEMS
+    ordered = sorted(statements, key=lambda st: min(str(r.get("claim_unit_id") or "") for r in st.rows))
+    statement = max(ordered, key=lambda st: len(wanted & st.stem_set))
+    ref = {"source": OWN_WORK_SOURCE, "source_id": statement.root_id, "ask": "", "answered_part": []}
+    return _need_entry(ref, statement, statement.texts[0], OWN_WORK_TIER)
+
+
+def add_narrative_role_needs(
+    record: Mapping[str, Any],
+    assignments: Sequence[Mapping[str, Any]],
+    *,
+    jd_text: str,
+    brief_source_facts: Sequence[Any] = (),
+) -> dict[str, Any]:
+    """``record`` with the list of every judged role narrative of ``assignments`` added and resealed."""
+    judged = judged_need_sections(sorted({str(r.get("section_id") or "") for r in assignments}))
+    statements = _section_statements(assignments, judged)
+    specific = _specific_stems(statements)
+    asks = _asks(jd_text, brief_source_facts)
+    out = {k: v for k, v in record.items() if k != "section_role_needs_digest"}
+    needs = {sid: list(v) for sid, v in (record.get("sections") or {}).items() if not is_narrative_section(sid)}
+    tiers = {sid: t for sid, t in (record.get("match_tier_by_section") or {}).items() if sid in needs}
+    omissions = [dict(o) for o in record.get("needs_left_off_a_section") or () if o.get("section_id") in needs]
+    answered: set[tuple[str, str]] = set()
+    for section_id in (sid for sid in judged if is_narrative_section(sid)):
+        listed: list[dict[str, Any]] = []
+        matched = [(ask, [(st, m) for st in statements[section_id] if (m := _match(ask, st, specific))]) for ask in asks]
+        # Whom the role led comes first: it is the narrative's to say. The posting's order decides the rest.
+        matched.sort(key=lambda pair: not any(m.people for _st, m in pair[1]))
+        for ask, options in matched:
+            if not options:
+                continue
+            options.sort(key=lambda r: (-r[1].strength[0], -r[1].strength[1], r[0].root_id))
+            answered.add((ask.source, ask.source_id))
+            by_root = {e["root_id"]: e for e in listed}
+            free = [(st, m) for st, m in options if st.root_id not in by_root]
+            shared = [(st, m) for st, m in options if st.root_id in by_root]
+            if free and len(listed) < NARRATIVE_NEED_LIMIT:
+                statement, match = free[0]
+                listed.append(_need_entry(_entry_ref(ask, match), statement, statement.stating(match.stems), CLAUSE_TIER))
+            elif shared:
+                by_root[shared[0][0].root_id]["also_answers"].append(_entry_ref(ask, shared[0][1]))
+            else:
+                omissions.append(
+                    {
+                        "source": ask.source,
+                        "source_id": ask.source_id,
+                        "ask": ask.text,
+                        "section_id": section_id,
+                        "answering_root_ids": [st.root_id for st, _m in options],
+                        "reason": "section_list_is_full",
+                    }
+                )
+        tiers[section_id] = CLAUSE_TIER if listed else OWN_WORK_TIER
+        if not listed:
+            own = _own_work_need(statements[section_id], [a for a in asks if a.source == POSTING_SOURCE])
+            if own is None:
+                raise _fail("a judged narrative has no allocated work", "section_role_needs_nonempty", empty_sections=[section_id])
+            listed = [own]
+        for number, entry in enumerate(listed, start=1):
+            entry["need_id"] = f"{section_id}#need{number}"
+        needs[section_id] = listed
+    out.update(
+        sections=needs,
+        match_tier_by_section=tiers,
+        needs_left_off_a_section=omissions,
+        posting_asks_no_section_evidence_answers=[
+            dict(a)
+            for a in record.get("posting_asks_no_section_evidence_answers") or ()
+            if (POSTING_SOURCE, a["source_id"]) not in answered
+        ],
+    )
+    out["section_role_needs_digest"] = stable_digest(out)
+    return out
+
+
+def build_section_role_needs(
+    assignments: Sequence[Mapping[str, Any]], *, jd_text: str, brief_source_facts: Sequence[Any] = ()
+) -> dict[str, Any]:
+    """The needs lists of every judged section but the narratives (``add_narrative_role_needs`` adds those),
+    with the record of every posting ask left off one."""
+    from apps_rg.runtime.judges.judge_evidence_statements import section_redactor
+
+    judged = judged_need_sections(sorted({str(r.get("section_id") or "") for r in assignments}))
+    sections = tuple(sid for sid in judged if not is_narrative_section(sid))
+    statements = _section_statements(assignments, sections)
+    specific = _specific_stems(statements)
+    asks = _asks(jd_text, brief_source_facts)
+    posting = [ask for ask in asks if ask.source == POSTING_SOURCE]
 
     def _matches(section_id: str, *, loose: frozenset[str] | None = None) -> dict[int, list[tuple[_Statement, _Match]]]:
         found: dict[int, list[tuple[_Statement, _Match]]] = {}
@@ -480,11 +614,17 @@ __all__ = [
     "BRIEF_SOURCE",
     "CLAUSE_TIER",
     "CLOSEST_TIER",
+    "NARRATIVE_NEED_LIMIT",
+    "OWN_WORK_SOURCE",
+    "OWN_WORK_TIER",
     "POSTING_SOURCE",
     "SECTION_NEED_LIMITS",
     "SECTION_ROLE_NEEDS_KEY",
     "SECTION_ROLE_NEEDS_SCHEMA",
+    "add_narrative_role_needs",
     "build_section_role_needs",
+    "is_narrative_section",
     "judged_need_sections",
     "role_needs_for_section",
+    "takes_role_needs",
 ]

@@ -410,6 +410,34 @@ def extract_exact_metric_value_units(value: str) -> frozenset[tuple[str, str]]:
     )
 
 
+# "from 8 to 28 engineers" / "from 8 engineers to 28 engineers": a counted growth range.
+_COUNTED_RANGE_RE: Final[re.Pattern[str]] = re.compile(
+    r"\b" + _EXACT_NUMBER + r"\s+(?:[a-z]+\s+)?to\s+" + _EXACT_NUMBER + r"\s+([a-z]+)\b", re.I
+)
+_COUNT_NOUN_STEM_CHARS: Final[int] = 5
+
+
+def verified_range_count_pairs(text: str, verified_texts: Sequence[str]) -> frozenset[tuple[str, str]]:
+    """The ``COUNT`` pairs ``text`` states as one range that a verified sentence states with the same two numbers.
+
+    A source may name what was counted before the range ("scaled the engineering organization from 8 to 28"),
+    where the exact recognizer sees no counted noun, while the resume says "from 8 to 28 engineers" (run 47).
+    Both ends must match, in order, inside one verified sentence that also names the counted noun by its
+    stem: "8 to 28 clients", "8 to 38 engineers" and a lone "28 engineers" do not match that source.
+    """
+    found: set[tuple[str, str]] = set()
+    sentences = [s for body in verified_texts for s in re.split(r"(?<=[.;!?])\s+", str(body or ""))]
+    for match in _COUNTED_RANGE_RE.finditer(str(text or "")):
+        low, high, noun = match.group(1), match.group(2), match.group(3).casefold()
+        stem = re.escape(noun[:_COUNT_NOUN_STEM_CHARS])
+        same_range = re.compile(
+            rf"(?<![\d.,$]){re.escape(low)}\s+(?:[a-z]+\s+)?to\s+{re.escape(high)}(?![\d%]|[.,]\d)", re.I
+        )
+        if any(same_range.search(s) and re.search(rf"\b{stem}", s, re.I) for s in sentences):
+            found.update((value.replace(",", ""), f"COUNT_{noun.upper()}") for value in (low, high))
+    return frozenset(found)
+
+
 def one_significant_digit_lower_bound(value: str) -> str:
     """Round a verified number down to 1 significant digit (105 -> 100, $25M -> 20).
 
@@ -719,5 +747,5 @@ __all__ = [
     "metric_surface_tokens", "metric_token_visible_in_text", "narrative_ledger_tokens",
     "normalize_dollar_token", "normalize_metric_signature", "normalize_numeric_token",
     "proof_fact_surface_tokens", "semantic_overlap_tokens", "stem_token", "surface_norm",
-    "tokenize_words", "unify_metric_raw_values",
+    "tokenize_words", "unify_metric_raw_values", "verified_range_count_pairs",
 ]

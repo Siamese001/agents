@@ -103,7 +103,11 @@ def coerce_segment_claim_ledger_rows(headline_line: str, source_fact_ids: list[s
     if not segs or not ids:
         return list(existing_rows or [])
     rows = [r for r in (existing_rows or []) if isinstance(r, dict)]
-    return rows if _segment_claim_rows_already_valid(rows, segs) else [{"claim_text": seg, "source_fact_ids": list(ids)} for seg in segs]
+    if _segment_claim_rows_already_valid(rows, segs):
+        return rows
+    # A row already written for one of the segments keeps its own facts and declarations.
+    by_text = {str(r.get("claim_text") or "").strip().lower(): r for r in rows if r.get("source_fact_ids")}
+    return [dict(by_text.get(seg.strip().lower()) or {"claim_text": seg, "source_fact_ids": list(ids)}) for seg in segs]
 
 def ensure_claim_ledger(headline: str, parsed: dict[str, Any], allowed_fact_ids: set[str], *, retain_bullet_aliases: bool = False) -> None:
     ledger_raw, hl = parsed.get("claim_ledger"), headline.strip()
