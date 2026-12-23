@@ -3,12 +3,16 @@
 Reads both ledgers that record a human answer: ``central_hitl_decisions`` (written by the
 core-governance AskUserQuestion/ask_question hook) and the legacy ``hitl_decisions`` table.
 A record counts only when it names the branch being merged, and the newest such record wins.
+Anything but the recommended option or a short plain yes ("yes, merge it") holds the merge and costs one re-ask;
+this is how ``OVERRIDDEN`` (another option was picked) and ``ANSWERED`` (typed text, or a pick with a note) are read.
+A question the human never answered is neither a yes nor a hold.
 """
 from __future__ import annotations
 
 import ast
 import contextlib
 import datetime as dt
+import json
 import re
 import sqlite3
 from pathlib import Path
@@ -18,7 +22,9 @@ from .common import run_git, slugify_branch
 from .merge_lock import resolve_git_common_dir
 
 _MERGE_CATEGORIES = ("pr_merge_authorization", "merge_approval", "pr_merge")
-_HUMAN_ACTIONS = frozenset({"APPROVED", "HUMAN_SELECTED", "ANSWERED"})
+_HUMAN_ACTIONS = frozenset({"APPROVED", "HUMAN_SELECTED", "ANSWERED", "OVERRIDDEN"})
+_STRICT_ACTIONS = frozenset({"ANSWERED", "OVERRIDDEN"})
+_NOT_ANSWERED_RE = re.compile(r"^\s*\[(?:User did not answer|User dismissed|No preference)[^\]]*\]?\s*")
 _SYNTHETIC_MARKERS = (
     "autonomous_gate",
     "proceed_autonomously",
@@ -31,6 +37,7 @@ _LABEL_PREFIX_RE = re.compile(
     re.IGNORECASE,
 )
 _AFFIRMATIVE_RE = re.compile(r"\b(?:merge|approved?|promote|yes|land)\b", re.IGNORECASE)
+_CONFIDENCE_TAG_RE = re.compile(r"\W+(?:confidence\W+)?(?:high|medium|low)\W*\d+\s*%\W*$", re.IGNORECASE)
 _DECLINE_START_RE = re.compile(
     r"^(?:hold|reject|abort|cancel|defer|decline|keep|leave|stage|wait|no\b|not\b|don'?t|do not)", re.IGNORECASE
 )
@@ -55,8 +62,6 @@ def _chosen_answer(prompt: str, selected: str) -> Optional[tuple[str, str]]:
         data = ast.literal_eval(text)
     if data is None:
         with contextlib.suppress(ValueError):
-            import json
-
             data = json.loads(text)
     answers = data.get("answers") if isinstance(data, dict) else None
     if not isinstance(answers, dict) or not answers:
@@ -85,6 +90,25 @@ def _names_branch(text: str, branch: str) -> bool:
 def _is_decline(answer: str) -> bool:
     body = _LABEL_PREFIX_RE.sub("", answer)
     return bool(_DECLINE_START_RE.search(body) or _DECLINE_ANYWHERE_RE.search(answer))
+
+
+def _is_plain_yes(answer: str, branch: str) -> bool:
+    """Closed rule: the whole answer is one or two approving words, then at most this branch, "now" or "into main"."""
+    body = _CONFIDENCE_TAG_RE.sub("", _LABEL_PREFIX_RE.sub("", answer))
+    yes, gap = _AFFIRMATIVE_RE.pattern, r"[,.:;!]?\s+"
+    names = "|".join(map(re.escape, (branch, slugify_branch(branch))))
+    tail = rf"(?:it|this(?: branch)?|the branch|{names}|now|(?:in)?to main)"
+    plain = re.fullmatch(rf"{yes}(?:{gap}{yes})?(?:{gap}{tail})*[\s.!]*", body, re.IGNORECASE)
+    return bool(plain) and "?" not in answer
+
+
+def _provenance(row: dict[str, Any]) -> dict[str, Any]:
+    """What the recorder noted about the answer; a missing or broken entry counts as empty."""
+    with contextlib.suppress(ValueError, TypeError):
+        data = json.loads(row.get("operator_provenance_json") or "{}")
+        if isinstance(data, dict):
+            return data
+    return {}
 
 
 def _parse_time(value: str) -> Optional[dt.datetime]:
@@ -135,17 +159,25 @@ def find_branch_merge_approval(repo_root: Path, branch: str, db_files: Iterable[
             ).lower()
             if op_class != "human_operator" or action not in _HUMAN_ACTIONS or any(m in blob for m in _SYNTHETIC_MARKERS):
                 continue
+            strict = action in _STRICT_ACTIONS
+            provenance = _provenance(row)
+            noted = strict and bool(str(provenance.get("note") or "").strip())
             chosen = _chosen_answer(prompt, selected)
             if chosen is None:
+                if not strict:
+                    continue
+                chosen = ("", "")  # still a hold: the recommended option was not simply taken
+            answer, description = _NOT_ANSWERED_RE.sub("", chosen[0]), chosen[1]
+            if chosen[0] and not answer and not noted:
                 continue
-            answer, description = chosen
-            text = " ".join((prompt, str(row.get("context_summary") or ""), answer, description))
+            picked = str(provenance.get("picked_description") or "")
+            text = " ".join((prompt, str(row.get("context_summary") or ""), answer, description, picked))
             if str(row.get("branch") or "") != branch and not _names_branch(text, branch):
                 continue
             recorded = _parse_time(str(row.get("recorded_at") or row.get("created_at") or ""))
             if recorded is None:
                 continue
-            declined = _is_decline(answer)
+            declined = _is_decline(answer) or noted or (strict and not _is_plain_yes(answer, branch))
             if not declined and not _AFFIRMATIVE_RE.search(answer):
                 continue
             matches.append((recorded, declined, row))
