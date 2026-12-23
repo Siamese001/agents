@@ -293,7 +293,7 @@ policies:
     category: "production_purity"
     threshold: 0
     unit: "ratcheted_unverified_graph_presence_entries"
-    description: "Candidate base resume and explicit operator confirmations are the sole source of truth; zero approved_by_graph_presence synthetic entries permitted (burned down from 193 to 0)."
+    description: "Accomplishments and figures come only from career records that cite a source document or an explicit operator confirmation; the base resume supplies only identity, contact, education, certification, and employment header details; zero approved_by_graph_presence synthetic entries permitted (burned down from 193 to 0)."
     enforcer: "tools/audit_eval_construct_validity.py"
     rule_reference: ".agents/rules/resume-graph-engine.md"
 

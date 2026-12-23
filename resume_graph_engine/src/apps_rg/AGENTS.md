@@ -8,7 +8,8 @@
 
 ## Core invariants
 
-- Verified candidate base resume and explicit operator confirmations are the only source of truth; graph JSON files (`fact_inventory/*.json`) are derived indices, never self-certifying (`approved_by_graph_presence` without source provenance is forbidden).
+- Accomplishments and figures come only from career records (`fact_inventory/`) that cite a source document or an explicit operator confirmation; the records are never self-certifying (`approved_by_graph_presence` without source provenance is forbidden).
+- The base resume supplies only fixed details: name, contact details and links, education, certifications, and each job's employer, title, dates, and location. It is never a test of whether an accomplishment is true. The one-pass writer gets both through `runtime/candidate_record.py`.
 - Agents must NEVER invent, extrapolate, or backfill candidate facts, vendor names, or metrics into `fact_inventory/*.json` to pass a coverage gate (`INV-FACT-GRAPH-NO-AGENT-SYNTHESIS`); surface source-data gaps to the operator instead.
 - Runtime selection narrows verified evidence and strictly enforces per-item `section_eligibility`; it can never add evidence or bypass eligibility locks.
 - Zero post-LLM regex prose mutators (`INV-NO-POST-LLM-PROSE-MUTATORS`): fix prose quality upstream via clean facts, concise prompts, or a single bounded judge-guided fresh rewrite loop.
