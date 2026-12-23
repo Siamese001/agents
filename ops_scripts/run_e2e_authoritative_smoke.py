@@ -220,7 +220,7 @@ def _verify_outreach_rigor_parity(repo_root: Path, sandbox_root: Path) -> dict[s
                 run_id=seq.sequence_id,
                 mission_id=opp.opportunity_id,
                 candidate_name=candidate.full_name,
-                candidate_title=candidate.target_title,
+                candidate_title=candidate.current_role,
                 target_company=company,
                 target_role=role,
             )

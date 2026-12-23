@@ -13,7 +13,9 @@ from typing import Any, Sequence
 
 from apps_lic.cli_subcommands.parity_commands import register_parity_subparsers
 from apps_lic.domain.models import (
-    AudiencePersona, CandidateProfileLoader, ChannelType, RecipientClass, RelationshipDistance, TargetOpportunity,
+    DEFAULT_RECIPIENT_CLASS, DEFAULT_RECIPIENT_TITLES, AudiencePersona, CandidateProfileLoader, ChannelType, RecipientClass,
+    RelationshipDistance, TargetOpportunity, is_stand_in_name, persona_for_recipient, require_matching_persona,
+    resolve_recipient_class,
 )
 from apps_lic.pipeline.mission_loader import MissionLoader
 from apps_lic.pipeline.orchestrator import OutreachOrchestrator
@@ -29,6 +31,12 @@ _KNOWN_SUBCOMMANDS = frozenset({
     "cache",
     "doctor",
 })
+
+
+_AUDIENCE_PERSONAS = {
+    "executive": AudiencePersona.EXECUTIVE_CONTACT,
+    "recruiter": AudiencePersona.EXECUTIVE_RECRUITER,
+}
 
 
 def _normalize_argv(argv: Sequence[str] | None) -> list[str]:
@@ -66,7 +74,10 @@ def _build_parser(prog: str = "python -m outreach_engine") -> argparse.ArgumentP
     run_parser.add_argument("--offline-smoke", action="store_true", help="Run deterministic offline smoke without external provider calls")
     run_parser.add_argument("--no-cache", "--fresh", dest="no_cache", action="store_true", help="Disable retrieval/provider caching for this run")
     run_parser.add_argument("--channel", choices=["inmail", "connection_note", "email", "follow_up"], default="inmail", help="Target channel for outreach draft")
-    run_parser.add_argument("--audience", choices=["executive", "recruiter"], default="executive", help="Target audience persona: executive or recruiter")
+    run_parser.add_argument("--audience", choices=["executive", "recruiter"], default=None, help="Target audience persona: executive or recruiter (default: follows the recipient class)")
+    run_parser.add_argument("--recipient-class", choices=[c.value for c in RecipientClass], default=None, help="Who the note is for (overrides the brief; default: read from the brief or the recipient title)")
+    run_parser.add_argument("--recipient-name", default=None, help="Recipient's name (overrides the brief)")
+    run_parser.add_argument("--recipient-title", default=None, help="Recipient's job title (overrides the brief)")
     run_parser.add_argument("--artifact-dir", help="Directory to persist run outputs and receipts")
     run_parser.add_argument("--json", action="store_true", help="Output machine-readable JSON result")
 
@@ -121,6 +132,42 @@ def _emit_error(args: argparse.Namespace, err_msg: str) -> int:
         print(json.dumps({"status": "FAILED", "error": err_msg}, indent=2))
     sys.stderr.write(f"Error: {err_msg}\n")
     return 1
+
+
+def _apply_recipient_flags(args: argparse.Namespace, opportunity: TargetOpportunity) -> TargetOpportunity:
+    """Put the recipient named by the flags on the opportunity; raises ValueError when the flags disagree.
+
+    A flag that names another person or title replaces the reader, so the old reader's type is not kept.
+    """
+    name = str(getattr(args, "recipient_name", None) or "").strip()
+    title = str(getattr(args, "recipient_title", None) or "").strip()
+    named_class = getattr(args, "recipient_class", None)
+    persona = _AUDIENCE_PERSONAS.get(getattr(args, "audience", None) or "")
+    if not (name or title or named_class or persona):
+        return opportunity
+    replaces_person = bool(name) and name != opportunity.recipient_name and not is_stand_in_name(opportunity.recipient_name)
+    replaces_title = bool(title) and title != opportunity.recipient_title
+    if named_class or replaces_person or replaces_title:
+        rc = resolve_recipient_class(
+            named_class, title, persona, name=name or opportunity.recipient_name, briefing=opportunity.briefing_text
+        )
+    elif persona == AudiencePersona.EXECUTIVE_RECRUITER:
+        rc = RecipientClass.TALENT_PARTNER
+    else:
+        rc = opportunity.recipient_class
+    require_matching_persona(persona, rc)
+
+    updates: dict[str, Any] = {"recipient_class": rc}
+    if name:
+        updates["recipient_name"] = name
+    elif is_stand_in_name(opportunity.recipient_name):
+        updates["recipient_name"] = DEFAULT_RECIPIENT_TITLES[rc]
+    if title:
+        updates["recipient_title"] = title
+    elif replaces_person or opportunity.recipient_title in DEFAULT_RECIPIENT_TITLES.values():
+        # The title in the brief belongs to the person the flag replaced, or is only a stand-in.
+        updates["recipient_title"] = DEFAULT_RECIPIENT_TITLES[rc]
+    return dataclasses.replace(opportunity, **updates)
 
 
 def _handle_run(args: argparse.Namespace, prog: str = "python -m outreach_engine") -> int:
@@ -181,7 +228,7 @@ def _handle_run(args: argparse.Namespace, prog: str = "python -m outreach_engine
             if isinstance(parsed_b, dict):
                 sp_d, pl_d = parsed_b.get("sender_profile"), parsed_b.get("payload")
                 has_explicit_sender_title = bool(
-                    (isinstance(sp_d, dict) and sp_d.get("title"))
+                    (isinstance(sp_d, dict) and (sp_d.get("target_title") or sp_d.get("title")))
                     or parsed_b.get("target_title") or parsed_b.get("candidate_title")
                     or (isinstance(pl_d, dict) and pl_d.get("target_title"))
                 )
@@ -206,8 +253,8 @@ def _handle_run(args: argparse.Namespace, prog: str = "python -m outreach_engine
         candidate = CandidateProfileLoader.load_default(overrides={"candidate_id": "cand_exec", "target_title": target_role})
         opportunity = TargetOpportunity(
             opportunity_id=f"opp_{args.company.lower()}", company_name=args.company, role_title=target_role,
-            industry="Enterprise Technology", recipient_name="Hiring Leader", recipient_title=f"Head of {target_role}",
-            recipient_class=RecipientClass.HIRING_MANAGER, relationship_distance=RelationshipDistance.COLD,
+            industry="Enterprise Technology", recipient_name="", recipient_title=DEFAULT_RECIPIENT_TITLES[DEFAULT_RECIPIENT_CLASS],
+            recipient_class=DEFAULT_RECIPIENT_CLASS, relationship_distance=RelationshipDistance.COLD,
         )
     else:
         target_role = args.role or "VP of Enterprise Engineering"
@@ -220,13 +267,18 @@ def _handle_run(args: argparse.Namespace, prog: str = "python -m outreach_engine
             strategic_priorities=["cloud modern banking core", "zero-downtime reliability"],
         )
 
+    try:
+        opportunity = _apply_recipient_flags(args, opportunity)
+    except ValueError as exc:
+        return _emit_error(args, str(exc))
+
     artifact_dir = Path(args.artifact_dir).resolve() if args.artifact_dir else (repo_root / "artifacts" / "outreach_engine" / "runs" / run_id)
     try:
         artifact_dir.mkdir(parents=True, exist_ok=True)
     except OSError as exc:
         return _emit_error(args, f"Cannot create artifact directory '{artifact_dir}': {exc}")
     channel = ChannelType(args.channel)
-    persona = AudiencePersona.EXECUTIVE_CONTACT if getattr(args, "audience", "executive") == "executive" else AudiencePersona.EXECUTIVE_RECRUITER
+    persona = persona_for_recipient(opportunity.recipient_class)
     orchestrator = OutreachOrchestrator(offline_smoke=with_offline)
     static_brief_opt_in = bool(
         with_offline or getattr(args, "demo", False) or getattr(args, "brief", None)

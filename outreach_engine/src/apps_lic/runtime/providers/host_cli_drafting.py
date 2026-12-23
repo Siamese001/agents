@@ -21,7 +21,9 @@ reported as model-drafted.
 
 from __future__ import annotations
 
+import json
 import os
+import re
 import sys
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
@@ -40,7 +42,17 @@ from infrastructure.sdks_mcps.host_cli_drafting_transport import (
     run_claude,
 )
 
-from apps_lic.domain.models import AudiencePersona, CandidateProfile, ChannelType, TargetOpportunity
+from apps_lic.domain.models import (
+    AudiencePersona,
+    CandidateProfile,
+    ChannelType,
+    RecipientClass,
+    TargetOpportunity,
+    is_stand_in_name,
+    names_a_role,
+    parse_recipient_class,
+    recipient_name_parts,
+)
 from apps_lic.domain.validators import _CHANNEL_MAX_CHARS
 from apps_lic.prompt_assembly.compiler import OutreachPromptCompiler
 from apps_lic.prompt_assembly.contracts import R0_REQUIRED_FIELDS
@@ -167,6 +179,7 @@ class DraftingProvenance:
     drafting_model_label: str = ""
     session_id: str | None = None
     prompt_hash: str = ""
+    recipient_class: str = ""
     usage: dict[str, Any] = field(default_factory=dict)
     duration_seconds: float | None = None
     feedback_applied: tuple[str, ...] = ()
@@ -188,11 +201,40 @@ def offline_template_provenance(touch_number: int, *, attempt: int = 0) -> dict[
 
 @dataclass(frozen=True)
 class DraftedTouch:
+    """One touch exactly as the writer returned it, before any formatting cleanup."""
+
     subject: str
     body: str
     fact_ids: list[str]
     provenance: dict[str, Any]
     metric_bindings: dict[str, str] = field(default_factory=dict)
+
+    def raw_record(self) -> dict[str, Any]:
+        """The writer's own text and receipt, kept in the run folder for judge calibration."""
+        return {
+            "touch_number": self.provenance.get("touch_number"),
+            "raw_subject": self.subject,
+            "raw_body": self.body,
+            "cited_fact_ids": list(self.fact_ids),
+            "drafting_provenance": dict(self.provenance),
+        }
+
+
+SINGLE_FIRST_DRAFT_FILE = "writer_first_draft.json"
+CAMPAIGN_FIRST_DRAFTS_FILE = "campaign_writer_first_drafts.json"
+
+
+def write_writer_first_drafts(path: Path, records: Sequence[Mapping[str, Any] | None]) -> None:
+    """Keep the writer's first text for judge calibration, apart from the checked draft that may be sent.
+
+    Offline template drafts have no writer text; a file left by an earlier run in the same folder is removed.
+    """
+    kept = [dict(r) for r in records if r]
+    if not kept:
+        path.unlink(missing_ok=True)
+        return
+    payload = {"purpose": "Writer text before checks and redrafts. For judge calibration, never for sending.", "drafts": kept}
+    path.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
 _TOUCH_BRIEFS: dict[int, str] = {
@@ -211,26 +253,126 @@ _TOUCH_BRIEFS: dict[int, str] = {
 }
 
 
+@dataclass(frozen=True)
+class RecipientContract:
+    """What one recipient type needs from a note.
+
+    ``limits`` hold for every touch and never ask for a fact. ``opening`` and ``first_question`` shape
+    touch 1 only; the touch brief decides the structure of the later touches.
+    """
+
+    limits: str
+    opening: str
+    first_question: str
+
+
+_RECIPIENT_CONTRACTS: dict[RecipientClass, RecipientContract] = {
+    RecipientClass.TALENT_PARTNER: RecipientContract(
+        limits=(
+            "The reader is a recruiter running a search, not the person who will manage the role. Keep it quick to scan "
+            "and leave out design and architecture detail."
+        ),
+        opening=(
+            "Open by naming the role together with the one specific tension that makes this search hard, drawn from the "
+            "role or the verified briefing. Then say in one plain line why the sender's background fits, with one result "
+            "from C0."
+        ),
+        first_question=(
+            "End with one easy either/or question: which of two named things the hiring leader weighs more for this role."
+        ),
+    ),
+    RecipientClass.HIRING_MANAGER: RecipientContract(
+        limits=(
+            "The reader owns the outcome this role is hired to deliver. Write about their problem, not about the "
+            "sender's career history."
+        ),
+        opening="Speak to one problem the role must solve and show one matching result from C0.",
+        first_question="End by asking how they are weighing one real trade-off in that problem.",
+    ),
+    RecipientClass.EXECUTIVE_PEER: RecipientContract(
+        limits=(
+            "The reader is a senior executive who is not hiring for this role. Do not mention a job, an opening, a "
+            "candidacy or the role named in the brief, in the subject or the body."
+        ),
+        opening=(
+            "Open with one operating or commercial tension in their remit and offer one relevant result from C0 as a peer."
+        ),
+        first_question="End by asking for their view on that tension.",
+    ),
+    RecipientClass.BOARD_MEMBER: RecipientContract(
+        limits=(
+            "The reader is a board member who oversees risk, capital and accountability. Leave out implementation "
+            "detail and product names. Do not mention a job, an opening, a candidacy or the role named in the brief, "
+            "in the subject or the body."
+        ),
+        opening=(
+            "Raise one question of governance or value and support it with one result from C0, told as an outcome."
+        ),
+        first_question="End by asking what the board needs to see on that question.",
+    ),
+}
+
+
+def recipient_contract_lines(recipient_class: RecipientClass | str, touch_number: int) -> list[str]:
+    """The trusted instruction block for one recipient type; it is part of I0, so the prompt hash covers it."""
+    rc = parse_recipient_class(recipient_class)
+    contract = _RECIPIENT_CONTRACTS[rc]
+    if int(touch_number) == 1:
+        return [
+            f"RECIPIENT CONTRACT ({rc.value}), which wins where the general instructions differ:",
+            f"- {contract.limits}",
+            f"- {contract.opening}",
+            f"- {contract.first_question}",
+            "- This is a first message: do not ask for a call, a meeting, a calendar slot or a resume review.",
+        ]
+    return [
+        f"RECIPIENT LIMITS ({rc.value}), which hold for every touch:",
+        f"- {contract.limits}",
+        "- The touch contract above decides the structure, the number of facts and the closing question of this note, "
+        "and wins where the general instructions differ.",
+    ]
+
+
 def _persona_role(persona: AudiencePersona | None) -> str:
     return _RECRUITER_ROLE if persona == AudiencePersona.EXECUTIVE_RECRUITER else _EXECUTIVE_ROLE
 
 
-# Role placeholders the mission loaders use when no person is named; they must never be greeted by name.
-_PLACEHOLDER_NAME_TOKENS = frozenset(
-    {"executive", "hiring", "leader", "talent", "lead", "partner", "stakeholder", "team", "recruiter", "manager"}
+_HONORIFICS = frozenset({"dr", "mr", "mrs", "ms", "miss", "mx", "prof", "professor", "sir", "dame", "lord", "lady", "rev", "hon"})
+_CREDENTIALS = frozenset(
+    {"phd", "dphil", "md", "do", "dds", "jd", "esq", "mba", "ms", "msc", "ma", "ba", "bs", "bsc", "cpa", "cfa", "caia", "frm",
+     "pmp", "pe", "rn", "cissp", "cisa", "cism", "ccp", "fsa", "asa", "shrm", "sphr", "phr", "jr", "sr", "ii", "iii", "iv"}
 )
+
+
+def _bare(token: str) -> str:
+    return re.sub(r"[^\w]", "", token).lower()
 
 
 def salutation_for(recipient_name: str | None) -> str:
     """Return a peer greeting: first name only for a real person ("Hi Charles,"), else a plain "Hi,".
 
     A full-name greeting ("Hi Charles Morris,") reads as mail-merge filler, so the drafter is told to use
-    the first name; role placeholders such as "Executive Hiring Leader" get no name at all.
+    the first name. Stand-ins such as "Executive Hiring Leader" or "TBD" get no name at all. "Morris, Charles"
+    is read last name first. An honorific is dropped before a first name ("Dr. Jane Smith" is "Hi Jane,") and
+    kept before a lone last name ("Hi Dr. Smith,").
     """
-    tokens = [t for t in str(recipient_name or "").replace(",", " ").split() if t]
-    if not tokens or any(t.lower().strip(".") in _PLACEHOLDER_NAME_TOKENS for t in tokens):
+    if is_stand_in_name(recipient_name):
         return "Hi,"
-    return f"Hi {tokens[0]},"
+    first, *rest = recipient_name_parts(recipient_name)
+    tokens = first.split()
+    if len([t for t in tokens if _bare(t) not in _HONORIFICS]) == 1:
+        # One word before the comma is a last name; the first name follows, unless that is a job or a credential.
+        given = [t for part in rest if not names_a_role(part) for t in part.split() if _bare(t) not in _CREDENTIALS]
+        tokens = [*given, *tokens]
+    honorific = next((t for t in tokens if _bare(t) in _HONORIFICS), "")
+    names = [t for t in tokens if _bare(t) not in _HONORIFICS]
+    while len(names) > 1 and _bare(names[-1]) in _CREDENTIALS:
+        names.pop()
+    if not names or not names[0][0].isalpha():
+        return "Hi,"
+    if len(names) == 1 and honorific:
+        return f"Hi {honorific} {names[0]},"
+    return f"Hi {names[0]},"
 
 
 def opportunity_briefing_evidence(opportunity: TargetOpportunity) -> tuple[str, bool]:
@@ -246,11 +388,16 @@ def _briefing_for_prompt(opportunity: TargetOpportunity) -> tuple[str, bool]:
     brief_text = str(getattr(opportunity, "briefing_text", "") or "")
     if "UNVERIFIED OFFLINE FALLBACK" in brief_text:
         is_verified = False
+    title = str(opportunity.recipient_title or "").strip()
+    # A stand-in such as "Hiring Leader" is not a name; as one, it can contradict the recipient type.
+    recipient = f"{title or 'not known'} (no name given)" if is_stand_in_name(opportunity.recipient_name) else (
+        f"{opportunity.recipient_name} ({title})"
+    )
     lines = [
         f"Company: {opportunity.company_name}",
         f"Role: {opportunity.role_title}",
         f"Industry: {opportunity.industry}",
-        f"Recipient: {opportunity.recipient_name} ({opportunity.recipient_title})",
+        f"Recipient: {recipient}",
         f"Recipient class: {getattr(opportunity.recipient_class, 'value', opportunity.recipient_class)}",
         f"Relationship: {getattr(opportunity.relationship_distance, 'value', opportunity.relationship_distance)}",
         f"Briefing verified: {'yes' if is_verified else 'no'}",
@@ -311,10 +458,7 @@ class HostCliOutreachDrafter:
         if not facts:
             raise LicDraftingError("Candidate has no verified, provenance-bound facts to draft from (fail closed).")
         allowed = {f.fact_id for f in facts}
-        c0 = [
-            f"[fact_id:{f.fact_id}] {f.statement}" + (f" (metric: {f.metric})" if getattr(f, "metric", None) else "")
-            for f in facts
-        ]
+        c0 = [f"[fact_id:{f.fact_id}] {f.evidence_text}" for f in facts]
         ceiling = _CHANNEL_MAX_CHARS.get(channel, 2000)
         persona_val = getattr(persona, "value", persona) or AudiencePersona.EXECUTIVE_CONTACT.value
         subject_rule = (
@@ -330,17 +474,21 @@ class HostCliOutreachDrafter:
             self._compiler.default_slot_body("I0"),
             "TOUCH CONTRACT:",
             f"- {_TOUCH_BRIEFS.get(int(touch_number), _TOUCH_BRIEFS[3])}",
+            *recipient_contract_lines(opportunity.recipient_class, touch_number),
+            "DRAFT RULES:",
             f"- Channel: {channel.value}; body at most {ceiling} characters; {subject_rule}",
-            f"- Start the body with '{greeting}' (first name only, never the full name) and end it with a "
+            f"- Start the body with '{greeting}' (never the full name) and end it with a "
             "question mark. No signature, no sign-off.",
             f"- Audience persona: {persona_val}. Peer-to-peer tone; never subordinate, salesy, or flattering.",
             "- Use only the [fact_id:...] facts in C0 and list every fact you use in cited_fact_ids. "
             "Do not add employers, titles, metrics, or company facts that are not in C0 or the verified briefing.",
+            "- The role in the brief is one the sender is seeking or discussing, never one the sender has held. The "
+            "sender's only jobs are the ones marked 'job:' in C0; write about past jobs in the past tense.",
             "- Mention company priorities only when the briefing says it is verified.",
             f"- touch_number must be {int(touch_number)}; metric_bindings maps each metric you quote to its fact_id.",
         ]
         if feedback:
-            i0_parts.append("PREVIOUS ATTEMPT FAILED THESE CHECKS (fix every one):")
+            i0_parts.append("PREVIOUS ATTEMPT FAILED THESE CHECKS (fix every one, inside the recipient instructions above):")
             i0_parts.extend(f"- {str(item)[:300]}" for item in list(feedback)[:12] if str(item).strip())
         brief, _verified = _briefing_for_prompt(opportunity)
         compiled = self._compiler.compile(
@@ -451,6 +599,7 @@ class HostCliOutreachDrafter:
             drafting_model_label=result.drafting_model_label or label,
             session_id=result.session_id,
             prompt_hash=compiled.prompt_hash,
+            recipient_class=parse_recipient_class(opportunity.recipient_class).value,
             usage=dict(result.usage),
             duration_seconds=result.duration_seconds,
             feedback_applied=tuple(str(x) for x in feedback),
@@ -481,6 +630,7 @@ def summarize_drafting_provenance(provenances: Sequence[Mapping[str, Any] | None
 
 
 __all__ = [
+    "CAMPAIGN_FIRST_DRAFTS_FILE",
     "CLI_DRAFTING_TRANSPORT",
     "DRAFTING_TRANSPORT_ENV",
     "DraftFactCitationError",
@@ -489,11 +639,16 @@ __all__ = [
     "HostCliOutreachDrafter",
     "LicDraftingError",
     "LicDraftingUnavailable",
+    "RecipientContract",
     "OFFLINE_TEMPLATE_TRANSPORT",
+    "SINGLE_FIRST_DRAFT_FILE",
     "drafting_cli_preflight",
     "drafting_config",
     "offline_template_provenance",
+    "recipient_contract_lines",
     "require_drafting_cli_ready",
     "resolve_lic_drafting_transport",
+    "salutation_for",
     "summarize_drafting_provenance",
+    "write_writer_first_drafts",
 ]

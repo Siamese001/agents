@@ -11,6 +11,7 @@ import math
 import os
 import tempfile
 import time
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -85,10 +86,10 @@ def test_compiler_render_draft_message_with_extreme_inputs():
     cand = CandidateProfileLoader.load_default(
         overrides={
             "full_name": "Test Candidate \u202e RLO Injection \u202c",
-            "current_title": "CTO & VP of Architecture ⚠",
             "target_title": "Chief Technology Officer",
         }
     )
+    cand = replace(cand, current_title="CTO & VP of Architecture ⚠")
     opp = TargetOpportunity(
         opportunity_id="opp_stress_1",
         company_name="Acme Corp — Global & Multi-National",

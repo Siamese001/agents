@@ -17,6 +17,7 @@ from apps_lic.domain.models import (
     RecipientClass,
     TargetOpportunity,
     ValidationResult,
+    persona_for_recipient,
 )
 from apps_lic.domain.validators import (
     ChannelLengthValidator,
@@ -26,6 +27,7 @@ from apps_lic.domain.validators import (
     MarkdownLinkValidator,
     OutboundPrivacyValidator,
     QuestionEndingValidator,
+    SenderClaimsValidator,
     SpamTriggerValidator,
     SubordinateToneValidator,
     UnsupportedPersonalizationValidator,
@@ -38,7 +40,11 @@ from apps_lic.pipeline.compiler import (
     get_recruiter_signature_block,
 )
 from apps_lic.pipeline.touch_sequence import TouchSequencePlanner
-from apps_lic.runtime.providers.host_cli_drafting import offline_template_provenance
+from apps_lic.runtime.providers.host_cli_drafting import (
+    SINGLE_FIRST_DRAFT_FILE,
+    offline_template_provenance,
+    write_writer_first_drafts,
+)
 from apps_lic.runtime.run_bundle_index import execute_canonical_10_stage_spine
 from apps_lic.runtime.spine_contracts import CANONICAL_SPINE_STAGE_ORDER
 from apps_lic.runtime.whole_run_exit import evaluate_whole_run_exit
@@ -104,6 +110,7 @@ class OutreachDraftAndValidationBase:
         self.forbidden_validator = ForbiddenClaimsValidator()
         self.unsupported_personalization_validator = UnsupportedPersonalizationValidator()
         self.privacy_validator = OutboundPrivacyValidator()
+        self.sender_claims_validator = SenderClaimsValidator()
         self.judge = RubricJudgeEvaluator()
 
     def resolve_opportunity_briefing(
@@ -193,11 +200,7 @@ class OutreachDraftAndValidationBase:
             channel = ChannelType.LINKEDIN_INMAIL
 
         if audience_persona is None:
-            persona = (
-                AudiencePersona.EXECUTIVE_RECRUITER
-                if opp.recipient_class == RecipientClass.TALENT_PARTNER
-                else AudiencePersona.EXECUTIVE_CONTACT
-            )
+            persona = persona_for_recipient(opp.recipient_class)
         else:
             persona = audience_persona
 
@@ -227,6 +230,7 @@ class OutreachDraftAndValidationBase:
         feedback: list[str] = []
         attempt_log: list[dict[str, Any]] = []
         attempt = 0
+        writer_first_draft: dict[str, Any] | None = None
         while True:
             drafted = self.sequence_planner.draft_with_model(
                 candidate=candidate, opportunity=opp, channel=channel, persona=persona, touch_number=1, attempt=attempt,
@@ -235,6 +239,7 @@ class OutreachDraftAndValidationBase:
             if drafted is not None:
                 subject, body, fact_ids = drafted.subject, drafted.body, list(drafted.fact_ids)
                 drafting_provenance = drafted.provenance
+                writer_first_draft = writer_first_draft or drafted.raw_record()
             else:
                 subject, body, fact_ids = self.compiler.render_draft_message(candidate, opp, channel, audience_persona=persona)
                 drafting_provenance = offline_template_provenance(1, attempt=attempt)
@@ -307,6 +312,8 @@ class OutreachDraftAndValidationBase:
             }
             (a_dir / "outreach_draft.json").write_text(json.dumps(draft_dict, indent=2) + "\n", encoding="utf-8")
 
+            write_writer_first_drafts(a_dir / SINGLE_FIRST_DRAFT_FILE, [writer_first_draft])
+
             draft_md_file = a_dir / "outreach_draft.md"
             if verdict.passed:
                 draft_body_full = f"{draft.body}\n\n{draft.signature_block}" if draft.signature_block else draft.body
@@ -339,6 +346,7 @@ class OutreachDraftAndValidationBase:
                     "full_name": candidate.full_name,
                     "target_title": candidate.target_title,
                     "current_title": candidate.current_title,
+                    "current_employer": candidate.current_employer,
                     "executive_summary": candidate.executive_summary,
                     "key_competencies": list(candidate.key_competencies),
                     "linkedin_url": candidate.linkedin_url,
@@ -350,6 +358,9 @@ class OutreachDraftAndValidationBase:
                             "statement": f.statement,
                             "metric": f.metric,
                             "source_reference": getattr(f, "source_reference", None),
+                            "employer": f.employer,
+                            "role_title": f.role_title,
+                            "dates": f.dates,
                         }
                         for f in candidate.verified_facts
                     ],
@@ -413,7 +424,7 @@ class OutreachDraftAndValidationBase:
         candidate: CandidateProfile,
         opportunity: Optional[TargetOpportunity] = None,
     ) -> ValidationResult:
-        """Runs all 10 validation gates over the draft."""
+        """Runs every validation gate over the draft."""
         violations: List[str] = []
         warnings: List[str] = []
 
@@ -470,6 +481,11 @@ class OutreachDraftAndValidationBase:
         priv_valid, priv_viols = self.privacy_validator.validate(draft.body)
         violations.extend(priv_viols)
 
+        claims_valid, claims_viols = self.sender_claims_validator.validate(
+            draft.body, candidate, opportunity, subject=draft.subject, cited_fact_ids=draft.grounded_facts_used
+        )
+        violations.extend(claims_viols)
+
         hard_passed = len(violations) == 0
         return ValidationResult(
             is_valid=hard_passed,
@@ -487,6 +503,7 @@ class OutreachDraftAndValidationBase:
                 "forbidden_claims_score": 1.0 if fc_valid else 0.0,
                 "privacy_score": 1.0 if priv_valid else 0.0,
                 "unsupported_personalization_score": 1.0 if up_valid else 0.0,
+                "sender_claims_score": 1.0 if claims_valid else 0.0,
             },
         )
 

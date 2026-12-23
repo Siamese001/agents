@@ -7,6 +7,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from infrastructure.config.base_resume_reader import load_base_resume
+
 
 def _run_cli(args: list[str]) -> subprocess.CompletedProcess[str]:
     repo_root = Path(__file__).resolve().parents[2]
@@ -83,11 +85,12 @@ def test_cli_run_preserves_sender_profile_title_when_role_passed_with_brief(tmp_
 
 
 def test_cli_validate_honors_company_and_priority_flags() -> None:
-    # 1. Valid grounded draft with matching --company and --priority and grounded $4.2B metric
+    # 1. Valid grounded draft with matching --company and --priority and grounded base resume metrics
+    job, bullet = load_base_resume().find_bullet("bul_unify_006")
+    statement = bullet.statement
     body = (
         "Charles, given Truist's focus on enterprise AI governance, I wanted to connect. "
-        "As an AI/ML Engineering Leader, I have scaled distributed enterprise platforms processing "
-        "$4.2B annual volume with 99.995% reliability across regulated financial ecosystems. "
+        f"As {job.title} at {job.employer}, I {statement[0].lower()}{statement[1:]} "
         "Would you be open to a brief 15-minute exchange next week?"
     )
     res_pass = _run_cli([

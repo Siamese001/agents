@@ -17,6 +17,7 @@ from apps_lic.domain.models import (
     TargetOpportunity,
     TouchPoint,
     TouchSequence,
+    persona_for_recipient,
 )
 from apps_lic.domain.repair import DeterministicDraftRepairer
 from apps_lic.domain.validators import (
@@ -47,6 +48,7 @@ from apps_lic.runtime.providers.host_cli_drafting import (
     HostCliOutreachDrafter,
     offline_template_provenance,
     resolve_lic_drafting_transport,
+    salutation_for,
     summarize_drafting_provenance,
 )
 from apps_lic.runtime.stage_ledger import OutreachStageLedgerBuilder
@@ -120,6 +122,20 @@ class TouchSequencePlanner:
             attempt=attempt,
         )
 
+    @staticmethod
+    def _draft_metadata(attempt: int, provenance: dict[str, Any], drafted: DraftedTouch | None) -> dict[str, Any]:
+        metadata: dict[str, Any] = {"attempt": attempt, "drafting_provenance": provenance}
+        if drafted is not None:
+            metadata["writer_first_draft"] = drafted.raw_record()
+        return metadata
+
+    @staticmethod
+    def _keep_first_draft(first: TouchPoint, redrafted: TouchPoint) -> None:
+        """Carry the writer's first text over to a redraft, so the run folder keeps what was written first."""
+        raw = first.draft.metadata.get("writer_first_draft")
+        if raw:
+            redrafted.draft.metadata["writer_first_draft"] = raw
+
     def _generate_touch_1(
         self,
         candidate: CandidateProfile,
@@ -137,18 +153,15 @@ class TouchSequencePlanner:
         )
         provenance: dict[str, Any] = drafted.provenance if drafted else offline_template_provenance(1, attempt=attempt)
         grounded_facts = candidate.grounded_facts
-        primary_fact = (
-            grounded_facts[0].statement
-            if grounded_facts
-            else "driving enterprise platform and engineering transformations"
-        )
+        role_sought = candidate.target_title or opportunity.role_title
         if drafted is not None:
             t1_subject, t1_body, facts_used = drafted.subject, drafted.body, list(drafted.fact_ids)
         elif persona == AudiencePersona.EXECUTIVE_RECRUITER and effective_primary != ChannelType.LINKEDIN_CONNECTION:
             t1_body = (
-                f"Hi {opportunity.recipient_name},\n\n"
-                f"Targeting {candidate.target_title} leadership opportunities at {opportunity.company_name}.\n"
-                f"Track record includes {primary_fact}.\n\n"
+                f"{salutation_for(opportunity.recipient_name)}\n\n"
+                f"Targeting {role_sought} leadership opportunities at {opportunity.company_name}. "
+                f"{self._compiler.experience_sentence(grounded_facts[0]) if grounded_facts else ''}".strip()
+                + "\n\n"
                 f"Would you be open to a brief conversation regarding current or upcoming mandates?"
             )
             t1_subject = f"{opportunity.company_name} / {opportunity.role_title} perspective"
@@ -169,13 +182,13 @@ class TouchSequencePlanner:
         t1_draft = OutreachMessageDraft(
             draft_id=f"{sequence_id}_t1",
             channel=effective_primary,
-            subject=t1_subject or f"{opportunity.company_name} / {opportunity.role_title} perspective",
+            subject=t1_subject or self._default_subject(opportunity),
             body=t1_body,
             signature_block=sig_block,
             grounded_facts_used=facts_used,
             research_metadata={"research_digest": opportunity.research_digest},
             audience_persona=persona,
-            metadata={"attempt": attempt, "drafting_provenance": provenance},
+            metadata=self._draft_metadata(attempt, provenance, drafted),
         )
         return TouchPoint(
             touch_number=1,
@@ -208,21 +221,22 @@ class TouchSequencePlanner:
         elif len(grounded_facts) > 1:
             fact_idx = min(1 + attempt, len(grounded_facts) - 1) if attempt > 0 else 1
             fact_obj = grounded_facts[fact_idx]
-            secondary_fact, facts_used = fact_obj.statement, [fact_obj.fact_id]
+            experience, facts_used = self._compiler.experience_sentence(fact_obj), [fact_obj.fact_id]
         else:
-            secondary_fact, facts_used = "driving measurable operational transformations", []
+            experience, facts_used = "", []
 
         if drafted is None:
             if opportunity.relationship_distance == RelationshipDistance.FORMER_COLLEAGUE:
-                lead_in = f"Recalled our shared work and thought of {opportunity.company_name} given our recent results {secondary_fact}."
+                lead_in = f"Recalled our shared work and thought of {opportunity.company_name}."
             elif opportunity.relationship_distance == RelationshipDistance.WARM_REFERRAL:
-                lead_in = f"Given our mutual network and {opportunity.company_name}'s priorities, thought of our recent results {secondary_fact}."
+                lead_in = f"Given our mutual network, thought of {opportunity.company_name}'s priorities."
             else:
-                lead_in = f"Thought of {opportunity.company_name} given our recent results {secondary_fact}."
+                lead_in = f"Thought of {opportunity.company_name} after some related work."
 
             t2_body = (
-                f"Hi {opportunity.recipient_name},\n\n"
-                f"Following up briefly on my note. {lead_in}\n\n"
+                f"{salutation_for(opportunity.recipient_name)}\n\n"
+                f"Following up briefly on my note. {lead_in} {experience}".rstrip()
+                + "\n\n"
                 f"Open to a 10-minute introductory conversation?"
             )
         t2_draft = OutreachMessageDraft(
@@ -233,7 +247,7 @@ class TouchSequencePlanner:
             grounded_facts_used=facts_used,
             research_metadata={"research_digest": opportunity.research_digest},
             audience_persona=persona,
-            metadata={"attempt": attempt, "drafting_provenance": provenance},
+            metadata=self._draft_metadata(attempt, provenance, drafted),
         )
         return TouchPoint(
             touch_number=2,
@@ -244,10 +258,17 @@ class TouchSequencePlanner:
         )
 
     @staticmethod
+    def _default_subject(opportunity: TargetOpportunity) -> str:
+        """Subject when the draft has none. Executives and board members are not told about the role."""
+        if opportunity.recipient_class in (RecipientClass.EXECUTIVE_PEER, RecipientClass.BOARD_MEMBER):
+            return f"{opportunity.company_name} perspective"
+        return f"{opportunity.company_name} / {opportunity.role_title} perspective"
+
+    @staticmethod
     def _thread_subject(t1_subject: str, opportunity: TargetOpportunity) -> str:
         """Follow-ups reply in the opening touch's thread."""
         clean = re.sub(r"^(?:Re:\s*)+", "", t1_subject or "", flags=re.IGNORECASE).strip()
-        return f"Re: {clean}" if clean else f"Re: {opportunity.company_name} / {opportunity.role_title} perspective"
+        return f"Re: {clean or TouchSequencePlanner._default_subject(opportunity)}"
 
     def _generate_touch_3(
         self,
@@ -275,7 +296,7 @@ class TouchSequencePlanner:
             else:
                 mid = f"I realize priorities shift quickly. If now is not the right time for {opportunity.company_name}, no worries at all."
             t3_body = (
-                f"Hi {opportunity.recipient_name},\n\n"
+                f"{salutation_for(opportunity.recipient_name)}\n\n"
                 f"{mid}\n\n"
                 f"Would it be helpful to reconnect next quarter instead?"
             )
@@ -289,7 +310,7 @@ class TouchSequencePlanner:
             grounded_facts_used=t3_facts,
             research_metadata={"research_digest": opportunity.research_digest},
             audience_persona=persona,
-            metadata={"attempt": attempt, "drafting_provenance": provenance},
+            metadata=self._draft_metadata(attempt, provenance, drafted),
         )
         return TouchPoint(
             touch_number=3,
@@ -325,11 +346,7 @@ class TouchSequencePlanner:
         audience_persona: Optional[AudiencePersona] = None,
     ) -> TouchSequence:
         sequence_id = f"seq_{uuid.uuid4().hex[:8]}"
-        persona = audience_persona or (
-            AudiencePersona.EXECUTIVE_RECRUITER
-            if opportunity.recipient_class == RecipientClass.TALENT_PARTNER
-            else AudiencePersona.EXECUTIVE_CONTACT
-        )
+        persona = audience_persona or persona_for_recipient(opportunity.recipient_class)
         effective_primary = (
             ChannelType.LINKEDIN_INMAIL
             if opportunity.recipient_class == RecipientClass.BOARD_MEMBER
@@ -382,6 +399,7 @@ class TouchSequencePlanner:
                         candidate, opportunity, persona, day_offsets[2], sequence_id, attempt=attempt, feedback=feedback,
                         t1_subject=t1.draft.subject,
                     )
+                self._keep_first_draft(touch, new_touch)
                 current_verdict = self._evaluate_and_repair_touch(new_touch, candidate, opportunity)
                 current_touch = new_touch
                 if current_verdict.passed:
@@ -502,6 +520,7 @@ class TouchSequencePlanner:
                         candidate, opportunity, persona, day_offset, sequence.sequence_id, attempt=attempt, feedback=feedback,
                         t1_subject=sequence.touches[0].draft.subject if sequence.touches else "",
                     )
+                self._keep_first_draft(touch, new_touch)
                 verdict = self._evaluate_and_repair_touch(new_touch, candidate, opportunity)
                 current_touch = new_touch
                 if verdict.passed:

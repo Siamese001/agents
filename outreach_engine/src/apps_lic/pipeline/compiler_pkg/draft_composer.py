@@ -7,6 +7,7 @@ from typing import Any, Optional
 
 from apps_lic.domain.models import (
     AudiencePersona,
+    CandidateFact,
     CandidateProfile,
     ChannelType,
     RecipientClass,
@@ -15,12 +16,12 @@ from apps_lic.domain.models import (
 )
 from apps_lic.domain.validators import (
     CONNECTION_ROLE_MAX_CHARS,
-    CONNECTION_TITLE_MAX_CHARS,
     LINKEDIN_CONNECTION_MAX_CHARS,
     LINKEDIN_CONNECTION_TRIM_TARGET_CHARS,
     OUTREACH_HOOK_CLAUSE_MAX_CHARS,
 )
 from apps_lic.pipeline.compiler_pkg.signatures_and_context import PromptContextAssembler
+from apps_lic.runtime.providers.host_cli_drafting import salutation_for
 
 
 class PromptCompiler(PromptContextAssembler):
@@ -93,22 +94,28 @@ class PromptCompiler(PromptContextAssembler):
             clean = clean[0].lower() + clean[1:]
         return clean
 
+    def experience_sentence(self, fact: CandidateFact) -> str:
+        """State a fact under the job it comes from. The role being sought never appears here."""
+        phrase = self._format_fact_phrase(fact.statement)
+        if not phrase:
+            return ""
+        if not fact.employer:
+            return f"In my leadership work, {phrase}."
+        held = f"As {fact.role_title} at {fact.employer}" if fact.role_title else f"At {fact.employer}"
+        return f"{held}, I {phrase}."
+
     def _compose_connection_note(
         self,
         candidate: CandidateProfile,
         opportunity: TargetOpportunity,
         template_id: str,
         hook: str,
-        fact_statement: str,
+        fact: CandidateFact,
     ) -> str:
         """Compose a LinkedIn connection note strictly bounded under 300 characters."""
-        fact_phrase = self._format_fact_phrase(fact_statement)
-        title_short = (candidate.target_title or "").strip()
-        if len(title_short) > CONNECTION_TITLE_MAX_CHARS:
-            title_short = title_short[:CONNECTION_ROLE_MAX_CHARS].rsplit(" ", 1)[0].rstrip(",/-")
-        as_title = f"As {title_short}, " if title_short else "In leadership, "
-        work_as_title = f"In my work as {title_short}, " if title_short else "In my leadership work, "
-        greeting = f"Hi {opportunity.recipient_name}," if (opportunity.recipient_name or "").strip() else "Hi,"
+        fact_phrase = self._format_fact_phrase(fact.statement)
+        lead_in = f"At {fact.employer}, I " if fact.employer else "In my leadership work, "
+        greeting = salutation_for(opportunity.recipient_name)
 
         def _slice_fact(phrase: str, max_chars: int = 85) -> str:
             clean_p = phrase.rstrip(".")
@@ -138,21 +145,21 @@ class PromptCompiler(PromptContextAssembler):
                     f"{greeting}\n\n"
                     f"Great seeing your work at {opportunity.company_name}. "
                     f"Following your {role_s} search" + (f" in {hook_short}." if hook_short else ".") + " "
-                    f"{as_title}{fact_short}.\n\n"
+                    f"{lead_in}{fact_short}.\n\n"
                     f"Open to connecting?"
                 )
             elif opportunity.relationship_distance == RelationshipDistance.WARM_REFERRAL:
                 body = (
                     f"{greeting}\n\n"
                     f"Reaching out via mutual connection regarding {search_clause}. "
-                    f"{as_title}{fact_short}.\n\n"
+                    f"{lead_in}{fact_short}.\n\n"
                     f"Open to connecting?"
                 )
             else:
                 body = (
                     f"{greeting}\n\n"
                     f"Following {search_clause}. "
-                    f"{as_title}{fact_short}.\n\n"
+                    f"{lead_in}{fact_short}.\n\n"
                     f"Open to connecting?"
                 )
         else:
@@ -162,7 +169,7 @@ class PromptCompiler(PromptContextAssembler):
                     f"{greeting}\n\n"
                     f"Great seeing your momentum at {opportunity.company_name}. "
                     f"{work_clause} "
-                    f"{work_as_title}{fact_short}.\n\n"
+                    f"{lead_in}{fact_short}.\n\n"
                     f"Open to catching up?"
                 )
             elif opportunity.relationship_distance == RelationshipDistance.WARM_REFERRAL:
@@ -170,7 +177,7 @@ class PromptCompiler(PromptContextAssembler):
                 body = (
                     f"{greeting}\n\n"
                     f"Reaching out from our shared network regarding {opportunity.company_name}'s {focus_clause}. "
-                    f"{work_as_title}{fact_short}.\n\n"
+                    f"{lead_in}{fact_short}.\n\n"
                     f"Open to exchanging perspectives?"
                 )
             elif opportunity.relationship_distance == RelationshipDistance.SECOND_DEGREE:
@@ -178,7 +185,7 @@ class PromptCompiler(PromptContextAssembler):
                 body = (
                     f"{greeting}\n\n"
                     f"Following {opportunity.company_name}'s {focus_clause} from our shared circles. "
-                    f"{work_as_title}{fact_short}.\n\n"
+                    f"{lead_in}{fact_short}.\n\n"
                     f"Open to exchanging perspectives?"
                 )
             else:
@@ -186,7 +193,7 @@ class PromptCompiler(PromptContextAssembler):
                 body = (
                     f"{greeting}\n\n"
                     f"{focus_clause} "
-                    f"{work_as_title}{fact_short}.\n\n"
+                    f"{lead_in}{fact_short}.\n\n"
                     f"Open to exchanging perspectives?"
                 )
 
@@ -197,7 +204,7 @@ class PromptCompiler(PromptContextAssembler):
             body = (
                 f"{greeting}\n\n"
                 f"{prefix} "
-                f"{as_title}{compact_fact}\n\n"
+                f"{lead_in}{compact_fact}\n\n"
                 f"Open to connecting?"
             ).replace("....", "...")
         return body
@@ -208,10 +215,10 @@ class PromptCompiler(PromptContextAssembler):
         opportunity: TargetOpportunity,
         channel: ChannelType,
         hook: str,
-        fact_statement: str,
+        fact: CandidateFact,
     ) -> tuple[str, str]:
         """Compose compact 2-paragraph draft aligned with compact_recruiter_arc.yaml."""
-        fact_phrase = self._format_fact_phrase(fact_statement)
+        experience = self.experience_sentence(fact)
 
         if channel == ChannelType.EMAIL:
             subject = f"{candidate.full_name} / {opportunity.company_name} {opportunity.role_title} search"
@@ -220,27 +227,25 @@ class PromptCompiler(PromptContextAssembler):
         else:
             subject = f"{candidate.full_name} -> {opportunity.company_name} ({opportunity.role_title})"
 
-        cand_title = (candidate.target_title or "").strip()
-        as_clause = f"As {cand_title}, " if cand_title else "In my leadership work, "
-        greeting = f"Hi {opportunity.recipient_name}," if (opportunity.recipient_name or "").strip() else "Hi,"
+        greeting = salutation_for(opportunity.recipient_name)
 
         if opportunity.relationship_distance == RelationshipDistance.FORMER_COLLEAGUE:
             search_clause = f"{opportunity.company_name}'s {opportunity.role_title} search in {hook}" if hook else f"{opportunity.company_name}'s {opportunity.role_title} search"
             p1 = (
                 f"Reaching out following our previous collaboration regarding {search_clause}. "
-                f"{as_clause}{fact_phrase}."
+                f"{experience}"
             )
         elif opportunity.relationship_distance == RelationshipDistance.WARM_REFERRAL:
             search_clause = f"{opportunity.company_name}'s {opportunity.role_title} search in {hook}" if hook else f"{opportunity.company_name}'s {opportunity.role_title} search"
             p1 = (
                 f"Reaching out via mutual connection regarding {search_clause}. "
-                f"{as_clause}{fact_phrase}."
+                f"{experience}"
             )
         else:
-            priority_clause = f"regarding {opportunity.company_name}'s priorities in {hook}" if hook else f"regarding {opportunity.company_name}'s {opportunity.role_title} role"
+            search_clause = f"{opportunity.company_name}'s {opportunity.role_title} search in {hook}" if hook else f"{opportunity.company_name}'s {opportunity.role_title} search"
             p1 = (
-                f"Reaching out {priority_clause}. "
-                f"{as_clause}{fact_phrase}."
+                f"Reaching out regarding {search_clause}. "
+                f"{experience}"
             )
 
         if opportunity.relationship_distance == RelationshipDistance.FORMER_COLLEAGUE:
@@ -257,12 +262,11 @@ class PromptCompiler(PromptContextAssembler):
         opportunity: TargetOpportunity,
         channel: ChannelType,
         hook: str,
-        fact_statement: str,
+        fact: CandidateFact,
     ) -> tuple[str, str]:
         """Compose 4-part executive arc aligned with exec_positioning.yaml."""
-        fact_phrase = self._format_fact_phrase(fact_statement)
-        cand_title = (candidate.target_title or "").strip()
-        greeting = f"Hi {opportunity.recipient_name}," if (opportunity.recipient_name or "").strip() else "Hi,"
+        fit = self.experience_sentence(fact)
+        greeting = salutation_for(opportunity.recipient_name)
 
         if channel == ChannelType.EMAIL:
             if opportunity.recipient_class == RecipientClass.BOARD_MEMBER:
@@ -291,11 +295,6 @@ class PromptCompiler(PromptContextAssembler):
             opener = f"I have been following {opportunity.company_name}'s focus on {hook}." if hook else f"I have been following {opportunity.company_name}'s work in {opportunity.industry}."
 
         if opportunity.recipient_class == RecipientClass.BOARD_MEMBER:
-            fit = f"In my executive leadership work as {cand_title}, {fact_phrase}." if cand_title else f"In my executive leadership work, {fact_phrase}."
-        else:
-            fit = f"In my recent work as {cand_title}, {fact_phrase}." if cand_title else f"In my recent leadership work, {fact_phrase}."
-
-        if opportunity.recipient_class == RecipientClass.BOARD_MEMBER:
             reciprocity = "Happy to share architectural lessons and governance benchmarks from similar scale transformations."
         elif opportunity.recipient_class == RecipientClass.HIRING_MANAGER:
             reciprocity = "Happy to share our operational scaling framework and metrics if useful for your roadmap."
@@ -322,12 +321,11 @@ class PromptCompiler(PromptContextAssembler):
         opportunity: TargetOpportunity,
         channel: ChannelType,
         hook: str,
-        fact_statement: str,
+        fact: CandidateFact,
     ) -> tuple[str, str]:
         """Compose general/hiring-manager draft aligned with outreach_draft_v2.yaml."""
-        fact_phrase = self._format_fact_phrase(fact_statement)
-        cand_title = (candidate.target_title or "").strip()
-        greeting = f"Hi {opportunity.recipient_name}," if (opportunity.recipient_name or "").strip() else "Hi,"
+        fit = self.experience_sentence(fact)
+        greeting = salutation_for(opportunity.recipient_name)
         subject = f"{opportunity.company_name} / {opportunity.role_title} - Strategic Alignment"
 
         if opportunity.relationship_distance == RelationshipDistance.FORMER_COLLEAGUE:
@@ -339,7 +337,6 @@ class PromptCompiler(PromptContextAssembler):
         else:
             opener = f"I have been following {opportunity.company_name}'s focus on {hook}." if hook else f"I have been following {opportunity.company_name}'s work in {opportunity.industry}."
 
-        fit = f"In my recent work as {cand_title}, {fact_phrase}." if cand_title else f"In my recent leadership work, {fact_phrase}."
         reciprocity = "Happy to share our operational scaling framework and metrics if useful for your roadmap."
         ask = "Given your focus, would you be open to a brief conversation next week?"
 
@@ -348,13 +345,11 @@ class PromptCompiler(PromptContextAssembler):
         body = f"{greeting}\n\n{p1}\n\n{p2}"
         return subject, body
 
-    def _compose_follow_up(self, candidate: CandidateProfile, opportunity: TargetOpportunity, hook: str, fact_statement: str) -> tuple[str, str]:
-        fact_phrase = self._format_fact_phrase(fact_statement)
-        cand_title = (candidate.target_title or "").strip()
-        greeting = f"Hi {opportunity.recipient_name}," if (opportunity.recipient_name or "").strip() else "Hi,"
+    def _compose_follow_up(self, candidate: CandidateProfile, opportunity: TargetOpportunity, hook: str, fact: CandidateFact) -> tuple[str, str]:
+        fit = self.experience_sentence(fact)
+        greeting = salutation_for(opportunity.recipient_name)
         subject = f"Following up: {opportunity.company_name} / {opportunity.role_title}"
         focus_clause = f"Following up on my earlier note regarding {opportunity.company_name}'s focus on {hook}." if hook else f"Following up on my earlier note regarding {opportunity.company_name}'s {opportunity.role_title} work in {opportunity.industry}."
-        fit = f"In my work as {cand_title}, {fact_phrase}." if cand_title else f"In my leadership work, {fact_phrase}."
         ask = "If timing is tight right now, would it be helpful to reconnect next quarter instead?"
         return subject, f"{greeting}\n\n{focus_clause} {fit}\n\n{ask}"
 
@@ -366,16 +361,10 @@ class PromptCompiler(PromptContextAssembler):
             retrieve_calibrated_lead_fact_for_opportunity,
         )
 
-        live_fact = retrieve_calibrated_lead_fact_for_opportunity(
-            candidate,
-            opportunity,
-            audience_persona=audience_persona,
-        )
-        if live_fact is not None:
-            existing_ids = {f.fact_id for f in candidate.verified_facts}
-            if live_fact.fact_id not in existing_ids and isinstance(candidate.verified_facts, list):
-                candidate.verified_facts.append(live_fact)
-            return live_fact
+        # The career graph only ranks the candidate's own facts; it never adds one.
+        ranked_fact = retrieve_calibrated_lead_fact_for_opportunity(candidate, opportunity)
+        if ranked_fact is not None:
+            return ranked_fact
         if len(grounded) == 1:
             return grounded[0]
         priority_tokens = {tok.lower() for p in (opportunity.strategic_priorities or []) for tok in re.findall(r"\b[A-Za-z0-9]{3,}\b", str(p))}
@@ -394,7 +383,7 @@ class PromptCompiler(PromptContextAssembler):
         context = self.assemble_context(candidate, opportunity, channel, audience_persona)
         template_id = context["template_id"]
         lead_fact = self._select_persona_tournament_lead_fact(candidate, opportunity, audience_persona)
-        fact_statement = lead_fact.statement if lead_fact else candidate.executive_summary
+        fact = lead_fact or CandidateFact(fact_id="", category="summary", statement=candidate.executive_summary)
         fact_ids = [lead_fact.fact_id] if lead_fact else []
 
         sealed = getattr(opportunity, "sealed_resolution", None) or {}
@@ -410,19 +399,19 @@ class PromptCompiler(PromptContextAssembler):
         hook = self._format_strategic_hook(raw_hook, company_name=opportunity.company_name) if raw_hook else ""
 
         if channel == ChannelType.LINKEDIN_CONNECTION:
-            body = self._compose_connection_note(candidate, opportunity, template_id, hook, fact_statement)
+            body = self._compose_connection_note(candidate, opportunity, template_id, hook, fact)
             if len(body) > LINKEDIN_CONNECTION_MAX_CHARS:
                 from apps_lic.domain.repair import DeterministicDraftRepairer
                 body = DeterministicDraftRepairer._trim_connection_note(body, max_len=LINKEDIN_CONNECTION_TRIM_TARGET_CHARS)
             return "", body, fact_ids
         elif channel == ChannelType.FOLLOW_UP:
-            subject, body = self._compose_follow_up(candidate, opportunity, hook, fact_statement)
+            subject, body = self._compose_follow_up(candidate, opportunity, hook, fact)
         elif template_id == "compact_recruiter_arc":
-            subject, body = self._compose_recruiter_draft(candidate, opportunity, channel, hook, fact_statement)
+            subject, body = self._compose_recruiter_draft(candidate, opportunity, channel, hook, fact)
         elif template_id == "exec_positioning":
-            subject, body = self._compose_executive_draft(candidate, opportunity, channel, hook, fact_statement)
+            subject, body = self._compose_executive_draft(candidate, opportunity, channel, hook, fact)
         else:
-            subject, body = self._compose_general_draft(candidate, opportunity, channel, hook, fact_statement)
+            subject, body = self._compose_general_draft(candidate, opportunity, channel, hook, fact)
 
         from apps_lic.domain.repair import DeterministicDraftRepairer
         body, subject = DeterministicDraftRepairer.repair_text(

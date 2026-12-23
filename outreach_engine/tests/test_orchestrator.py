@@ -122,23 +122,13 @@ def test_orchestrator_follow_up_single_draft_passes_all_lenses(
     assert verdict2.lens_scores["lens3_resonance"] >= 0.70
 
 
-def test_mission_loader_load_from_dict_honors_custom_facts_recipient_class_and_distance() -> None:
-    """Defect 8: MissionLoader.load_from_dict parses caller-supplied verified_facts, recipient_class, and relationship_distance."""
+def test_mission_loader_load_from_dict_honors_chosen_bullets_recipient_class_and_distance() -> None:
+    """Defect 8: MissionLoader.load_from_dict parses the chosen base resume bullets, recipient_class, and relationship_distance."""
     payload = {
         "sender_profile": {
-            "name": "Elena Rostova",
+            "name": "Amit Ayer",
             "title": "SVP of Distributed Systems",
-            "current_title": "VP of Core Infrastructure",
-            "background": "Distributed systems executive.",
-            "verified_facts": [
-                {
-                    "fact_id": "custom_fact_99",
-                    "category": "reliability",
-                    "statement": "architected global settlement engine processing $12B daily volume with 99.999% uptime",
-                    "metric": "$12B / 99.999%",
-                    "source_reference": "custom_audit_2026",
-                }
-            ],
+            "base_resume_bullet_ids": ["bul_insurtech_003"],
         },
         "recipient_profile": {
             "name": "Marcus Vance",
@@ -156,8 +146,7 @@ def test_mission_loader_load_from_dict_honors_custom_facts_recipient_class_and_d
 
     cand, opp = MissionLoader.load_from_dict(payload, default_id="custom_01")
     assert len(cand.verified_facts) == 1
-    assert cand.verified_facts[0].fact_id == "custom_fact_99"
-    assert "$12B" in cand.verified_facts[0].statement
+    assert cand.verified_facts[0].source_reference == "base_resume:bul_insurtech_003"
     assert opp.recipient_class == RecipientClass.BOARD_MEMBER
     assert opp.relationship_distance == RelationshipDistance.WARM_REFERRAL
     assert opp.company_name == "Citigroup"

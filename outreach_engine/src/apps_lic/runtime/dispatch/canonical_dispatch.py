@@ -11,13 +11,15 @@ from pathlib import Path
 from typing import Any
 
 from apps_lic.domain.models import (
+    DEFAULT_RECIPIENT_TITLES,
     AudiencePersona,
     AuthoritativeVerdict,
     CandidateProfileLoader,
     ChannelType,
-    RecipientClass,
-    RelationshipDistance,
     TargetOpportunity,
+    parse_relationship_distance,
+    require_matching_persona,
+    resolve_recipient_class,
 )
 from apps_lic.pipeline.orchestrator import OutreachOrchestrator
 from apps_lic.runtime.run_bundle_index import write_canonical_spine_bundle
@@ -51,31 +53,26 @@ def run_canonical_apps_lic_spine(
             if isinstance(raw_ingress.get("lead_profile"), dict)
             else {}
         )
-        rc_str = str(
-            raw_ingress.get("recipient_class") or lead.get("recipient_class") or "recruiter"
-        ).lower()
-        if "board" in rc_str:
-            recipient_class = RecipientClass.BOARD_MEMBER
-        elif "recruiter" in rc_str or "talent" in rc_str:
-            recipient_class = RecipientClass.TALENT_PARTNER
-        elif "executive" in rc_str or "peer" in rc_str:
-            recipient_class = RecipientClass.EXECUTIVE_PEER
-        else:
-            recipient_class = RecipientClass.HIRING_MANAGER
-
-        rd_str = str(
-            raw_ingress.get("relationship_distance")
-            or lead.get("relationship_distance")
-            or "cold"
-        ).lower()
-        if "warm" in rd_str or "referral" in rd_str:
-            rel_dist = RelationshipDistance.WARM_REFERRAL
-        elif "former" in rd_str or "colleague" in rd_str:
-            rel_dist = RelationshipDistance.FORMER_COLLEAGUE
-        elif "second" in rd_str:
-            rel_dist = RelationshipDistance.SECOND_DEGREE
-        else:
-            rel_dist = RelationshipDistance.COLD
+        raw_title = str(lead.get("title") or raw_ingress.get("recipient_title") or "").strip()
+        persona: AudiencePersona | None = None
+        ap_raw = raw_ingress.get("audience_persona")
+        if isinstance(ap_raw, AudiencePersona):
+            persona = ap_raw
+        elif isinstance(ap_raw, str) and ap_raw.strip():
+            ap_lower = ap_raw.strip().lower()
+            if "recruiter" in ap_lower:
+                persona = AudiencePersona.EXECUTIVE_RECRUITER
+            elif "contact" in ap_lower or "executive" in ap_lower:
+                persona = AudiencePersona.EXECUTIVE_CONTACT
+        recipient_class = resolve_recipient_class(
+            raw_ingress.get("recipient_class") or lead.get("recipient_class"), raw_title, persona,
+            name=lead.get("name") or raw_ingress.get("recipient_name"),
+            briefing=raw_ingress.get("manual_brief") or raw_ingress.get("briefing_text"),
+        )
+        require_matching_persona(persona, recipient_class)
+        rel_dist = parse_relationship_distance(
+            raw_ingress.get("relationship_distance") or lead.get("relationship_distance")
+        )
 
         ch_str = str(raw_ingress.get("channel") or "inmail").lower()
         if "connect" in ch_str:
@@ -106,17 +103,6 @@ def run_canonical_apps_lic_spine(
             else []
         )
 
-        persona: AudiencePersona | None = None
-        ap_raw = raw_ingress.get("audience_persona")
-        if isinstance(ap_raw, AudiencePersona):
-            persona = ap_raw
-        elif isinstance(ap_raw, str) and ap_raw.strip():
-            ap_lower = ap_raw.strip().lower()
-            if "recruiter" in ap_lower:
-                persona = AudiencePersona.EXECUTIVE_RECRUITER
-            elif "contact" in ap_lower or "executive" in ap_lower:
-                persona = AudiencePersona.EXECUTIVE_CONTACT
-
         candidate = CandidateProfileLoader.load_default(
             overrides={
                 "candidate_id": str(raw_ingress.get("candidate_id") or "cand_live"),
@@ -129,13 +115,11 @@ def run_canonical_apps_lic_spine(
             role_title=effective_role,
             industry=str(raw_ingress.get("industry") or "Enterprise Technology"),
             recipient_name=str(
-                lead.get("name") or raw_ingress.get("recipient_name") or "Jordan"
+                lead.get("name")
+                or raw_ingress.get("recipient_name")
+                or DEFAULT_RECIPIENT_TITLES[recipient_class]
             ),
-            recipient_title=str(
-                lead.get("title")
-                or raw_ingress.get("recipient_title")
-                or "Talent Partner"
-            ),
+            recipient_title=raw_title or DEFAULT_RECIPIENT_TITLES[recipient_class],
             recipient_class=recipient_class,
             relationship_distance=rel_dist,
             strategic_priorities=priorities,

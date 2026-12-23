@@ -1,6 +1,11 @@
 #!/usr/bin/env python3
 """Curate frozen 48-item stratified gold candidate corpora (24 Resume + 24 Outreach) and DIE Studio blind pools.
 
+The 24 outreach records are hand-written test cases. The outreach cards a person scores in the studio
+(`outreach_blind_pool_v2.json`) hold real model-written messages and are built only by
+`tools/harvest_outreach_judge_calibration_pool.py`. This script writes no outreach pool of its own, not even the
+older `outreach_blind_pool.v1.json`: the studio would open that one whenever the real cards are missing.
+
 Enforces:
 - 24 Resume items (4 x 6 judge families; 8 clean_pass, 8 borderline, 8 subtle_defect)
 - 24 Outreach items (12 x1d_quorum + 12 executive_judge_panel; 8 clean_pass, 8 borderline, 8 subtle_defect)
@@ -1183,19 +1188,15 @@ def main() -> int:
     pool_dir = REPO_ROOT / "artifacts" / "eval_harness" / "blind_packets"
     pool_dir.mkdir(parents=True, exist_ok=True)
     rg_pool = build_studio_blind_pool_dict(rg_items, engine="resume_engine", repo_root=REPO_ROOT)
-    lic_pool = build_studio_blind_pool_dict(lic_items, engine="outreach_engine", repo_root=REPO_ROOT)
     (pool_dir / "resume_blind_pool.v1.json").write_text(
         json.dumps(rg_pool, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
-    )
-    (pool_dir / "outreach_blind_pool.v1.json").write_text(
-        json.dumps(lic_pool, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
     )
 
     combined_54_pool, dev_16_pool = build_combined_54_studio_pools(
         rg_items, lic_items, presentation_seed=20260417, repo_root=REPO_ROOT
     )
     standardized_30_pool = stratify_54_pool_to_standardized_30(combined_54_pool)
-    resume_30_pool, outreach_30_pool = build_split_30_studio_pools(
+    resume_30_pool, _hand_written_outreach_pool = build_split_30_studio_pools(
         rg_items, lic_items, presentation_seed=20260417, repo_root=REPO_ROOT
     )
     (pool_dir / "combined_blind_pool.archive_54.json").write_text(
@@ -1207,9 +1208,6 @@ def main() -> int:
     (pool_dir / "resume_blind_pool_v2.json").write_text(
         json.dumps(resume_30_pool, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
     )
-    (pool_dir / "outreach_blind_pool_v2.json").write_text(
-        json.dumps(outreach_30_pool, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
-    )
     evals_dir = REPO_ROOT / "evals"
     evals_dir.mkdir(parents=True, exist_ok=True)
     (evals_dir / "blind_holdout_pool_v2.json").write_text(
@@ -1220,9 +1218,6 @@ def main() -> int:
     )
     (evals_dir / "resume_blind_pool_v2.json").write_text(
         json.dumps(resume_30_pool, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
-    )
-    (evals_dir / "outreach_blind_pool_v2.json").write_text(
-        json.dumps(outreach_30_pool, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
     )
     print(
         f"Wrote {len(rg_items)} resume + {len(lic_items)} outreach unhinted gold candidates to {out_dir} "

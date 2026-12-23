@@ -263,20 +263,30 @@ class DeterministicDraftRepairer:
         subject: str = "",
         channel: Optional[ChannelType] = None,
         persona: Optional[AudiencePersona] = None,
+        *,
+        model_drafted: bool = False,
     ) -> tuple[str, str]:
-        """Performs deterministic repairs on body and subject text."""
+        """Performs deterministic repairs on body and subject text.
+
+        A model-written draft only gets punctuation, link and spacing cleanup. Its wording, its length and a
+        missing closing question go back to the writer as redraft feedback, never as canned text.
+        """
         repaired_body = str(body or "")
         repaired_subject = str(subject or "")
 
-        repaired_body = re.sub(r"\s*--\s*", ", ", repaired_body.replace("—", ", ").replace("\u2014", ", "))
+        repaired_body = re.sub(r"^[ \t]*(?:--|\u2014)[ \t]*", "", repaired_body, flags=re.MULTILINE)
+        repaired_body = re.sub(r"\s*(?:--|\u2014)\s*", ", ", repaired_body)
         repaired_subject = re.sub(r"\s*--\s*", " - ", repaired_subject.replace("—", "-").replace("\u2014", "-"))
         repaired_body = cls._MD_LINK_PAT.sub(r"\1 (\2)", repaired_body)
 
-        for pat, repl in cls._SUBORDINATE_REPLACEMENTS:
-            repaired_body = pat.sub(repl, repaired_body)
+        if not model_drafted:
+            for pat, repl in cls._SUBORDINATE_REPLACEMENTS:
+                repaired_body = pat.sub(repl, repaired_body)
 
         repaired_body = re.sub(r"[ \t]+$", "", repaired_body, flags=re.MULTILINE)
         repaired_body = re.sub(r"\n{3,}", "\n\n", repaired_body).strip()
+        if model_drafted:
+            return repaired_body, repaired_subject
 
         eff_channel = channel or ChannelType.LINKEDIN_INMAIL
         ceiling = _CHANNEL_MAX_CHARS.get(eff_channel, 2000)
@@ -356,7 +366,7 @@ class DeterministicDraftRepairer:
         if len(text) <= max_len:
             return text
 
-        greeting_match = re.match(r"^(Hi\s+[^,\n]+,\s*\n+)", text, re.IGNORECASE)
+        greeting_match = re.match(r"^(Hi(?:\s+[^,\n]+)?,\s*\n+)", text, re.IGNORECASE)
         greeting = greeting_match.group(1) if greeting_match else "Hi,\n\n"
         remainder = text[greeting_match.end() :] if greeting_match else text
 
@@ -427,10 +437,12 @@ class DeterministicDraftRepairer:
 
     @classmethod
     def repair_draft(cls, draft: OutreachMessageDraft, channel: Optional[ChannelType] = None) -> OutreachMessageDraft:
-        """In-place repair of draft formatting and channel constraints."""
+        """In-place repair of draft formatting and channel constraints; a model-written draft keeps its wording."""
         eff_channel = channel or draft.channel
+        provenance = (draft.metadata or {}).get("drafting_provenance") or {}
         repaired_body, repaired_subject = cls.repair_text(
-            body=draft.body, subject=draft.subject, channel=eff_channel, persona=draft.audience_persona
+            body=draft.body, subject=draft.subject, channel=eff_channel, persona=draft.audience_persona,
+            model_drafted=bool(provenance.get("model_drafted")),
         )
         draft.body, draft.subject = repaired_body, repaired_subject
         draft.character_count, draft.word_count = len(repaired_body), len(repaired_body.split())

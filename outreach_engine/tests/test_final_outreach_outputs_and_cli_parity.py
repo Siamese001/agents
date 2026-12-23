@@ -25,6 +25,7 @@ from apps_lic.runtime.final_outreach_outputs import (
     FinalOutreachExportBundle,
     export_final_outreach_bundle,
 )
+from infrastructure.config.base_resume_reader import load_base_resume
 
 
 def test_export_final_outreach_bundle_emits_4_formats_with_0644_and_posix_paths(tmp_path: Path) -> None:
@@ -273,10 +274,11 @@ def test_cli_9_subcommand_parity_and_validate_exit_codes(
     assert json.loads(out_eval)["status"] == "PASSED"
 
     # 4. validate (exits 0 on valid grounded input, non-zero on invalid/ungrounded input)
+    job, bullet = load_base_resume().find_bullet("bul_unify_006")
+    statement = bullet.statement
     valid_body = (
         "Charles, given Truist's focus on enterprise AI governance, I wanted to connect. "
-        "As an AI/ML Engineering Leader, I have scaled distributed enterprise platforms processing "
-        "$4.2B annual volume with 99.995% reliability across regulated financial ecosystems. "
+        f"As {job.title} at {job.employer}, I {statement[0].lower()}{statement[1:]} "
         "Would you be open to a brief 15-minute exchange next week?"
     )
     rc_val_ok = apps_lic_main([

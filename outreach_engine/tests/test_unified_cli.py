@@ -80,7 +80,7 @@ def test_outreach_engine_canonical_run_and_inspection(tmp_path: Path) -> None:
     ])
     assert show_res.returncode == 0
     assert "Subject" in show_res.stdout
-    assert "Charles Morris" in show_res.stdout
+    assert "Hi Charles," in show_res.stdout
 
     # 3. Test canonical eval
     eval_res = _run_cli([

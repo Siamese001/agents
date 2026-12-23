@@ -168,8 +168,10 @@ def _build_document_xml(
     document = ElementTree.Element(_qname(_W_NS, "document"))
     body = ElementTree.SubElement(document, _qname(_W_NS, "body"))
 
+    # The held title only; the role being sought is printed separately as the target role.
+    candidate_label = f"{candidate_name} ({candidate_title})" if candidate_title else candidate_name
     _append_paragraph(body, f"EXECUTIVE OUTREACH PACKET — {target_company.upper()}", style="Title", keep_next=True, space_before=0, space_after=40, align="center")
-    _append_paragraph(body, f"{candidate_name} ({candidate_title}) | Target Role: {target_role} | Recipient: {recipient_name} | X3: {x3_disposition}", style="ContactLine", keep_next=True, space_before=0, space_after=100, align="center")
+    _append_paragraph(body, f"{candidate_label} | Target Role: {target_role} | Recipient: {recipient_name} | X3: {x3_disposition}", style="ContactLine", keep_next=True, space_before=0, space_after=100, align="center")
     _append_paragraph(body, "MULTI-TOUCH OUTREACH SEQUENCE", style="Heading1", keep_next=True, bottom_border=True, space_before=140, space_after=60, ind_left=0, align="left")
 
     if touches:
@@ -304,7 +306,7 @@ def build_executive_outreach_docx(
     sequence: Any = None,
     touches: Sequence[Any] | None = None,
     candidate_name: str = "Amit Ayer",
-    candidate_title: str = "Enterprise AI & Platform Executive",
+    candidate_title: str = "",
     target_company: str = "Citi",
     target_role: str = "Head of AI Strategy",
     recipient_name: str = "Executive Stakeholder",

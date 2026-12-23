@@ -31,8 +31,8 @@ def get_executive_signature_block(candidate: CandidateProfile | str | None = Non
         profile = CandidateProfileLoader.load_default()
 
     lines = [profile.full_name]
-    if profile.current_title or profile.target_title:
-        lines.append(profile.current_title or profile.target_title)
+    if profile.current_role:
+        lines.append(profile.current_role)
     for attr in (profile.linkedin_url, profile.github_url, profile.phone):
         if attr:
             lines.append(attr)
@@ -112,7 +112,7 @@ class PromptContextAssembler:
         """Assembles verified context slots with zero hallucinated facts."""
         grounded = candidate.grounded_facts
         facts_block = "\n".join(
-            f"- [{f.fact_id}] {f.statement} (Metric: {f.metric or 'N/A'})"
+            f"- [{f.fact_id}] {f.evidence_text}"
             for f in grounded
         ) if grounded else "- No provenance-backed candidate facts available."
 
@@ -152,7 +152,7 @@ class PromptContextAssembler:
             "template_id": template_id,
             "template_purpose": str(template_spec.get("purpose") or "").strip(),
             "candidate_name": candidate.full_name,
-            "candidate_title": candidate.target_title,
+            "candidate_title": candidate.current_role,
             "candidate_facts": facts_block,
             "recipient_name": opportunity.recipient_name,
             "recipient_title": opportunity.recipient_title,

@@ -25,6 +25,7 @@ from apps_lic.domain.validators import (
     MarkdownLinkValidator,
     OutboundPrivacyValidator,
     QuestionEndingValidator,
+    SenderClaimsValidator,
     SpamTriggerValidator,
     SubordinateToneValidator,
     UnsupportedPersonalizationValidator,
@@ -141,6 +142,7 @@ class RubricConfigAndTournamentBase:
         self._forbidden_validator = ForbiddenClaimsValidator()
         self._unsupported_personalization_validator = UnsupportedPersonalizationValidator()
         self._privacy_validator = OutboundPrivacyValidator()
+        self._sender_claims_validator = SenderClaimsValidator()
 
     @staticmethod
     def requires_human_signoff(top_score: float, runner_up_score: float, margin_threshold: float = 0.15) -> bool:

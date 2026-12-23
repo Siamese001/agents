@@ -90,6 +90,12 @@ class ExecutiveOutreachJudgePanel(RubricConfigAndTournamentBase):
         violations.extend(priv_viols)
         violations.extend(up_viols)
 
+        # 10. Jobs the sender never held and figures the user holds
+        sc_valid, sc_viols = self._sender_claims_validator.validate(
+            draft.body, candidate, opportunity, subject=draft.subject, cited_fact_ids=draft.grounded_facts_used
+        )
+        violations.extend(sc_viols)
+
         warnings: List[str] = list(spam_warns)
         hard_gate_passed = len(violations) == 0
 
@@ -116,6 +122,11 @@ class ExecutiveOutreachJudgePanel(RubricConfigAndTournamentBase):
             lens2_score = min(lens2_score, 0.2)
             feedback.append(f"Lens 2 (Forbidden Claims) Failure: {', '.join(fc_viols)}")
             hints.append("Remove ungrounded compensation, unverifiable tenure claims, or policy-forbidden phrasing.")
+
+        if not sc_valid:
+            lens2_score = 0.0
+            feedback.append(f"Lens 2 (Sender Claims) Failure: {', '.join(sc_viols)}")
+            hints.append("State only the jobs and figures in the sender's verified facts.")
 
         if not priv_valid:
             lens2_score = 0.0
@@ -254,6 +265,7 @@ class ExecutiveOutreachJudgePanel(RubricConfigAndTournamentBase):
             "dash_score": 1.0 if dash_valid else 0.0, "link_score": 1.0 if link_valid else 0.0,
             "tone_score": 1.0 if tone_valid else 0.0, "forbidden_claims_score": 1.0 if fc_valid else 0.0,
             "privacy_score": 1.0 if priv_valid else 0.0, "unsupported_personalization_score": 1.0 if up_valid else 0.0,
+            "sender_claims_score": 1.0 if sc_valid else 0.0,
         }
 
         lens_scores = {
@@ -339,7 +351,7 @@ class ExecutiveOutreachJudgePanel(RubricConfigAndTournamentBase):
                 "ide_cli_judge": None,
             }
         fact_summaries = [
-            f"{f.fact_id}: {getattr(f, 'statement', getattr(f, 'claim_text', getattr(f, 'text', '')))}"
+            f"{f.fact_id}: {f.evidence_text}"
             for f in candidate.verified_facts
         ]
         prov = (draft.metadata or {}).get("drafting_provenance") or {}

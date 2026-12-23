@@ -16,6 +16,7 @@ from apps_lic.domain.models import (
 )
 from apps_lic.pipeline.mission_loader import MissionLoader
 from apps_lic.pipeline.orchestrator import OutreachOrchestrator
+from infrastructure.config.base_resume_reader import load_base_resume
 
 
 @pytest.fixture
@@ -47,7 +48,8 @@ def test_executive_contact_track_e2e(fixtures_dir: Path, tmp_path: Path):
 
     # Full executive signature block verification
     assert "Amit Ayer" in draft.signature_block
-    assert "Chief Agentic AI Officer" in draft.signature_block
+    current_job = load_base_resume().current_job
+    assert f"{current_job.title}, {current_job.employer}" in draft.signature_block.splitlines()
     assert "linkedin.com" in draft.signature_block
     assert "github.com" in draft.signature_block
 

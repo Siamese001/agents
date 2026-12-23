@@ -78,12 +78,12 @@ def _reconstruct_eval_context(manifest_file: Path) -> tuple[CandidateProfile, Ta
         raise ValueError(f"Corrupt manifest '{manifest_file.name}'")
 
     facts = [
-        CandidateFact(fact_id=f["fact_id"], category=f.get("category", "general"), statement=f.get("statement", ""), metric=f.get("metric"), source_reference=f.get("source_reference"))
+        CandidateFact(fact_id=f["fact_id"], category=f.get("category", "general"), statement=f.get("statement", ""), metric=f.get("metric"), source_reference=f.get("source_reference"), employer=f.get("employer", ""), role_title=f.get("role_title", ""), dates=f.get("dates", ""))
         for f in (cdata.get("verified_facts") or []) if isinstance(f, dict) and "fact_id" in f
     ]
     cand = CandidateProfile(
         candidate_id=cdata.get("candidate_id", ""), full_name=cdata.get("full_name", ""),
-        target_title=cdata.get("target_title", ""), current_title=cdata.get("current_title", ""),
+        target_title=cdata.get("target_title", ""), current_title=cdata.get("current_title", ""), current_employer=cdata.get("current_employer", ""),
         executive_summary=cdata.get("executive_summary", ""), verified_facts=facts,
         key_competencies=list(cdata.get("key_competencies") or []), linkedin_url=cdata.get("linkedin_url", ""), phone=cdata.get("phone", ""),
     )
