@@ -1,6 +1,6 @@
 {
   "schema": "urn:core-governance:qrels-sealed-holdout:1.0.0",
-  "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1",
+  "corpus_digest": "ebb99bd579a16b564f373c579f4754fd87379b87a4624174dbce8d1ae68d79c7",
   "scoring_mode": "verified_target_position_only",
   "holdout_query_count": 189,
   "answerable_count": 169,
@@ -807,11 +807,11 @@
           "dense_rank": 10,
           "dense_score": 0.505003,
           "sparse_rank": 7,
-          "sparse_score": 0.13398,
+          "sparse_score": 0.133981,
           "bm25_rank": 35,
           "bm25_score": 6.589216,
           "colbert_rank": 14,
-          "colbert_score": 0.47821
+          "colbert_score": 0.478243
         },
         {
           "record_id": "metric_outcome_story:c6a20b1d63148835",
@@ -1661,7 +1661,7 @@
           "sparse_score": 0.05906,
           "bm25_rank": 14,
           "bm25_score": 5.423226,
-          "colbert_rank": 162,
+          "colbert_rank": 161,
           "colbert_score": 0.417137
         },
         {
@@ -4891,7 +4891,7 @@
           "bm25_rank": 248,
           "bm25_score": 0.230478,
           "colbert_rank": 115,
-          "colbert_score": 0.297386
+          "colbert_score": 0.297437
         },
         {
           "record_id": "engagement_episode:66b22d32aa0665d1",
@@ -5339,11 +5339,11 @@
           "dense_rank": 64,
           "dense_score": 0.553218,
           "sparse_rank": 33,
-          "sparse_score": 0.152734,
+          "sparse_score": 0.152776,
           "bm25_rank": 23,
           "bm25_score": 11.456536,
           "colbert_rank": 68,
-          "colbert_score": 0.410671
+          "colbert_score": 0.410674
         },
         {
           "record_id": "skill_evidence_cluster:7663d649cf05908e",
@@ -5772,11 +5772,11 @@
           "dense_rank": 14,
           "dense_score": 0.520857,
           "sparse_rank": 19,
-          "sparse_score": 0.061062,
+          "sparse_score": 0.061143,
           "bm25_rank": 46,
           "bm25_score": 4.613888,
           "colbert_rank": 3,
-          "colbert_score": 0.444858
+          "colbert_score": 0.444591
         },
         {
           "record_id": "engagement_episode:345aef7d33756e6a",
@@ -7979,11 +7979,11 @@
           "dense_rank": 4,
           "dense_score": 0.587364,
           "sparse_rank": 2,
-          "sparse_score": 0.31102,
+          "sparse_score": 0.311071,
           "bm25_rank": 8,
           "bm25_score": 24.177066,
           "colbert_rank": 8,
-          "colbert_score": 0.444668
+          "colbert_score": 0.444748
         },
         {
           "record_id": "skill_evidence_cluster:c0e253240f847c37",
@@ -8902,15 +8902,15 @@
           "inclusion_prob": 1.0,
           "is_verified_target": false,
           "fused_rank": 24,
-          "fused_score": 0.003043,
+          "fused_score": 0.003042,
           "dense_rank": 94,
           "dense_score": 0.556193,
           "sparse_rank": 12,
-          "sparse_score": 0.238448,
+          "sparse_score": 0.238589,
           "bm25_rank": 13,
           "bm25_score": 13.041312,
-          "colbert_rank": 120,
-          "colbert_score": 0.423046
+          "colbert_rank": 121,
+          "colbert_score": 0.423038
         },
         {
           "record_id": "metric_outcome_story:d0d5e851073237e2",
@@ -9016,14 +9016,14 @@
           "inclusion_prob": 1.0,
           "is_verified_target": false,
           "fused_rank": 39,
-          "fused_score": 0.00253,
+          "fused_score": 0.002531,
           "dense_rank": 88,
           "dense_score": 0.56346,
           "sparse_rank": 105,
           "sparse_score": 0.142377,
           "bm25_rank": 21,
           "bm25_score": 11.838418,
-          "colbert_rank": 121,
+          "colbert_rank": 120,
           "colbert_score": 0.42304
         },
         {
@@ -9335,14 +9335,14 @@
           "inclusion_prob": 1.0,
           "is_verified_target": false,
           "fused_rank": 9,
-          "fused_score": 0.003374,
+          "fused_score": 0.003378,
           "dense_rank": 24,
           "dense_score": 0.539513,
           "sparse_rank": 13,
           "sparse_score": 0.054256,
           "bm25_rank": 12,
           "bm25_score": 6.880837,
-          "colbert_rank": 25,
+          "colbert_rank": 24,
           "colbert_score": 0.410053
         },
         {
@@ -14380,11 +14380,11 @@
           "dense_rank": 45,
           "dense_score": 0.543124,
           "sparse_rank": 13,
-          "sparse_score": 0.197327,
+          "sparse_score": 0.197292,
           "bm25_rank": 10,
           "bm25_score": 17.082744,
           "colbert_rank": 18,
-          "colbert_score": 0.427441
+          "colbert_score": 0.427465
         },
         {
           "record_id": "metric_outcome_story:a8e81ddcc66788bf",
@@ -16059,11 +16059,11 @@
           "dense_rank": 21,
           "dense_score": 0.592844,
           "sparse_rank": 15,
-          "sparse_score": 0.192651,
+          "sparse_score": 0.192478,
           "bm25_rank": 10,
           "bm25_score": 21.737897,
           "colbert_rank": 29,
-          "colbert_score": 0.457639
+          "colbert_score": 0.457534
         },
         {
           "record_id": "metric_outcome_story:10beac6f04721010",
@@ -16135,11 +16135,11 @@
           "dense_rank": 23,
           "dense_score": 0.589437,
           "sparse_rank": 19,
-          "sparse_score": 0.174854,
+          "sparse_score": 0.174903,
           "bm25_rank": 49,
           "bm25_score": 8.218341,
           "colbert_rank": 35,
-          "colbert_score": 0.448373
+          "colbert_score": 0.448288
         },
         {
           "record_id": "skill_evidence_cluster:ee7be070121631c9",
@@ -17267,11 +17267,11 @@
           "dense_rank": 10,
           "dense_score": 0.520985,
           "sparse_rank": 5,
-          "sparse_score": 0.13536,
+          "sparse_score": 0.135372,
           "bm25_rank": 17,
           "bm25_score": 8.467618,
           "colbert_rank": 13,
-          "colbert_score": 0.501843
+          "colbert_score": 0.50187
         },
         {
           "record_id": "metric_outcome_story:10beac6f04721010",
@@ -19721,11 +19721,11 @@
           "dense_rank": 25,
           "dense_score": 0.540818,
           "sparse_rank": 20,
-          "sparse_score": 0.117031,
+          "sparse_score": 0.117048,
           "bm25_rank": 6,
           "bm25_score": 25.848683,
           "colbert_rank": 21,
-          "colbert_score": 0.452113
+          "colbert_score": 0.452058
         },
         {
           "record_id": "skill_evidence_cluster:2fa276d755db4fc5",
@@ -22608,11 +22608,11 @@
           "dense_rank": 11,
           "dense_score": 0.685841,
           "sparse_rank": 2,
-          "sparse_score": 0.40416,
+          "sparse_score": 0.404127,
           "bm25_rank": 6,
           "bm25_score": 45.081514,
           "colbert_rank": 11,
-          "colbert_score": 0.539484
+          "colbert_score": 0.539495
         },
         {
           "record_id": "engagement_episode:0b89bbaf0cbb42fe",
@@ -23573,11 +23573,11 @@
           "dense_rank": 85,
           "dense_score": 0.551221,
           "sparse_rank": 129,
-          "sparse_score": 0.067285,
+          "sparse_score": 0.067247,
           "bm25_rank": 207,
           "bm25_score": 1.472544,
           "colbert_rank": 85,
-          "colbert_score": 0.424226
+          "colbert_score": 0.424221
         },
         {
           "record_id": "engagement_episode:b6819d2c1db77459",
@@ -24477,11 +24477,11 @@
           "dense_rank": 10,
           "dense_score": 0.601929,
           "sparse_rank": 11,
-          "sparse_score": 0.136167,
+          "sparse_score": 0.136212,
           "bm25_rank": 25,
           "bm25_score": 10.118825,
           "colbert_rank": 3,
-          "colbert_score": 0.479501
+          "colbert_score": 0.479275
         },
         {
           "record_id": "engagement_episode:345aef7d33756e6a",
@@ -25438,15 +25438,15 @@
           "inclusion_prob": 1.0,
           "is_verified_target": false,
           "fused_rank": 111,
-          "fused_score": 0.001261,
+          "fused_score": 0.001262,
           "dense_rank": 85,
           "dense_score": 0.513112,
           "sparse_rank": 143,
-          "sparse_score": 0.043973,
+          "sparse_score": 0.043945,
           "bm25_rank": 154,
           "bm25_score": 2.714611,
-          "colbert_rank": 96,
-          "colbert_score": 0.390478
+          "colbert_rank": 95,
+          "colbert_score": 0.390536
         },
         {
           "record_id": "skill_evidence_cluster:1ff9124e0e4cf59c",
@@ -25647,11 +25647,11 @@
           "dense_rank": 4,
           "dense_score": 0.682141,
           "sparse_rank": 5,
-          "sparse_score": 0.263045,
+          "sparse_score": 0.26307,
           "bm25_rank": 5,
           "bm25_score": 21.88483,
           "colbert_rank": 4,
-          "colbert_score": 0.582894
+          "colbert_score": 0.582814
         },
         {
           "record_id": "skill_evidence_cluster:3feb9a9a44585398",
@@ -28215,11 +28215,11 @@
           "dense_rank": 21,
           "dense_score": 0.543383,
           "sparse_rank": 50,
-          "sparse_score": 0.062716,
+          "sparse_score": 0.062666,
           "bm25_rank": 92,
           "bm25_score": 3.765781,
           "colbert_rank": 21,
-          "colbert_score": 0.379814
+          "colbert_score": 0.379865
         },
         {
           "record_id": "skill_evidence_cluster:71e2e55694ad9c3b",
@@ -29233,11 +29233,11 @@
           "dense_rank": 3,
           "dense_score": 0.737436,
           "sparse_rank": 5,
-          "sparse_score": 0.311661,
+          "sparse_score": 0.311687,
           "bm25_rank": 7,
           "bm25_score": 25.528449,
           "colbert_rank": 4,
-          "colbert_score": 0.561654
+          "colbert_score": 0.561542
         },
         {
           "record_id": "engagement_episode:7cbdbd4f3ada5636",
@@ -30312,11 +30312,11 @@
           "dense_rank": 47,
           "dense_score": 0.562528,
           "sparse_rank": 331,
-          "sparse_score": 0.040285,
+          "sparse_score": 0.04027,
           "bm25_rank": 296,
           "bm25_score": 0.251265,
           "colbert_rank": 76,
-          "colbert_score": 0.425516
+          "colbert_score": 0.425589
         },
         {
           "record_id": "metric_outcome_story:cf150812d587b15a",
@@ -31520,11 +31520,11 @@
           "dense_rank": 67,
           "dense_score": 0.474241,
           "sparse_rank": 54,
-          "sparse_score": 0.097809,
+          "sparse_score": 0.097893,
           "bm25_rank": 37,
           "bm25_score": 9.003029,
           "colbert_rank": 137,
-          "colbert_score": 0.341899
+          "colbert_score": 0.341914
         },
         {
           "record_id": "skill_evidence_cluster:d389cec141aebbcb",
@@ -32048,11 +32048,11 @@
           "dense_rank": 18,
           "dense_score": 0.566147,
           "sparse_rank": 33,
-          "sparse_score": 0.108231,
+          "sparse_score": 0.10821,
           "bm25_rank": 48,
           "bm25_score": 6.172522,
           "colbert_rank": 9,
-          "colbert_score": 0.495148
+          "colbert_score": 0.495303
         },
         {
           "record_id": "metric_outcome_story:4ef5402a60e4f8e8",
@@ -34479,15 +34479,15 @@
           "inclusion_prob": 1.0,
           "is_verified_target": false,
           "fused_rank": 19,
-          "fused_score": 0.003962,
+          "fused_score": 0.003957,
           "dense_rank": 20,
           "dense_score": 0.603398,
           "sparse_rank": 12,
-          "sparse_score": 0.295955,
+          "sparse_score": 0.295773,
           "bm25_rank": 31,
           "bm25_score": 15.520605,
-          "colbert_rank": 21,
-          "colbert_score": 0.503286
+          "colbert_rank": 22,
+          "colbert_score": 0.503275
         },
         {
           "record_id": "engagement_episode:0b89bbaf0cbb42fe",
@@ -35482,11 +35482,11 @@
           "dense_rank": 6,
           "dense_score": 0.614902,
           "sparse_rank": 8,
-          "sparse_score": 0.205823,
+          "sparse_score": 0.205855,
           "bm25_rank": 11,
           "bm25_score": 20.751649,
           "colbert_rank": 6,
-          "colbert_score": 0.494384
+          "colbert_score": 0.49434
         },
         {
           "record_id": "metric_outcome_story:c23c8e0395d6c043",
@@ -37989,15 +37989,15 @@
           "inclusion_prob": 1.0,
           "is_verified_target": false,
           "fused_rank": 14,
-          "fused_score": 0.003069,
+          "fused_score": 0.003068,
           "dense_rank": 13,
           "dense_score": 0.540142,
           "sparse_rank": 8,
-          "sparse_score": 0.159996,
+          "sparse_score": 0.159972,
           "bm25_rank": 48,
           "bm25_score": 7.498915,
           "colbert_rank": 10,
-          "colbert_score": 0.396568
+          "colbert_score": 0.39634
         },
         {
           "record_id": "engagement_episode:91d3923348221396",
@@ -40937,11 +40937,11 @@
           "dense_rank": 57,
           "dense_score": 0.511226,
           "sparse_rank": 24,
-          "sparse_score": 0.126899,
+          "sparse_score": 0.126972,
           "bm25_rank": 45,
           "bm25_score": 7.135098,
           "colbert_rank": 63,
-          "colbert_score": 0.44856
+          "colbert_score": 0.448609
         },
         {
           "record_id": "skill_evidence_cluster:7663d649cf05908e",
@@ -41484,11 +41484,11 @@
           "dense_rank": 41,
           "dense_score": 0.579069,
           "sparse_rank": 19,
-          "sparse_score": 0.185525,
+          "sparse_score": 0.185533,
           "bm25_rank": 51,
           "bm25_score": 11.868295,
           "colbert_rank": 53,
-          "colbert_score": 0.452256
+          "colbert_score": 0.452196
         },
         {
           "record_id": "engagement_episode:5d0108ccb815430d",
@@ -44105,11 +44105,11 @@
           "dense_rank": 4,
           "dense_score": 0.65543,
           "sparse_rank": 5,
-          "sparse_score": 0.224022,
+          "sparse_score": 0.224076,
           "bm25_rank": 19,
           "bm25_score": 15.054749,
           "colbert_rank": 8,
-          "colbert_score": 0.507114
+          "colbert_score": 0.507105
         },
         {
           "record_id": "metric_outcome_story:8df786738ed4261a",
@@ -46882,11 +46882,11 @@
           "dense_rank": 17,
           "dense_score": 0.549622,
           "sparse_rank": 8,
-          "sparse_score": 0.148185,
+          "sparse_score": 0.148197,
           "bm25_rank": 21,
           "bm25_score": 10.287142,
           "colbert_rank": 20,
-          "colbert_score": 0.414331
+          "colbert_score": 0.414397
         },
         {
           "record_id": "metric_outcome_story:30cdc1b271ac6a95",
@@ -47619,11 +47619,11 @@
           "dense_rank": 20,
           "dense_score": 0.559205,
           "sparse_rank": 65,
-          "sparse_score": 0.056957,
+          "sparse_score": 0.056914,
           "bm25_rank": 185,
           "bm25_score": 2.421418,
           "colbert_rank": 16,
-          "colbert_score": 0.467433
+          "colbert_score": 0.467432
         },
         {
           "record_id": "skill_evidence_cluster:56852519f9c13483",
@@ -48827,11 +48827,11 @@
           "dense_rank": 63,
           "dense_score": 0.473688,
           "sparse_rank": 74,
-          "sparse_score": 0.031252,
+          "sparse_score": 0.031241,
           "bm25_rank": 135,
           "bm25_score": 2.303038,
           "colbert_rank": 39,
-          "colbert_score": 0.375395
+          "colbert_score": 0.375509
         },
         {
           "record_id": "skill_evidence_cluster:c0e253240f847c37",
@@ -49560,11 +49560,11 @@
           "dense_rank": 1,
           "dense_score": 0.795198,
           "sparse_rank": 1,
-          "sparse_score": 0.461795,
+          "sparse_score": 0.461743,
           "bm25_rank": 1,
           "bm25_score": 31.988026,
           "colbert_rank": 1,
-          "colbert_score": 0.610297
+          "colbert_score": 0.610238
         },
         {
           "record_id": "skill_evidence_cluster:04a61b08a50a38b9",
@@ -52275,11 +52275,11 @@
           "grade_source": "sealed_holdout_non_target",
           "inclusion_prob": 1.0,
           "is_verified_target": false,
-          "fused_rank": 21,
-          "fused_score": 0.003544,
+          "fused_rank": 20,
+          "fused_score": 0.003551,
           "dense_rank": 20,
           "dense_score": 0.587868,
-          "sparse_rank": 38,
+          "sparse_rank": 37,
           "sparse_score": 0.14337,
           "bm25_rank": 35,
           "bm25_score": 9.408758,
@@ -54016,11 +54016,11 @@
           "dense_rank": 28,
           "dense_score": 0.538671,
           "sparse_rank": 21,
-          "sparse_score": 0.090846,
+          "sparse_score": 0.090807,
           "bm25_rank": 9,
           "bm25_score": 16.141665,
           "colbert_rank": 17,
-          "colbert_score": 0.404363
+          "colbert_score": 0.404343
         },
         {
           "record_id": "skill_evidence_cluster:6e7a6eac2925bb4b",
@@ -55752,11 +55752,11 @@
           "dense_rank": 3,
           "dense_score": 0.676444,
           "sparse_rank": 4,
-          "sparse_score": 0.360595,
+          "sparse_score": 0.360871,
           "bm25_rank": 11,
           "bm25_score": 24.156683,
           "colbert_rank": 3,
-          "colbert_score": 0.470701
+          "colbert_score": 0.470628
         },
         {
           "record_id": "metric_outcome_story:2d9ff28863e7eac2",
@@ -56470,11 +56470,11 @@
           "dense_rank": 5,
           "dense_score": 0.608524,
           "sparse_rank": 8,
-          "sparse_score": 0.215424,
+          "sparse_score": 0.215481,
           "bm25_rank": 34,
           "bm25_score": 10.868067,
           "colbert_rank": 13,
-          "colbert_score": 0.47795
+          "colbert_score": 0.477836
         },
         {
           "record_id": "engagement_episode:a957a7264b101a8d",
@@ -57830,11 +57830,11 @@
           "dense_rank": 27,
           "dense_score": 0.532585,
           "sparse_rank": 6,
-          "sparse_score": 0.16423,
+          "sparse_score": 0.164118,
           "bm25_rank": 12,
           "bm25_score": 8.764259,
           "colbert_rank": 42,
-          "colbert_score": 0.393139
+          "colbert_score": 0.393166
         },
         {
           "record_id": "skill_evidence_cluster:c0e253240f847c37",
@@ -62476,11 +62476,11 @@
           "dense_rank": 51,
           "dense_score": 0.451863,
           "sparse_rank": 53,
-          "sparse_score": 0.04585,
+          "sparse_score": 0.045872,
           "bm25_rank": 71,
           "bm25_score": 3.93751,
           "colbert_rank": 38,
-          "colbert_score": 0.345362
+          "colbert_score": 0.345509
         },
         {
           "record_id": "metric_outcome_story:24a795f96a6d60fa",
@@ -63250,7 +63250,7 @@
           "fused_score": 0.001836,
           "dense_rank": 56,
           "dense_score": 0.571025,
-          "sparse_rank": 221,
+          "sparse_rank": 222,
           "sparse_score": 0.014162,
           "bm25_rank": 137,
           "bm25_score": 4.486477,
@@ -63893,11 +63893,11 @@
           "dense_rank": 202,
           "dense_score": 0.513269,
           "sparse_rank": 158,
-          "sparse_score": 0.169855,
+          "sparse_score": 0.169749,
           "bm25_rank": 44,
           "bm25_score": 11.126453,
           "colbert_rank": 192,
-          "colbert_score": 0.429406
+          "colbert_score": 0.429343
         }
       ]
     },
@@ -64041,11 +64041,11 @@
           "dense_rank": 12,
           "dense_score": 0.62796,
           "sparse_rank": 3,
-          "sparse_score": 0.236551,
+          "sparse_score": 0.236504,
           "bm25_rank": 5,
           "bm25_score": 11.698568,
           "colbert_rank": 12,
-          "colbert_score": 0.561984
+          "colbert_score": 0.562108
         },
         {
           "record_id": "metric_outcome_story:c23c8e0395d6c043",
@@ -64379,10 +64379,10 @@
           "inclusion_prob": 1.0,
           "is_verified_target": false,
           "fused_rank": 48,
-          "fused_score": 0.002201,
+          "fused_score": 0.002203,
           "dense_rank": 28,
           "dense_score": 0.584773,
-          "sparse_rank": 128,
+          "sparse_rank": 127,
           "sparse_score": 0.071317,
           "bm25_rank": 155,
           "bm25_score": 3.624949,
@@ -64443,7 +64443,7 @@
           "sparse_score": 0.132804,
           "bm25_rank": 43,
           "bm25_score": 6.367556,
-          "colbert_rank": 150,
+          "colbert_rank": 149,
           "colbert_score": 0.41876
         },
         {
@@ -67342,15 +67342,15 @@
           "inclusion_prob": 1.0,
           "is_verified_target": false,
           "fused_rank": 21,
-          "fused_score": 0.003294,
+          "fused_score": 0.003295,
           "dense_rank": 30,
           "dense_score": 0.552713,
           "sparse_rank": 15,
-          "sparse_score": 0.167265,
+          "sparse_score": 0.167333,
           "bm25_rank": 25,
           "bm25_score": 9.037801,
           "colbert_rank": 17,
-          "colbert_score": 0.479355
+          "colbert_score": 0.479667
         },
         {
           "record_id": "metric_outcome_story:c33cfc0e901de00d",
@@ -68173,15 +68173,15 @@
           "grade_source": "sealed_holdout_non_target",
           "inclusion_prob": 1.0,
           "is_verified_target": false,
-          "fused_rank": 94,
-          "fused_score": 0.001685,
+          "fused_rank": 92,
+          "fused_score": 0.001686,
           "dense_rank": 159,
           "dense_score": 0.490707,
           "sparse_rank": 150,
           "sparse_score": 0.072681,
           "bm25_rank": 24,
           "bm25_score": 12.410716,
-          "colbert_rank": 148,
+          "colbert_rank": 147,
           "colbert_score": 0.411563
         },
         {
@@ -68782,11 +68782,11 @@
           "dense_rank": 108,
           "dense_score": 0.517467,
           "sparse_rank": 119,
-          "sparse_score": 0.110456,
+          "sparse_score": 0.110428,
           "bm25_rank": 7,
           "bm25_score": 14.275931,
           "colbert_rank": 123,
-          "colbert_score": 0.415223
+          "colbert_score": 0.415087
         },
         {
           "record_id": "metric_outcome_story:ce1edb88d1be0554",
@@ -68945,15 +68945,15 @@
           "inclusion_prob": 1.0,
           "is_verified_target": true,
           "fused_rank": 1,
-          "fused_score": 0.00906,
+          "fused_score": 0.009059,
           "dense_rank": 1,
           "dense_score": 0.778599,
           "sparse_rank": 1,
-          "sparse_score": 0.422814,
+          "sparse_score": 0.422727,
           "bm25_rank": 1,
           "bm25_score": 41.902998,
           "colbert_rank": 1,
-          "colbert_score": 0.558071
+          "colbert_score": 0.557882
         },
         {
           "record_id": "engagement_episode:caa3cce2e8293b56",
@@ -71403,11 +71403,11 @@
           "dense_rank": 2,
           "dense_score": 0.735529,
           "sparse_rank": 3,
-          "sparse_score": 0.347888,
+          "sparse_score": 0.347803,
           "bm25_rank": 4,
           "bm25_score": 15.394824,
           "colbert_rank": 2,
-          "colbert_score": 0.553249
+          "colbert_score": 0.552991
         },
         {
           "record_id": "skill_evidence_cluster:fdb2768484966134",
@@ -72349,11 +72349,11 @@
           "dense_rank": 90,
           "dense_score": 0.582203,
           "sparse_rank": 118,
-          "sparse_score": 0.126864,
+          "sparse_score": 0.126883,
           "bm25_rank": 13,
           "bm25_score": 13.483052,
           "colbert_rank": 92,
-          "colbert_score": 0.503144
+          "colbert_score": 0.50294
         },
         {
           "record_id": "career_epoch_summary:8af26bdf8b74702c",
@@ -75445,11 +75445,11 @@
           "dense_rank": 34,
           "dense_score": 0.541539,
           "sparse_rank": 9,
-          "sparse_score": 0.170075,
+          "sparse_score": 0.170061,
           "bm25_rank": 15,
           "bm25_score": 9.791946,
           "colbert_rank": 36,
-          "colbert_score": 0.474719
+          "colbert_score": 0.474657
         },
         {
           "record_id": "skill_evidence_cluster:e322f8c2a20b7107",
@@ -76976,11 +76976,11 @@
           "dense_rank": 281,
           "dense_score": 0.500816,
           "sparse_rank": 117,
-          "sparse_score": 0.124322,
+          "sparse_score": 0.124397,
           "bm25_rank": 42,
           "bm25_score": 7.981062,
           "colbert_rank": 256,
-          "colbert_score": 0.400788
+          "colbert_score": 0.400738
         }
       ]
     },
@@ -77656,11 +77656,11 @@
           "dense_rank": 260,
           "dense_score": 0.500775,
           "sparse_rank": 112,
-          "sparse_score": 0.123559,
+          "sparse_score": 0.123643,
           "bm25_rank": 45,
           "bm25_score": 8.935078,
           "colbert_rank": 204,
-          "colbert_score": 0.412554
+          "colbert_score": 0.412519
         },
         {
           "record_id": "skill_evidence_cluster:4ce400cf53fcb353",
@@ -78959,11 +78959,11 @@
           "dense_rank": 192,
           "dense_score": 0.480937,
           "sparse_rank": 155,
-          "sparse_score": 0.034518,
+          "sparse_score": 0.034616,
           "bm25_rank": 37,
           "bm25_score": 6.448609,
           "colbert_rank": 219,
-          "colbert_score": 0.362658
+          "colbert_score": 0.36269
         },
         {
           "record_id": "skill_evidence_cluster:4ce400cf53fcb353",
@@ -79601,11 +79601,11 @@
           "dense_rank": 212,
           "dense_score": 0.479234,
           "sparse_rank": 113,
-          "sparse_score": 0.12561,
+          "sparse_score": 0.125692,
           "bm25_rank": 48,
           "bm25_score": 9.176699,
           "colbert_rank": 260,
-          "colbert_score": 0.342735
+          "colbert_score": 0.342703
         },
         {
           "record_id": "skill_evidence_cluster:2b67d62504a7f252",
@@ -84129,11 +84129,11 @@
           "dense_rank": 57,
           "dense_score": 0.610926,
           "sparse_rank": 32,
-          "sparse_score": 0.181724,
+          "sparse_score": 0.181691,
           "bm25_rank": 92,
           "bm25_score": 5.976256,
           "colbert_rank": 40,
-          "colbert_score": 0.507401
+          "colbert_score": 0.507362
         },
         {
           "record_id": "skill_evidence_cluster:deb46ef691b1b3fa",
@@ -85941,11 +85941,11 @@
           "dense_rank": 73,
           "dense_score": 0.59836,
           "sparse_rank": 31,
-          "sparse_score": 0.210825,
+          "sparse_score": 0.210836,
           "bm25_rank": 9,
           "bm25_score": 13.884134,
           "colbert_rank": 133,
-          "colbert_score": 0.427642
+          "colbert_score": 0.427523
         },
         {
           "record_id": "skill_evidence_cluster:e8208cf475d62913",
@@ -88148,11 +88148,11 @@
           "dense_rank": 8,
           "dense_score": 0.585402,
           "sparse_rank": 8,
-          "sparse_score": 0.191631,
+          "sparse_score": 0.191676,
           "bm25_rank": 24,
           "bm25_score": 10.28283,
           "colbert_rank": 4,
-          "colbert_score": 0.425647
+          "colbert_score": 0.425815
         },
         {
           "record_id": "skill_evidence_cluster:1ff9124e0e4cf59c",
@@ -91000,7 +91000,7 @@
           "fused_score": 0.001173,
           "dense_rank": 241,
           "dense_score": 0.440327,
-          "sparse_rank": 158,
+          "sparse_rank": 159,
           "sparse_score": 0.035963,
           "bm25_rank": 30,
           "bm25_score": 9.072418,
@@ -93037,11 +93037,11 @@
           "dense_rank": 20,
           "dense_score": 0.56401,
           "sparse_rank": 4,
-          "sparse_score": 0.204868,
+          "sparse_score": 0.204697,
           "bm25_rank": 5,
           "bm25_score": 30.023734,
           "colbert_rank": 23,
-          "colbert_score": 0.448498
+          "colbert_score": 0.448573
         },
         {
           "record_id": "skill_evidence_cluster:6e7a6eac2925bb4b",
@@ -94754,11 +94754,11 @@
           "dense_rank": 20,
           "dense_score": 0.511846,
           "sparse_rank": 4,
-          "sparse_score": 0.20482,
+          "sparse_score": 0.204722,
           "bm25_rank": 2,
           "bm25_score": 23.2698,
           "colbert_rank": 52,
-          "colbert_score": 0.376057
+          "colbert_score": 0.375911
         },
         {
           "record_id": "metric_outcome_story:30cdc1b271ac6a95",
@@ -97003,11 +97003,11 @@
           "dense_rank": 82,
           "dense_score": 0.524574,
           "sparse_rank": 20,
-          "sparse_score": 0.114037,
+          "sparse_score": 0.113972,
           "bm25_rank": 57,
           "bm25_score": 4.030086,
           "colbert_rank": 10,
-          "colbert_score": 0.457635
+          "colbert_score": 0.457448
         },
         {
           "record_id": "skill_evidence_cluster:1ef76795bec7f5db",
@@ -97683,11 +97683,11 @@
           "dense_rank": 151,
           "dense_score": 0.402533,
           "sparse_rank": 162,
-          "sparse_score": 0.003764,
+          "sparse_score": 0.003768,
           "bm25_rank": 224,
           "bm25_score": 0.964137,
           "colbert_rank": 31,
-          "colbert_score": 0.333922
+          "colbert_score": 0.33398
         },
         {
           "record_id": "skill_evidence_cluster:d389cec141aebbcb",
@@ -98454,11 +98454,11 @@
           "dense_rank": 4,
           "dense_score": 0.624284,
           "sparse_rank": 2,
-          "sparse_score": 0.211628,
+          "sparse_score": 0.21165,
           "bm25_rank": 4,
           "bm25_score": 10.982924,
           "colbert_rank": 5,
-          "colbert_score": 0.46184
+          "colbert_score": 0.46186
         },
         {
           "record_id": "engagement_episode:a957a7264b101a8d",
@@ -99058,11 +99058,11 @@
           "dense_rank": 11,
           "dense_score": 0.566341,
           "sparse_rank": 8,
-          "sparse_score": 0.180621,
+          "sparse_score": 0.180608,
           "bm25_rank": 17,
           "bm25_score": 5.622026,
           "colbert_rank": 13,
-          "colbert_score": 0.476515
+          "colbert_score": 0.476477
         },
         {
           "record_id": "metric_outcome_story:8f21172856fce66e",
@@ -100665,11 +100665,11 @@
           "dense_rank": 37,
           "dense_score": 0.550694,
           "sparse_rank": 95,
-          "sparse_score": 0.039355,
+          "sparse_score": 0.03936,
           "bm25_rank": 155,
           "bm25_score": 1.750165,
           "colbert_rank": 13,
-          "colbert_score": 0.456341
+          "colbert_score": 0.456484
         },
         {
           "record_id": "skill_evidence_cluster:89462c25a05e4928",
@@ -102420,11 +102420,11 @@
           "dense_rank": 29,
           "dense_score": 0.572351,
           "sparse_rank": 11,
-          "sparse_score": 0.137822,
+          "sparse_score": 0.137812,
           "bm25_rank": 35,
           "bm25_score": 5.305383,
           "colbert_rank": 15,
-          "colbert_score": 0.463765
+          "colbert_score": 0.463847
         },
         {
           "record_id": "career_epoch_summary:8af26bdf8b74702c",
@@ -103434,14 +103434,14 @@
           "inclusion_prob": 1.0,
           "is_verified_target": false,
           "fused_rank": 2,
-          "fused_score": 0.002401,
+          "fused_score": 0.002402,
           "dense_rank": 6,
           "dense_score": 0.462591,
           "sparse_rank": 10,
           "sparse_score": 0.030432,
           "bm25_rank": 21,
           "bm25_score": 3.013682,
-          "colbert_rank": 71,
+          "colbert_rank": 70,
           "colbert_score": 0.327688
         },
         {

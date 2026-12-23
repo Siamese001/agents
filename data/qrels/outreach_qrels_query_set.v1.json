@@ -1,7 +1,7 @@
 {
   "schema_version": "2.0.0",
   "surface": "outreach_engine",
-  "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1",
+  "corpus_digest": "ebb99bd579a16b564f373c579f4754fd87379b87a4624174dbce8d1ae68d79c7",
   "total_queries": 73,
   "answerable_count": 66,
   "unanswerable_count": 7,

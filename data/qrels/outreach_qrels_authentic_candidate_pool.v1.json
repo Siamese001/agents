@@ -1,15 +1,15 @@
 {
   "schema_version": "2.0.0",
   "surface": "outreach_engine",
-  "generated_at_utc": "2026-12-23T02:11:11Z",
-  "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1",
+  "generated_at_utc": "2026-12-23T02:35:03Z",
+  "corpus_digest": "ebb99bd579a16b564f373c579f4754fd87379b87a4624174dbce8d1ae68d79c7",
   "presentation_seed": 42,
   "total_queries": 73,
   "total_candidates": 2492,
   "live_latency_measurement": {
-    "bge_m3_batch_encode_total_ms": 21426.317,
-    "stage1_p50_ms": 36.736,
-    "stage1_p95_ms": 40.789
+    "bge_m3_batch_encode_total_ms": 12476.265,
+    "stage1_p50_ms": 40.317,
+    "stage1_p95_ms": 43.935
   },
   "pre_grading_dominance_audit": {
     "answerable_queries_checked": 66,
@@ -823,13 +823,13 @@
           "pooled_from": [],
           "is_verified_target": false,
           "fused_rank": 46,
-          "fused_score": 0.002082,
+          "fused_score": 0.002081,
           "dense_rank": 144,
           "dense_score": 0.500027,
           "sparse_rank": 50,
-          "sparse_score": 0.058513,
-          "colbert_rank": 218,
-          "colbert_score": 0.35117,
+          "sparse_score": 0.058463,
+          "colbert_rank": 220,
+          "colbert_score": 0.350963,
           "bm25_rank": 13,
           "bm25_score": 12.63258
         },
@@ -1048,9 +1048,9 @@
           "dense_rank": 179,
           "dense_score": 0.487595,
           "sparse_rank": 13,
-          "sparse_score": 0.082232,
+          "sparse_score": 0.082205,
           "colbert_rank": 170,
-          "colbert_score": 0.362967,
+          "colbert_score": 0.36298,
           "bm25_rank": 80,
           "bm25_score": 8.860199
         },
@@ -1151,7 +1151,7 @@
         }
       ],
       "ground_truth_summary": "[Claim] Led 105 software engineers and data leaders across a leading energy and utility company, managing all client relationships, delivery execution, and sales pipeline | [Outcomes] 105 software engineers and data leaders directed across a leading energy and",
-      "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1"
+      "corpus_digest": "ebb99bd579a16b564f373c579f4754fd87379b87a4624174dbce8d1ae68d79c7"
     },
     {
       "query_id": "oq_t1_01b",
@@ -2163,7 +2163,7 @@
         }
       ],
       "ground_truth_summary": "[Claim] Led 105 software engineers and data leaders across a leading energy and utility company, managing all client relationships, delivery execution, and sales pipeline | [Outcomes] 105 software engineers and data leaders directed across a leading energy and",
-      "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1"
+      "corpus_digest": "ebb99bd579a16b564f373c579f4754fd87379b87a4624174dbce8d1ae68d79c7"
     },
     {
       "query_id": "oq_t1_01c",
@@ -3459,7 +3459,7 @@
         }
       ],
       "ground_truth_summary": "[Claim] Led 105 software engineers and data leaders across a leading energy and utility company, managing all client relationships, delivery execution, and sales pipeline | [Outcomes] 105 software engineers and data leaders directed across a leading energy and",
-      "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1"
+      "corpus_digest": "ebb99bd579a16b564f373c579f4754fd87379b87a4624174dbce8d1ae68d79c7"
     },
     {
       "query_id": "oq_t1_02a",
@@ -4469,7 +4469,7 @@
         }
       ],
       "ground_truth_summary": "[Claim] Standardized the end-to-end AI systems delivery lifecycle and production-readiness gate framework from lab prototype to live deployment | [Outcomes] AI systems lifecycle compressed from six months to three weeks; production-readiness gates across the A",
-      "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1"
+      "corpus_digest": "ebb99bd579a16b564f373c579f4754fd87379b87a4624174dbce8d1ae68d79c7"
     },
     {
       "query_id": "oq_t1_02b",
@@ -5669,7 +5669,7 @@
         }
       ],
       "ground_truth_summary": "[Claim] Standardized the end-to-end AI systems delivery lifecycle and production-readiness gate framework from lab prototype to live deployment | [Outcomes] AI systems lifecycle compressed from six months to three weeks; production-readiness gates across the A",
-      "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1"
+      "corpus_digest": "ebb99bd579a16b564f373c579f4754fd87379b87a4624174dbce8d1ae68d79c7"
     },
     {
       "query_id": "oq_t1_02c",
@@ -6258,9 +6258,9 @@
           "dense_rank": 69,
           "dense_score": 0.559292,
           "sparse_rank": 18,
-          "sparse_score": 0.126953,
+          "sparse_score": 0.127008,
           "colbert_rank": 9,
-          "colbert_score": 0.477114,
+          "colbert_score": 0.477081,
           "bm25_rank": 34,
           "bm25_score": 5.159884
         },
@@ -6647,7 +6647,7 @@
         }
       ],
       "ground_truth_summary": "[Claim] Standardized the end-to-end AI systems delivery lifecycle and production-readiness gate framework from lab prototype to live deployment | [Outcomes] AI systems lifecycle compressed from six months to three weeks; production-readiness gates across the A",
-      "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1"
+      "corpus_digest": "ebb99bd579a16b564f373c579f4754fd87379b87a4624174dbce8d1ae68d79c7"
     },
     {
       "query_id": "oq_t1_03a",
@@ -7917,7 +7917,7 @@
         }
       ],
       "ground_truth_summary": "[Claim] Built insurer AWS modernization business cases around workload economics. | [Outcomes] 9 core insurance workloads and 11 legacy Oracle/SQL Server databases (14TB) replatformed onto AWS architecture | [Evidence] [InsurTech Cloud Solutions] Drove early-s",
-      "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1"
+      "corpus_digest": "ebb99bd579a16b564f373c579f4754fd87379b87a4624174dbce8d1ae68d79c7"
     },
     {
       "query_id": "oq_t1_03b",
@@ -8307,9 +8307,9 @@
           "dense_rank": 26,
           "dense_score": 0.552068,
           "sparse_rank": 8,
-          "sparse_score": 0.111458,
+          "sparse_score": 0.111448,
           "colbert_rank": 4,
-          "colbert_score": 0.416865,
+          "colbert_score": 0.416884,
           "bm25_rank": 12,
           "bm25_score": 9.164556
         },
@@ -8789,10 +8789,10 @@
           "pooled_from": [],
           "is_verified_target": false,
           "fused_rank": 56,
-          "fused_score": 0.001735,
+          "fused_score": 0.001739,
           "dense_rank": 60,
           "dense_score": 0.504333,
-          "sparse_rank": 39,
+          "sparse_rank": 38,
           "sparse_score": 0.072462,
           "colbert_rank": 98,
           "colbert_score": 0.350087,
@@ -9084,7 +9084,7 @@
         }
       ],
       "ground_truth_summary": "[Claim] Built insurer AWS modernization business cases around workload economics. | [Outcomes] 9 core insurance workloads and 11 legacy Oracle/SQL Server databases (14TB) replatformed onto AWS architecture | [Evidence] [InsurTech Cloud Solutions] Drove early-s",
-      "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1"
+      "corpus_digest": "ebb99bd579a16b564f373c579f4754fd87379b87a4624174dbce8d1ae68d79c7"
     },
     {
       "query_id": "oq_t1_03c",
@@ -10095,7 +10095,7 @@
         }
       ],
       "ground_truth_summary": "[Claim] Built insurer AWS modernization business cases around workload economics. | [Outcomes] 9 core insurance workloads and 11 legacy Oracle/SQL Server databases (14TB) replatformed onto AWS architecture | [Evidence] [InsurTech Cloud Solutions] Drove early-s",
-      "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1"
+      "corpus_digest": "ebb99bd579a16b564f373c579f4754fd87379b87a4624174dbce8d1ae68d79c7"
     },
     {
       "query_id": "oq_t1_04a",
@@ -10543,10 +10543,10 @@
           ],
           "is_verified_target": false,
           "fused_rank": 13,
-          "fused_score": 0.003969,
+          "fused_score": 0.003979,
           "dense_rank": 29,
           "dense_score": 0.585205,
-          "sparse_rank": 17,
+          "sparse_rank": 16,
           "sparse_score": 0.186318,
           "colbert_rank": 25,
           "colbert_score": 0.45346,
@@ -11261,7 +11261,7 @@
         }
       ],
       "ground_truth_summary": "[Claim] Championed joint partner co-sell initiatives and alliance solutions with Google Cloud, AWS, and Databricks, curating reusable agentic IP accelerators | [Outcomes] client adoption timeframes compressed from months to weeks with reusable agentic IP accel",
-      "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1"
+      "corpus_digest": "ebb99bd579a16b564f373c579f4754fd87379b87a4624174dbce8d1ae68d79c7"
     },
     {
       "query_id": "oq_t1_04b",
@@ -11380,9 +11380,9 @@
           "dense_rank": 3,
           "dense_score": 0.662731,
           "sparse_rank": 5,
-          "sparse_score": 0.278732,
+          "sparse_score": 0.278638,
           "colbert_rank": 5,
-          "colbert_score": 0.471265,
+          "colbert_score": 0.471077,
           "bm25_rank": 9,
           "bm25_score": 25.404317
         },
@@ -12101,9 +12101,9 @@
           "dense_rank": 117,
           "dense_score": 0.493991,
           "sparse_rank": 66,
-          "sparse_score": 0.066815,
+          "sparse_score": 0.066704,
           "colbert_rank": 165,
-          "colbert_score": 0.366438,
+          "colbert_score": 0.366258,
           "bm25_rank": 51,
           "bm25_score": 7.287919
         },
@@ -12264,7 +12264,7 @@
         }
       ],
       "ground_truth_summary": "[Claim] Championed joint partner co-sell initiatives and alliance solutions with Google Cloud, AWS, and Databricks, curating reusable agentic IP accelerators | [Outcomes] client adoption timeframes compressed from months to weeks with reusable agentic IP accel",
-      "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1"
+      "corpus_digest": "ebb99bd579a16b564f373c579f4754fd87379b87a4624174dbce8d1ae68d79c7"
     },
     {
       "query_id": "oq_t1_04c",
@@ -12449,13 +12449,13 @@
           ],
           "is_verified_target": false,
           "fused_rank": 5,
-          "fused_score": 0.006115,
+          "fused_score": 0.006114,
           "dense_rank": 6,
           "dense_score": 0.670018,
           "sparse_rank": 3,
-          "sparse_score": 0.302949,
+          "sparse_score": 0.302724,
           "colbert_rank": 18,
-          "colbert_score": 0.489968,
+          "colbert_score": 0.489858,
           "bm25_rank": 5,
           "bm25_score": 27.863085
         },
@@ -13173,9 +13173,9 @@
           "dense_rank": 100,
           "dense_score": 0.543572,
           "sparse_rank": 41,
-          "sparse_score": 0.105142,
+          "sparse_score": 0.105035,
           "colbert_rank": 161,
-          "colbert_score": 0.404282,
+          "colbert_score": 0.404202,
           "bm25_rank": 38,
           "bm25_score": 6.911573
         },
@@ -13336,7 +13336,7 @@
         }
       ],
       "ground_truth_summary": "[Claim] Championed joint partner co-sell initiatives and alliance solutions with Google Cloud, AWS, and Databricks, curating reusable agentic IP accelerators | [Outcomes] client adoption timeframes compressed from months to weeks with reusable agentic IP accel",
-      "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1"
+      "corpus_digest": "ebb99bd579a16b564f373c579f4754fd87379b87a4624174dbce8d1ae68d79c7"
     },
     {
       "query_id": "oq_t1_05a",
@@ -14079,9 +14079,9 @@
           "dense_rank": 36,
           "dense_score": 0.467377,
           "sparse_rank": 24,
-          "sparse_score": 0.115788,
+          "sparse_score": 0.115881,
           "colbert_rank": 6,
-          "colbert_score": 0.343337,
+          "colbert_score": 0.343362,
           "bm25_rank": 51,
           "bm25_score": 6.560338
         },
@@ -14731,7 +14731,7 @@
         }
       ],
       "ground_truth_summary": "[Claim] Engineered governed runtime architectures, deterministic proof lineage, and a validation mesh enforcing 100% gate conformance for critical workflows | [Outcomes] governed runtime telemetry and verification mesh coverage for deployed agents; 100% determ",
-      "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1"
+      "corpus_digest": "ebb99bd579a16b564f373c579f4754fd87379b87a4624174dbce8d1ae68d79c7"
     },
     {
       "query_id": "oq_t1_05b",
@@ -15866,7 +15866,7 @@
         }
       ],
       "ground_truth_summary": "[Claim] Engineered governed runtime architectures, deterministic proof lineage, and a validation mesh enforcing 100% gate conformance for critical workflows | [Outcomes] governed runtime telemetry and verification mesh coverage for deployed agents; 100% determ",
-      "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1"
+      "corpus_digest": "ebb99bd579a16b564f373c579f4754fd87379b87a4624174dbce8d1ae68d79c7"
     },
     {
       "query_id": "oq_t1_05c",
@@ -16879,7 +16879,7 @@
         }
       ],
       "ground_truth_summary": "[Claim] Engineered governed runtime architectures, deterministic proof lineage, and a validation mesh enforcing 100% gate conformance for critical workflows | [Outcomes] governed runtime telemetry and verification mesh coverage for deployed agents; 100% determ",
-      "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1"
+      "corpus_digest": "ebb99bd579a16b564f373c579f4754fd87379b87a4624174dbce8d1ae68d79c7"
     },
     {
       "query_id": "oq_d01",
@@ -17491,9 +17491,9 @@
           "dense_rank": 16,
           "dense_score": 0.529665,
           "sparse_rank": 71,
-          "sparse_score": 0.054873,
+          "sparse_score": 0.055017,
           "colbert_rank": 4,
-          "colbert_score": 0.410679,
+          "colbert_score": 0.410715,
           "bm25_rank": 88,
           "bm25_score": 4.654738
         },
@@ -18084,7 +18084,7 @@
         }
       ],
       "ground_truth_summary": "[Claim] Engineered DevSecOps release resilience frameworks, establishing automated security scanning and deployment blueprints across regulated hybrid-cloud workloads | [Outcomes] 100% automated CI/CD security release-gate scanning across regulated banking pip",
-      "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1"
+      "corpus_digest": "ebb99bd579a16b564f373c579f4754fd87379b87a4624174dbce8d1ae68d79c7"
     },
     {
       "query_id": "oq_d02",
@@ -19191,7 +19191,7 @@
         }
       ],
       "ground_truth_summary": "[Claim] Established strategic decision intelligence with LLM judge panels and confidence-calibrated human-in-the-loop (HITL) escalation controls | [Outcomes] multi-stage decision evaluation workflows across specialized reasoning roles; human-in-the-loop (HITL)",
-      "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1"
+      "corpus_digest": "ebb99bd579a16b564f373c579f4754fd87379b87a4624174dbce8d1ae68d79c7"
     },
     {
       "query_id": "oq_d03",
@@ -20203,7 +20203,7 @@
         }
       ],
       "ground_truth_summary": "[Claim] Productized core agentic AI platform capabilities into repeatable commercial IP and scaled the engineering organization from 8 to 28 | [Outcomes] $22M IP-led revenue; 20% gross margin expansion; engineering team scaled from 8 to 28 | [Evidence] [Unify ",
-      "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1"
+      "corpus_digest": "ebb99bd579a16b564f373c579f4754fd87379b87a4624174dbce8d1ae68d79c7"
     },
     {
       "query_id": "oq_d04",
@@ -20595,9 +20595,9 @@
           "dense_rank": 8,
           "dense_score": 0.543257,
           "sparse_rank": 11,
-          "sparse_score": 0.133066,
+          "sparse_score": 0.132973,
           "colbert_rank": 5,
-          "colbert_score": 0.425045,
+          "colbert_score": 0.424928,
           "bm25_rank": 39,
           "bm25_score": 7.521617
         },
@@ -21276,7 +21276,7 @@
         }
       ],
       "ground_truth_summary": "[Claim] Implemented SOC 2-aligned AWS controls for regulated insurers adopting analytics and ML. | [Outcomes] 78 AWS IAM, KMS, VPC, and Config controls mapped to SOC 2 Type II and NYDFS cybersecurity requirements; 100% immutable CloudTrail, AWS Config, and VPC",
-      "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1"
+      "corpus_digest": "ebb99bd579a16b564f373c579f4754fd87379b87a4624174dbce8d1ae68d79c7"
     },
     {
       "query_id": "oq_d05",
@@ -21939,37 +21939,6 @@
           "bm25_score": 9.419533
         },
         {
-          "pair_id": "oq_d05::skill_evidence_cluster:ba3fe64ab136490c",
-          "record_id": "skill_evidence_cluster:ba3fe64ab136490c",
-          "surface": "candidate_graph",
-          "record_type": "skill_evidence_cluster",
-          "employer": "IBM",
-          "title": "skill_evidence_cluster: IBM",
-          "retrieval_text": "[Unit] skill_evidence_cluster \u00b7 IBM \u00b7 epoch_enterprise_risk_governance (phase 2) | [Claim] Regulatory IT transformations for top banks and insurers with Basel and CCAR compliance emphasis. | [Outcomes] near-real-time AWS streaming analytics and partner data-provider co-sell ecosystems across 3 regulated banking business units; explainable AI/ML anomaly and risk models packaged for compliance officers (reducing false positives by 20%); traceable M&A technology-integration synergy and risk-model consolidation across a $1B regulated financial portfolio | [Capabilities] Regulated Financial Institutions Fluency | [Evidence] [EY / IBM] Implemented Basel III / CCAR data lineage, cataloging, and automated validation frameworks that cut regulatory reporting errors by 40%.; [IBM] Oversaw strategic sales engagements for top-tier financial institutions across EMEA, APAC, and North America, guiding a 20-member distributed sales team and securing multimillion-dollar transactions. | [Domain] pillar_banking_platform_responsible_ai / domain_senior_role_w8_w11 | [Confidence] HIGH",
-          "core_statement": "[Claim] Regulatory IT transformations for top banks and insurers with Basel and CCAR compliance emphasis. | [Outcomes] near-real-time AWS streaming analytics and partner data-provider co-sell ecosystems across 3 regulated banking business units; explainable AI/ML anomaly and risk models packaged for compliance officers (reducing false positives by 20%); traceable M&A technology-integration synergy and risk-model consolidation across a $1B regulated financial portfolio | [Evidence] [EY / IBM] Implemented Basel III / CCAR data lineage, cataloging, and automated validation frameworks that cut regulatory reporting errors by 40%.; [IBM] Oversaw strategic sales engagements for top-tier financial institutions across EMEA, APAC, and North America, guiding a 20-member distributed sales team and securing multimillion-dollar transactions.",
-          "boilerplate_footer": "[Unit] skill_evidence_cluster \u00b7 IBM \u00b7 epoch_enterprise_risk_governance (phase 2) | [Capabilities] Regulated Financial Institutions Fluency | [Domain] pillar_banking_platform_responsible_ai / domain_senior_role_w8_w11 | [Confidence] HIGH",
-          "source_evidence_excerpts": [
-            {
-              "source": "Graph skill_evidence_cluster (IBM)",
-              "date": "11/29/2026",
-              "excerpt": "[Claim] Regulatory IT transformations for top banks and insurers with Basel and CCAR compliance emphasis. | [Outcomes] near-real-time AWS streaming analytics and partner data-provider co-sell ecosystems across 3 regulated banking business units; explainable AI"
-            }
-          ],
-          "artifact_sha256": "cb023983927e9e2c9e3cafa71932f3518c5fab157a816c57362d6b52236577c8",
-          "pooled_from": [],
-          "is_verified_target": false,
-          "fused_rank": 29,
-          "fused_score": 0.002961,
-          "dense_rank": 31,
-          "dense_score": 0.582652,
-          "sparse_rank": 22,
-          "sparse_score": 0.177295,
-          "colbert_rank": 13,
-          "colbert_score": 0.432231,
-          "bm25_rank": 77,
-          "bm25_score": 6.602175
-        },
-        {
           "pair_id": "oq_d05::metric_outcome_story:86652ea6f51f34f7",
           "record_id": "metric_outcome_story:86652ea6f51f34f7",
           "surface": "candidate_graph",
@@ -21991,7 +21960,7 @@
             "colbert"
           ],
           "is_verified_target": false,
-          "fused_rank": 30,
+          "fused_rank": 29,
           "fused_score": 0.002953,
           "dense_rank": 20,
           "dense_score": 0.6032,
@@ -22001,6 +21970,37 @@
           "colbert_score": 0.440331,
           "bm25_rank": 83,
           "bm25_score": 6.415713
+        },
+        {
+          "pair_id": "oq_d05::skill_evidence_cluster:ba3fe64ab136490c",
+          "record_id": "skill_evidence_cluster:ba3fe64ab136490c",
+          "surface": "candidate_graph",
+          "record_type": "skill_evidence_cluster",
+          "employer": "IBM",
+          "title": "skill_evidence_cluster: IBM",
+          "retrieval_text": "[Unit] skill_evidence_cluster \u00b7 IBM \u00b7 epoch_enterprise_risk_governance (phase 2) | [Claim] Regulatory IT transformations for top banks and insurers with Basel and CCAR compliance emphasis. | [Outcomes] near-real-time AWS streaming analytics and partner data-provider co-sell ecosystems across 3 regulated banking business units; explainable AI/ML anomaly and risk models packaged for compliance officers (reducing false positives by 20%); traceable M&A technology-integration synergy and risk-model consolidation across a $1B regulated financial portfolio | [Capabilities] Regulated Financial Institutions Fluency | [Evidence] [EY / IBM] Implemented Basel III / CCAR data lineage, cataloging, and automated validation frameworks that cut regulatory reporting errors by 40%.; [IBM] Oversaw strategic sales engagements for top-tier financial institutions across EMEA, APAC, and North America, guiding a 20-member distributed sales team and securing multimillion-dollar transactions. | [Domain] pillar_banking_platform_responsible_ai / domain_senior_role_w8_w11 | [Confidence] HIGH",
+          "core_statement": "[Claim] Regulatory IT transformations for top banks and insurers with Basel and CCAR compliance emphasis. | [Outcomes] near-real-time AWS streaming analytics and partner data-provider co-sell ecosystems across 3 regulated banking business units; explainable AI/ML anomaly and risk models packaged for compliance officers (reducing false positives by 20%); traceable M&A technology-integration synergy and risk-model consolidation across a $1B regulated financial portfolio | [Evidence] [EY / IBM] Implemented Basel III / CCAR data lineage, cataloging, and automated validation frameworks that cut regulatory reporting errors by 40%.; [IBM] Oversaw strategic sales engagements for top-tier financial institutions across EMEA, APAC, and North America, guiding a 20-member distributed sales team and securing multimillion-dollar transactions.",
+          "boilerplate_footer": "[Unit] skill_evidence_cluster \u00b7 IBM \u00b7 epoch_enterprise_risk_governance (phase 2) | [Capabilities] Regulated Financial Institutions Fluency | [Domain] pillar_banking_platform_responsible_ai / domain_senior_role_w8_w11 | [Confidence] HIGH",
+          "source_evidence_excerpts": [
+            {
+              "source": "Graph skill_evidence_cluster (IBM)",
+              "date": "11/29/2026",
+              "excerpt": "[Claim] Regulatory IT transformations for top banks and insurers with Basel and CCAR compliance emphasis. | [Outcomes] near-real-time AWS streaming analytics and partner data-provider co-sell ecosystems across 3 regulated banking business units; explainable AI"
+            }
+          ],
+          "artifact_sha256": "cb023983927e9e2c9e3cafa71932f3518c5fab157a816c57362d6b52236577c8",
+          "pooled_from": [],
+          "is_verified_target": false,
+          "fused_rank": 30,
+          "fused_score": 0.002953,
+          "dense_rank": 31,
+          "dense_score": 0.582652,
+          "sparse_rank": 23,
+          "sparse_score": 0.177232,
+          "colbert_rank": 13,
+          "colbert_score": 0.432252,
+          "bm25_rank": 77,
+          "bm25_score": 6.602175
         },
         {
           "pair_id": "oq_d05::skill_evidence_cluster:98b7ab323b6b0a8e",
@@ -22380,7 +22380,7 @@
         }
       ],
       "ground_truth_summary": "[Claim] Led AWS modernization architecture for regulated banking and insurance workloads moving from on-prem constraints to cloud-native delivery patterns | [Outcomes] BCBS 239-aligned cloud reference architectures sustaining 99.9% production uptime across reg",
-      "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1"
+      "corpus_digest": "ebb99bd579a16b564f373c579f4754fd87379b87a4624174dbce8d1ae68d79c7"
     },
     {
       "query_id": "oq_d06",
@@ -23617,7 +23617,7 @@
         }
       ],
       "ground_truth_summary": "[Claim] Translated analytics and ML-enabled decision support into executive decision workflows for regulated banking and insurance clients | [Outcomes] CCAR and derivative stress-test cycles compressed from weeks to hours across containerized HPC risk workflow",
-      "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1"
+      "corpus_digest": "ebb99bd579a16b564f373c579f4754fd87379b87a4624174dbce8d1ae68d79c7"
     },
     {
       "query_id": "oq_d07",
@@ -24518,9 +24518,9 @@
           "dense_rank": 168,
           "dense_score": 0.423099,
           "sparse_rank": 51,
-          "sparse_score": 0.06833,
-          "colbert_rank": 204,
-          "colbert_score": 0.329589,
+          "sparse_score": 0.068256,
+          "colbert_rank": 203,
+          "colbert_score": 0.329762,
           "bm25_rank": 49,
           "bm25_score": 8.917732
         },
@@ -24588,7 +24588,7 @@
         }
       ],
       "ground_truth_summary": "[Claim] Built and scaled AI partner co-sell channel motions, joint solution blueprints, and field enablement assets across cloud alliances | [Outcomes] joint partner co-sell motions packaged around reusable AI platform services; reusable partner enablement pla",
-      "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1"
+      "corpus_digest": "ebb99bd579a16b564f373c579f4754fd87379b87a4624174dbce8d1ae68d79c7"
     },
     {
       "query_id": "oq_d08",
@@ -25860,7 +25860,7 @@
         }
       ],
       "ground_truth_summary": "[Claim] Ran lean, resource-conscious delivery for insurer modernization without losing audit/control discipline. | [Outcomes] 7 zero-rollback production AWS migration waves completed across policy, claims, and analytics platforms | [Evidence] [InsurTech Cloud ",
-      "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1"
+      "corpus_digest": "ebb99bd579a16b564f373c579f4754fd87379b87a4624174dbce8d1ae68d79c7"
     },
     {
       "query_id": "oq_d09",
@@ -26934,7 +26934,7 @@
         }
       ],
       "ground_truth_summary": "[Claim] Directed technical architecture and commercial delivery of a multi-modal visual asset intelligence pipeline and automated power generation asset extraction | [Outcomes] six-figure multi-modal visual asset intelligence platform SOW delivered for power g",
-      "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1"
+      "corpus_digest": "ebb99bd579a16b564f373c579f4754fd87379b87a4624174dbce8d1ae68d79c7"
     },
     {
       "query_id": "oq_d10",
@@ -27426,9 +27426,9 @@
           "dense_rank": 85,
           "dense_score": 0.538501,
           "sparse_rank": 7,
-          "sparse_score": 0.209505,
+          "sparse_score": 0.209646,
           "colbert_rank": 37,
-          "colbert_score": 0.423658,
+          "colbert_score": 0.423613,
           "bm25_rank": 6,
           "bm25_score": 16.831624
         },
@@ -27912,7 +27912,7 @@
         }
       ],
       "ground_truth_summary": "[Claim] Spearheaded AI Product Delivery Lifecycle (AI-PDLC) framework and agentic architecture standards across utility lines of business | [Outcomes] practice scaling for next-generation agentic AI solutions; standardized, verifiable delivery lifecycles acros",
-      "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1"
+      "corpus_digest": "ebb99bd579a16b564f373c579f4754fd87379b87a4624174dbce8d1ae68d79c7"
     },
     {
       "query_id": "oq_d11",
@@ -29239,7 +29239,7 @@
         }
       ],
       "ground_truth_summary": "[Claim] Re-architected insurer underwriting and operational systems for high availability and real-time operations. | [Outcomes] 18 Guidewire PolicyCenter, ClaimCenter, and BillingCenter workflows mapped and decoupled into AWS microservices | [Evidence] [Insur",
-      "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1"
+      "corpus_digest": "ebb99bd579a16b564f373c579f4754fd87379b87a4624174dbce8d1ae68d79c7"
     },
     {
       "query_id": "oq_d12",
@@ -29634,9 +29634,9 @@
           "dense_rank": 13,
           "dense_score": 0.573869,
           "sparse_rank": 10,
-          "sparse_score": 0.169021,
+          "sparse_score": 0.169047,
           "colbert_rank": 7,
-          "colbert_score": 0.423279,
+          "colbert_score": 0.42353,
           "bm25_rank": 19,
           "bm25_score": 11.456067
         },
@@ -30342,7 +30342,7 @@
         }
       ],
       "ground_truth_summary": "[Claim] Led regulatory analytics modernization for global banks by linking predictive risk analytics, audit controls, and lineage-backed regulatory workflows. | [Outcomes] audit-control workflows automated with lineage-backed reconciliation controls; predictiv",
-      "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1"
+      "corpus_digest": "ebb99bd579a16b564f373c579f4754fd87379b87a4624174dbce8d1ae68d79c7"
     },
     {
       "query_id": "oq_d13",
@@ -31211,9 +31211,9 @@
           "dense_rank": 50,
           "dense_score": 0.4603,
           "sparse_rank": 43,
-          "sparse_score": 0.056405,
+          "sparse_score": 0.056362,
           "colbert_rank": 2,
-          "colbert_score": 0.414892,
+          "colbert_score": 0.414686,
           "bm25_rank": 82,
           "bm25_score": 4.532494
         },
@@ -31547,7 +31547,7 @@
         }
       ],
       "ground_truth_summary": "[Claim] Owned founder-led GTM motions for insurer AWS modernization opportunities. | [Outcomes] 62% pilot-to-paid conversion rate (5 of 8 regional P&C carrier architecture assessments converted); 5 signed multi-phase modernization SOWs ($2.4M contracted backlo",
-      "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1"
+      "corpus_digest": "ebb99bd579a16b564f373c579f4754fd87379b87a4624174dbce8d1ae68d79c7"
     },
     {
       "query_id": "oq_d14",
@@ -32621,7 +32621,7 @@
         }
       ],
       "ground_truth_summary": "[Claim] Architected distributed cloud and data execution infrastructure integrating high-availability services and governed enterprise data pipelines | [Outcomes] cloud data/runtime integration patterns across Databricks, vector services, and API gateways; hig",
-      "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1"
+      "corpus_digest": "ebb99bd579a16b564f373c579f4754fd87379b87a4624174dbce8d1ae68d79c7"
     },
     {
       "query_id": "oq_d15",
@@ -33761,7 +33761,7 @@
         }
       ],
       "ground_truth_summary": "[Claim] Engineered runtime reliability governance, automated evaluation harnesses, OpenTelemetry observability, and deterministic rollback controls | [Outcomes] automated evaluation gates, telemetry, and rollback controls for runtime reliability; audit-grade r",
-      "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1"
+      "corpus_digest": "ebb99bd579a16b564f373c579f4754fd87379b87a4624174dbce8d1ae68d79c7"
     },
     {
       "query_id": "oq_d16",
@@ -34995,7 +34995,7 @@
         }
       ],
       "ground_truth_summary": "[Claim] Architected and owned a multi-layer agentic AI platform control plane with deterministic route policy, GraphRAG grounding, and sandboxed tool execution | [Outcomes] policy-gated agent execution surface for governed enterprise AI workflows; replayable r",
-      "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1"
+      "corpus_digest": "ebb99bd579a16b564f373c579f4754fd87379b87a4624174dbce8d1ae68d79c7"
     },
     {
       "query_id": "oq_d17",
@@ -35778,9 +35778,9 @@
           "dense_rank": 144,
           "dense_score": 0.478443,
           "sparse_rank": 5,
-          "sparse_score": 0.095938,
+          "sparse_score": 0.095888,
           "colbert_rank": 32,
-          "colbert_score": 0.387473,
+          "colbert_score": 0.387263,
           "bm25_rank": 40,
           "bm25_score": 5.624037
         },
@@ -36197,7 +36197,7 @@
         }
       ],
       "ground_truth_summary": "[Claim] Ran client value-realization motions that connected adoption progress, stakeholder alignment, and expansion readiness | [Outcomes] executive AWS partner architecture workshops and adoption-readiness governance across a 20-member distributed global team",
-      "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1"
+      "corpus_digest": "ebb99bd579a16b564f373c579f4754fd87379b87a4624174dbce8d1ae68d79c7"
     },
     {
       "query_id": "oq_d18",
@@ -36622,9 +36622,9 @@
           "dense_rank": 60,
           "dense_score": 0.454505,
           "sparse_rank": 8,
-          "sparse_score": 0.117367,
+          "sparse_score": 0.117381,
           "colbert_rank": 57,
-          "colbert_score": 0.344311,
+          "colbert_score": 0.344439,
           "bm25_rank": 13,
           "bm25_score": 8.178756
         },
@@ -37116,7 +37116,7 @@
         }
       ],
       "ground_truth_summary": "[Claim] Architected NLP and ML decision-support pipelines translating unstructured regulatory and risk signals into actionable compliance workflows for banking and insurance institutions | [Outcomes] explainable AI/ML anomaly and risk models packaged for compl",
-      "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1"
+      "corpus_digest": "ebb99bd579a16b564f373c579f4754fd87379b87a4624174dbce8d1ae68d79c7"
     },
     {
       "query_id": "oq_d19",
@@ -37796,12 +37796,12 @@
           "pooled_from": [],
           "is_verified_target": false,
           "fused_rank": 28,
-          "fused_score": 0.001762,
+          "fused_score": 0.001763,
           "dense_rank": 70,
           "dense_score": 0.450157,
           "sparse_rank": 40,
           "sparse_score": 0.079019,
-          "colbert_rank": 154,
+          "colbert_rank": 153,
           "colbert_score": 0.310678,
           "bm25_rank": 19,
           "bm25_score": 8.669015
@@ -38254,7 +38254,7 @@
         }
       ],
       "ground_truth_summary": "[Claim] Led insurance core modernization by decomposing legacy policy and claims operations into configurable policy administration, product/rate rule templates, claims workflow requirements, billing/rating/underwriting handoffs, conversion mappings, and BI-re",
-      "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1"
+      "corpus_digest": "ebb99bd579a16b564f373c579f4754fd87379b87a4624174dbce8d1ae68d79c7"
     },
     {
       "query_id": "oq_d20",
@@ -39394,7 +39394,7 @@
         }
       ],
       "ground_truth_summary": "[Claim] Architected enterprise multimodal AI advisory workflows and resilient synthesis pipelines with pre-egress privacy controls for executive decision support | [Outcomes] privacy-isolated multimodal ingestion and low-latency speech processing with speaker ",
-      "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1"
+      "corpus_digest": "ebb99bd579a16b564f373c579f4754fd87379b87a4624174dbce8d1ae68d79c7"
     },
     {
       "query_id": "oq_c01",
@@ -40367,9 +40367,9 @@
           "dense_rank": 30,
           "dense_score": 0.47712,
           "sparse_rank": 84,
-          "sparse_score": 0.058909,
+          "sparse_score": 0.058936,
           "colbert_rank": 10,
-          "colbert_score": 0.359501,
+          "colbert_score": 0.359505,
           "bm25_rank": 122,
           "bm25_score": 2.819835
         },
@@ -40563,7 +40563,7 @@
         }
       ],
       "ground_truth_summary": "[Claim] Built and applied software dependency graph intelligence to accelerate legacy-system analysis, expose dependency chains, improve architecture visibility, and reduce refactor risk | [Outcomes] dependency-graph blast-radius visibility for modernization p",
-      "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1"
+      "corpus_digest": "ebb99bd579a16b564f373c579f4754fd87379b87a4624174dbce8d1ae68d79c7"
     },
     {
       "query_id": "oq_c02",
@@ -41700,7 +41700,7 @@
         }
       ],
       "ground_truth_summary": "[Claim] Architected and led production agentic AI client delivery and A2A multi-agent orchestration across enterprise accounts | [Outcomes] production agentic AI client engagements delivered across enterprise accounts; agent-to-agent orchestration contract sur",
-      "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1"
+      "corpus_digest": "ebb99bd579a16b564f373c579f4754fd87379b87a4624174dbce8d1ae68d79c7"
     },
     {
       "query_id": "oq_c03",
@@ -42148,13 +42148,13 @@
           ],
           "is_verified_target": false,
           "fused_rank": 16,
-          "fused_score": 0.002831,
+          "fused_score": 0.00283,
           "dense_rank": 73,
           "dense_score": 0.517079,
           "sparse_rank": 4,
-          "sparse_score": 0.105421,
-          "colbert_rank": 122,
-          "colbert_score": 0.349816,
+          "sparse_score": 0.105561,
+          "colbert_rank": 123,
+          "colbert_score": 0.349657,
           "bm25_rank": 8,
           "bm25_score": 16.09294
         },
@@ -42778,7 +42778,7 @@
         }
       ],
       "ground_truth_summary": "[Claim] Built decision-support data models and BI views that connected modernization programs to executive operating decisions | [Outcomes] traceable M&A technology-integration synergy and risk-model consolidation across a $1B regulated financial portfolio | [",
-      "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1"
+      "corpus_digest": "ebb99bd579a16b564f373c579f4754fd87379b87a4624174dbce8d1ae68d79c7"
     },
     {
       "query_id": "oq_c04",
@@ -43851,7 +43851,7 @@
         }
       ],
       "ground_truth_summary": "[Claim] Engineered a layered agentic platform and autonomous multi-agent software delivery governed by fail-closed readiness gates | [Outcomes] modular multi-layer agentic platform architecture enforcing strict boundaries between layers; automated multi-stage ",
-      "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1"
+      "corpus_digest": "ebb99bd579a16b564f373c579f4754fd87379b87a4624174dbce8d1ae68d79c7"
     },
     {
       "query_id": "oq_c05",
@@ -45054,7 +45054,7 @@
         }
       ],
       "ground_truth_summary": "[Claim] Established regulated financial-services AI governance, model-risk controls, and automated compliance verification workflows | [Outcomes] 35% reduction in regulatory findings across banking AI rollouts; 40% faster regulatory compliance submissions via ",
-      "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1"
+      "corpus_digest": "ebb99bd579a16b564f373c579f4754fd87379b87a4624174dbce8d1ae68d79c7"
     },
     {
       "query_id": "oq_c06",
@@ -45578,9 +45578,9 @@
           "dense_rank": 30,
           "dense_score": 0.537662,
           "sparse_rank": 8,
-          "sparse_score": 0.120029,
+          "sparse_score": 0.120153,
           "colbert_rank": 18,
-          "colbert_score": 0.424,
+          "colbert_score": 0.424281,
           "bm25_rank": 50,
           "bm25_score": 8.179554
         },
@@ -46160,7 +46160,7 @@
         }
       ],
       "ground_truth_summary": "[Claim] Enabled real-time ingestion, BI, underwriting analytics, and pricing decision support for insurer operations. | [Outcomes] 65% actuarial and underwriting reporting latency reduction (compressing overnight 12-hour batch runs to <45 minutes); 9 real-time",
-      "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1"
+      "corpus_digest": "ebb99bd579a16b564f373c579f4754fd87379b87a4624174dbce8d1ae68d79c7"
     },
     {
       "query_id": "oq_c07",
@@ -47175,7 +47175,7 @@
         }
       ],
       "ground_truth_summary": "[Claim] Led AWS Partner pre-sales solution engineering, executive architecture workshops, and commercial pilot validation across global financial-services pursuits | [Outcomes] technical discovery-to-architecture handoffs directed across a 20-member distribute",
-      "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1"
+      "corpus_digest": "ebb99bd579a16b564f373c579f4754fd87379b87a4624174dbce8d1ae68d79c7"
     },
     {
       "query_id": "oq_c08",
@@ -47504,9 +47504,9 @@
           "dense_rank": 3,
           "dense_score": 0.578601,
           "sparse_rank": 18,
-          "sparse_score": 0.131485,
+          "sparse_score": 0.131504,
           "colbert_rank": 2,
-          "colbert_score": 0.433729,
+          "colbert_score": 0.433632,
           "bm25_rank": 30,
           "bm25_score": 9.99859
         },
@@ -48247,7 +48247,7 @@
         }
       ],
       "ground_truth_summary": "[Claim] Architected ERM operating models and BCBS 239-aligned risk-data aggregation by defining three-lines-of-defense accountability, metadata standards, and auditable risk metrics. | [Outcomes] BCBS 239 risk-data domains with lineage, metadata, and aggregati",
-      "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1"
+      "corpus_digest": "ebb99bd579a16b564f373c579f4754fd87379b87a4624174dbce8d1ae68d79c7"
     },
     {
       "query_id": "oq_c09",
@@ -49283,7 +49283,7 @@
         }
       ],
       "ground_truth_summary": "[Claim] Led AWS modernization execution for monolithic policy administration and insurance platform workloads. | [Outcomes] 7 zero-rollback production AWS migration waves completed across policy, claims, and analytics platforms; 9 core insurance workloads and ",
-      "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1"
+      "corpus_digest": "ebb99bd579a16b564f373c579f4754fd87379b87a4624174dbce8d1ae68d79c7"
     },
     {
       "query_id": "oq_c10",
@@ -50322,7 +50322,7 @@
         }
       ],
       "ground_truth_summary": "[Claim] Led IBM-AWS alliance co-sell motions, partner solution architecture, and SI/ISV joint GTM programs for regulated financial-services modernization pursuits | [Outcomes] 20% joint revenue growth across the IBM-AWS regulated financial-services alliance po",
-      "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1"
+      "corpus_digest": "ebb99bd579a16b564f373c579f4754fd87379b87a4624174dbce8d1ae68d79c7"
     },
     {
       "query_id": "oq_c11",
@@ -51583,7 +51583,7 @@
         }
       ],
       "ground_truth_summary": "[Claim] Connected AWS modernization to policy administration, Guidewire-adjacent workflows, and core insurance data models. | [Outcomes] 18 Guidewire PolicyCenter, ClaimCenter, and BillingCenter workflows mapped and decoupled into AWS microservices | [Evidence",
-      "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1"
+      "corpus_digest": "ebb99bd579a16b564f373c579f4754fd87379b87a4624174dbce8d1ae68d79c7"
     },
     {
       "query_id": "oq_c12",
@@ -52422,9 +52422,9 @@
           "dense_rank": 98,
           "dense_score": 0.471819,
           "sparse_rank": 203,
-          "sparse_score": 0.007556,
+          "sparse_score": 0.007593,
           "colbert_rank": 40,
-          "colbert_score": 0.372858,
+          "colbert_score": 0.372724,
           "bm25_rank": 18,
           "bm25_score": 8.832247
         },
@@ -52819,7 +52819,7 @@
         }
       ],
       "ground_truth_summary": "[Claim] Architected enterprise bitemporal GraphRAG knowledge-graph retrieval pipelines and governed write-custody controls | [Outcomes] hybrid semantic vector and lexical retrieval pipelines governed by production release qualification gates; deterministic sub",
-      "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1"
+      "corpus_digest": "ebb99bd579a16b564f373c579f4754fd87379b87a4624174dbce8d1ae68d79c7"
     },
     {
       "query_id": "oq_c13",
@@ -53890,7 +53890,7 @@
         }
       ],
       "ground_truth_summary": "[Claim] Containerized HPC risk modernization compressed CCAR and derivative stress-test cycles from weeks to hours. | [Outcomes] CCAR and derivative stress-test cycles compressed from weeks to hours across containerized HPC risk workflows | [Evidence] [IBM] Re",
-      "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1"
+      "corpus_digest": "ebb99bd579a16b564f373c579f4754fd87379b87a4624174dbce8d1ae68d79c7"
     },
     {
       "query_id": "oq_c14",
@@ -54964,7 +54964,7 @@
         }
       ],
       "ground_truth_summary": "[Claim] InsurTech graph evidence supports 7 zero-rollback completed insurer workload migration waves across policy, data, and operations platforms. | [Outcomes] 7 zero-rollback production AWS migration waves completed across policy, claims, and analytics platf",
-      "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1"
+      "corpus_digest": "ebb99bd579a16b564f373c579f4754fd87379b87a4624174dbce8d1ae68d79c7"
     },
     {
       "query_id": "oq_c15",
@@ -56132,7 +56132,7 @@
         }
       ],
       "ground_truth_summary": "[Claim] AI-driven Salesforce account-scoring and cloud GTM frameworks drove 20% joint IBM-AWS alliance revenue growth and $10M in new ARR. | [Outcomes] AI-driven Salesforce account-scoring and cloud GTM frameworks driving 20% joint alliance revenue growth and ",
-      "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1"
+      "corpus_digest": "ebb99bd579a16b564f373c579f4754fd87379b87a4624174dbce8d1ae68d79c7"
     },
     {
       "query_id": "oq_c16",
@@ -57043,7 +57043,7 @@
         }
       ],
       "ground_truth_summary": "[Claim] Graph evidence supports CFO-aligned enterprise adoption motions tied to reusable AI platform commercialization. | [Outcomes] CFO-aligned enterprise adoption motions tied to reusable AI platform commercialization | [Evidence] Positioned technical delive",
-      "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1"
+      "corpus_digest": "ebb99bd579a16b564f373c579f4754fd87379b87a4624174dbce8d1ae68d79c7"
     },
     {
       "query_id": "oq_c17",
@@ -57467,9 +57467,9 @@
           "dense_rank": 36,
           "dense_score": 0.504959,
           "sparse_rank": 3,
-          "sparse_score": 0.137632,
+          "sparse_score": 0.137783,
           "colbert_rank": 9,
-          "colbert_score": 0.411473,
+          "colbert_score": 0.411543,
           "bm25_rank": 16,
           "bm25_score": 11.368286
         },
@@ -58083,7 +58083,7 @@
         }
       ],
       "ground_truth_summary": "[Claim] Packaged BCBS 239-aligned AWS partner solution blueprints and reusable migration accelerators sustaining 99.9% production uptime across regulated banking and insurance institutions. | [Outcomes] BCBS 239-aligned AWS partner solution blueprints and reus",
-      "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1"
+      "corpus_digest": "ebb99bd579a16b564f373c579f4754fd87379b87a4624174dbce8d1ae68d79c7"
     },
     {
       "query_id": "oq_c18",
@@ -58272,9 +58272,9 @@
           "dense_rank": 8,
           "dense_score": 0.503588,
           "sparse_rank": 4,
-          "sparse_score": 0.158824,
+          "sparse_score": 0.158843,
           "colbert_rank": 10,
-          "colbert_score": 0.379072,
+          "colbert_score": 0.379057,
           "bm25_rank": 9,
           "bm25_score": 15.021179
         },
@@ -59061,7 +59061,7 @@
         }
       ],
       "ground_truth_summary": "[Claim] Explainable AI/ML anomaly and risk models packaged for compliance teams reduced false positives by 20%. | [Outcomes] explainable AI/ML anomaly and risk models packaged for compliance officers (reducing false positives by 20%) | [Evidence] [EY / IBM] Im",
-      "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1"
+      "corpus_digest": "ebb99bd579a16b564f373c579f4754fd87379b87a4624174dbce8d1ae68d79c7"
     },
     {
       "query_id": "oq_c19",
@@ -59379,9 +59379,9 @@
           "dense_rank": 18,
           "dense_score": 0.527264,
           "sparse_rank": 20,
-          "sparse_score": 0.156654,
+          "sparse_score": 0.156775,
           "colbert_rank": 16,
-          "colbert_score": 0.37442,
+          "colbert_score": 0.374426,
           "bm25_rank": 20,
           "bm25_score": 11.267198
         },
@@ -60199,7 +60199,7 @@
         }
       ],
       "ground_truth_summary": "[Claim] Governed M&A technology-integration synergy and risk-model consolidation across a $1B regulated financial portfolio. | [Outcomes] traceable M&A technology-integration synergy and risk-model consolidation across a $1B regulated financial portfolio | [Ev",
-      "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1"
+      "corpus_digest": "ebb99bd579a16b564f373c579f4754fd87379b87a4624174dbce8d1ae68d79c7"
     },
     {
       "query_id": "oq_c20",
@@ -61464,7 +61464,7 @@
         }
       ],
       "ground_truth_summary": "[Claim] Co-architected joint hyperscaler reference solutions and cloud-native AI deployment blueprints with strategic platform partners | [Outcomes] joint cloud and AI vendor solution roadmaps and GSI partner enablement motions; executive pre-sales architectur",
-      "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1"
+      "corpus_digest": "ebb99bd579a16b564f373c579f4754fd87379b87a4624174dbce8d1ae68d79c7"
     },
     {
       "query_id": "oq_c21",
@@ -62573,7 +62573,7 @@
         }
       ],
       "ground_truth_summary": "[Claim] Unify graph evidence supports runtime proof-bundle lineage surface tying agent outputs to graph evidence. | [Outcomes] runtime proof-bundle lineage surface tying agent outputs to graph evidence | [Evidence] [Unify Consulting] Designed and operationaliz",
-      "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1"
+      "corpus_digest": "ebb99bd579a16b564f373c579f4754fd87379b87a4624174dbce8d1ae68d79c7"
     },
     {
       "query_id": "oq_h01",
@@ -62929,9 +62929,9 @@
           "dense_rank": 12,
           "dense_score": 0.613975,
           "sparse_rank": 14,
-          "sparse_score": 0.157696,
+          "sparse_score": 0.157703,
           "colbert_rank": 6,
-          "colbert_score": 0.486271,
+          "colbert_score": 0.486088,
           "bm25_rank": 22,
           "bm25_score": 9.32502
         },
@@ -63679,7 +63679,7 @@
         }
       ],
       "ground_truth_summary": "[Claim] Commercial platform operating model expanded gross margin by 20%. | [Outcomes] 20% gross margin expansion | [Evidence] [Unify Consulting] Productized agentic AI primitives into reusable platform services, generating $22M in IP-led revenue, expanding gr",
-      "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1"
+      "corpus_digest": "ebb99bd579a16b564f373c579f4754fd87379b87a4624174dbce8d1ae68d79c7"
     },
     {
       "query_id": "oq_h02",
@@ -64818,7 +64818,7 @@
         }
       ],
       "ground_truth_summary": "[Claim] Graph evidence supports closed-loop system learning calibration across the agentic platform. | [Outcomes] closed-loop system learning calibration across the agentic platform | [Evidence] [Slalom] Engineered a 7-layer (L0-L6), 119-package agentic platfo",
-      "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1"
+      "corpus_digest": "ebb99bd579a16b564f373c579f4754fd87379b87a4624174dbce8d1ae68d79c7"
     },
     {
       "query_id": "oq_h03",
@@ -65627,13 +65627,13 @@
           ],
           "is_verified_target": false,
           "fused_rank": 53,
-          "fused_score": 0.001989,
+          "fused_score": 0.001988,
           "dense_rank": 151,
           "dense_score": 0.475598,
           "sparse_rank": 80,
-          "sparse_score": 0.091887,
-          "colbert_rank": 162,
-          "colbert_score": 0.35445,
+          "sparse_score": 0.091821,
+          "colbert_rank": 164,
+          "colbert_score": 0.354223,
           "bm25_rank": 4,
           "bm25_score": 15.619756
         },
@@ -65988,7 +65988,7 @@
         }
       ],
       "ground_truth_summary": "[Claim] Scaled the platform engineering team from 8 to 28 while commercializing reusable AI platform capability. | [Outcomes] engineering team scaled from 8 to 28 | [Evidence] [Unify Consulting] Productized agentic AI primitives into reusable platform services",
-      "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1"
+      "corpus_digest": "ebb99bd579a16b564f373c579f4754fd87379b87a4624174dbce8d1ae68d79c7"
     },
     {
       "query_id": "oq_h04",
@@ -67226,7 +67226,7 @@
         }
       ],
       "ground_truth_summary": "[Claim] Worked through insurer/regulatory adoption concerns around cloud controls, data security, and standards readiness. | [Outcomes] 3 state Department of Insurance (NY, NJ, PA) and external audit cloud-readiness briefings completed; 28 carrier CISO, intern",
-      "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1"
+      "corpus_digest": "ebb99bd579a16b564f373c579f4754fd87379b87a4624174dbce8d1ae68d79c7"
     },
     {
       "query_id": "oq_h05",
@@ -67577,12 +67577,12 @@
           ],
           "is_verified_target": false,
           "fused_rank": 10,
-          "fused_score": 0.004589,
+          "fused_score": 0.004593,
           "dense_rank": 17,
           "dense_score": 0.62188,
           "sparse_rank": 9,
           "sparse_score": 0.159488,
-          "colbert_rank": 33,
+          "colbert_rank": 32,
           "colbert_score": 0.45996,
           "bm25_rank": 14,
           "bm25_score": 9.601819
@@ -68458,7 +68458,7 @@
         }
       ],
       "ground_truth_summary": "[Claim] Drove enterprise AI adoption by aligning generative-AI workflows with CFO priorities, unlocking $5M in annual contract value. | [Outcomes] $5M ACV from CFO-aligned enterprise AI workflow adoption | [Evidence] Positioned technical delivery and stakehold",
-      "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1"
+      "corpus_digest": "ebb99bd579a16b564f373c579f4754fd87379b87a4624174dbce8d1ae68d79c7"
     },
     {
       "query_id": "oq_h06",
@@ -69138,9 +69138,9 @@
           "dense_rank": 33,
           "dense_score": 0.479076,
           "sparse_rank": 28,
-          "sparse_score": 0.054079,
+          "sparse_score": 0.054082,
           "colbert_rank": 80,
-          "colbert_score": 0.349584,
+          "colbert_score": 0.349511,
           "bm25_rank": 48,
           "bm25_score": 5.168339
         },
@@ -69296,7 +69296,7 @@
           "dense_score": 0.401383,
           "sparse_rank": 25,
           "sparse_score": 0.055734,
-          "colbert_rank": 216,
+          "colbert_rank": 215,
           "colbert_score": 0.282377,
           "bm25_rank": 29,
           "bm25_score": 7.939997
@@ -69689,7 +69689,7 @@
         }
       ],
       "ground_truth_summary": "[Claim] Led quantitative derivatives, variable-annuity hedging, and insurance-capital work using exotic pricing, liability Greeks, higher-order stress testing, and hedge design. | [Outcomes] derivative pricing model families reviewed across exotics, structured",
-      "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1"
+      "corpus_digest": "ebb99bd579a16b564f373c579f4754fd87379b87a4624174dbce8d1ae68d79c7"
     },
     {
       "query_id": "oq_h07",
@@ -70794,7 +70794,7 @@
         }
       ],
       "ground_truth_summary": "[Claim] Built stochastic capital models and high-performance compute (HPC) valuation frameworks for scenario testing, economic capital adequacy, and model-risk governance discipline applied across enterprise AI platforms. | [Outcomes] Stochastic capital modeli",
-      "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1"
+      "corpus_digest": "ebb99bd579a16b564f373c579f4754fd87379b87a4624174dbce8d1ae68d79c7"
     },
     {
       "query_id": "oq_h08",
@@ -71701,9 +71701,9 @@
           "dense_rank": 45,
           "dense_score": 0.519575,
           "sparse_rank": 25,
-          "sparse_score": 0.113595,
+          "sparse_score": 0.113585,
           "colbert_rank": 149,
-          "colbert_score": 0.328935,
+          "colbert_score": 0.328979,
           "bm25_rank": 150,
           "bm25_score": 3.297364
         },
@@ -71930,7 +71930,7 @@
         }
       ],
       "ground_truth_summary": "[Claim] Built safety operating-model framing around AWS shared responsibility and insurer-owned controls. | [Outcomes] 78 AWS IAM, KMS, VPC, and Config controls mapped to SOC 2 Type II and NYDFS cybersecurity requirements | [Evidence] [InsurTech Cloud Solution",
-      "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1"
+      "corpus_digest": "ebb99bd579a16b564f373c579f4754fd87379b87a4624174dbce8d1ae68d79c7"
     },
     {
       "query_id": "oq_h09",
@@ -73198,7 +73198,7 @@
         }
       ],
       "ground_truth_summary": "[Claim] Framed AWS public-cloud adoption against private/on-prem alternatives for regulated insurance workloads. | [Outcomes] 9 core insurance workloads and 11 legacy Oracle/SQL Server databases (14TB) replatformed onto AWS architecture | [Evidence] [InsurTech",
-      "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1"
+      "corpus_digest": "ebb99bd579a16b564f373c579f4754fd87379b87a4624174dbce8d1ae68d79c7"
     },
     {
       "query_id": "oq_h10",
@@ -73212,7 +73212,7 @@
       "phrasing_type": "alliance_vp",
       "answerable": true,
       "target_record_id": "engagement_episode:fa66e296be4d22bc",
-      "top1_vs_top2_margin": 0.000375,
+      "top1_vs_top2_margin": 0.000376,
       "candidate_count": 34,
       "candidates": [
         {
@@ -73276,13 +73276,13 @@
           ],
           "is_verified_target": false,
           "fused_rank": 2,
-          "fused_score": 0.005262,
+          "fused_score": 0.005261,
           "dense_rank": 2,
           "dense_score": 0.631903,
           "sparse_rank": 16,
-          "sparse_score": 0.175062,
+          "sparse_score": 0.175017,
           "colbert_rank": 2,
-          "colbert_score": 0.480344,
+          "colbert_score": 0.480224,
           "bm25_rank": 10,
           "bm25_score": 12.816019
         },
@@ -74332,7 +74332,7 @@
         }
       ],
       "ground_truth_summary": "[Claim] Directed AWS Partner offering and accelerator management, packaging reusable cloud migration blueprints and streaming analytics ecosystems across regulated banking and insurance institutions | [Outcomes] BCBS 239-aligned AWS partner solution blueprints",
-      "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1"
+      "corpus_digest": "ebb99bd579a16b564f373c579f4754fd87379b87a4624174dbce8d1ae68d79c7"
     },
     {
       "query_id": "oq_neg_01",
@@ -75661,7 +75661,7 @@
         }
       ],
       "ground_truth_summary": "",
-      "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1"
+      "corpus_digest": "ebb99bd579a16b564f373c579f4754fd87379b87a4624174dbce8d1ae68d79c7"
     },
     {
       "query_id": "oq_neg_02",
@@ -77028,7 +77028,7 @@
         }
       ],
       "ground_truth_summary": "",
-      "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1"
+      "corpus_digest": "ebb99bd579a16b564f373c579f4754fd87379b87a4624174dbce8d1ae68d79c7"
     },
     {
       "query_id": "oq_neg_03",
@@ -78171,7 +78171,7 @@
         }
       ],
       "ground_truth_summary": "",
-      "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1"
+      "corpus_digest": "ebb99bd579a16b564f373c579f4754fd87379b87a4624174dbce8d1ae68d79c7"
     },
     {
       "query_id": "oq_neg_04",
@@ -78776,7 +78776,7 @@
           "sparse_rank": 179,
           "sparse_score": 0.0,
           "colbert_rank": 2,
-          "colbert_score": 0.367104,
+          "colbert_score": 0.366863,
           "bm25_rank": 186,
           "bm25_score": 0.716571
         },
@@ -78873,9 +78873,9 @@
           "dense_rank": 172,
           "dense_score": 0.374286,
           "sparse_rank": 1,
-          "sparse_score": 0.040318,
+          "sparse_score": 0.040385,
           "colbert_rank": 189,
-          "colbert_score": 0.260832,
+          "colbert_score": 0.26091,
           "bm25_rank": 14,
           "bm25_score": 8.356974
         },
@@ -79534,7 +79534,7 @@
         }
       ],
       "ground_truth_summary": "",
-      "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1"
+      "corpus_digest": "ebb99bd579a16b564f373c579f4754fd87379b87a4624174dbce8d1ae68d79c7"
     },
     {
       "query_id": "oq_neg_05",
@@ -80802,7 +80802,7 @@
         }
       ],
       "ground_truth_summary": "",
-      "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1"
+      "corpus_digest": "ebb99bd579a16b564f373c579f4754fd87379b87a4624174dbce8d1ae68d79c7"
     },
     {
       "query_id": "oq_neg_06",
@@ -82162,7 +82162,7 @@
         }
       ],
       "ground_truth_summary": "",
-      "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1"
+      "corpus_digest": "ebb99bd579a16b564f373c579f4754fd87379b87a4624174dbce8d1ae68d79c7"
     },
     {
       "query_id": "oq_neg_07",
@@ -82369,9 +82369,9 @@
           "dense_rank": 18,
           "dense_score": 0.438265,
           "sparse_rank": 75,
-          "sparse_score": 0.014706,
+          "sparse_score": 0.01469,
           "colbert_rank": 27,
-          "colbert_score": 0.351827,
+          "colbert_score": 0.351683,
           "bm25_rank": 25,
           "bm25_score": 4.364985
         },
@@ -83430,7 +83430,7 @@
         }
       ],
       "ground_truth_summary": "",
-      "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1"
+      "corpus_digest": "ebb99bd579a16b564f373c579f4754fd87379b87a4624174dbce8d1ae68d79c7"
     }
   ]
 }

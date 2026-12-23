@@ -1,7 +1,7 @@
 {
   "calibration_contract": "urn:agents:qrels:weight-calibration:2.0.0",
-  "calibrated_at": "2026-12-23T02:11:05Z",
-  "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1",
+  "calibrated_at": "2026-12-23T02:34:57Z",
+  "corpus_digest": "ebb99bd579a16b564f373c579f4754fd87379b87a4624174dbce8d1ae68d79c7",
   "rrf_k": 60,
   "partition_strategy": "dev_plus_calibration_strict",
   "tuning_holdout_overlap": [],
@@ -413,5 +413,5 @@
     "true_negative_abstains": 29,
     "negative_probe_abstention_rate": 1.0
   },
-  "elapsed_seconds": 3.076
+  "elapsed_seconds": 3.603
 }
