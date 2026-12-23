@@ -46,7 +46,7 @@ cases:
     jd_path: apps_rg/config/targeting/truist_head_agentic_ai_engineering_jd.txt
     jd_sha256: 7dddce9e166ee62432ee7e9443e90acc85199afb11efd84c29026ea230de40f0
     brief_path: apps_rg/config/targeting/truist_head_agentic_ai_engineering_briefing.md
-    brief_sha256: d809c83ccd813b5d4d703f34c653ec541dd98a16e1961d9b04e2423dde498165
+    brief_sha256: 39810d07d282a7dc800a3b96bab3ee25e7c29f961dd179488832a4210286a05a
   - case_id: platform_invesco
     target_profile_id: svp_agentic_engineering_platform
     jd_path: apps_rg/config/targeting/invesco_global_head_advanced_engineering_jd.txt

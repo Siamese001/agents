@@ -262,7 +262,7 @@ in the source-refreeze worktree:
 
 All 12 resolved files now match the manifest's exact raw-byte SHA-256 values,
 and the target manifest itself matches its compiled canonical digest
-`d36338de05e681dae2001f6e9c975eee4a79ef0963efd8875b1167456e3640d8`.
+`dce8844610d61d1370752b2848e1b1853eab3e37fe6018b1819e6d13d3e231bc`.
 The official freezer still requires a clean committed checkout,
 `source_commit_sha == HEAD`, controlled owner-only output storage, and an
 externally pinned receipt. Therefore source availability is repaired, but P1

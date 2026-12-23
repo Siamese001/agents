@@ -62,7 +62,7 @@ METRIC_BINDING_FIELDS = (
 )
 
 DEFAULT_TARGET_MANIFEST = Path(__file__).with_name("target_cases.v1.yaml")
-CANONICAL_TARGET_MANIFEST_SHA256 = "d36338de05e681dae2001f6e9c975eee4a79ef0963efd8875b1167456e3640d8"
+CANONICAL_TARGET_MANIFEST_SHA256 = "dce8844610d61d1370752b2848e1b1853eab3e37fe6018b1819e6d13d3e231bc"
 RUBRIC_FILES: Mapping[str, str] = {
     "claim": "proof_label_rubric.v1.yaml",
     "retrieval": "retrieval_label_rubric.v1.yaml",
