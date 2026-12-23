@@ -61,7 +61,7 @@ def test_resolve_generation_roles() -> None:
     assert resolved.snapshot_id == "claude-sonnet-5-6"
     assert resolved.tier == "frontier"
     assert resolved.proof_eligible is True
-    assert resolved.params.get("effort") == "medium"
+    assert resolved.params.get("effort") == "high"
     assert resolved.tokenizer_family == "claude_bpe"
     # Keyless subscription drafting through the headless Claude CLI: no per-token API spend.
     assert resolved.pricing["input_cost_per_mtok"] == 0

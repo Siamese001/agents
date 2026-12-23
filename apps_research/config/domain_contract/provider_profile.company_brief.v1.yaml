@@ -20,7 +20,7 @@ approved_model_lanes:
     provider: claude_cli
     provider_key: claude_cli
     model: claude-sonnet-5-6
-    reasoning_effort: medium
+    reasoning_effort: high
     transport: claude_cli
     cli_env_var: CLAUDE_CLI_BIN
     owner: apps_research.company_brief
@@ -33,7 +33,7 @@ approved_model_lanes:
     
     capacity:
       max_concurrent: 4
-      timeout_seconds: 180
+      timeout_seconds: 300
       
     reliability:
       transport: claude_cli
@@ -117,4 +117,4 @@ health_monitoring:
 tradeoffs:
   note: "Keyless headless Claude CLI on the operator's subscription sign-in ($0.00 marginal API cost); keep company-brief synthesis scoped to reviewed sources."
   prioritize: quality_over_speed
-  accept_latency: up_to_180_seconds
+  accept_latency: up_to_300_seconds

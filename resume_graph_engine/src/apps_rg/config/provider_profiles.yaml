@@ -100,7 +100,8 @@ profiles:
     # Explicit per-section Claude drafting pins served by the headless Claude CLI (approved
     # drafting models only: Claude Haiku 4.5, Haiku 5.5, Sonnet 5.5, Sonnet 5.6, Opus 5.5, Opus 5.6; no other vendor drafts).
     # executive_summary and competencies draft on Claude Opus 5.6; every other section on Claude Sonnet 5.6.
-    # Reasoning effort per section is preserved through the CLI --effort flag (effort_by_section).
+    # Every section drafts at high reasoning effort through the CLI --effort flag (effort_by_section). It is a
+    # floor: rewrites and recovery rounds may ask for more, never for less.
     model_by_section:
       competencies: claude-opus-5-6
       slalom_bullets: claude-sonnet-5-6
@@ -116,13 +117,13 @@ profiles:
       insurtech_narrative: claude-sonnet-5-6
       ey_narrative: claude-sonnet-5-6
     effort_by_section:
-      competencies: medium
-      slalom_bullets: medium
-      unify_bullets: medium
-      ibm_bullets: medium
-      insurtech_bullets: medium
-      ey_bullets: medium
-      headline: medium
+      competencies: high
+      slalom_bullets: high
+      unify_bullets: high
+      ibm_bullets: high
+      insurtech_bullets: high
+      ey_bullets: high
+      headline: high
       executive_summary: high
       slalom_narrative: high
       unify_narrative: high

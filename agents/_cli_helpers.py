@@ -11,6 +11,16 @@ from concurrent.futures import Future, ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
+# Live stage ceilings for `agents e2e`. Each one sits above the budgets the engine inside it already enforces, so a
+# stage never cuts off a model that is still reasoning. They only stop a hung run; no stage waits for them.
+# Research: web search, two brief drafts (300s each) and two judges (480s and 300s).
+LIVE_RESEARCH_STAGE_TIMEOUT_S = 1500.0
+# Resume: the 1500s section run plus the 1800s automatic recovery round (runtime_limits.section_dispatch).
+LIVE_RESUME_STAGE_TIMEOUT_S = 3600.0
+# Outreach: a 320s research call, drafts of up to 600s and judges of up to 420s.
+LIVE_OUTREACH_STAGE_TIMEOUT_S = 1800.0
+LIVE_E2E_TIMEOUT_S = LIVE_RESEARCH_STAGE_TIMEOUT_S + LIVE_RESUME_STAGE_TIMEOUT_S + LIVE_OUTREACH_STAGE_TIMEOUT_S + 60.0
+
 
 def build_cli_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(

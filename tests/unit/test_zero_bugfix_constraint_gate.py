@@ -36,6 +36,10 @@ class TestZeroBugfixConstraintGate(unittest.TestCase):
                 "    threshold: 600\n"
                 "  - id: INV-WAVE-PLAN-MAX-WORDS\n"
                 "    threshold: 1000\n"
+                "  - id: INV-OUTPUT-MAX-WORDS\n"
+                "    threshold: 500\n"
+                "  - id: INV-OUTPUT-MAX-CHARS\n"
+                "    threshold: 5000\n"
                 "  - id: INV-ZERO-BUGFIX-BLAST-RADIUS-CAP\n"
                 "    threshold: 1\n",
                 encoding="utf-8",
@@ -59,7 +63,8 @@ class TestZeroBugfixConstraintGate(unittest.TestCase):
             self.assertEqual(res["status"], "FAIL")
             joined = "\n".join(res["issues"])
             self.assertIn("INV-BUDGET-FILE-LINES must remain 0", joined)
-            self.assertIn("INV-WAVE-PLAN-MAX-WORDS must match core-governance global threshold (4000)", joined)
+            for length_id in ("INV-WAVE-PLAN-MAX-WORDS", "INV-OUTPUT-MAX-WORDS", "INV-OUTPUT-MAX-CHARS"):
+                self.assertIn(f"{length_id} must remain 0 (no length ceiling on reasoning)", joined)
             self.assertIn("INV-ZERO-BUGFIX-BLAST-RADIUS-CAP must remain 0", joined)
             self.assertIn("Zero Blast-Radius Ceiling", joined)
             self.assertIn("BUG_DEFERRED", joined)

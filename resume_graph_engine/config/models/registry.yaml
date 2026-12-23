@@ -564,7 +564,7 @@ roles:
     review_after: "2026-11-07"
     backup_role: null
     params:
-      effort: medium
+      effort: high
       temperature: null
 
   generation.slalom_bullets:
@@ -576,7 +576,7 @@ roles:
     review_after: "2026-11-07"
     backup_role: null
     params:
-      effort: medium
+      effort: high
       temperature: null
 
   generation.unify_bullets:
@@ -588,7 +588,7 @@ roles:
     review_after: "2026-11-07"
     backup_role: null
     params:
-      effort: medium
+      effort: high
       temperature: null
 
   generation.ibm_bullets:
@@ -600,7 +600,7 @@ roles:
     review_after: "2026-11-07"
     backup_role: null
     params:
-      effort: medium
+      effort: high
       temperature: null
 
   generation.insurtech_bullets:
@@ -612,7 +612,7 @@ roles:
     review_after: "2026-11-07"
     backup_role: null
     params:
-      effort: medium
+      effort: high
       temperature: null
 
   generation.ey_bullets:
@@ -624,7 +624,7 @@ roles:
     review_after: "2026-11-07"
     backup_role: null
     params:
-      effort: medium
+      effort: high
       temperature: null
 
   generation.headline:
@@ -636,7 +636,7 @@ roles:
     review_after: "2026-11-07"
     backup_role: null
     params:
-      effort: medium
+      effort: high
       temperature: null
 
   generation.executive_summary:
@@ -744,7 +744,7 @@ roles:
     review_after: "2026-11-07"
     backup_role: null
     params:
-      effort: medium
+      effort: high
       temperature: null
       max_tokens: 1024
 
@@ -814,7 +814,7 @@ roles:
     review_after: "2026-11-07"
     backup_role: null
     params:
-      reasoning_effort: medium
+      reasoning_effort: high
 
   apps_research.company_brief_generation:
     model: claude-sonnet-5-6
@@ -825,7 +825,7 @@ roles:
     review_after: "2026-11-07"
     backup_role: null
     params:
-      reasoning_effort: medium
+      reasoning_effort: high
 
   apps_research.apps_rg_handoff_judge:
     model: gpt-6.2-sol

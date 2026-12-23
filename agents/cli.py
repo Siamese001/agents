@@ -18,6 +18,9 @@ from pathlib import Path
 from typing import Any, Sequence
 
 from agents._cli_helpers import (
+    LIVE_OUTREACH_STAGE_TIMEOUT_S,
+    LIVE_RESEARCH_STAGE_TIMEOUT_S,
+    LIVE_RESUME_STAGE_TIMEOUT_S,
     build_cli_parser,
     build_stage_outreach_handler,
     build_stage_research_handler,
@@ -214,8 +217,9 @@ def run_e2e(args: argparse.Namespace) -> int:
     )
 
     is_offline = bool(getattr(args, "offline_smoke", False))
-    resume_timeout = 180.0 if is_offline else 900.0
-    outreach_timeout = 120.0 if is_offline else 300.0
+    research_timeout = 60.0 if is_offline else LIVE_RESEARCH_STAGE_TIMEOUT_S
+    resume_timeout = 180.0 if is_offline else LIVE_RESUME_STAGE_TIMEOUT_S
+    outreach_timeout = 120.0 if is_offline else LIVE_OUTREACH_STAGE_TIMEOUT_S
 
     steps = [
         WorkflowStep(
@@ -225,7 +229,7 @@ def run_e2e(args: argparse.Namespace) -> int:
             optional=not research_enabled,
             idempotent=True,
             is_product_stage=True,
-            timeout=60.0,
+            timeout=research_timeout,
         ),
         WorkflowStep(
             step_id="resume_tailoring",

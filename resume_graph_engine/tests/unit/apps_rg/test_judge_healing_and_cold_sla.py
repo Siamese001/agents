@@ -3528,7 +3528,7 @@ def test_competencies_compact_sc_preserves_mandatory_skills_and_label_alias() ->
     assert v3_cat["category_label"] == "Context Engineering & GraphRAG"
 
 
-def test_headline_voice_repair_ignores_pipe_separators_and_recovery_uses_low_effort(
+def test_headline_voice_repair_ignores_pipe_separators_and_recovery_keeps_configured_effort(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     from apps_rg.runtime.orchestration.ResumeRunRecoveryAgent import ResumeRunRecoveryAgent
@@ -3555,7 +3555,8 @@ def test_headline_voice_repair_ignores_pipe_separators_and_recovery_uses_low_eff
     plan_ov = agent._call_strategy_re_planner(
         {"failing_lanes_diagnostics": {"headline": "Non-authorizing X3"}}
     )
-    assert plan_ov["lane_overrides"]["headline"]["reasoning_effort"] == "low"
+    # A recovery round never asks the writer to think less than the section is configured to.
+    assert "reasoning_effort" not in plan_ov["lane_overrides"]["headline"]
 
 
 def test_whole_resume_480s_timeout_hierarchy_and_recovery_budget_guard(

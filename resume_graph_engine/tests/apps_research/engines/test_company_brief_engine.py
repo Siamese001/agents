@@ -210,7 +210,7 @@ def test_claude_synthesis_uses_pinned_model_and_effort(monkeypatch: pytest.Monke
         APPS_RESEARCH_BRIEF_MODEL,
     ]
     assert all(
-        row["effort"] == APPS_RESEARCH_BRIEF_REASONING_EFFORT == "medium"
+        row["effort"] == APPS_RESEARCH_BRIEF_REASONING_EFFORT == "high"
         for row in captured
     )
     assert APPS_RESEARCH_BRIEF_MODEL == pins.RESEARCH_GENERATOR_MODEL

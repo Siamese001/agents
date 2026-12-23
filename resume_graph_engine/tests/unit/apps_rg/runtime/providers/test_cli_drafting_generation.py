@@ -116,7 +116,8 @@ def test_headline_draft_runs_keyless_on_claude_cli_and_feeds_lane_parser(
     argv = call["argv"]
     assert call["leaked"] == []
     assert argv[argv.index("--model") + 1] == "claude-sonnet-5-6"
-    assert argv[argv.index("--effort") + 1] == "medium"
+    # The section's configured effort is a floor, so a "medium" request still drafts at high.
+    assert argv[argv.index("--effort") + 1] == "high"
     assert argv[argv.index("--tools") + 1] == ""
     assert "--strict-mcp-config" in argv and "--no-session-persistence" in argv and "--bare" not in argv
     assert "You draft the headline section" in argv[argv.index("--system-prompt") + 1]

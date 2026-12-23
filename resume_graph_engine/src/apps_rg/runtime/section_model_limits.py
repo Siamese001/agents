@@ -437,7 +437,7 @@ def resolve_section_generation_effort(
                 )
         else:
             res = resolve(f"generation.{sid}")
-        effort = str(res.params.get("effort") or res.params.get("reasoning_effort") or "low")
+        effort = str(res.params.get("effort") or res.params.get("reasoning_effort") or "")
         if effort not in {"low", "medium", "high", "xhigh"}:
             raise SectionModelSSOTError(
                 f"Invalid generation effort {effort!r} for section={sid!r} in {_PROVIDER_PROFILES_PATH}"

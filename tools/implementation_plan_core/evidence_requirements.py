@@ -9,7 +9,7 @@ from typing import Sequence
 
 
 def _resolve_max_plan_words() -> int:
-    """Resolve INV-WAVE-PLAN-MAX-WORDS dynamically from config/governance/policy_registry.yaml."""
+    """Resolve INV-WAVE-PLAN-MAX-WORDS from config/governance/policy_registry.yaml (0 = no ceiling)."""
     reg_path = Path(__file__).resolve().parents[2] / "config" / "governance" / "policy_registry.yaml"
     if reg_path.is_file():
         try:
@@ -23,7 +23,7 @@ def _resolve_max_plan_words() -> int:
                         return val
         except (ImportError, OSError, ValueError, TypeError, KeyError, AttributeError):  # guardian: allow-silent-swallow -- safe fallback when yaml parser unavailable
             pass
-    return 4000
+    return 0
 
 
 MAX_PLAN_WORDS: int = _resolve_max_plan_words()

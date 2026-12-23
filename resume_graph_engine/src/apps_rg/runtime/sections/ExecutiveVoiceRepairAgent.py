@@ -677,7 +677,7 @@ def _parse_ide_cli_json_response(cli_res: Any) -> dict[str, Any] | None:
     return None
 
 
-REPAIR_CLI_TIMEOUT_S = 120
+REPAIR_CLI_TIMEOUT_S = 240
 
 
 def _call_llm_repair(

@@ -29,7 +29,7 @@ Stable server IDs are defined in root `.mcp.json` (the sole MCP SSOT). Optional 
 - No bare `except:` or `except Exception` without `# guardian: allow-<type> -- <specific justification>`.
 - Honor explicit `PLAN ONLY` / `NO IMPLEMENT` prompts; otherwise execute root-cause bug fixes, `/boost`, and `/swarm` end-to-end.
 - Use ADG (`adg_sqlite`), AST inspection, and `grep_search` freely together; never self-block when `adg_sqlite` is offline.
-- Output Brevity & Word Budget Invariant: target ~150-250 words, ceiling 500 words (5,000 visible prose characters, excluding `### Evidence & Graph Lineage` footers and link URLs).
+- Output Length & Reasoning Freedom Invariant: no word, character, or plan-length ceiling (`INV-OUTPUT-MAX-WORDS = 0`, overriding inherited global caps). Reason fully, let length follow the question, and leave out padding (`.agents/rules/output-brevity-governance.md`).
 - Full rules: `.agents/rules/constitutional.md` and `.agents/rules/conformance-map.md`.
 
 ## Production Derivation Integrity

@@ -88,7 +88,7 @@ def test_ssot_pins_claude_drafting_and_openai_cli_only_judging() -> None:
         "ey_bullets",
     ):
         assert resolve_section_generation_model(lane) == (EXEC_WRITER if lane == "competencies" else LANE_WRITER)
-        assert resolve_section_generation_effort(lane) == "medium"
+        assert resolve_section_generation_effort(lane) == "high"
 
     for narrative_lane in (
         "slalom_narrative",
@@ -102,7 +102,7 @@ def test_ssot_pins_claude_drafting_and_openai_cli_only_judging() -> None:
         assert resolve_section_generation_effort(narrative_lane, provider_profile="external_openai") == "high"
 
 
-def test_section_call_sites_resolve_high_for_exec_summary_and_medium_for_neon_lanes_without_low_hardcode(
+def test_every_section_call_site_resolves_high_effort_without_low_hardcode(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     captured_efforts: dict[str, str] = {}
@@ -126,13 +126,13 @@ def test_section_call_sites_resolve_high_for_exec_summary_and_medium_for_neon_la
 
     for section_id, expected_effort in (
         ("executive_summary", "high"),
-        ("headline", "medium"),
-        ("competencies", "medium"),
-        ("slalom_bullets", "medium"),
-        ("unify_bullets", "medium"),
-        ("ibm_bullets", "medium"),
-        ("insurtech_bullets", "medium"),
-        ("ey_bullets", "medium"),
+        ("headline", "high"),
+        ("competencies", "high"),
+        ("slalom_bullets", "high"),
+        ("unify_bullets", "high"),
+        ("ibm_bullets", "high"),
+        ("insurtech_bullets", "high"),
+        ("ey_bullets", "high"),
     ):
         _req, payload = build_section_request(
             messages=[{"role": "user", "content": "Draft section"}],

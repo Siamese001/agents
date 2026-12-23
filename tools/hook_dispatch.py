@@ -60,13 +60,6 @@ LAYMAN_INTERCEPT_PROMPT = (
     "preserving exact numbers, counts, and plain-English link labels."
 )
 
-WORD_BUDGET_INTERCEPT_PROMPT = (
-    "[OUTPUT BREVITY GOVERNANCE INTERCEPT - INV-OUTPUT-MAX-WORDS] "
-    "Your response exceeded the repository output budget ({issues}). "
-    "Cut at least 25% of sentences/bullets and rewrite concisely within {max_words} words and {max_chars} characters "
-    "(Evidence & Graph Lineage footer and link URLs are excluded from the count)."
-)
-
 ANTI_PLAINTEXT_FALLBACK_DIRECTIVE = (
     "NEVER fall back to printing questions or options as plain text in chat; "
     "immediately invoke ask_question again with ONE atomic plain-English question at a time "
@@ -783,8 +776,8 @@ def handle_pre_file_write(payload: Dict[str, Any], repo_root: Path) -> int:
 
 _POST_INVOCATION_INTERCEPT_MARKERS = (
     "[HITL GOVERNANCE INTERCEPT", "[LAYMAN ZERO-JARGON GOVERNANCE INTERCEPT",
-    "[OUTPUT BREVITY GOVERNANCE INTERCEPT", "[AUTONOMOUS LEARN INTERCEPT",
-    "[CLOSEOUT PROMINENCE INTERCEPT", "[REPO SCOPE ISOLATION INTERCEPT",
+    "[AUTONOMOUS LEARN INTERCEPT", "[CLOSEOUT PROMINENCE INTERCEPT",
+    "[REPO SCOPE ISOLATION INTERCEPT",
 )
 
 
@@ -889,8 +882,8 @@ def handle_post_invocation(payload: Dict[str, Any], repo_root: Path) -> int:
 
     try:
         policies = load_policy_registry(repo_root)
-        max_words = int(policies.get("INV-OUTPUT-MAX-WORDS", {}).get("threshold", 500) or 500)
-        max_chars = int(policies.get("INV-OUTPUT-MAX-CHARS", {}).get("threshold", 5000) or 5000)
+        max_words = int(policies.get("INV-OUTPUT-MAX-WORDS", {}).get("threshold", 0) or 0)
+        max_chars = int(policies.get("INV-OUTPUT-MAX-CHARS", {}).get("threshold", 0) or 0)
         _ = validate_word_budget_gate(candidate_text, max_words=max_words, max_chars=max_chars)
     except Exception:  # guardian: allow-silent-swallow -- non-blocking telemetry evaluation
         pass
