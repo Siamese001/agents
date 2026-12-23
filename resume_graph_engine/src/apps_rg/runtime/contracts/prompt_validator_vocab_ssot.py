@@ -3167,35 +3167,25 @@ def bullet_sibling_figures_rule(owned: Any) -> str:
 
 
 # The figure tokens the IBM metric-anchor check (validators/ibm_x2/metric_and_overlap_checks.py) finds in a slot's
-# metric. A metric with none may state its measured change in words ("... compressed from weeks to hours ..."): the
-# check then needs that change and the rest of the metric's meaning. One with neither passes only word for word.
+# metric. A metric with none ("... compressed from weeks to hours ...") passes only word for word: reading a
+# reworded change means deciding from grammar what changed, and every such reading tried also credited the change
+# to other work.
 METRIC_ANCHOR_TOKEN_RE = re.compile(r"[\$\d][\$\d\.\,\%a-z\-]*")
-_WORDED_DURATION = r"(?:[a-z]+\s+)?(?:second|minute|hour|day|week|month|quarter|year)s?"
-_METRIC_WORDED_CHANGE_RE = re.compile(rf"\bfrom\s+{_WORDED_DURATION}\s+to\s+{_WORDED_DURATION}\b", re.IGNORECASE)
-
-
-def metric_worded_change(metric: str) -> str:
-    """The measured change a metric states in words ("from weeks to hours"), or "" when it states none."""
-    match = _METRIC_WORDED_CHANGE_RE.search(" ".join(str(metric or "").split()))
-    return match.group(0).lower() if match else ""
 
 
 def bullet_quantified_proof_note(metric: str) -> str:
     """How a bullet writer uses the slot's quantified metric: the figure and its meaning are fixed, the wording is
-    not. A metric with no figure token fixes the change it states in words; one with neither is read word for word.
+    not. A metric with no figure token is read word for word.
 
     Run 49: told to include the metric "exactly", the writer copied "traceable M&A technology-integration
     synergy" into a bullet that both section judges and the whole-resume review marked as jargon.
     """
-    if METRIC_ANCHOR_TOKEN_RE.search(str(metric or "").lower()):
-        fixed, named = "with its exact figure and what that figure measures", "figure"
-    elif change := metric_worded_change(metric):
-        fixed, named = f"with its measured change exactly as '{change}' and what changed", "measured change"
-    else:
+    if not METRIC_ANCHOR_TOKEN_RE.search(str(metric or "").lower()):
         return "MANDATORY: include this exact quantified metric proof, word for word, in bullet_text within the single sentence"
     return (
-        f"MANDATORY: state this quantified metric proof in bullet_text within the single sentence, {fixed}. The "
-        f"{named} and the meaning are fixed; the wording is not: RESTATE SOURCE WORDING PLAINLY applies to this line. "
+        "MANDATORY: state this quantified metric proof in bullet_text within the single sentence, with its "
+        "exact figure and what that figure measures. The figure and the meaning are fixed; the wording is not: "
+        "RESTATE SOURCE WORDING PLAINLY applies to this line. "
         f"Say in plain words what a coined label in it means, but {metric_restatement_form_rule()}"
     )
 

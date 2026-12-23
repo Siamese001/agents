@@ -50,6 +50,10 @@ from apps_rg.runtime.contracts.writer_limits_ssot import (
 )
 from apps_rg.runtime.sections.ibm_bullets.frozen_allocation import _materialize_ibm_bullets_from_frozen_allocation
 from apps_rg.runtime.sections.unify_graph_role_episode_registry import get_bundle_by_id
+from apps_rg.runtime.sections.unify_role_episode_evidence import (
+    attach_role_episode_bundles_to_proof_pool_metadata,
+    format_unify_role_episode_evidence_pack,
+)
 from apps_rg.runtime.validators.bullet_quality_floor_x2 import check_experience_bullet_evidence_density
 from apps_rg.runtime.validators.unify_x2.gate_evals import _eval_unify_plan_and_archive_overlap
 from apps_rg.runtime.validators.ibm_x2.metric_and_overlap_checks import _ibm_metric_anchors_on_assigned_bullets
@@ -177,6 +181,35 @@ def test_a_resume_whose_plan_cannot_be_matched_is_blocked_before_any_judge(
     review = coherence.emit_full_resume_llm_coherence_review(final_resume=resume, final_resume_path=path, output_dir=tmp_path / "out")
     assert review["full_resume_coherence_pass"] is False
     assert any(ALLOCATION_PLAN_UNAVAILABLE in str(b) for b in review["blockers"])
+
+
+def test_the_judges_receive_the_evidence_of_the_plan_saved_beside_the_resume(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The emitter itself, up to the provider call: the prompt each judge would be sent."""
+    monkeypatch.delenv(ALLOCATION_PLAN_ENV, raising=False)
+    plan = _plan()
+    sent: dict[str, str] = {}
+
+    def _capture(_key: str, prompt: str, _model: str, input_hash: str, provider_key: str, **_: Any) -> Any:
+        sent[provider_key] = prompt
+        return coherence._mocked(provider_key, input_hash)
+
+    monkeypatch.setattr(coherence, "_call_openai", _capture)
+    monkeypatch.setattr(coherence, "resolve_x1d_provider_credentials", lambda *_: ("keyless", "test"))
+    monkeypatch.setattr(coherence, "_deterministic_preflight_blockers", lambda _resume: [])
+    coherence.emit_full_resume_llm_coherence_review(
+        final_resume=_resume(plan["allocation_plan_digest"]),
+        final_resume_path=_saved(tmp_path, plan),
+        output_dir=tmp_path / "out",
+    )
+    assert set(sent) == set(coherence.DEFAULT_JUDGE_ROSTER)
+    for prompt in sent.values():
+        assert _TEAM_METRIC in prompt and "guiding a 20-member distributed sales team" in prompt
+        assert "the facts say the role guided this group" in prompt
+        assert "Led depot modernization for regulated carriers." in prompt
+        assert _SHRINK["statement"] in prompt and "Reduce inventory shrinkage." in prompt
+        assert "unbacked_figures\":" not in prompt
 
 
 def test_the_plan_this_process_is_bound_to_is_read_when_none_is_saved_beside_the_resume(
@@ -433,16 +466,15 @@ def test_a_mandatory_metric_fixes_the_figure_and_the_meaning_not_the_source_word
 
     # The writer is told what the anchor check accepts: a figure token is enough, a metric with none is read whole.
     assert _anchored("Governed what the depots saved together across a $1B portfolio.", metric)
-    # A change measured in words is fixed; the label around it is not.
+    # A change measured in words has no figure to find, so the writer is told what the check reads: the whole metric.
     worded = "CCAR and derivative stress-test cycles compressed from weeks to hours across containerized HPC risk workflows"
     note = bullet_quantified_proof_note(worded)
-    assert "'from weeks to hours'" in note and "word for word" not in note
+    assert "word for word" in note and "the wording is not" not in note
+    assert _anchored(f"Built risk systems, with {worded}.", worded)
     plain = "Built risk systems that compressed CCAR capital-review and derivative stress tests {change} with containerized high-performance computing."
-    assert _anchored(plain.format(change="from weeks to hours"), worded)
-    for dropped in ("", "from hours to weeks", "from weeks to days"):
+    for dropped in ("from weeks to hours", "", "from hours to weeks", "from weeks to days"):
         assert not _anchored(plain.format(change=dropped), worded), dropped
     assert not _anchored("Cut a reporting job from weeks to hours for banks.", worded)  # the change, for other work
-    # A metric with neither a figure nor a measured change is still read whole, and the writer is told so.
     bare = "executive architecture workshops for regulated banks"
     assert "word for word" in bullet_quantified_proof_note(bare)
     assert not _anchored("Ran architecture workshops with bank executives.", bare)
@@ -499,3 +531,43 @@ def test_the_writer_is_told_the_copied_run_limit_the_gate_applies() -> None:
     kept = unify_fact_copy_slot_rule(fact).split("'")[1]
     assert kept == "scaled the engineering organization from 8 to 28" and _hits(f"{kept}, earning revenue") == ["bul_unify_005"]
     assert unify_fact_copy_slot_rule("Built depot graphs that expose chains and reduce the risk of change") == ""
+
+
+def test_the_unify_writer_receives_the_finished_work_rule_and_both_copy_rules() -> None:
+    """The evidence pack itself, with run 49's layout of slots 004 and 005."""
+    scaling = "Productized platform capabilities into commercial IP and scaled the engineering organization from 8 to 28"
+    slots = {
+        "bul_unify_004": ("reb_unify_distributed_ecosystem_engineering", "Architected cloud-native services that connected data pipelines"),
+        "bul_unify_005": ("reb_unify_platform_commercialization_leadership", scaling),
+    }
+    facts = []
+    for slot_id, (bundle_id, claim) in slots.items():
+        bundle = get_bundle_by_id(bundle_id)
+        assert bundle is not None
+        facts.append(
+            {
+                "fact_id": slot_id,
+                "role_episode_bundle_id": bundle_id,
+                "metric_outcome_ids": bundle["linked_metric_outcome_ids"][:1],
+                "claim_text": claim,
+            }
+        )
+    plan = {
+        "section_id": "unify_bullets",
+        "role_family_key": "HEALTHCARE_PAYER_DATA_AI",
+        "unify_bullet_slot_bundle_map_resolved": {slot_id: bundle_id for slot_id, (bundle_id, _) in slots.items()},
+        "facts": facts,
+    }
+    meta = attach_role_episode_bundles_to_proof_pool_metadata({"selected_graph_evidence_plan": plan}, section_id="unify_bullets")
+    pack = format_unify_role_episode_evidence_pack(
+        {"selected_fact_plan": plan, "proof_pool_metadata": meta}, section_id="unify_bullets"
+    )
+    header, rest = pack.split("bul_unify_004 | compose_one_bullet_from:")
+    slot_004, slot_005 = rest.split("bul_unify_005 | compose_one_bullet_from:")
+
+    assert unify_fact_copy_rule() in header
+    finished = "The approved evidence states no measured result for this work: say what the finished work provides"
+    assert finished in slot_004 and "name it with this noun" in slot_004 and "'high availability'" in slot_004
+    assert finished not in slot_005
+    assert unify_fact_copy_slot_rule(scaling) and unify_fact_copy_slot_rule(scaling) in slot_005
+    assert "FACT COPY LIMIT for this slot" not in slot_004  # its fact holds no figure to keep
