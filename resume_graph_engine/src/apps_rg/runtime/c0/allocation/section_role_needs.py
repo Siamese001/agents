@@ -19,7 +19,10 @@ How a list is built, for any posting:
   (and at most ``SECTION_NEED_LIMITS``). A further ask the same statement answers is recorded on that
   need as ``also_answers``.
 - A section no clause matches lists one need: the posting ask that shares the most words with one
-  of its statements, non-generic words first. A judged section still without a need fails the plan.
+  of its statements, non-generic words first. An employer's bullet section that shares no word with the
+  posting lists that employer's own work instead (``OWN_WORK_TIER``, as a narrative does), and so does a
+  skills block, from the work its allocated terms name. Any other judged section still without a need
+  (the headline, the summary) fails the plan.
 
 The role narratives get their lists in a second step (``add_narrative_role_needs``), once their rows are
 derived from the solved plan. A narrative is one sentence about one employer, so its list differs in
@@ -372,7 +375,7 @@ def _need_entry(ask_ref: Mapping[str, Any], statement: _Statement, text: str, ti
 
 
 def _own_work_need(statements: Sequence[_Statement], posting: Sequence[_Ask]) -> dict[str, Any] | None:
-    """The one need of a narrative whose work answers no ask: the role's own work that shares the most
+    """The one need of a role section whose work answers no ask: the role's own work that shares the most
     non-generic words with the posting; the allocation's own order breaks ties."""
     if not statements:
         return None
@@ -381,6 +384,25 @@ def _own_work_need(statements: Sequence[_Statement], posting: Sequence[_Ask]) ->
     statement = max(ordered, key=lambda st: len(wanted & st.stem_set))
     ref = {"source": OWN_WORK_SOURCE, "source_id": statement.root_id, "ask": "", "answered_part": []}
     return _need_entry(ref, statement, statement.texts[0], OWN_WORK_TIER)
+
+
+def _own_skills_need(statements: Sequence[_Statement], posting: Sequence[_Ask]) -> dict[str, Any] | None:
+    """The same need for a skills block, which states terms and not deeds: it asks for the work an allocated
+    term names most fully (the share of the term's own words the work says too), and carries those terms. A
+    credential shows no need here: it belongs to the certifications section, and the skills check refuses it."""
+    from apps_rg.runtime.sections.competencies_certification_contract import is_credential_competency_term
+
+    named: dict[str, tuple[float, list[str]]] = {}
+    for st in statements:
+        shares: dict[str, float] = {}
+        for term in dict.fromkeys(_skill_terms(row).split("|")[0].strip() for row in st.rows):
+            words = frozenset(_content_stems(term))
+            if words and not is_credential_competency_term(term):
+                shares[term] = len(words & st.stem_set) / len(words)
+        named[st.root_id] = (max(shares.values(), default=0.0), [t for t, share in shares.items() if share == max(shares.values())])
+    fullest = max((share for share, _terms in named.values()), default=0.0)
+    own = _own_work_need([st for st in statements if named[st.root_id][0] == fullest > 0], posting)
+    return {**own, "shown_by_terms": named[own["root_id"]][1]} if own else None
 
 
 def add_narrative_role_needs(
@@ -517,6 +539,9 @@ def build_section_role_needs(
                     "also_answers": [],
                 }
             )
+        if not listed and posting and (section_id.endswith("_bullets") or section_id == "competencies"):
+            own = _own_skills_need(statements[section_id], posting) if section_id == "competencies" else _own_work_need(statements[section_id], posting)
+            listed, tiers[section_id] = [own] if own else [], OWN_WORK_TIER
         needs[section_id] = listed
 
     on_list = {e["source_id"] for listed in needs.values() for e in listed if e["source"] == POSTING_SOURCE}
@@ -603,6 +628,20 @@ def build_section_role_needs(
     return out
 
 
+def needs_not_shown(units: Sequence[str], needs: Sequence[Mapping[str, Any]]) -> list[int]:
+    """The numbers (from 1) of the needs no single unit words: for each part named, some unit must hold the
+    share of its content words that ``MIN_CLAUSE_WORD_SHARE`` asks of a statement. Another wording can still
+    show a need, so this is a reason to ask the writer to look again, never a reason to refuse a draft."""
+    unit_stems = [frozenset(_content_stems(unit)) for unit in units]
+    missing = []
+    for number, need in enumerate(needs, start=1):
+        parts = [stems for part in need.get("answered_part") or () if (stems := frozenset(_content_stems(part)))]
+        shown = any(len(part & held) / len(part) >= MIN_CLAUSE_WORD_SHARE for part in parts for held in unit_stems)
+        if parts and not shown:
+            missing.append(number)
+    return missing
+
+
 def role_needs_for_section(plan: Mapping[str, Any], section_id: str) -> list[dict[str, Any]]:
     """One section's list from a sealed plan ([] when the plan holds none for it)."""
     record = plan.get(SECTION_ROLE_NEEDS_KEY)
@@ -625,6 +664,7 @@ __all__ = [
     "build_section_role_needs",
     "is_narrative_section",
     "judged_need_sections",
+    "needs_not_shown",
     "role_needs_for_section",
     "takes_role_needs",
 ]

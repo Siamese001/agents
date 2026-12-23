@@ -65,12 +65,14 @@ def test_the_rewrite_hint_names_the_opener_fix_not_a_cosine_echo() -> None:
 
 
 def test_a_repeated_figure_is_named_as_such_in_the_bullet_overlap_gate() -> None:
+    # Nothing but the figure is shared. The wording is long enough that the figure's weight stays well under the
+    # cosine limit when the career data, which sets the word weights, changes.
     bullets = [
         {
             "bullet_id": "bul_slalom_001",
             "bullet_text": (
                 "Rebuilt carrier intake workflows on AWS landing zones with event-driven document extraction and "
-                "straight-through adjudication, cutting claims cycle time 40% across nine regional insurers and two reinsurers."
+                "straight-through adjudication, cutting claims cycle time 40% across nine regional insurers, two reinsurers and a mutual cooperative."
             ),
             "source_fact_ids": ["bul_slalom_001"],
         },
@@ -78,7 +80,7 @@ def test_a_repeated_figure_is_named_as_such_in_the_bullet_overlap_gate() -> None
             "bullet_id": "bul_slalom_002",
             "bullet_text": (
                 "Raised underwriting precision with red-team suites, drift monitors, bias audits and quarterly calibration "
-                "reviews for actuarial partners, lifting broker renewal retention 40% within eighteen months."
+                "reviews for actuarial partners, lifting broker renewal retention 40% within eighteen months of nationwide rollout."
             ),
             "source_fact_ids": ["bul_slalom_002"],
         },

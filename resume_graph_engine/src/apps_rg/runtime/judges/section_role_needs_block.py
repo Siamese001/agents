@@ -11,12 +11,14 @@ from pathlib import Path
 from typing import Any, Mapping, Sequence
 
 from apps_rg.config.runtime_env import get_runtime_env_str
+from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import headline_pillar_can_hold
 from apps_rg.runtime.c0.allocation.section_role_needs import (
     BRIEF_SOURCE,
     CLOSEST_TIER,
     OWN_WORK_TIER,
     SECTION_ROLE_NEEDS_KEY,
     is_narrative_section,
+    needs_not_shown,
     role_needs_for_section,
     takes_role_needs,
 )
@@ -85,15 +87,25 @@ _CLOSEST_ASK_WRITER_RULE = (
 )
 
 
-# A narrative whose role answers no ask still has one need: to say what that role itself was.
+# A role section whose work answers no ask still has one need: to say what that role itself was.
 _OWN_WORK_JUDGE_RULE = (
     "- This role's verified work answers no part of the posting, so its one need is the role's own work named "
-    "below. The narrative shows it by stating that work and its setting plainly. Not doing the posting's work in "
+    "below. The section shows it by stating that work and its setting plainly. Not doing the posting's work in "
     "this role is not an omission; wording that presents this role as having done it is off-role, and is a NO."
 )
 _OWN_WORK_WRITER_RULE = (
     "- This role's verified work answers no part of the posting: state the role's own work named below and its "
     "setting plainly, and do not borrow the posting's words for work this role did not do."
+)
+# A skills list belongs to no one role, and shows work by naming it in a term.
+_OWN_SKILLS_JUDGE_RULE = (
+    "- The candidate's verified work answers no part of the posting, so this list's one need is the candidate's own "
+    "work named below. The list shows it with a term that names that work plainly. Not listing the posting's work is "
+    "not an omission; a term that presents the candidate as having done the posting's work is off-role, and is a NO."
+)
+_OWN_SKILLS_WRITER_RULE = (
+    "- The candidate's verified work answers no part of the posting: name the candidate's own work given below in a "
+    "plain term, and do not borrow the posting's words for work the candidate did not do."
 )
 # The check's own second half: a narrative frames the remit and leaves wins to the bullets.
 _NARRATIVE_JUDGE_RULE = (
@@ -108,24 +120,45 @@ _NARRATIVE_WRITER_RULE = (
 )
 
 
+# A headline is four short labels: a need whose words are split between two of them is read in neither.
+_HEADLINE_WRITER_RULE = (
+    "- Show each need inside one segment: put the words of the part named (or a plain equivalent) together in that "
+    "segment. A part split across two segments, one word here and one there, is read as missing."
+)
+
+
 def _has_tier(needs: Sequence[Mapping[str, Any]], tier: str) -> bool:
     return any(need.get("match_tier") == tier for need in needs)
 
 
 def _tier_rules(section_id: str, needs: Sequence[Mapping[str, Any]], *, judge: bool) -> list[str]:
+    own_work = _has_tier(needs, OWN_WORK_TIER)
     rules = (
         (_has_tier(needs, CLOSEST_TIER), _CLOSEST_ASK_JUDGE_RULE, _CLOSEST_ASK_WRITER_RULE),
-        (_has_tier(needs, OWN_WORK_TIER), _OWN_WORK_JUDGE_RULE, _OWN_WORK_WRITER_RULE),
+        (own_work and section_id != "competencies", _OWN_WORK_JUDGE_RULE, _OWN_WORK_WRITER_RULE),
+        (own_work and section_id == "competencies", _OWN_SKILLS_JUDGE_RULE, _OWN_SKILLS_WRITER_RULE),
         (is_narrative_section(section_id), _NARRATIVE_JUDGE_RULE, _NARRATIVE_WRITER_RULE),
+        (section_id == "headline" and not judge, "", _HEADLINE_WRITER_RULE),
     )
-    return [for_judge if judge else for_writer for applies, for_judge, for_writer in rules if applies]
+    lines = [for_judge if judge else for_writer for applies, for_judge, for_writer in rules if applies]
+    if section_id == "headline" and not judge:
+        lines.extend(
+            f"- Need {number} goes in segment 1: its part, with the words every pillar must also have, is longer than a pillar. "
+            "Write its words as describing words in a leader's title that reads naturally, never as the ask's own phrase."
+            for number, need in enumerate(headline_needs_by_segment(needs), start=1)
+            if need.get("unit_id")
+        )
+    return lines
 
 
 def _render_needs(needs: Sequence[Mapping[str, Any]]) -> list[str]:
     lines: list[str] = []
     for number, need in enumerate(needs, start=1):
         if need.get("match_tier") == OWN_WORK_TIER:
-            lines.append(f"{number}. This role's own verified work: {need.get('statement')}")
+            whose = "The candidate's" if need.get("shown_by_terms") else "This role's"
+            lines.append(f"{number}. {whose} own verified work: {need.get('statement')}")
+            if need.get("shown_by_terms"):
+                lines.append(f"   Allocated terms that can show it: {'; '.join(need['shown_by_terms'])}")
             continue
         label = _SOURCE_LABEL.get(str(need.get("source") or ""), "job posting")
         lines.append(f'{number}. Ask ({label}): "{need.get("ask")}"')
@@ -197,16 +230,45 @@ def writer_role_needs_text(section_id: str, runtime_payload: Mapping[str, Any]) 
     return f"\n\n{block}\n\n" if block else ""
 
 
+def headline_needs_not_shown(headline: str, runtime_payload: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """The headline's listed needs that no one segment words, each with its number. A recovery round has none: its
+    judged draft may change only where a judge flagged it, and that repair answers a missing need."""
+    from apps_rg.runtime.quality.recovery_base import recovery_source_dir
+
+    if recovery_source_dir("headline") is not None:
+        return []
+    plan = runtime_payload.get("selected_fact_plan")
+    needs = section_role_needs("headline", plan if isinstance(plan, dict) else None)
+    segments = [part for part in headline.split(" | ") if part.strip()]
+    return [{"number": n, **needs[n - 1]} for n in needs_not_shown(segments, needs)]
+
+
+def headline_needs_by_segment(needs: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
+    """The needs, each one that no pillar has room for tied to segment 1 (``unit_id``), where a repair must put it."""
+    return [
+        dict(need) if any(headline_pillar_can_hold(p) for p in need.get("answered_part") or ("",)) else {**need, "unit_id": "1"}
+        for need in needs
+    ]
+
+
+def role_need_revision_text(missing: Sequence[Mapping[str, Any]]) -> str:
+    named = " ".join(f"Need {n['number']}: the part to show is '{'; '.join(n.get('answered_part') or ())}'; the verified work is: {n.get('statement')}" for n in missing)
+    return f"ROLE_NEED_REVISION (reviewers grade each listed need): no single segment shows the need(s) below. {named} Revise one segment for each so that segment alone names that work as an answer to the part named, and keep every need the other segments already show."
+
+
 __all__ = [
     "BULLETS_OMISSION_CHECK",
     "NARRATIVE_OMISSION_CHECK",
     "OMISSION_CHECK_BY_SECTION",
     "ROLE_NEEDS_HEADING",
     "SectionRoleNeedsMissing",
+    "headline_needs_by_segment",
+    "headline_needs_not_shown",
     "omission_check_id",
     "render_judge_role_needs_block",
     "render_writer_role_needs_block",
     "require_section_role_needs",
+    "role_need_revision_text",
     "section_role_needs",
     "takes_role_needs",
     "writer_role_needs_text",

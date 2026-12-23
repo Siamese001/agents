@@ -332,3 +332,36 @@ def test_the_summary_prompt_carries_no_unauthorized_figure_anywhere() -> None:
         allowed_fact_ids_ordered=["f_claims"], compact_verified_facts=rows, selected_fact_plan=_summary_plan(),
     )[1]["content"]
     assert "40%" not in user and "40pct" not in user and "12 regional insurers" in user
+
+
+def test_an_allocated_figure_reaches_the_summary_writer_and_judges_through_its_approved_claim() -> None:
+    """The plan allocates the summary an approved 35% result its fact's claim_text does not state. The
+    writer saw it masked, stated no result, and the judges refused the summary for having none."""
+    from apps_rg.runtime.judges.executive_summary_judge_packet import enrich_allowed_fact_packet_for_judges
+    from apps_rg.runtime.judges.judge_evidence_statements import section_redactor
+
+    approved = (
+        "Steered enterprise AI rollout for a major banking client, establishing data usage controls and "
+        "compliance checkpoints that lowered regulatory findings by 35% in the first year."
+    )
+    fact = {
+        "fact_id": "reb_unify_regulated_enterprise_ai_governance",
+        "claim_text": "Established regulated financial-services AI governance.",
+        "linked_source_fact_ids": ["fact_governance_001", "fact_governance_002"],
+        "metric_values": ["35% reduction in regulatory findings across banking AI rollouts"],
+    }
+    row = enrich_allowed_fact_packet_for_judges([fact])[0]
+    assert row["display_override_text"] == approved
+    redact = section_redactor("executive_summary", {"facts": [fact]})
+    assert redact is not None
+    assert "35%" in redact(fact["fact_id"], approved)
+    # Only the allocated figure is opened; a linked claim's other figure stays masked.
+    assert "40%" not in redact(fact["fact_id"], "accelerate regulatory submissions by 40%")
+
+
+def test_a_figure_no_linked_claim_states_stays_out_of_the_authorized_field() -> None:
+    from apps_rg.runtime.judges.executive_summary_judge_packet import enrich_allowed_fact_packet_for_judges
+
+    fact = {"fact_id": "f1", "claim_text": "Ran governance.", "linked_source_fact_ids": ["fact_governance_001"]}
+    for metrics in (["99% auditability"], []):
+        assert "display_override_text" not in enrich_allowed_fact_packet_for_judges([{**fact, "metric_values": metrics}])[0]

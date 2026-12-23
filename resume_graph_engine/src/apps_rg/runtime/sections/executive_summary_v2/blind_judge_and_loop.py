@@ -125,6 +125,7 @@ def run_bounded_v2_generation_and_judge_loop(
     last_packet: dict[str, Any] | None = None
     winning_attempt = 1
     best_rank: tuple[int, float, float] | None = None
+    repair_base: tuple[GenerationTurnOutput, list[dict[str, Any]]] | None = None  # the draft and verdicts the next repair answers
     cred_ids = tuple(str(c) for c in (selected_fact_plan.get("credential_elevation_ids") or (selected_fact_plan.get("mandate_route") or {}).get("credential_elevation_ids") or ()) if str(c).strip())
     fn_params = inspect.signature(generate_turn_fn).parameters
     accepts_kw = any(p.kind == inspect.Parameter.VAR_KEYWORD for p in fn_params.values())
@@ -132,7 +133,7 @@ def run_bounded_v2_generation_and_judge_loop(
     repair, takes_block = SentenceRepair(split_sentences, selected_fact_plan), accepts_kw or "repair_block" in fn_params
     for attempt in range(1, MAX_V2_ATTEMPTS + 1):
         if repair.active:  # judges have read a draft: repair the best judged one, flagged sentences only
-            prior_draft, rejection_feedback = repair.judged.resume_display_text, "\n".join([*([] if takes_block else [repair.block()]), format_blind_judge_feedback(last_x1d), *repair.notes])
+            prior_draft, rejection_feedback = repair.judged.resume_display_text, "\n".join([*([] if takes_block else [repair.block()]), format_blind_judge_feedback(repair_base[1] if repair_base else last_x1d), *repair.notes])
             extra_turn_kw.update({"repair_block": repair.block()} if takes_block else {})
         turn = budget.turn(
             generate_turn_fn, attempt=attempt, provider_name=provider_name, temperature=temperature, input_payload_hash=input_payload_hash,
@@ -179,13 +180,16 @@ def run_bounded_v2_generation_and_judge_loop(
         if best_rank is None or cur_rank > best_rank:
             best_rank = cur_rank
             last_turn, last_x2, last_x1d, last_packet, winning_attempt = turn, cur_x2, x1d_rows, packet, attempt
+            repair_base = (turn, x1d_rows)
+        elif repair.improves_on_base(turn, x1d_rows, judge_row_passes_4_7_human_bar):
+            repair_base = (turn, x1d_rows)
         else:
             repair.not_used(turn, "the judges scored it no better", format_blind_judge_feedback(x1d_rows))
         attempt_history.append({"attempt": attempt, "stage": "x1d_evaluated", "both_judges_pass": both_pass, "scores": [r.get("score") for r in x1d_rows], "decisive_failures": [bool(r.get("decisive_failure")) for r in x1d_rows]})
         if both_pass or any(bool(r.get("provider_blocked")) for r in x1d_rows) or str(provider_name).strip().lower() == "mock" or (attempt < MAX_V2_ATTEMPTS and not budget.allows()):
             break
         if attempt < MAX_V2_ATTEMPTS:
-            attempt_history[-1]["next_repair"] = repair.start_from(last_turn, last_x1d, judge_row_passes_4_7_human_bar)
+            attempt_history[-1]["next_repair"] = repair.start_from(*(repair_base or (last_turn, last_x1d)), judge_row_passes_4_7_human_bar)
     budget.annotate(attempt_history)
     assert last_turn is not None
     if last_packet is not None and winning_attempt != len(attempt_history):

@@ -13,7 +13,7 @@ import re
 from typing import Any, Mapping, NamedTuple, Sequence
 
 from infrastructure.types.metric_lexical_primitives import COMMON_LEXICAL_STOPWORDS as _COMMON_LEXICAL_STOPWORDS
-from apps_rg.runtime.contracts.stopword_vocab_ssot import COPY_GUARD_STOPWORDS, JUDGE_SPAN_FUNCTION_WORDS
+from apps_rg.runtime.contracts.stopword_vocab_ssot import COPY_GUARD_STOPWORDS, ENGLISH_STOPWORDS, JUDGE_SPAN_FUNCTION_WORDS
 
 # ---------------------------------------------------------------------------
 # Headline shared vocabulary (headline_pa, ExecutiveVoiceRepairAgent, headline_x2)
@@ -289,6 +289,17 @@ HEADLINE_PILLAR_GROUNDING_RULE: str = (
     f"only of generic capability words, at least {HEADLINE_PILLAR_GENERIC_ONLY_MIN_SUPPORTED_WORDS} of its "
     f"words other than frame words ({', '.join(HEADLINE_PILLAR_FRAME_WORDS)}) appear there"
 )
+
+
+def headline_pillar_can_hold(part: str) -> bool:
+    """Whether a pillar has room for ``part``'s content words. Beside them a pillar also needs an operating noun
+    when they hold none and a specific word when they are all generic, and it has a word limit. A part that does
+    not fit can only be shown by the first segment, which those two rules do not cover."""
+    words = [w for w in re.findall(r"[a-z0-9]+", str(part or "").lower()) if w not in ENGLISH_STOPWORDS]
+    generic = {w.removesuffix("s") for w in HEADLINE_PILLAR_GENERIC_WORDS_SHOWN}
+    needs_noun = not HEADLINE_EXECUTIVE_ABSTRACTION_RE.search(" ".join(words))
+    needs_specific = all(w.removesuffix("s") in generic for w in words)
+    return len(words) + needs_noun + needs_specific <= HEADLINE_PILLAR_MAX_WORDS
 
 
 def headline_pillar_word_range_rule() -> str:
@@ -830,16 +841,27 @@ def _exec_summary_role_nouns_shown() -> str:
     return ", ".join(n.upper() if n in {"vp", "svp", "cto"} else n for n in EXEC_SUMMARY_HUMAN_ROLE_NOUNS)
 
 
+# The opener used to be asked for in the present tense, so a platform one past role built became work the
+# candidate "owns" today on several platforms.
+EXEC_SUMMARY_TENSE_AND_NUMBER_RULE: str = (
+    "TENSE AND NUMBER: write work in the tense its statement gives it. Work a statement reports as done ('Owned', "
+    "'Architected', 'Delivered') is written as done, also after the role noun ('an executive who owned ...'), never as "
+    "work the candidate does today ('who owns ...'). What a statement gives once stays one: one platform, program or "
+    "client is never written as several."
+)
+
+
 def executive_summary_s1_opener_rule() -> str:
     """S1 instruction: the opener shape the agency gate accepts for the identity sentence."""
     return (
         "S1 OPENER (deterministic X2 gate x2_v2_no_inanimate_subject_openers): S1 names the candidate as a person "
         f"before it names the work. Put a role noun ({_exec_summary_role_nouns_shown()}) among the first {EXEC_SUMMARY_ROLE_NOUN_WINDOW_WORDS} "
-        "words, in the shape '<capability area> <role noun> who <present-tense verb> ...', or open S1 with an accepted "
+        "words, in the shape '<capability area> <role noun> who <verb> ...', or open S1 with an accepted "
         "opening verb from SENTENCE OPENERS below. The capability area before the role noun must not begin with one of "
         "the inanimate datasheet subjects listed there. An S1 that opens on the work itself (a noun phrase such as "
         "'Agentic AI systems that ...' or 'Production AI platforms ...') with no role noun in its first "
-        f"{EXEC_SUMMARY_ROLE_NOUN_WINDOW_WORDS} words, or with a verb outside the accepted list, is sent back."
+        f"{EXEC_SUMMARY_ROLE_NOUN_WINDOW_WORDS} words, or with a verb outside the accepted list, is sent back. "
+        f"{EXEC_SUMMARY_TENSE_AND_NUMBER_RULE}"
     )
 
 
@@ -852,7 +874,7 @@ def executive_summary_sentence_opener_rule() -> str:
         "SENTENCE OPENERS (deterministic X2 gate x2_v2_no_inanimate_subject_openers checks every sentence): each "
         "sentence opens in one of three ways. (a) Its first word is an accepted opening verb: "
         f"{_exec_summary_shown_verbs_past()}; the present-tense form of each listed verb is equally accepted "
-        f"(Builds, Leads, Combines, Grounds, Scales). (b) A role noun ({_exec_summary_role_nouns_shown()}) appears "
+        f"(Builds, Leads, Combines, Grounds, Scales) where the tense rule of S1 allows it. (b) A role noun ({_exec_summary_role_nouns_shown()}) appears "
         f"among its first {EXEC_SUMMARY_ROLE_NOUN_WINDOW_WORDS} words. (c) It opens with a short lead "
         f"phrase starting with {starters}, then a comma, and the words after the comma start with an accepted opening "
         f"verb or carry a role noun among their first {EXEC_SUMMARY_LEAD_PHRASE_ROLE_NOUN_WINDOW_WORDS} words. "
@@ -1451,6 +1473,7 @@ __all__ = [
     "HEADLINE_PILLAR_GROUNDING_EVIDENCE_FIELDS",
     "HEADLINE_PILLAR_GROUNDING_RULE",
     "HEADLINE_PILLAR_MAX_WORDS",
+    "headline_pillar_can_hold",
     "HEADLINE_PILLAR_MIN_WORDS",
     "HEADLINE_PILLAR_NAMING_RULE",
     "HEADLINE_SIGNAL_FLOOR_GOVERNANCE_TOKENS",
@@ -2824,6 +2847,58 @@ def executive_summary_purpose_clause_rule() -> str:
     )
 
 
+# Round 2 of run 48's fixes: "a production agentic AI platform running regulated workflows for financial
+# institutions", where the cited fact says the platform was designed and operationalized "for regulated
+# enterprise workflows". Built for a setting is not running in it. The writer is told the rule and
+# ``unstated_live_use_claims`` fails such a claim before any judge.
+_LIVE_USE_SYSTEM_NOUNS = (
+    r"(?:platforms?|systems?|agents?|assistants?|engines?|accelerators?|copilots?|solutions?|workflows?|"
+    r"pipelines?|tools?|products?|models?)"
+)
+EXEC_SUMMARY_LIVE_USE_CLAIM_RE: re.Pattern[str] = re.compile(
+    rf"\b{_LIVE_USE_SYSTEM_NOUNS}\s+(?:(?:now|already)\s+)?"
+    r"(?:running|powering|serving|handling|processing|in\s+(?:live|daily|active)\s+use|in\s+production|"
+    r"used\s+(?:by|in|at|across)|(?:that|which)\s+(?:now\s+)?(?:runs?|powers?|serves?|handles?|process(?:es)?))\b"
+    r"[^,.;]*",
+    re.IGNORECASE,
+)
+# Words with which a statement says a system is or was in live use. "Production-grade" is a quality, not a use.
+EXEC_SUMMARY_LIVE_USE_SUPPORT_RE: re.Pattern[str] = re.compile(
+    r"\b(?:in(?:to)?\s+production|live|(?:that|which|now)\s+runs?|running|power(?:s|ed|ing)|serv(?:es|ed|ing)|handl(?:es|ed|ing)|"
+    r"in\s+use|used\s+(?:by|in|at|across)|adopted|deployed)\b(?!-grade)",
+    re.IGNORECASE,
+)
+
+
+def executive_summary_live_use_rule() -> str:
+    """The summary writer's rule for saying a system is in use."""
+    return (
+        "Built is not running: a statement that a system was designed, built, owned or operationalized for a "
+        "kind of client or workflow does not say it runs there. Say it was built for them; never say a system "
+        "is running, serving, powering, handling, processing or in production somewhere unless a statement of "
+        "that same work says so."
+    )
+
+
+# Round 4 of run 48's fixes: a repaired sentence said "grew the sales pipeline", where the cited facts say the
+# candidate was managing the sales pipeline (one of them, "managing ... sales pipeline growth"). Being
+# responsible for a thing is not a result. The writer is told the rule and ``unstated_growth_claims`` fails
+# such a claim before any judge.
+EXEC_SUMMARY_GROWTH_VERBS: tuple[str, ...] = (
+    "grew", "growing", "increased", "increasing", "expanded", "expanding", "doubled", "tripled", "boosted", "multiplied",
+)
+
+
+def executive_summary_growth_rule() -> str:
+    """The summary writer's rule for saying a thing grew."""
+    verbs = ", ".join(f"'{v}'" for v in EXEC_SUMMARY_GROWTH_VERBS if not v.endswith("ing"))
+    return (
+        "Managed is not grown: a statement that the candidate managed, led, or owned a thing, or managed its "
+        f"growth, does not say it grew. Keep the statement's own verb; use {verbs} only when a cited statement "
+        "says that same thing grew or gives the figure."
+    )
+
+
 def taught_judge_checks_rule(
     checks: Sequence[WriterTaughtJudgeCheck],
     judge_questions: Mapping[str, str],
@@ -3037,6 +3112,9 @@ def bullet_business_outcome_proof_rule(outcome: str) -> str:
         f"or delivered; and state this result as achieved in the same sentence with a past-tense result verb "
         f"such as {results} (', which {_named_or_first(result_verbs, 'compressed')} ...'), never as a "
         "'to <verb>' purpose clause. "
+        "When this line tells the work and then what it achieved ('Strengthened A, B and C, improving D'), A, B "
+        "and C are the work and only D is the result: open with the work, state D as achieved, and never write "
+        "one piece of that work as the cause of another ('built B, which strengthened A'). "
         "Drop figures beyond the figure stacking cap and any detail the executive summary owns, never the "
         "result itself; a bullet that only describes what was built is invalid. State the result in plain "
         "words with its meaning unchanged: a coined label in it is restated, never copied (RESTATE SOURCE "

@@ -48,7 +48,7 @@ NEW_SKILL_ID = "skill_engineering_organization_leadership"
 NEW_SKILL_FACTS = ["fact_slalom_006", "fact_engineering_platform_006"]
 # Verbatim spans of the cited fact claim texts; checked against the fact ledger before writing.
 NEW_SKILL_SNIPPETS = [
-    "Directed 105 software engineers and data leaders across 33 enterprise AI and analytics charters",
+    "Led 105 software engineers and data leaders across a leading energy and utility company",
     "scaling the ML engineering organization from 8 to 28 specialists",
 ]
 NEW_SKILL_ROW: dict[str, Any] = {
@@ -109,8 +109,8 @@ NEW_SKILL_ROW: dict[str, Any] = {
     "human_confirmed_curation": {**OPERATOR_APPROVAL, "wave_id": WAVE_ID, "source_fact_ids": list(NEW_SKILL_FACTS)},
 }
 NEW_SKILL_ASSERTION = (
-    "Engineering organization leadership: directed 105 software engineers and data leaders across 33 "
-    "enterprise AI and analytics charters and scaled an ML engineering organization from 8 to 28 specialists."
+    "Engineering organization leadership: led 105 software engineers and data leaders across a leading "
+    "energy and utility company and scaled an ML engineering organization from 8 to 28 specialists."
 )
 BUNDLE_ATTACHMENTS = (
     ("competency_capability_bundles.json", "competency_bundle_id", "ccb_engineering_leadership"),

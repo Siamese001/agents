@@ -25,7 +25,7 @@ from apps_rg.runtime.sections.unify_graph_role_episode_registry import BUNDLES_P
 _ALLOWED_METRIC_TOKENS: frozenset[str] = frozenset({
     "$22m", "$22 m", "22m", "20%", "20 %", "8", "28", "three weeks", "six months",
     "$14m", "$14 m", "14m", "$5m", "$5 m", "5m", "$3m", "$3 m", "3m",
-    "93%", "93 %", "30%", "30 %", "35%", "35 %", "40%", "40 %", "120+", "18",
+    "93%", "93 %", "30%", "30 %", "35%", "35 %", "40%", "40 %",
 })
 _APPROVED_METRIC_TOKEN_RES: tuple[re.Pattern[str], ...] = tuple(
     re.compile(pat, re.IGNORECASE)

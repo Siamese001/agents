@@ -6,7 +6,7 @@ for those units alone, and the splice functions put them into the judged draft, 
 draft byte for byte. Whatever else a reply contains is ignored, so an unflagged unit cannot get worse.
 
 An omission quotes nothing in the draft. Exactly one unit may change for it (``omission_unit_id``): the unit that
-already cites the fact behind the missing need, else the last unit that serves no listed need, else the last unit.
+cites the fact behind the missing need and the fewest others, else the last unit that serves no listed need, else the last unit.
 A quote that cannot be found in the draft, or that repeats the whole section, places nothing either and is treated
 the same way, never as leave to rewrite the section.
 """
@@ -60,10 +60,15 @@ def omission_unit_id(units: Sequence[RepairUnit], span: str, role_needs: Sequenc
     roots = [str(n.get("root_id") or "").strip() for n in role_needs]
     number = _NEED_NUMBER_RE.search(str(span or ""))
     if number and 0 < int(number.group(1)) <= len(roots):
-        root = roots[int(number.group(1)) - 1]
-        for unit in units:
-            if _cites(unit, root):
-                return unit.unit_id
+        need = int(number.group(1)) - 1
+        # The one unit the caller says can hold this need, whatever it cites.
+        if (only := str(role_needs[need].get("unit_id") or "")) in {u.unit_id for u in units}:
+            return only
+        root = roots[need]
+        # An opening unit may cite every fact of the section; the unit about this work cites little else.
+        citing = [u for u in units if _cites(u, root)]
+        if citing:
+            return min(citing, key=lambda u: len(u.fact_ids)).unit_id
     idle = [u for u in units if not any(_cites(u, r) for r in roots)] if any(roots) else []
     return (idle or list(units))[-1].unit_id
 
@@ -249,11 +254,19 @@ def bullet_repair_scope(
         gate_id = str(gate.get("gate_id") or "")
         if gate_id.startswith("x2_x1d_"):
             continue  # restates the judges' verdict, which the quotes above already place
-        text = f"{gate.get('failure_reason') or ''} {gate.get('observed_value') or ''}"
+        observed = gate.get("observed_value") or ""
+        if isinstance(observed, (list, tuple)):  # a per-bullet report lists the bullets that passed too
+            observed = [r for r in observed if not (isinstance(r, Mapping) and r.get("passed") is True)]
+        text = f"{gate.get('failure_reason') or ''} {observed}"
         why = f"{gate_id}: {str(gate.get('failure_reason') or gate.get('observed_value'))[:300]}"
+        own = {
+            str(r.get("bullet_id") or ""): f" ({r['failure_reason']})"
+            for r in (observed if isinstance(observed, list) else ())
+            if isinstance(r, Mapping) and r.get("failure_reason")
+        }
         named = [bid for bid in order if re.search(rf"\b{re.escape(bid)}\b", text)]
         for bid in named:
-            extra.setdefault(bid, []).append(why)
+            extra.setdefault(bid, []).append(why + own.get(bid, ""))
         if not named:
             unnamed.append(why)
     if unnamed and not extra and not scope.open_ids:

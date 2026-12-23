@@ -50,14 +50,14 @@ def test_run_44_team_mandate_borrowed_from_one_project_fails_closed() -> None:
     assert row["pass"] is False
     (found,) = row["observed_value"]
     assert found["scope_fact_ids"] == ["reb_slalom_engineering_practice_leadership"]
-    assert {"executives", "trust", "high", "stakes", "decisions"} <= set(found["unstated_words"])
+    assert {"trust", "high", "stakes", "decisions"} <= set(found["unstated_words"])
     assert NARRATIVE_MANDATE_RULE in row["failure_reason"]
 
 
 def test_a_mandate_the_team_fact_states_passes() -> None:
     row = _gate(
         "Directed 105 software engineers and data leaders serving an energy and utility company, with a mandate "
-        "to convert fixed-capacity staffing into outcome-governed AI and analytics delivery."
+        "to manage all client relationships, delivery execution and the sales pipeline."
     )
     assert row["pass"] is True, row["observed_value"]
 

@@ -20,7 +20,7 @@ from __future__ import annotations
 
 import html
 import re
-from collections.abc import Callable, Iterable, Iterator, Mapping
+from collections.abc import Callable, Collection, Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from typing import Any
 
@@ -174,6 +174,11 @@ CAPABILITY_LABEL_RULE = (
 )
 
 
+# The judges read some facts a section was not allocated (background for its role). A writer that cannot tell
+# them apart cites one, and the citation is refused after the call is spent.
+NOT_CITABLE_MARK = "(background only: this section may not cite this fact or name its statements as a statement_id)"
+
+
 def is_capability_label(statement: EvidenceStatement) -> bool:
     """True for a statement from a field that names a capability rather than states work."""
     from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import CAPABILITY_LABEL_FIELDS
@@ -181,10 +186,16 @@ def is_capability_label(statement: EvidenceStatement) -> bool:
     return statement.field.startswith("skill_") or statement.field in CAPABILITY_LABEL_FIELDS
 
 
-def render_judge_evidence_block(statements: tuple[EvidenceStatement, ...], *, role_needs_block: str = "") -> str:
+def render_judge_evidence_block(
+    statements: tuple[EvidenceStatement, ...],
+    *,
+    role_needs_block: str = "",
+    citable_fact_ids: Collection[str] | None = None,
+) -> str:
     """The writer's copy of the judge-visible statements, grouped by the fact that states them, each
     with its ``fact_id#n`` id. ``role_needs_block`` (the section's fixed list, when it has one) takes the
-    place of the open role-ask rule: the reviewers grade omissions against that list. The writing rules come before the block marker: they are instructions,
+    place of the open role-ask rule: the reviewers grade omissions against that list. With ``citable_fact_ids``
+    every other fact is marked as background the section may not cite. The writing rules come before the block marker: they are instructions,
     the block itself is source data."""
     if not statements:
         return ""
@@ -200,7 +211,8 @@ def render_judge_evidence_block(statements: tuple[EvidenceStatement, ...], *, ro
     for statement in statements:
         if statement.fact_id != current:
             current = statement.fact_id
-            lines.append(f"[{current}]")
+            background = citable_fact_ids is not None and current not in citable_fact_ids
+            lines.append(f"[{current}]" + (f" {NOT_CITABLE_MARK}" if background else ""))
         mark = f" {CAPABILITY_LABEL_MARK}" if is_capability_label(statement) else ""
         lines.append(f"  - {ids[id(statement)]}: {statement.text}{mark}")
     lines.append(JUDGE_EVIDENCE_BLOCK_END)
@@ -306,19 +318,27 @@ def section_redactor(section_id: str, selected_fact_plan: Mapping[str, Any] | No
     return lambda fact_id, text: mask_unallocated_figures(redact_ibm_held_figures(text, slot_id=fact_id), allowed)
 
 
-def judge_evidence_block(allowed_fact_packet: Any, *, redact: Redactor | None = None, role_needs_block: str = "") -> str:
+def judge_evidence_block(
+    allowed_fact_packet: Any,
+    *,
+    redact: Redactor | None = None,
+    role_needs_block: str = "",
+    citable_fact_ids: Collection[str] | None = None,
+) -> str:
     """The writer block for a packet exactly as the judge will read it (episode evidence attached)."""
     from apps_rg.runtime.judges.grade_only_judge_packet import attach_episode_evidence
 
     return render_judge_evidence_block(
         judge_evidence_statements(attach_episode_evidence(allowed_fact_packet), redact=redact),
         role_needs_block=role_needs_block,
+        citable_fact_ids=citable_fact_ids,
     )
 
 
 __all__ = [
     "JUDGE_EVIDENCE_BLOCK_MARKER",
     "MIN_STATEMENT_WORDS",
+    "NOT_CITABLE_MARK",
     "EvidenceStatement",
     "Redactor",
     "judge_evidence_block",

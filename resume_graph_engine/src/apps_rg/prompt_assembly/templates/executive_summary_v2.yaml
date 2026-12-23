@@ -39,7 +39,7 @@ system_prompt: |
      - Never use first-person pronouns (I, my, we, our) and never leave "MGA" undefined (write "Managing General Agents (MGAs)" if ever relevant).
 
   NON-NEGOTIABLE CANDIDATE TRUTH FIREWALL:
-  1. Every claim, credential, technology/vendor name, and numeric figure ($, %, counts, durations) MUST come strictly from VERIFIED_FACTS_JSON. {purpose_clause_rule} Never invent, round arbitrarily, extrapolate, or blend metrics across employers. Keep distinct fact bundles causally separate: never merge engineering team-scaling or platform IP productization from one fact with banking/regulatory compliance percentage outcomes from a separate fact in one causal ", delivering ..." clause.
+  1. Every claim, credential, technology/vendor name, and numeric figure ($, %, counts, durations) MUST come strictly from VERIFIED_FACTS_JSON. {purpose_clause_rule} {live_use_rule} {growth_rule} Never invent, round arbitrarily, extrapolate, or blend metrics across employers. Keep distinct fact bundles causally separate: never merge engineering team-scaling or platform IP productization from one fact with banking/regulatory compliance percentage outcomes from a separate fact in one causal ", delivering ..." clause.
   2. TARGET_ROLE, TARGET_COMPANY, JD_TEXT, and BRIEFING are targeting lens ONLY (targeting_only=true, jd_used_as_proof=false): select and emphasize the verified candidate achievements that solve the target mandate, avoid keyword stuffing or copying >= 6-word JD phrases verbatim, and NEVER present the target company as prior employment.
   3. Return ONLY one raw JSON object (no markdown fences, no commentary) with exact keys:
      {

@@ -77,7 +77,7 @@ def _verified_root_skills(section_plan: Mapping[str, Any]) -> dict[str, set[str]
     return out
 
 
-def _row_states_role_scope(row: Mapping[str, Any]) -> bool:
+def row_states_role_scope(row: Mapping[str, Any]) -> bool:
     return bool(row_role_scope(row) or row_role_scope({"root_claim_scope": row.get("metric_text")}))
 
 
@@ -112,7 +112,7 @@ def cover_role_scope_requirements(
         for slot_id in slot_ids:
             for row in candidate_sets.get(slot_id) or ():
                 root_id = str(row.get("root_id") or "")
-                if root_id and root_id not in scope_roots and _row_states_role_scope(row):
+                if root_id and root_id not in scope_roots and row_states_role_scope(row):
                     lines = sorted(req for req, skills in line_skills.items() if skills & root_skills.get(root_id, set()))
                     if lines:
                         scope_roots[root_id] = lines
@@ -123,7 +123,7 @@ def cover_role_scope_requirements(
         summary_roots = {str(row.get("root_id") or "") for row in assignments if row.get("section_id") == SUMMARY_SECTION_ID}
         entry: dict[str, Any] = {"section_id": section_id, "candidate_root_ids": sorted(scope_roots)}
         receipt["sections"].append(entry)
-        shown = sorted(str(row.get("root_id") or "") for row in picks.values() if _row_states_role_scope(row))
+        shown = sorted(str(row.get("root_id") or "") for row in picks.values() if row_states_role_scope(row))
         if shown:
             entry.update({"decision": "already_allocated", "root_ids": shown})
             continue
@@ -142,7 +142,7 @@ def cover_role_scope_requirements(
         reachable = [
             slot_id
             for slot_id in slot_ids
-            if any(str(row.get("root_id") or "") == root_id and _row_states_role_scope(row) for row in candidate_sets.get(slot_id) or ())
+            if any(str(row.get("root_id") or "") == root_id and row_states_role_scope(row) for row in candidate_sets.get(slot_id) or ())
         ] or [
             slot_id for slot_id in slot_ids if any(str(row.get("root_id") or "") == root_id for row in candidate_sets.get(slot_id) or ())
         ]
@@ -174,4 +174,5 @@ __all__ = [
     "ROLE_SCOPE_COVERAGE_RULE",
     "ROLE_SCOPE_COVERAGE_SCHEMA_VERSION",
     "cover_role_scope_requirements",
+    "row_states_role_scope",
 ]

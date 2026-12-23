@@ -155,9 +155,10 @@ def test_slalom_graph_outcomes_flow_into_evidence_packet_and_prompt() -> None:
 
         block = _role_episode_evidence_block({"proof_pool_metadata": pkt, "selected_fact_plan": {}})
         assert "graph_business_outcome:" in block
-        assert "90% primary-field" in block
-        assert "$25M+" in block
-        assert "50-user" in block
+        assert "graph_business_outcome: Led 105 software engineers" in block
+        assert "graph_business_outcome: Architected a 100% local audio airgap (<200ms startup)" in block
+        # Held until the operator confirms them (config/governance/held_career_wording.json).
+        assert not [held for held in ("90% primary-field", "$25M+", "50-user") if held in block]
 
     nar_tpl = (REPO_ROOT / "resume_graph_engine/src/apps_rg/prompt_assembly/templates/slalom_narrative_v1.yaml").read_text(encoding="utf-8")
     bul_tpl = (REPO_ROOT / "resume_graph_engine/src/apps_rg/prompt_assembly/templates/slalom_bullets_tailor_v1.yaml").read_text(encoding="utf-8")

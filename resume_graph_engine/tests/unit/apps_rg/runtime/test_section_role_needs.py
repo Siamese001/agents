@@ -30,6 +30,7 @@ from apps_rg.runtime.judges.section_role_needs_block import (
     writer_role_needs_text,
 )
 from apps_rg.runtime.quality.result_binding import result_binding_gate_row, summary_result_binding_gate_row
+from apps_rg.runtime.validators.competencies_x2 import competency_unit_gate_failures
 from apps_rg.runtime.validators.narrative_mandate_scope_x2 import narrative_team_mandate_scope_gates
 
 JD = """Responsibilities
@@ -113,8 +114,67 @@ def test_a_backed_posting_need_on_no_list_fails_the_plan() -> None:
 
 def test_a_judged_section_with_no_need_fails_the_plan() -> None:
     with pytest.raises(ResumeGraphAllocationError) as err:
-        _build([_row("headline", *SHRINK), _row("slalom_bullets", "r_x", "Wrote limericks.")])
-    assert err.value.receipt["empty_sections"] == ["slalom_bullets"]
+        _build([_row("headline", "r_x", "Wrote limericks."), _row("slalom_bullets", *SHRINK)])
+    assert err.value.receipt["empty_sections"] == ["headline"]
+
+
+def test_an_employers_bullets_that_share_no_word_with_the_posting_list_its_own_work() -> None:
+    """A short posting about other work stopped the whole run at one early employer's bullets (12/22/2026)."""
+    record = _build([_row("headline", *SHRINK), _row("slalom_bullets", "r_x", "Wrote limericks.")])
+    (need,) = record["sections"]["slalom_bullets"]
+    assert (need["match_tier"], need["root_id"], need["statement"]) == (OWN_WORK_TIER, "r_x", "Wrote limericks.")
+    judge = render_judge_role_needs_block("slalom_bullets", [need])
+    assert "The section shows it by stating" in judge and "is off-role, and is a NO" in judge
+    assert "Answer NO on mandate_relevant_selection when any listed need is absent" in judge
+
+
+def _skill(root: str, text: str, terms: str) -> dict[str, Any]:
+    return {**_row("competencies", root, text), "claim_unit_id": f"competencies:{terms}", "skill_text": terms}
+
+
+BAKERY = ("r_bread", "Opened neighborhood bakeries and wrote sourdough starter guides.")
+
+
+def test_a_skills_list_that_answers_no_ask_lists_its_own_work_and_the_terms_that_show_it() -> None:
+    """A one-line healthcare posting stopped the whole run at the skills block (12/22/2026)."""
+    rows = [_skill(*BAKERY, "Sourdough starter guides | baking"), _skill("r_verse", "Wrote limericks.", "Choral conducting")]
+    record = _build([_row("headline", *SHRINK), *rows])
+    (need,) = record["sections"]["competencies"]
+    assert record["match_tier_by_section"]["competencies"] == need["match_tier"] == OWN_WORK_TIER
+    assert (need["root_id"], need["shown_by_terms"]) == ("r_bread", ["Sourdough starter guides"])
+    judge = render_judge_role_needs_block("competencies", [need])
+    assert "1. The candidate's own verified work: Opened neighborhood bakeries" in judge
+    assert "Allocated terms that can show it: Sourdough starter guides" in judge
+    assert "having done the posting's work is off-role, and is a NO" in judge
+    assert "Answer NO on target_role_relevance when any listed need is absent" in judge
+    assert "This role's" not in judge + render_writer_role_needs_block("competencies", [need])
+    assert "do not borrow the posting's words" in render_writer_role_needs_block("competencies", [need])
+
+
+def test_a_skills_list_with_a_matching_term_never_falls_back_to_its_own_work() -> None:
+    rows = [_skill(*BAKERY, "Sourdough starter guides"), _skill(*FREIGHT, "Freight carrier contracts")]
+    (need,) = _build([_row("headline", *SHRINK), *rows])["sections"]["competencies"]
+    assert (need["root_id"], need["match_tier"]) == ("r_freight", "clause")
+
+
+@pytest.mark.parametrize("terms", ["Choral conducting", "FSA Fellowship | Fellow of the Society of Actuaries"])
+def test_skills_whose_terms_name_no_allocated_work_still_fail_the_plan(terms: str) -> None:
+    """Neither a term unrelated to its work nor a credential, which the skills check refuses, can show a need."""
+    work = "Holds an FSA fellowship and wrote limericks."
+    with pytest.raises(ResumeGraphAllocationError) as err:
+        _build([_row("headline", *SHRINK), _skill("r_verse", work, terms)])
+    assert err.value.receipt["empty_sections"] == ["competencies"]
+
+
+@pytest.mark.parametrize(("term", "grounded"), [("Freight carrier contracts", False), ("Sourdough starter guides", True)])
+def test_a_term_claiming_the_postings_work_is_refused_without_a_judge(term: str, grounded: bool) -> None:
+    """The own-work need opens no way to claim the ask: each term must be worded from the evidence it cites."""
+    unit = {"term": term, "source_fact_ids": ["r_bread"], "source_fact_id": "r_bread", "allocation_claim_unit_id": "competencies:skill:01"}
+    failures = competency_unit_gate_failures(
+        [{"category": "Operations", "terms": [unit]}], proof_pool_metadata={}, jd_text=JD, evidence_text_by_id={"r_bread": BAKERY[1]}
+    )
+    refused = {row["gate_id"] for rows in failures.values() for row in rows}
+    assert ("x2_competency_term_grounded_in_cited_evidence" in refused) is not grounded
 
 
 def test_a_section_no_clause_matches_gets_the_closest_ask_and_says_so() -> None:

@@ -42,7 +42,7 @@
       "claim_text": "Founded and shaped a cloud-native engineering firm around early insurer AWS modernization demand.",
       "claim_action": "Founded and shaped a cloud-native engineering firm around early insurer AWS modernization demand.",
       "claim_scope": "2014-2017 InsurTech Co-Founder & VP of Engineering stealth-startup role episode for AWS modernization of regulated insurance workloads.",
-      "claim_outcome": "Established early enterprise carrier traction, converting greenfield cloud-analytics concepts into contracted insurer modernization programs.",
+      "claim_outcome": "converting 62% of architecture pilots (5 of 8) into $2.4M in signed SOWs",
       "support_level": "verified_base_resume",
       "executive_scope_signals": [
         "Founded and shaped a cloud-native engineering firm around early insurer AWS modernization demand.",
@@ -97,7 +97,7 @@
       "claim_text": "Owned founder-led GTM motions for insurer AWS modernization opportunities.",
       "claim_action": "Owned founder-led GTM motions for insurer AWS modernization opportunities.",
       "claim_scope": "2014-2017 InsurTech Co-Founder & VP of Engineering stealth-startup role episode for AWS modernization of regulated insurance workloads.",
-      "claim_outcome": "Delivered measurable carrier modernization and governed cloud adoption outcomes for Founder-Led GTM, Pipeline, and Commercial Execution.",
+      "claim_outcome": "converting 62% of architecture pilots (5 of 8) into $2.4M in signed SOWs",
       "support_level": "verified_base_resume",
       "executive_scope_signals": [
         "Owned founder-led GTM motions for insurer AWS modernization opportunities.",
@@ -154,7 +154,7 @@
       "claim_text": "Ran lean, resource-conscious delivery for insurer modernization without losing audit/control discipline.",
       "claim_action": "Ran lean, resource-conscious delivery for insurer modernization without losing audit/control discipline.",
       "claim_scope": "2014-2017 InsurTech Co-Founder & VP of Engineering stealth-startup role episode for AWS modernization of regulated insurance workloads.",
-      "claim_outcome": "Delivered measurable carrier modernization and governed cloud adoption outcomes for Lean Delivery Operating Model for Regulated Insurer Modernization.",
+      "claim_outcome": "Directed an 8-person engineering pod replatforming 9 core policy, billing, and claims workloads",
       "support_level": "verified_base_resume",
       "executive_scope_signals": [
         "Ran lean, resource-conscious delivery for insurer modernization without losing audit/control discipline.",
@@ -209,7 +209,7 @@
       "claim_text": "Framed AWS public-cloud adoption against private/on-prem alternatives for regulated insurance workloads.",
       "claim_action": "Framed AWS public-cloud adoption against private/on-prem alternatives for regulated insurance workloads.",
       "claim_scope": "2014-2017 InsurTech Co-Founder & VP of Engineering stealth-startup role episode for AWS modernization of regulated insurance workloads.",
-      "claim_outcome": "Classified carrier workloads by cloud fit and built defensible public-vs-private cloud economics models that unlocked executive AWS adoption.",
+      "claim_outcome": "Drove early-stage AWS cloud modernization, re-hosting legacy relational database systems to AWS - establishing the cloud-migration foundation for insurance-technology platforms.",
       "support_level": "verified_base_resume",
       "executive_scope_signals": [
         "Framed AWS public-cloud adoption against private/on-prem alternatives for regulated insurance workloads.",
@@ -273,13 +273,13 @@
       "employer_node_id": "employment_exp_insurtech_001",
       "root_capability_node_id": "aws_cloud_economics",
       "bundle_theme": "AWS Cloud Economics and Cost Optimization",
-      "claim_text": "Built insurer AWS modernization business cases around workload economics, cost controls, and technical-debt retirement.",
-      "claim_action": "Built insurer AWS modernization business cases around workload economics, cost controls, and technical-debt retirement.",
+      "claim_text": "Built insurer AWS modernization business cases around workload economics.",
+      "claim_action": "Built insurer AWS modernization business cases around workload economics.",
       "claim_scope": "2014-2017 InsurTech Co-Founder & VP of Engineering stealth-startup role episode for AWS modernization of regulated insurance workloads.",
-      "claim_outcome": "Retired legacy technical debt and improved cloud unit economics through workload cost modeling, reserved-instance optimization, and transparent cost allocation.",
+      "claim_outcome": "Drove early-stage AWS cloud modernization, re-hosting legacy relational database systems to AWS - establishing the cloud-migration foundation for insurance-technology platforms.",
       "support_level": "verified_base_resume",
       "executive_scope_signals": [
-        "Built insurer AWS modernization business cases around workload economics, cost controls, and technical-debt retirement.",
+        "Built insurer AWS modernization business cases around workload economics.",
         "AWS Cloud Economics and Cost Optimization"
       ],
       "architecture_scope_signals": [
@@ -345,7 +345,7 @@
       "claim_text": "Led AWS modernization execution for monolithic policy administration and insurance platform workloads.",
       "claim_action": "Led AWS modernization execution for monolithic policy administration and insurance platform workloads.",
       "claim_scope": "2014-2017 InsurTech Co-Founder & VP of Engineering stealth-startup role episode for AWS modernization of regulated insurance workloads.",
-      "claim_outcome": "Migrated core monolithic policy-administration workloads to AWS across structured waves with minimized cutover downtime.",
+      "claim_outcome": "Directed an 8-person engineering pod replatforming 9 core policy, billing, and claims workloads and 11 Oracle/SQL Server databases (14TB) across 7 zero-rollback AWS migration waves for 3 regional P&C carriers",
       "support_level": "verified_base_resume",
       "executive_scope_signals": [
         "Led AWS modernization execution for monolithic policy administration and insurance platform workloads.",
@@ -407,7 +407,7 @@
       "claim_text": "Built safety operating-model framing around AWS shared responsibility and insurer-owned controls.",
       "claim_action": "Built safety operating-model framing around AWS shared responsibility and insurer-owned controls.",
       "claim_scope": "2014-2017 InsurTech Co-Founder & VP of Engineering stealth-startup role episode for AWS modernization of regulated insurance workloads.",
-      "claim_outcome": "Clarified AWS-versus-insurer control ownership matrices and safety operating artifacts, accelerating carrier security sign-off.",
+      "claim_outcome": "Mapped 78 AWS IAM, KMS, and VPC controls to SOC 2 Type II and NYDFS 23 NYCRR 500 standards",
       "support_level": "verified_base_resume",
       "executive_scope_signals": [
         "Built safety operating-model framing around AWS shared responsibility and insurer-owned controls.",
@@ -463,7 +463,7 @@
       "claim_text": "Worked through insurer/regulatory adoption concerns around cloud controls, data security, and standards readiness.",
       "claim_action": "Worked through insurer/regulatory adoption concerns around cloud controls, data security, and standards readiness.",
       "claim_scope": "2014-2017 InsurTech Co-Founder & VP of Engineering stealth-startup role episode for AWS modernization of regulated insurance workloads.",
-      "claim_outcome": "Resolved state insurance regulatory cloud objections and standardized security compliance artifacts to clear production cloud adoption.",
+      "claim_outcome": "resolving 28 carrier CISO and state regulator cloud-adoption objections",
       "support_level": "verified_base_resume",
       "executive_scope_signals": [
         "Worked through insurer/regulatory adoption concerns around cloud controls, data security, and standards readiness.",
@@ -519,7 +519,7 @@
       "claim_text": "Implemented SOC 2-aligned AWS controls for regulated insurers adopting analytics and ML.",
       "claim_action": "Implemented SOC 2-aligned AWS controls for regulated insurers adopting analytics and ML.",
       "claim_scope": "2014-2017 InsurTech Co-Founder & VP of Engineering stealth-startup role episode for AWS modernization of regulated insurance workloads.",
-      "claim_outcome": "Mapped SOC 2-aligned AWS controls, audit logging coverage, and sensitive-data protections enabling compliant insurer analytics and ML workloads.",
+      "claim_outcome": "Mapped 78 AWS IAM, KMS, and VPC controls to SOC 2 Type II and NYDFS 23 NYCRR 500 standards with 100% CloudTrail audit logging and field-level PII tokenization across 2.8M+ policyholder records",
       "support_level": "verified_base_resume",
       "executive_scope_signals": [
         "Implemented SOC 2-aligned AWS controls for regulated insurers adopting analytics and ML.",
@@ -577,7 +577,7 @@
       "claim_text": "Connected AWS modernization to policy administration, Guidewire-adjacent workflows, and core insurance data models.",
       "claim_action": "Connected AWS modernization to policy administration, Guidewire-adjacent workflows, and core insurance data models.",
       "claim_scope": "2014-2017 InsurTech Co-Founder & VP of Engineering stealth-startup role episode for AWS modernization of regulated insurance workloads.",
-      "claim_outcome": "Aligned AWS cloud modernization with Guidewire-adjacent policy workflows and core insurance data models to streamline carrier operations.",
+      "claim_outcome": "Decoupled 18 Guidewire PolicyCenter, ClaimCenter, and BillingCenter workflows",
       "support_level": "verified_base_resume",
       "executive_scope_signals": [
         "Connected AWS modernization to policy administration, Guidewire-adjacent workflows, and core insurance data models.",
@@ -632,7 +632,7 @@
       "claim_text": "Enabled real-time ingestion, BI, underwriting analytics, and pricing decision support for insurer operations.",
       "claim_action": "Enabled real-time ingestion, BI, underwriting analytics, and pricing decision support for insurer operations.",
       "claim_scope": "2014-2017 InsurTech Co-Founder & VP of Engineering stealth-startup role episode for AWS modernization of regulated insurance workloads.",
-      "claim_outcome": "Enabled real-time ingestion feeds and governed BI/underwriting analytics that cut reporting latency and accelerated pricing decisions.",
+      "claim_outcome": "cutting batch reporting latency by 65% (12 hours to <45 minutes), and compressing commercial underwriting turnaround by 52%",
       "support_level": "verified_base_resume",
       "executive_scope_signals": [
         "Enabled real-time ingestion, BI, underwriting analytics, and pricing decision support for insurer operations.",
@@ -689,7 +689,7 @@
       "claim_text": "Re-architected insurer underwriting and operational systems for high availability and real-time operations.",
       "claim_action": "Re-architected insurer underwriting and operational systems for high availability and real-time operations.",
       "claim_scope": "2014-2017 InsurTech Co-Founder & VP of Engineering stealth-startup role episode for AWS modernization of regulated insurance workloads.",
-      "claim_outcome": "Met core carrier RTO/RPO resilience targets and standardized incident runbooks across high-availability AWS underwriting operations.",
+      "claim_outcome": "Decoupled 18 Guidewire PolicyCenter, ClaimCenter, and BillingCenter workflows and 9 real-time Kinesis/Redshift ingestion feeds across Multi-AZ AWS architectures",
       "support_level": "verified_base_resume",
       "executive_scope_signals": [
         "Re-architected insurer underwriting and operational systems for high availability and real-time operations.",

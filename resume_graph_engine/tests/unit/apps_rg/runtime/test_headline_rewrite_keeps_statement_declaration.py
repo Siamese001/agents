@@ -192,3 +192,201 @@ def test_no_prompt_recommends_a_pillar_the_statement_gate_refuses() -> None:
         plan = {"allocation_assignments": [{"section_id": "headline", "claim_unit_id": "u", "root_id": root}]}
         shown = f"{root} -> '{phrase}'" in headline_pa._format_allocation_authority_block(plan)
         assert shown is pillar_names_something_specific(phrase), root
+
+
+# --- Run 48: the judges refused the headline, both repairs were dropped, and the ledger said "repairs": [] ---
+
+NEEDS = [
+    {"answered_part": ["orchestration"], "statement": FACTS[0]["claim_text"], "root_id": "reb_a", "source": "job_posting", "ask": "Lead orchestration"},
+    {"answered_part": ["agents into production"], "statement": FACTS[1]["claim_text"], "root_id": "reb_b", "source": "job_posting", "ask": "Move agents into production"},
+]
+FLAGGED = ["Knowledge Retrieval Architecture"]
+
+
+def _segment(fact: str, text: str = "Production Retrieval Architecture") -> dict[str, Any]:
+    return {"repaired_segments": [{"segment": 3, "text": text, "source_fact_ids": [fact], "statement_id": f"{fact}#1"}]}
+
+
+def _ledger(tmp_path: Path) -> list[dict[str, Any]]:
+    return json.loads((tmp_path / "section_repair_ledger.json").read_text(encoding="utf-8"))["repairs"]
+
+
+def test_a_repair_citing_a_background_fact_is_told_so_and_the_second_try_can_succeed(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    background = {"fact_id": "fact_background", "claim_text": "Shipped a production retrieval architecture for claims."}
+    monkeypatch.setitem(globals(), "FACTS", [*FACTS, background])
+    line, rows, prompts, judged = _run_rewrite(monkeypatch, tmp_path, [_segment("fact_background"), _segment("reb_b")], flagged=FLAGGED)
+    assert '[fact_background] (background only: this section may not cite' in prompts[0] and "[reb_b] (background" not in prompts[0]
+    assert 'CITABLE_FACT_IDS' in prompts[0] and '["reb_a", "reb_b", "reb_c"]' in prompts[0]
+    assert "rests on fact_background, a fact this headline may not cite" in prompts[1]
+    assert "declares no statement_id" not in prompts[1]
+    assert len(judged) == 2 and "Production Retrieval Architecture" in line and _gate(line, rows)[0]
+    assert [r["replaced_l2"] for r in _ledger(tmp_path)] == [False, True]
+
+
+@pytest.mark.parametrize(
+    ("reply", "why"),
+    [
+        (None, "no usable reply"),
+        (_segment("reb_b", "Knowledge Retrieval Architecture"), "changed none of the listed segments"),
+        (_segment("reb_b", "Production Retrieval Architecture Serving Governed Enterprise Knowledge Teams"), "not a valid headline"),
+        (_segment("reb_x"), "may not cite"),
+    ],
+)
+def test_every_repair_try_that_fails_is_recorded_and_tried_once_more(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, reply: Any, why: str) -> None:
+    # In production a failed reply has no stand-in; under pytest the agent would fall back to a mock repair.
+    monkeypatch.setattr(evra, "_mock_repair", lambda _sec, data, _diag: (dict(data), False, "llm_repair_unresolved"))
+    line, _rows_out, prompts, judged = _run_rewrite(monkeypatch, tmp_path, [reply, reply], flagged=FLAGGED)
+    assert line == DRAFT and judged == [DRAFT] and len(prompts) == 2
+    assert why in prompts[1]
+    repairs = _ledger(tmp_path)
+    assert len(repairs) == 2 and not any(r["replaced_l2"] for r in repairs)
+    assert all(why in json.dumps(r) for r in repairs)
+
+
+def test_a_recovery_round_keeps_the_first_passs_repair_record(tmp_path: Path) -> None:
+    from apps_rg.runtime.section_repair_ledger import KIND_REGEN_LLM, init_ledger, load_ledger, record_repair
+
+    init_ledger(tmp_path, section_id="headline", run_id="first")
+    record_repair(tmp_path, kind=KIND_REGEN_LLM, operation="headline_x1d_voice_repair", reason="refused before judging")
+    init_ledger(tmp_path, section_id="headline", run_id="recovery")
+    doc = load_ledger(tmp_path) or {}
+    assert doc["repairs"] == [] and [r["run_id"] for r in doc["prior_runs"]] == ["first"]
+    assert doc["prior_runs"][0]["repairs"][0]["reason"] == "refused before judging"
+
+
+def test_the_need_a_headline_splits_across_two_segments_is_seen_before_judging() -> None:
+    from apps_rg.runtime.c0.allocation.section_role_needs import needs_not_shown
+    from apps_rg.runtime.judges.section_role_needs_block import render_judge_role_needs_block, render_writer_role_needs_block
+
+    split = "Production AI Platform Leader | Decision Orchestration Systems | Agentic Software Delivery | Governed Knowledge Systems"
+    shown = "Enterprise AI Transformation Leader | Multi-Agent Orchestration Systems | Production Agentic Architecture | Governed Decision Systems"
+    assert needs_not_shown(split.split(" | "), NEEDS) == [2]
+    assert needs_not_shown(shown.split(" | "), NEEDS) == []
+    assert "split across two segments" in render_writer_role_needs_block("headline", NEEDS)
+    assert "split across two segments" not in render_judge_role_needs_block("headline", NEEDS)
+
+
+def _need_round(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, revised: str) -> tuple[dict[str, Any], bool, list[str]]:
+    asked: list[str] = []
+
+    def _writer(payload: dict[str, Any], **_kw: Any) -> Any:
+        from types import SimpleNamespace
+
+        asked.append(payload["messages"][-1]["content"])
+        raw = json.dumps({"headline_line": revised, "claim_ledger": _rows(revised)})
+        return SimpleNamespace(
+            runtime_generation_status="REAL_LLM", raw_model_output=raw, provider_requested="p", provider_attempted=True,
+            provider_available=True, model="m", exact_provider_error="", to_dict=lambda: {},
+        )
+
+    monkeypatch.setattr(loop, "_call_headline_generate_section", _writer)
+    monkeypatch.setattr(loop, "headline_positioning_consumption_active", lambda _meta: True)
+    monkeypatch.setattr(loop, "headline_graph_content_contract_active", lambda *_a: False)
+    payload = {**PAYLOAD, "run_id": "r", "selected_fact_plan": {"section_id": "headline", "facts": FACTS, "section_role_needs": NEEDS}}
+    _raw, parsed, _snap, accepted = loop.apply_headline_content_signal_repair(
+        messages=[], provider_payload={}, raw_output="{}", parsed={"headline_line": NEED_MISSING, "claim_ledger": _rows(NEED_MISSING)},
+        runtime_payload=payload, allowed_fact_ids=ALLOWED, artifact_dir=tmp_path, runtime_generation_status="REAL_LLM",
+        prior_repair_provider_call_made=False, companion_nonempty=False, employer_names_lower=[],
+    )
+    return parsed or {}, accepted, asked
+
+
+NEED_MISSING = "Production AI Platform Leader | Decision Orchestration Systems | Agentic Software Delivery | Governed Knowledge Systems"
+NEED_SHOWN = "Enterprise AI Transformation Leader | Multi-Agent Orchestration Systems | Production Agentic Architecture | Runtime Governance Systems"
+
+
+def test_a_missing_need_gets_one_revision_before_judging(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    parsed, accepted, asked = _need_round(monkeypatch, tmp_path, NEED_SHOWN)
+    assert accepted and parsed["headline_line"] == NEED_SHOWN and len(asked) == 1
+    assert "Need 2: the part to show is 'agents into production'" in asked[0] and "Need 1" not in asked[0]
+
+
+def test_a_revision_that_still_lacks_the_need_keeps_the_draft(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    parsed, accepted, asked = _need_round(monkeypatch, tmp_path, NEED_MISSING.replace("Decision", "Workflow"))
+    assert not accepted and parsed["headline_line"] == NEED_MISSING and len(asked) == 1
+
+
+def test_a_recovery_round_leaves_a_missing_need_to_the_flagged_segment_repair(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    monkeypatch.setattr("apps_rg.runtime.quality.recovery_base.recovery_source_dir", lambda _section: tmp_path)
+    _parsed, accepted, asked = _need_round(monkeypatch, tmp_path, NEED_SHOWN)
+    assert not accepted and asked == []
+
+
+def test_a_recovery_round_repairs_the_judged_headline_and_records_it(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """From the refused first pass: recovery opens with the judged draft, repairs only the flagged segment, and has
+    the result judged anew. The first pass's refused tries stay on record beside it."""
+    from apps_rg.runtime.quality import recovery_base as rb
+    from apps_rg.runtime.section_repair_ledger import init_ledger, load_ledger
+
+    lane = tmp_path / "headline"
+    lane.mkdir()
+    monkeypatch.setattr(evra, "_mock_repair", lambda _sec, data, _diag: (dict(data), False, "llm_repair_unresolved"))
+    init_ledger(lane, section_id="headline", run_id="first")
+    line, *_ = _run_rewrite(monkeypatch, lane, [_segment("reb_x"), None], flagged=FLAGGED)
+    assert line == DRAFT
+    failed = {"evaluator_mode": "MODEL_BACKED", "pass": False, "provider_key": "slot1_judge"}
+    for name, doc in {
+        "parsed_output.json": {"headline_line": DRAFT, "claim_ledger": _rows(DRAFT)},
+        "provider_response.json": {"runtime_generation_status": "REAL_LLM", "model": "writer-model"},
+        "x1d_llm_judge_outputs.json": {"judges": [failed]},
+    }.items():
+        (lane / name).write_text(json.dumps(doc), encoding="utf-8")
+    manifest = rb.write_recovery_base_manifest(tmp_path, rb.recovery_base_lanes({"headline": str(lane)}))
+    monkeypatch.setenv(rb.RECOVERY_BASE_MANIFEST_ENV, str(manifest))
+    opening = rb.recovered_opening_draft("headline", {"force_new_seed": True, "messages": [{"role": "user", "content": "Write"}]})
+    assert opening is not None and json.loads(opening[0])["headline_line"] == DRAFT
+
+    init_ledger(lane, section_id="headline", run_id="recovery")
+    line, rows, prompts, judged = _run_rewrite(monkeypatch, lane, [_segment("reb_b")], flagged=FLAGGED)
+    assert line == DRAFT.replace(FLAGGED[0], "Production Retrieval Architecture") and judged == [DRAFT, line]
+    assert len(prompts) == 1 and _gate(line, rows)[0]
+    doc = load_ledger(lane) or {}
+    assert [r["replaced_l2"] for r in doc["repairs"]] == [True]
+    assert [r["replaced_l2"] for r in doc["prior_runs"][0]["repairs"]] == [False, False]
+
+
+def test_a_need_no_pillar_has_room_for_is_given_to_segment_one() -> None:
+    """Run 48's need "agents into production" is all generic words: a pillar must add an operating noun and a
+    specific word, four words in all. A repair opened on a pillar could never show it."""
+    from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import headline_pillar_can_hold
+    from apps_rg.runtime.judges.section_role_needs_block import (
+        headline_needs_by_segment,
+        render_judge_role_needs_block,
+        render_writer_role_needs_block,
+    )
+    from apps_rg.runtime.quality.flagged_unit_repair import RepairUnit, omission_unit_id
+
+    assert not headline_pillar_can_hold("agents into production")
+    assert all(headline_pillar_can_hold(p) for p in ("orchestration", "claims software", "quality evaluation"))
+    units = [RepairUnit("1", "Lead", ("reb_a", "reb_b")), RepairUnit("2", "X", ("reb_a",)), RepairUnit("3", "Y", ("reb_b",))]
+    needs = headline_needs_by_segment(NEEDS)
+    assert omission_unit_id(units, "OMISSION: need 1", needs) == "2"
+    assert omission_unit_id(units, "OMISSION: need 2", needs) == "1"
+    writer = render_writer_role_needs_block("headline", NEEDS)
+    assert "Need 2 goes in segment 1" in writer and "Need 1 goes in segment 1" not in writer
+    assert "goes in segment 1" not in render_judge_role_needs_block("headline", NEEDS)
+
+
+def test_a_repair_that_drops_an_allocated_fact_is_told_which_one(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """Run 48's best repair was refused with only an internal code: its changed segment no longer cited the one
+    allocated fact that no other segment cites."""
+    from apps_rg.runtime.sections import lane_perf_sync_helpers as helpers
+
+    allocated = [
+        {"claim_unit_id": "headline:skill:01", "root_id": "reb_a"},
+        {"claim_unit_id": "headline:skill:02", "root_id": "reb_b"},
+    ]
+    real_gate = helpers.evaluate_final_headline_pre_judge_contract
+
+    def _gate_needs_reb_b(**kw: Any) -> dict[str, Any]:
+        gate = real_gate(**kw)
+        if any("reb_b" in (r.get("source_fact_ids") or []) for r in kw["claim_ledger"] if r["claim_text"] != DRAFT.split(" | ")[0]):
+            return gate
+        return {**gate, "pass": False, "issues": [*gate["issues"], "x2:orphan_allocation_claim_units:headline:skill:02"]}
+
+    monkeypatch.setattr(helpers, "extract_all_headline_graph_allocations", lambda *_a: allocated)
+    monkeypatch.setattr(helpers, "evaluate_final_headline_pre_judge_contract", _gate_needs_reb_b)
+    _line, _rows_out, prompts, _judged = _run_rewrite(
+        monkeypatch, tmp_path, [_segment("reb_c", "Decision Governance"), _segment("reb_b")], flagged=FLAGGED
+    )
+    assert "no segment cites reb_b any more" in prompts[1] and "no segment cites reb_a" not in prompts[1]

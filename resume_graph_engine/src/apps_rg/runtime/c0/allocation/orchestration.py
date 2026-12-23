@@ -13,6 +13,10 @@ from typing import Any, Mapping, Sequence
 
 from apps_rg.runtime.c0.brief_source_facts import brief_source_facts_digest, coerce_brief_source_facts
 
+from apps_rg.runtime.c0.allocation.bullet_result_preference import (
+    BULLET_RESULT_PREFERENCE_KEY,
+    prefer_bullets_with_results,
+)
 from apps_rg.runtime.c0.allocation.contracts_and_validation import (
     finalize_resume_graph_allocation_plan,
     ALL_CLAIM_BEARING_SECTIONS,
@@ -162,11 +166,13 @@ def build_whole_resume_graph_allocation(
             slot_specs,
             embedding_skill_scores_by_section,
         )
+    solved_from: dict[str, Any] = {}
+
     def _solve(
         specs: Sequence[Mapping[str, Any]],
         pools: Mapping[str, Sequence[Mapping[str, Any]]] | None = None,
     ) -> dict[str, Any]:
-        return allocate_candidate_sets(
+        solved = allocate_candidate_sets(
             candidate_sets={**candidates, **pools} if pools else candidates,
             slot_specs=specs,
             graph_digest=graph_digest,
@@ -184,6 +190,8 @@ def build_whole_resume_graph_allocation(
             max_fact_reuse=policy.max_fact_reuse,
             max_source_family_share=policy.max_source_family_share,
         )
+        solved_from.update(specs=specs, pools=dict(pools or {}))
+        return solved
 
     plan = _solve(slot_specs)
     # A JD line that asks for leading people gets a role bullet where a verified fact shows it.
@@ -197,7 +205,18 @@ def build_whole_resume_graph_allocation(
         # Externally bound embedding scores are attached to the ranked pools only.
         unranked_candidate_sets=annotated_candidates if embedding_skill_scores_by_section is None else None,
     )
+    # A bullet slot prefers work that states a result: the density check refuses a bullet without one.
+    # The pass above keeps its last solution, so ``solved_from`` holds what this plan was solved from.
+    plan, bullet_result_preference = prefer_bullets_with_results(
+        plan,
+        candidate_sets=candidates,
+        slot_specs=solved_from["specs"],
+        pools=solved_from["pools"],
+        solve=_solve,
+        role_needs=lambda rows: build_section_role_needs(rows, jd_text=jd_text, brief_source_facts=brief_source_facts),
+    )
     plan[ROLE_SCOPE_COVERAGE_KEY] = role_scope_coverage
+    plan[BULLET_RESULT_PREFERENCE_KEY] = bullet_result_preference
     plan["selection_policy"] = policy.to_dict()
     plan["mandate_route"] = mandate_route_dict
     plan["quad_retrieval_receipt"] = quad_retrieval_receipt
