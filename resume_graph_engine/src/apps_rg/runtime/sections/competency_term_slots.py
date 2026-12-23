@@ -24,7 +24,7 @@ from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     COMPETENCY_INTERNAL_NAME_RULE,
     COMPETENCY_SIBLING_PHRASE_RULE,
     COMPETENCY_TERM_EVIDENCE_RULE,
-    competency_phrase_echoes,
+    competency_term_repeats_heading,
     competency_signature_term_rule,
 )
 from apps_rg.runtime.sections.competencies_rigor import MIN_ITEMS_PER_CATEGORY
@@ -751,7 +751,7 @@ def allocated_competency_term_table(
             evidence = evidence_by_uid.get(str(row.get("claim_unit_id") or ""), "")
             wording = competency_unit_skill_wording(row, detail_ownership)
             skill_name = wording.split(" | ")[0]
-            echoed = next((h for h in printed if competency_phrase_echoes(skill_name, h)), "")
+            echoed = next((h for h in printed if competency_term_repeats_heading(skill_name, h)), "")
             lines.append(
                 f'    - allocation_claim_unit_id="{row.get("claim_unit_id")}", '
                 f'source_skill_ids=["{row.get("skill_id")}"], source_fact_id="{row.get("fact_id")}", '

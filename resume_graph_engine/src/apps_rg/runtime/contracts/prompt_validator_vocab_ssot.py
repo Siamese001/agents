@@ -514,10 +514,13 @@ def competency_shared_qualifying_phrases(term: str, sibling: str) -> list[str]:
 # writer copied the skill's name. One comparison serves headings and terms alike: words are compared
 # without function words, without words that tell a reader of this section nothing new
 # (COMPETENCY_ECHO_NEUTRAL_WORDS) and without word endings, and a phrase echoes another when fewer than one
-# in COMPETENCY_ECHO_MIN_NEW_WORD_SHARE of its words is new. Calibration on 35 distinct saved Skills
-# sections: it charges the heading's own restatement in nine of them and one near-identical pair of terms
-# both judges failed, and nothing else ("Engineering organization leadership" under "Engineering
-# Leadership" and "Model risk explainability frameworks" under a Model Risk heading both pass).
+# in COMPETENCY_ECHO_MIN_NEW_WORD_SHARE of its words is new. A term also repeats a heading of two or more
+# such words when it holds all of them, whatever it adds: a judge failed "Engineering Leadership: Distributed
+# engineering team leadership" for repeating its heading in the first term. Calibration on 35 distinct saved
+# Skills sections: the share charges the heading's own restatement in nine of them and one near-identical
+# pair of terms both judges failed; the whole-heading test charges three more terms in two sections, neither
+# of which both judges passed. "Model risk explainability frameworks" under "AI Governance, Model Risk &
+# Compliance" passes: it names one part of the heading.
 COMPETENCY_ECHO_MIN_NEW_WORD_SHARE: int = 3
 COMPETENCY_ECHO_NEUTRAL_WORDS: tuple[str, ...] = ("AI", "enterprise", "system", "solution", "capability")
 _COMPETENCY_ECHO_SUFFIXES: tuple[str, ...] = (
@@ -529,9 +532,11 @@ COMPETENCY_ECHO_RULE: str = (
     "above it (the resume_display_label, or the category_label when no resume_display_label is shown), beyond "
     "every other category's heading and beyond every other term. Ignoring function words, word endings and the "
     f"words {', '.join(repr(w) for w in COMPETENCY_ECHO_NEUTRAL_WORDS)}, at least one in "
-    f"{COMPETENCY_ECHO_MIN_NEW_WORD_SHARE} of its words is new. When a skill's own name repeats the heading, do "
+    f"{COMPETENCY_ECHO_MIN_NEW_WORD_SHARE} of its words is new, and a term never holds all of a heading's "
+    "words when that heading has two or more of them, even with new words added. When a skill's own name repeats the heading, do "
     "not copy the name: name the mechanism, control or scope that row's skill wording or verified evidence "
-    "states (under the heading 'Cloud Network Architecture', 'Cloud network systems architecture' repeats it; "
+    "states (under the heading 'Cloud Network Architecture', 'Cloud network systems architecture' and "
+    "'Multi-region cloud network recovery architecture' both repeat it; "
     "'Traffic routing and failover design' adds to it)"
 )
 
@@ -568,6 +573,12 @@ def competency_phrase_echoes(phrase: str, other: str, *, min_shared: int = 1) ->
     theirs = set(competency_echo_words(other))
     new = [w for w in words if w not in theirs]
     return len(words) - len(new) >= min_shared and len(new) * COMPETENCY_ECHO_MIN_NEW_WORD_SHARE < len(words)
+
+
+def competency_term_repeats_heading(term: str, heading: str) -> bool:
+    """Whether a term says what a heading says, or holds every word of a heading of two or more words."""
+    named = set(competency_echo_words(heading))
+    return competency_phrase_echoes(term, heading) or (len(named) > 1 and named <= set(competency_echo_words(term)))
 
 
 # Skills rare signature terms (X2 gate x2_overlap_engine). The overlap engine counts each rare signature

@@ -18,6 +18,7 @@ from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     COMPETENCY_ECHO_RULE,
     competency_echo_words,
     competency_phrase_echoes,
+    competency_term_repeats_heading,
 )
 from apps_rg.runtime.sections.competency_category_labels import (
     CATEGORY_HEADER_FACETS,
@@ -91,11 +92,42 @@ def _section(grid: _Grid) -> list[dict[str, Any]]:
     ]
 
 
+# Run 49 also printed two terms that hold every word of their own two-word heading.
+_WHOLE_HEADING_ROWS = {
+    "run49": [
+        ("Cloud modernization reference architecture", "competencies:skill:08", "Cloud Architecture"),
+        ("Engineering organization and data team leadership", "competencies:skill:10", "Engineering Leadership"),
+    ]
+}
+
+
 @pytest.mark.parametrize("run", sorted(RUN_GRIDS))
-def test_saved_runs_fail_only_on_the_pair_the_judges_quoted(run: str) -> None:
+def test_saved_runs_fail_only_on_terms_that_restate_a_heading(run: str) -> None:
     rows = competency_heading_and_term_echoes(_section(RUN_GRIDS[run]))
     assert [(r["phrase"], r["allocation_claim_unit_id"], r["repeats"]) for r in rows] == [
-        (_NAME, "competencies:skill:01", _AGENTIC)
+        (_NAME, "competencies:skill:01", _AGENTIC),
+        *_WHOLE_HEADING_ROWS.get(run, []),
+    ]
+
+
+def test_a_term_that_holds_its_whole_heading_goes_back_however_much_it_adds() -> None:
+    """A judge failed the first pair in a live redraft: "repeats its heading in the first term"."""
+    lead = "Engineering Leadership"
+    grid = (
+        (lead, ("Distributed engineering team leadership", "Software and data team scaling across regions")),
+        ("Cloud Architecture", ("Leadership of regulated engineering delivery teams", "Data catalogs and audit standards")),
+        ("Enterprise AI & Analytics", ("Actuarial analytics for reserving models",)),
+    )
+    section = _section(grid)
+    assert [(r["phrase"], r["repeats"]) for r in competency_heading_and_term_echoes(section)] == [
+        ("Distributed engineering team leadership", lead),
+        ("Leadership of regulated engineering delivery teams", lead),  # another category's heading counts too
+    ]
+    assert not _x2_gate(section).pass_
+    failures = competency_unit_gate_failures(section, proof_pool_metadata=None)
+    assert [uid for uid, rows in failures.items() if any(r["gate_id"] == ECHO_GATE_ID for r in rows)] == [
+        "competencies:skill:01",
+        "competencies:skill:03",
     ]
 
 
@@ -118,12 +150,14 @@ def test_every_category_is_checked_against_every_heading_and_term() -> None:
 def test_one_new_word_does_not_hide_a_restated_heading_but_real_additions_pass() -> None:
     assert competency_phrase_echoes("Governed agentic runtime architecture", _AGENTIC)
     for term, heading in (
-        ("Engineering organization leadership", "Engineering Leadership"),
+        ("Engineering organization leadership", "Executive AI & Engineering Leadership"),
+        ("Model risk explainability frameworks", _RISK),
+        ("Risk analytics for actuarial reserving", "Enterprise AI & Analytics"),  # one word is not a whole heading
         ("Deterministic agent routing and policy gating", _AGENTIC),
         ("Production release control", "Platform Productization & Commercialization"),
         ("Executive strategy", "Agent execution"),
     ):
-        assert not competency_phrase_echoes(term, heading), term
+        assert not competency_term_repeats_heading(term, heading), term
     assert competency_echo_words("AI systems for the enterprise") == []
 
 
@@ -150,10 +184,17 @@ def test_x2_sends_only_the_echoing_unit_back_to_the_writer() -> None:
     assert _AGENTIC in str(gate.failure_reason)
     failures = competency_unit_gate_failures(section, proof_pool_metadata=None)
     assert [uid for uid, rows in failures.items() if any(r["gate_id"] == ECHO_GATE_ID for r in rows)] == [
-        "competencies:skill:01"
+        "competencies:skill:01",
+        "competencies:skill:08",
+        "competencies:skill:10",
     ]
     assert competency_section_level_failures([gate], failures) == []
-    section[0]["terms"][0]["text"] = section[0]["terms"][0]["term"] = "Deterministic routing and policy gating"
+    for cat, term, text in (
+        (0, 0, "Deterministic routing and policy gating"),
+        (3, 1, "Industry reference designs for modernization"),
+        (4, 0, "Software and data team scaling"),
+    ):
+        section[cat]["terms"][term]["text"] = section[cat]["terms"][term]["term"] = text
     assert _x2_gate(section).pass_
 
 
@@ -208,7 +249,7 @@ def test_every_skill_can_be_worded_without_repeating_any_heading() -> None:
         (skill_id, heading)
         for skill_id, wording in _graph_wording_by_skill_id().items()
         for heading in headings
-        if competency_phrase_echoes(wording.split(" | ")[0], heading)
+        if competency_term_repeats_heading(wording.split(" | ")[0], heading)
         and len(set(competency_echo_words(wording)) - set(competency_echo_words(heading))) < 2
     ]
     assert stuck == []
@@ -244,6 +285,11 @@ def test_the_writer_table_and_both_rewrite_prompts_state_the_rule_and_the_headin
     marked = [line for line in table.splitlines() if "repeats the heading" in line and "claim_unit_id=" in line]
     assert COMPETENCY_ECHO_RULE in table and COMPETENCY_ECHO_RULE in _allocated_only_u0()
     assert len(marked) == 1 and 'competencies:skill:01"' in marked[0] and f'"{_AGENTIC}"' in marked[0]
+
+    # A skill whose name holds a whole two-word heading is marked before the first draft.
+    lead_row = {**rows[0], "skill_text": "Engineering organization leadership | software and data teams across regions"}
+    lead_table = allocated_competency_term_table([lead_row], category_headers={"ccb_0": "Engineering Leadership"})
+    assert 'its name "Engineering organization leadership" repeats the heading "Engineering Leadership"' in lead_table
 
     section = _section(((_AGENTIC, (_NAME, "Multi-agent handoff contract design")),))
     request = competency_unit_rewrite_request(

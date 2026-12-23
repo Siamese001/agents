@@ -17,6 +17,7 @@ from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     COMPETENCY_MAX_UNSUPPORTED_TERM_TOKEN_SHARE,
     COMPETENCY_ENGINE_COMPONENT_PHRASES,
     competency_phrase_echoes,
+    competency_term_repeats_heading,
     competency_shared_qualifying_phrases,
 )
 from apps_rg.runtime.contracts.stopword_vocab_ssot import COMPETENCY_TERM_STOPWORDS
@@ -755,7 +756,7 @@ def competency_heading_and_term_echoes(competencies: list[dict[str, Any]]) -> li
             if not phrase:
                 continue
             uid = str(raw_t.get("allocation_claim_unit_id") or "").strip() if isinstance(raw_t, Mapping) else ""
-            heading = next((h for h in [headings[idx], *others] if competency_phrase_echoes(phrase, h)), None)
+            heading = next((h for h in [headings[idx], *others] if competency_term_repeats_heading(phrase, h)), None)
             sibling = next((t for t in earlier if repeats(phrase, t)), None)
             if heading is not None:
                 add(phrase, uid, "heading", heading)
