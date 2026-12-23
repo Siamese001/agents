@@ -155,6 +155,15 @@ def test_executive_summary_l7_packaging_uses_checkout_not_package_src_root(
     assert seen == {step: REPO_ROOT for step in packaging_steps}
     assert (out / "section_l7_binding_manifest.json").is_file()
 
+    # This lane run stages real rows. Until 12/23/2026 they landed in the checkout's own store, and the next
+    # readiness run read those three rows as the canonical store.
+    ingest = json.loads((out / "c02_fact_vectors_ingest_receipt.json").read_text(encoding="utf-8"))
+    store = Path(ingest["chroma_path"])
+    assert ingest["staged_count"] > 0
+    assert (store / "chroma.sqlite3").is_file()
+    assert (store.parent / "sparse" / "fact_vectors.db").is_file()
+    assert not store.resolve().is_relative_to(REPO_ROOT.resolve())
+
 
 def test_apps_rg_write_gateway_is_local_and_atomic(tmp_path: Path) -> None:
     """Artifact writes need no external callback or package bootstrap."""

@@ -22,7 +22,6 @@ import json
 import os
 from pathlib import Path
 import socket
-import subprocess
 import sys
 import threading
 import time
@@ -45,6 +44,7 @@ from tools.bounded_execution import (  # noqa: E402
     remaining_budget,
     run_bounded,
 )
+from tools.vector_store_location import canonical_chroma_dir, primary_checkout  # noqa: E402
 from tools.verify_release_gate import release_gate_inner_sum_s  # noqa: E402
 from infrastructure.sdks_mcps.openai_cli_transport import (  # noqa: E402
     OPENAI_CLI_TRIMMED_INPUT_TOKEN_CEILING,
@@ -145,26 +145,6 @@ def _release_gate_failure_gap(label: str, res: BoundedResult) -> str:
     return f"{label} failed (rc={res.rc}); FAILED checks: {'; '.join(failed) or 'none listed'}"
 
 
-def _resolve_primary_repo_root(repo_root: Path) -> Path:
-    try:
-        proc = subprocess.run(
-            ["git", "-C", str(repo_root), "rev-parse", "--git-common-dir"],
-            capture_output=True,
-            text=True,
-            shell=False,
-            timeout=5,
-            check=False,
-        )
-        if proc.returncode == 0 and proc.stdout.strip():
-            common = Path(proc.stdout.strip())
-            resolved = (common if common.is_absolute() else (repo_root / common)).resolve()
-            if resolved.name == ".git":
-                return resolved.parent
-    except (OSError, subprocess.SubprocessError):
-        return repo_root.resolve()
-    return repo_root.resolve()
-
-
 def _build_mcp_vector_env(repo_root: Path) -> dict[str, str]:
     env = dict(os.environ)
     mcp_cfg = repo_root / ".mcp.json"
@@ -177,12 +157,9 @@ def _build_mcp_vector_env(repo_root: Path) -> dict[str, str]:
         except (OSError, json.JSONDecodeError) as exc:
             env["VECTOR_DB_MCP_CONFIG_ERROR"] = str(exc)
 
-    primary_root = _resolve_primary_repo_root(repo_root)
-    for cand_root in (repo_root, primary_root):
-        chroma_cand = cand_root / "resume_graph_engine" / "data" / "cache" / "chromadb"
-        if (chroma_cand / "chroma.sqlite3").is_file():
-            env["VECTOR_DB_CHROMA_PATH"] = str(chroma_cand.resolve())
-            break
+    store = canonical_chroma_dir(repo_root)
+    if store is not None:
+        env["VECTOR_DB_CHROMA_PATH"] = str(store)
     env["PYTHONPATH"] = f"{repo_root}:{repo_root / 'resume_graph_engine' / 'src'}:{repo_root / 'outreach_engine' / 'src'}"
     return env
 
@@ -523,7 +500,7 @@ def _probe_graph_explorer_and_portal(repo_root: Path, *, active_port: int = 8081
         except json.JSONDecodeError as exc:
             gaps.append(f"verify_graph_explorer_gate.py emitted invalid JSON: {exc}")
 
-    primary_root = _resolve_primary_repo_root(repo_root)
+    primary_root = primary_checkout(repo_root)
     exported_html = primary_root / "artifacts" / "explorer" / "interactive_knowledge_graph.html"
     local_html = repo_root / "artifacts" / "explorer" / "interactive_knowledge_graph.html"
     html_present = local_html.is_file() or exported_html.is_file()

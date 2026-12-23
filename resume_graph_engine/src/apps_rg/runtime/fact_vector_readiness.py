@@ -29,6 +29,7 @@ from apps_rg.runtime.c0.section_authority_profile import (
     direct_vector_section_ids,
 )
 from apps_rg.runtime.section_execution_plan import BULLET_LANES, NARRATIVE_LANES
+from apps_rg.runtime.vector_cache_paths import default_chroma_dir
 
 EXPECTED_BGE_DIMENSION = BGE_M3_EMBEDDING_DIMENSION
 COLLECTION_NAME = "fact_vectors"
@@ -99,7 +100,7 @@ def _read_json(path: Path) -> dict[str, Any]:
 
 def _sqlite_path(*, repo_root: Path, chroma_path: str | None = None) -> Path:
     raw = str(chroma_path or "").strip()
-    path = Path(raw) if raw else repo_root / "data" / "cache" / "chromadb"
+    path = Path(raw) if raw else default_chroma_dir(repo_root)
     if not path.is_absolute():
         path = repo_root / path
     if path.suffix.lower() != ".sqlite3":

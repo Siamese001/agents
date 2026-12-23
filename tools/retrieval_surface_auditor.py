@@ -40,6 +40,7 @@ from tools._retrieval_surface_helpers import (  # noqa: E402
     _static_str_seq,
     scan_untyped_public_retrieval_callables,
 )
+from tools.vector_store_location import canonical_chroma_dir  # noqa: E402
 
 
 def _probe_graph_and_embeddings(repo_root: Path, *, read_only: bool = True) -> dict[str, Any]:
@@ -205,7 +206,9 @@ def _probe_graph_and_embeddings(repo_root: Path, *, read_only: bool = True) -> d
                 ).fetchall()
                 if dup_entities:
                     gaps.append(f"augmented_skills_graph.sqlite has {len(dup_entities)} duplicate entity label clusters: {dup_entities[:5]}")
-            fv_fts = rg_root / "data/cache/sparse/fact_vectors.db"
+            # The index sits beside the canonical store, so a few rows left in a worktree are not read as the real one.
+            store = canonical_chroma_dir(repo_root)
+            fv_fts = (store.parent if store is not None else rg_root / "data/cache") / "sparse/fact_vectors.db"
             if fv_fts.is_file():
                 with sqlite3.connect(f"file:{fv_fts.as_posix()}?mode=ro" if read_only else str(fv_fts), uri=read_only) as fconn:
                     fts_count = fconn.execute("SELECT COUNT(*) FROM docs").fetchone()[0]

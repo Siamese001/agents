@@ -32,6 +32,7 @@ from apps_rg.runtime.local_shadow import (
     read_jsonl,
     write_independent_parity,
 )
+from apps_rg.runtime.vector_cache_paths import default_chroma_dir
 from apps_rg.runtime.package.apps_rg_full_resume_x3_eligibility import (
     evaluate_apps_rg_product_authority_eligibility,
 )
@@ -1074,7 +1075,7 @@ def _complete_fact_vector_writeback_after_x3(
         return payload
     chroma_path = str(get_runtime_env_str("CHROMA_PERSIST_DIR", "")).strip()
     if not chroma_path:
-        fallback_chroma = (REPO_ROOT / "data" / "cache" / "chromadb").resolve()
+        fallback_chroma = default_chroma_dir()
         try:
             fallback_chroma.mkdir(parents=True, exist_ok=True)
             chroma_path = str(fallback_chroma)

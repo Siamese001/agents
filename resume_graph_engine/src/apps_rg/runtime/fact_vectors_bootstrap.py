@@ -79,6 +79,7 @@ _BASE_RESUME_EMPLOYER_LANES: tuple[tuple[tuple[str, ...], list[str]], ...] = (
 MANIFEST_REL = "artifacts/apps_rg/c0/fact_vectors_bootstrap_manifest.json"
 FALLBACK_MANIFEST_NAME = "fact_vectors_bootstrap_fallback_manifest.json"
 from apps_rg.runtime.core_model_catalog import BGE_M3_MODEL_ID
+from apps_rg.runtime.vector_cache_paths import default_chroma_dir
 
 BLOCKED_FACT_VECTOR_HYDRATION_RUNTIME = "BLOCKED_FACT_VECTOR_HYDRATION_RUNTIME"
 BLOCKED_FACT_VECTOR_HYDRATION_LOCK = "BLOCKED_FACT_VECTOR_HYDRATION_LOCK"
@@ -212,7 +213,7 @@ def prepare_fact_vector_hydration_env(
     resolved_chroma = (
         (chroma_path or "").strip()
         or os.environ.get("CHROMA_PERSIST_DIR", "").strip()
-        or str((repo / "data" / "cache" / "chromadb").resolve())
+        or str(default_chroma_dir(repo).resolve())
     )
     if not os.environ.get("CHROMA_PERSIST_DIR", "").strip():
         os.environ["CHROMA_PERSIST_DIR"] = resolved_chroma
@@ -1075,7 +1076,7 @@ def run_bootstrap_fact_vectors(
     resolved = (
         (chroma_path or "").strip()
         or os.environ.get("CHROMA_PERSIST_DIR", "").strip()
-        or str(root / "data" / "cache" / "chromadb")
+        or str(default_chroma_dir(root))
     )
     os.environ.setdefault("CHROMA_PERSIST_DIR", resolved)
     chroma = os.environ.get("CHROMA_PERSIST_DIR", resolved)

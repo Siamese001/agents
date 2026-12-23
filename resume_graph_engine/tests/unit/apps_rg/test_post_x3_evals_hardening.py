@@ -33,6 +33,7 @@ except ModuleNotFoundError:
     pytest = _PytestShim()  # type: ignore[assignment]
 
 from apps_rg.runtime.c0.c02_fact_vector_ingest import INGEST_RECEIPT_NAME
+from apps_rg.runtime.vector_cache_paths import default_chroma_dir
 from apps_rg.runtime.post_x3_completion import (
     _complete_fact_vector_writeback_after_x3,
     _emit_l6_section_apps_eval_bindings,
@@ -80,7 +81,8 @@ def test_post_x3_deferred_promotion_falls_back_to_repo_cache_when_chroma_unset(
 
     assert payload.get("status") == "PASS"
     assert payload.get("chroma_path") is not None
-    assert "chromadb" in str(payload.get("chroma_path"))
+    # The same default the ingest step staged into, not a second store under src/.
+    assert payload["chroma_path"] == str(default_chroma_dir())
     assert len(payload.get("promotions", [])) == 1
     assert payload["promotions"][0]["status"] == "PASS"
 
