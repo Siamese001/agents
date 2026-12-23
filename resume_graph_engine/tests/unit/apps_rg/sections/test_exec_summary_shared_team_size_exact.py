@@ -170,3 +170,11 @@ def test_a_bare_figure_in_the_opener_does_not_hide_a_complete_scale_sentence() -
         "Led 105 software engineers and data leaders across an energy and utility company, cutting release time by 20%."
     )
     assert evaluate_executive_summary_leadership_scope(text) == (True, "scale_signal:105 software engineers")
+
+
+def test_a_second_bare_figure_is_not_the_outcome_of_the_first() -> None:
+    text = "Technology executive with $22M in revenue and 105 engineers across banking and insurance."
+    assert evaluate_executive_summary_leadership_scope(text) == (
+        False,
+        "scale_without_outcome_or_mechanism:$22M in revenue",
+    )

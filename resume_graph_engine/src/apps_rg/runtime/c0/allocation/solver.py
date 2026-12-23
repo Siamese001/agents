@@ -253,6 +253,8 @@ def allocate_candidate_sets(
     optional_decisions: dict[str, dict[str, Any]] = {}
     search_states = 0
     budget_exhausted = False
+    # Off once every bullet is picked: figures nobody stated then go back (see restore_unstated_figures).
+    bullets_leave_figures = True
     from apps_rg.runtime.c0.c0_perf_sync_helpers import compute_distinct_root_sections, slot_priority_tier
     from apps_rg.fact_inventory.skills_graph.constants import (
         SKILL_SENIORITY_TIER_EXECUTIVE,
@@ -635,7 +637,7 @@ def allocate_candidate_sets(
 
         Leaving the figure to work that is not picked would drop it from the resume.
         """
-        return any(
+        return bullets_leave_figures and any(
             other_rid not in unfigured_metric_roots
             and bool(fps & other_fps)
             and any(
@@ -651,14 +653,18 @@ def allocate_candidate_sets(
         )
 
     def restore_unstated_figures() -> None:
-        """A bullet that left its figure to other work takes it back when no picked bullet states it."""
+        """A bullet that left a figure to other work takes it back when no picked bullet states it.
+
+        The bullet changes only to the row it would have ranked first had it not left the figure, and
+        only when that row keeps every figure the bullet already states.
+        """
+        nonlocal bullets_leave_figures
+        bullets_leave_figures = False
         for slot in required_slots:
             row = chosen.get(slot.slot_id)
-            if row is None or not slot.section_id.endswith("_bullets") or row.get("metric_fingerprint_tokens"):
+            if row is None or not slot.section_id.endswith("_bullets"):
                 continue
-            rid = str(row.get("root_id") or "")
-            if rid not in unfigured_metric_roots:
-                continue
+            stated = set(row.get("metric_fingerprint_tokens") or ())
             left_to_others = {
                 fp
                 for lane, root_fps in sole_fps_by_lane_root.items()
@@ -668,19 +674,19 @@ def allocate_candidate_sets(
                 for fp in other_fps
                 if not used_fingerprint_tokens[fp]
             }
+            if not left_to_others:
+                continue
             release(row, slot)
-            options = [
-                option
-                for other, option in figured_bullet_rows_by_root[rid]
-                if other.slot_id == slot.slot_id
-                and left_to_others & set(option.get("metric_fingerprint_tokens") or ())
+            best = next(iter(feasible_rows(slot)[0]), None)
+            best_figures = set((best or {}).get("metric_fingerprint_tokens") or ())
+            if (
+                best is not None
+                and stated <= best_figures
+                and left_to_others & best_figures
                 # A real result only: "BCBS 239" carries digits but is a rule's name.
-                and is_quantified_metric_outcome_text(str(option.get("metric_text") or ""))
-                and _is_row_feasible(option, slot)
-                and not _repeats_section_result(option, slot)
-            ]
-            if options:
-                row = chosen[slot.slot_id] = min(options, key=_candidate_sort_key)
+                and is_quantified_metric_outcome_text(str(best.get("metric_text") or ""))
+            ):
+                row = chosen[slot.slot_id] = best
             occupy(row, slot)
 
     def feasible_rows(slot: _Slot) -> tuple[list[dict[str, Any]], frozenset[str], int]:

@@ -976,9 +976,14 @@ def evaluate_executive_summary_leadership_scope(
                         cited_ids.add(s)
     bound_scale_ids = sorted(cited_ids & EXECUTIVE_SUMMARY_LEADERSHIP_SCALE_FACT_IDS)
     # One complete scale sentence is enough; a bare figure in an earlier sentence does not hide it.
+    # Each sentence is judged on its first figure, so a second bare figure never counts as its outcome.
     first_success = first_failure = ""
+    judged_sentences: set[str] = set()
     for scale_match in _EXEC_SUMMARY_LEADERSHIP_SCALE_RE.finditer(raw):
         sentence = _sentence_containing(raw, scale_match.start())
+        if sentence in judged_sentences:
+            continue
+        judged_sentences.add(sentence)
         if filler := EXEC_SUMMARY_SCALE_FILLER_RE.search(sentence):
             # Padding is refused wherever it appears, whatever the other sentences say.
             return False, f"scale_sentence_filler:{filler.group(0)}"
