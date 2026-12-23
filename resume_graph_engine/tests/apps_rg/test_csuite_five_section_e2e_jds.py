@@ -11,7 +11,6 @@ import pytest
 
 from apps_rg.runtime.assembly.competencies_display import csuite_capability_display_rows
 from apps_rg.runtime.assembly.full_resume_text import (
-    flatten_final_resume_to_text,
     format_cert,
     format_edu,
 )

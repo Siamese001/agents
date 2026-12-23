@@ -117,6 +117,7 @@ def test_prompt_validator_vocab_symmetry_and_v2_engine_contracts_e2e() -> None:
         "ibm_narrative",
         "insurtech_narrative",
         "ey_narrative",
+        "early_career_narrative",
     }
     assert SHARED_NARRATIVE_VOCAB_SUMMARY["strong_verbs"] == len(NARRATIVE_STRONG_VERBS)
     assert SHARED_NARRATIVE_VOCAB_SUMMARY["authority_signals"] == len(NARRATIVE_AUTHORITY_SIGNALS)
@@ -196,7 +197,7 @@ def test_narrative_and_headline_v2_six_jd_multi_industry_scale_e2e(case: dict[st
     assert len(hl_compiled.artifact.messages) >= 1
 
     hl_first_id = sorted(hl_allowed)[0]
-    candidate_hl = "SVP Engineering | Agentic AI Platforms | Runtime Governance Architecture | Cloud Data Modernization"
+    candidate_hl = "Enterprise AI Platform Leader | Agentic AI Platforms | Runtime Governance Architecture | Cloud Data Modernization"
     hl_norm = normalize_headline_v2_parsed(
         {
             "headline_line": candidate_hl,
@@ -214,6 +215,8 @@ def test_narrative_and_headline_v2_six_jd_multi_industry_scale_e2e(case: dict[st
     assert hl_norm is not None
     assert hl_norm["headline_line"] == candidate_hl
     assert has_valid_headline_prefix(hl_norm["headline_line"])
+    # The headline opens on what the candidate brings, never on a job title they have not held.
+    assert not has_valid_headline_prefix(candidate_hl.replace("Enterprise AI Platform Leader", "SVP Engineering"))
     assert 10 <= headline_word_count(hl_norm["headline_line"]) <= 13
     assert headline_executive_abstraction_report(hl_norm["headline_line"])["segments_missing_executive_abstraction"] == []
     assert headline_resume_native_clarity_report(hl_norm["headline_line"])["pass"] is True
