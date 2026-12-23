@@ -1,7 +1,7 @@
 {
   "schema_version": "2.0.0",
   "surface": "outreach_engine",
-  "corpus_digest": "cdde98918e70d146e1295a4e2e8f4fe6754c88fb7e154d9e313a65b5c826f40f",
+  "corpus_digest": "bfddcb8f7b9aeb535a6c179a4defd80d18c941df6a41d931dc42d6d339c25487",
   "partition_strategy": "topic_grouped_zero_family_leakage",
   "topic_assignments": {
     "dev": [

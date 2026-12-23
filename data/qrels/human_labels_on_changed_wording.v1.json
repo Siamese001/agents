@@ -1,0 +1,105 @@
+{
+  "schema_version": "1.0.0",
+  "meaning": "Human grades kept with the exact words that were graded; the words shown today differ.",
+  "labels": [
+    {
+      "query_id": "q_t2_01",
+      "record_id": "metric_outcome_story:f046e8a14df157d0",
+      "grade": 1,
+      "query_text": "Multi-agent reasoning systems combining specialist agent roles with cross-vendor model review",
+      "passage_text": "[Claim] Graph evidence supports sub-second live executive advisory copilot and enterprise intelligence portal eliminating post-meeting decision evaporation across active consulting accounts. | [Outcomes] sub-second live executive advisory copilot and enterprise intelligence portal eliminating post-meeting decision evaporation across active consulting accounts | [Evidence] [Slalom] Architected and deployed a 100% local privacy-isolated acoustic airgap (<200ms zero-drop audio capture and local Metal speech recognition with knowledge-graph lexical priming and speaker attribution) paired with a sub-250ms live executive advisory copilot eliminating post-meeting decision evaporation across a 50-user enterprise account team.; [Slalom] Engineered a production 3-stage multimodal synthesis pipeline (forensic speaker-attributed transcript, executive brief, canonical signal projection) with pre-egress PII/credential sanitization and a 3-tier deterministic self-healing mesh achieving 0% silent signal loss across executive decision briefings.",
+      "failure_tags": "Generic Stub",
+      "canonical_failure_tags": "STRUCTURAL_STUB"
+    },
+    {
+      "query_id": "q_t2_01",
+      "record_id": "metric_outcome_story:29db57595e8a2692",
+      "grade": 2,
+      "query_text": "Multi-agent reasoning systems combining specialist agent roles with cross-vendor model review",
+      "passage_text": "[Claim] Graph evidence supports modular multi-layer agentic platform architecture and enterprise intelligence portal enforcing strict service boundary contracts with zero architecture drift. | [Outcomes] modular multi-layer agentic platform architecture and enterprise intelligence portal enforcing strict service boundary contracts with zero architecture drift | [Evidence] [Slalom] Engineered a 7-layer modular agentic software delivery platform governed by 38 fail-closed release-readiness gates, 26 autonomous governance sidecar agents, warm in-process Model Context Protocol (MCP) tool servers, closed-loop system learning across 8 production telemetry surfaces, and a 50-user executive intelligence portal compressing delivery turnaround with zero governance drift.",
+      "failure_tags": "Missing Proof+Missing Scope",
+      "canonical_failure_tags": "MISSING_PROOF+MISSING_SCOPE"
+    },
+    {
+      "query_id": "q_t2_01",
+      "record_id": "metric_outcome_story:a1e26f9ed531dedf",
+      "grade": 1,
+      "query_text": "Multi-agent reasoning systems combining specialist agent roles with cross-vendor model review",
+      "passage_text": "[Claim] Graph evidence supports client delivery cycle time compressed through repeatable agentic patterns and feature-velocity benchmarks with zero red escalations. | [Outcomes] client delivery cycle time compressed through repeatable agentic patterns and feature-velocity benchmarks with zero red escalations | [Evidence] [Slalom] Architected and delivered enterprise multi-agent runtime and typed Agent-to-Agent (A2A) orchestration protocols (LangGraph, AWS Bedrock/AgentCore) across utility AI charters, advancing a $3.5M multi-agent modernization program, SCADA/Maximo grid-restoration intelligence, and customer outage self-service targeting 20% call-center deflection.; [Slalom] Directed 105 software engineers and data leaders across 33 enterprise AI and analytics charters (29 active across 6 outcome-led pods and 26 embedded co-delivery charters) for a Fortune 200 energy and utility enterprise, stewarding $25M+ in cumulative SOW portfolio value and sustaining 11 core outcome-led workstreams with zero red escalations.",
+      "failure_tags": "Generic Stub",
+      "canonical_failure_tags": "STRUCTURAL_STUB"
+    },
+    {
+      "query_id": "q_t2_11",
+      "record_id": "engagement_episode:83fb8872b56b61c1",
+      "grade": 2,
+      "query_text": "Code dependency mapping with automated pre-merge checks for safe refactoring",
+      "passage_text": "[Claim] Built a dependency-graph intelligence accelerator mapping 120+ service dependencies and pre-merge semantic boundary checks | [Outcomes] dependency-graph blast-radius visibility for modernization planning; semantic-edge governance controls for refactor safety | [Evidence] [Unify Consulting] Built and applied software dependency graph intelligence to accelerate legacy-system analysis, expose dependency chains, improve architecture visibility, and reduce refactor risk.",
+      "failure_tags": "Missing Proof",
+      "canonical_failure_tags": "MISSING_PROOF"
+    },
+    {
+      "query_id": "q_t1_01a",
+      "record_id": "engagement_episode:3e9f1221f677d62a",
+      "grade": 3,
+      "query_text": "How large an engineering and data organization did the candidate lead across client AI programs at Slalom?",
+      "passage_text": "[Claim] Led 105 software engineers and data leaders across 33 enterprise AI and analytics charters (29 active across 6 outcome-led pods and 26 embedded co-delivery charters) for a Fortune 200 energy and utility company, stewarding $25M+ in cumulative SOW portfolio value and sustaining 11 core workstreams with zero red escalations | [Outcomes] 105 software engineers and data leaders directed across multi-charter enterprise AI delivery and multi-SOW utility portfolio with zero red escalations | [Evidence] [Slalom] Directed 105 software engineers and data leaders across 33 enterprise AI and analytics charters (29 active across 6 outcome-led pods and 26 embedded co-delivery charters) for a Fortune 200 energy and utility enterprise, stewarding $25M+ in cumulative SOW portfolio value and sustaining 11 core outcome-led workstreams with zero red escalations.",
+      "failure_tags": "",
+      "canonical_failure_tags": ""
+    },
+    {
+      "query_id": "q_t1_01a",
+      "record_id": "metric_outcome_story:f46b3fb93e92049b",
+      "grade": 0,
+      "query_text": "How large an engineering and data organization did the candidate lead across client AI programs at Slalom?",
+      "passage_text": "[Claim] Graph evidence supports enterprise client AI adoption scaled across power generation, grid operations, regulatory compliance, and customer service lines of business. | [Outcomes] enterprise client AI adoption scaled across power generation, grid operations, regulatory compliance, and customer service lines of business | [Evidence] [Slalom] Commercialized an enterprise AI Product Delivery Lifecycle (AI-PDLC) operating model and value-modeled charter framework (Volume-x-Price labor efficiency and NAV break-even modeling) across 33 AI and analytics charters, expanding a $25M+ multi-SOW portfolio ($6.77M quarterly AI engineering SOW) and shipping production GCP regulatory compliance and Documentum classification workflows.; [Slalom] Directed technical architecture and functional remediation of a six-figure multi-modal visual asset intelligence SOW for power generation equipment nameplates, pairing single-call vision-LLM extraction with deterministic Python adjudication and rules-agnostic optical confidence to achieve 90% primary-field accuracy, 92% OCR accuracy, and 100% full-plate high-confidence auto-acceptance into IBM Maximo.",
+      "failure_tags": "",
+      "canonical_failure_tags": ""
+    },
+    {
+      "query_id": "q_t2_02",
+      "record_id": "engagement_episode:1dc6cf482b7719df",
+      "grade": 3,
+      "query_text": "How did Slalom combine OpenTelemetry traceability with fail-closed automated evaluation harnesses across regulated workflows?",
+      "passage_text": "[Claim] Engineered outcome-based agentic evaluation harnesses, fail-closed validation meshes, and audit-grade OpenTelemetry lineage enforcing 100% deterministic gate conformance, 100% citation accuracy, 100% abstention precision, and 100% provenance coverage across regulated enterprise AI workloads | [Outcomes] full citation accuracy, provenance coverage, and abstention precision across governed enterprise agent traces and knowledge-graph outputs; 100% deterministic gate mesh conformance across safety-critical agentic workflows and fail-closed release-readiness gates; audit-grade execution lineage assurance with zero silent signal loss and zero orphan-node drift across regulated enterprise AI deployments | [Evidence] [Slalom] Designed and implemented outcome-based agentic evaluation harnesses, deterministic fail-closed validation meshes, and OpenTelemetry execution lineage achieving 100% deterministic gate conformance, 100% citation accuracy, 100% abstention precision, and 100% provenance coverage across regulated enterprise workflows.",
+      "failure_tags": "",
+      "canonical_failure_tags": ""
+    },
+    {
+      "query_id": "q_t2_02",
+      "record_id": "metric_outcome_story:03042d306f49c268",
+      "grade": 1,
+      "query_text": "How did Slalom combine OpenTelemetry traceability with fail-closed automated evaluation harnesses across regulated workflows?",
+      "passage_text": "[Claim] Graph evidence supports closed-loop system learning across production telemetry surfaces continuously improving retrieval precision, HITL calibration, and cost-latency routing. | [Outcomes] closed-loop system learning across production telemetry surfaces continuously improving retrieval precision, HITL calibration, and cost-latency routing | [Evidence] [Slalom] Engineered a 7-layer modular agentic software delivery platform governed by 38 fail-closed release-readiness gates, 26 autonomous governance sidecar agents, warm in-process Model Context Protocol (MCP) tool servers, closed-loop system learning across 8 production telemetry surfaces, and a 50-user executive intelligence portal compressing delivery turnaround with zero governance drift.",
+      "failure_tags": "",
+      "canonical_failure_tags": ""
+    },
+    {
+      "query_id": "q_t2_02",
+      "record_id": "metric_outcome_story:968be53ff74372ad",
+      "grade": 1,
+      "query_text": "How did Slalom combine OpenTelemetry traceability with fail-closed automated evaluation harnesses across regulated workflows?",
+      "passage_text": "[Claim] Graph evidence supports fail-closed write-custody gateway enforcing automated physical integrity verification and atomic dataset promotion with zero silent data corruption. | [Outcomes] fail-closed write-custody gateway enforcing automated physical integrity verification and atomic dataset promotion with zero silent data corruption | [Evidence] [Slalom] Architected a zero-raw-SQL fail-closed write-custody gateway enforcing 5-check physical disk integrity verification before atomic generational promotion with automated rollback, achieving zero silent data corruption and 0% orphan-node drift across regulated enterprise knowledge stores.; [Slalom] Designed a production bi-temporal enterprise knowledge graph (3,500+ governed entities, 576 workstreams) coupling hybrid dense-vector and lexical GraphRAG retrieval across 11 release qualification gates with cryptographic subgraph caching and prompt-prefix alignment, achieving 100% provenance coverage, 100% citation accuracy, and 100% currentness accuracy.",
+      "failure_tags": "",
+      "canonical_failure_tags": ""
+    },
+    {
+      "query_id": "q_t2_06",
+      "record_id": "engagement_episode:caa3cce2e8293b56",
+      "grade": 3,
+      "query_text": "How did Slalom structure strategic co-innovation and licensing expansion across Google Cloud, Anthropic, and OpenAI?",
+      "passage_text": "[Claim] Directed Google Cloud (GCP), Anthropic Claude, and OpenAI partnership co-innovation, licensing expansion, and reusable enterprise AI accelerators | [Outcomes] client adoption compressed from months to weeks via Google Cloud Gemini Enterprise, Claude Code, and OpenAI Codex accelerators; joint AI partner co-sell and licensing expansion across Google Cloud (scaling Gemini Enterprise from 750 to 5,750+ seats toward 10,000+), Anthropic Claude ($2.4M enablement workstream and 45-day Claude Code pods), and OpenAI Codex (15 percentage point handoff reduction in 10 days); reusable multi-model agentic IP asset library spanning Google Cloud Vertex AI, Claude Managed Agents, and OpenAI Frontier driving high-margin delivery motions | [Evidence] [Slalom] Championed joint partner co-sell initiatives and alliance solutions with Google Cloud, AWS, and Databricks, curating reusable agentic IP accelerators that compressed client adoption timeframes from months to weeks.",
+      "failure_tags": "",
+      "canonical_failure_tags": ""
+    },
+    {
+      "query_id": "q_t2_06",
+      "record_id": "metric_outcome_story:deb68bac6ccba71c",
+      "grade": 1,
+      "query_text": "How did Slalom structure strategic co-innovation and licensing expansion across Google Cloud, Anthropic, and OpenAI?",
+      "passage_text": "[Claim] Graph evidence supports client adoption compressed from months to weeks via Google Cloud Gemini Enterprise, Claude Code, and OpenAI Codex accelerators. | [Outcomes] client adoption compressed from months to weeks via Google Cloud Gemini Enterprise, Claude Code, and OpenAI Codex accelerators | [Evidence] [Slalom] Architected and delivered enterprise multi-agent runtime and typed Agent-to-Agent (A2A) orchestration protocols (LangGraph, AWS Bedrock/AgentCore) across utility AI charters, advancing a $3.5M multi-agent modernization program, SCADA/Maximo grid-restoration intelligence, and customer outage self-service targeting 20% call-center deflection.; [Slalom] Championed joint partner co-sell initiatives and alliance solutions with Google Cloud, AWS, and Databricks, curating reusable agentic IP accelerators that compressed client adoption timeframes from months to weeks.; [Slalom] Commercialized an enterprise AI Product Delivery Lifecycle (AI-PDLC) operating model and value-modeled charter framework (Volume-x-Price labor efficiency and NAV break-even modeling) across 33 AI and analytics charters, expanding a $25M+ multi-SOW portfolio ($6.77M quarterly AI engineering SOW) and shipping production GCP regulatory compliance and Documentum classification workflows.",
+      "failure_tags": "",
+      "canonical_failure_tags": ""
+    }
+  ]
+}

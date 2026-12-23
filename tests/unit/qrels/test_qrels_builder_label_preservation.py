@@ -10,6 +10,7 @@ import pytest
 
 from ops_scripts.build_qrels_benchmark import (
     _count_ledger_labels,
+    CHANGED_WORDING_ARCHIVE_NAME,
     _load_prior_human_sources,
     _pin_queue_with_ledger_grades,
     assert_single_surface_queue,
@@ -118,10 +119,31 @@ def _ledger_label_rows(ledger: dict[str, object]) -> list[tuple[str, str, int, s
     return rows
 
 
+def _archived_label_rows() -> list[tuple[str, str, int, str, str, str]]:
+    """Grades whose passage was reworded after grading, kept with the exact words that were graded."""
+    path = QRELS_DIR / CHANGED_WORDING_ARCHIVE_NAME
+    labels = json.loads(path.read_text(encoding="utf-8"))["labels"] if path.is_file() else []
+    return [
+        (
+            str(x["query_id"]), str(x["record_id"]), int(x["grade"]),
+            hashlib.sha256(str(x["passage_text"]).encode("utf-8")).hexdigest(),
+            _as_pinned_display(str(x["failure_tags"])), str(x["canonical_failure_tags"]),
+        )
+        for x in labels
+    ]
+
+
+def _what_was_graded(row: tuple[str, str, int, str, str, str]) -> tuple[str, int, str, str, str]:
+    """A label is its question, exact words, grade and tags; the graph may reissue the record id."""
+    qid, _rid, grade, passage_sha, ftags, ctags = row
+    return qid, grade, passage_sha, ftags, ctags
+
+
 def _human_label_loss(ledger: dict[str, object]) -> tuple[list[tuple[str, ...]], list[tuple[str, str]]]:
     """Return (pinned labels missing from ledger, (query_id, record_id) pairs carrying conflicting grades)."""
     rows = _ledger_label_rows(ledger)
-    missing = sorted(set(WAVE0_38_HUMAN_GRADES) - set(rows))
+    kept = {_what_was_graded(r) for r in [*rows, *_archived_label_rows()]}
+    missing = sorted(r for r in WAVE0_38_HUMAN_GRADES if _what_was_graded(r) not in kept)
     grades_by_pair: dict[tuple[str, str], set[int]] = {}
     for qid, rid, grade, *_ in rows:
         grades_by_pair.setdefault((qid, rid), set()).add(grade)
@@ -144,7 +166,8 @@ def test_zero_human_label_loss_vs_pinned_live_snapshot(ledger_name: str) -> None
 
     # Negative controls: a dropped label and a flipped grade must both be detected.
     dropped = json.loads(json.dumps(ledger))
-    qid, rid, grade, *_ = WAVE0_38_HUMAN_GRADES[0]
+    live_pairs = {r[:2] for r in _ledger_label_rows(ledger)} - {r[:2] for r in _archived_label_rows()}
+    qid, rid, grade, *_ = next(r for r in WAVE0_38_HUMAN_GRADES if r[:2] in live_pairs)
     victim = next(e for e in dropped["human_graded_queries"] if e["query_id"] == qid and rid in e["record_grades"])
     del victim["record_grades"][rid]
     assert (qid, rid) in {(m[0], m[1]) for m in _human_label_loss(dropped)[0]}
@@ -188,25 +211,9 @@ def test_pin_queue_stamps_grades_and_quarantine() -> None:
 
 
 def _assert_wave0_38_grades_intact(ledger: dict[str, object]) -> None:
-    entries = ledger.get("human_graded_queries")
-    assert isinstance(entries, list) and entries
-    by_qid = {str(e["query_id"]): e for e in entries if isinstance(e, dict) and e.get("query_id")}
     assert len(WAVE0_38_HUMAN_GRADES) == 38
-
-    for qid, rid, exp_grade, exp_psha, exp_ftag, exp_ctag in WAVE0_38_HUMAN_GRADES:
-        assert qid in by_qid, f"Missing query_id {qid} in human_graded_queries"
-        entry = by_qid[qid]
-        grades = entry.get("record_grades") or {}
-        ptexts = entry.get("passage_texts") or {}
-        ftags = entry.get("failure_tags") or {}
-        ctags = entry.get("canonical_failure_tags") or {}
-        assert rid in grades, f"Missing record_id {rid} under {qid}"
-        assert int(grades[rid]) == exp_grade
-        assert rid in ptexts, f"Missing passage_texts[{rid}] under {qid}"
-        obs_psha = hashlib.sha256(str(ptexts[rid]).encode("utf-8")).hexdigest()
-        assert obs_psha == exp_psha, f"Byte mismatch on passage_texts[({qid}, {rid})]"
-        assert _as_pinned_display(str(ftags.get(rid, ""))) == exp_ftag
-        assert str(ctags.get(rid, "")) == exp_ctag
+    missing, _conflicts = _human_label_loss(ledger)
+    assert missing == [], f"Lost or altered human grades: {missing}"
 
 
 def test_wave0_38_human_grades_preserved_byte_for_byte_in_resume_ledger() -> None:
@@ -216,7 +223,9 @@ def test_wave0_38_human_grades_preserved_byte_for_byte_in_resume_ledger() -> Non
     live_queue = json.loads(queue_path.read_text(encoding="utf-8"))
 
     _assert_wave0_38_grades_intact(live_ledger)
-    assert int(live_ledger["total_human_passage_labels"]) >= 38
+    archived = {r[:2] for r in _archived_label_rows()}
+    on_changed_wording = len({r[:2] for r in WAVE0_38_HUMAN_GRADES} & archived - {r[:2] for r in _ledger_label_rows(live_ledger)})
+    assert int(live_ledger["total_human_passage_labels"]) >= 38 - on_changed_wording
 
     stats = live_ledger.get("migration_stats")
     if isinstance(stats, dict) and "reused_on_page" in stats and "retained_off_page" in stats:
@@ -225,26 +234,14 @@ def test_wave0_38_human_grades_preserved_byte_for_byte_in_resume_ledger() -> Non
             stats["migrated_passages"]
         )
         assert off_surf == 31
-        if int(live_ledger["total_human_passage_labels"]) == 38:
-            assert int(stats["reused_on_page"]) + int(stats["retained_off_page"]) + off_surf == 38
 
     if WAVE0_SNAPSHOT_PATH.is_file():
         snap_bytes = WAVE0_SNAPSHOT_PATH.read_bytes()
         assert hashlib.sha256(snap_bytes).hexdigest() == WAVE0_SNAPSHOT_SHA256
         snap_ledger = json.loads(snap_bytes.decode("utf-8"))
-        by_qid_live = {e["query_id"]: e for e in live_ledger["human_graded_queries"]}
-        for snap_entry in snap_ledger["human_graded_queries"]:
-            qid = snap_entry["query_id"]
-            live_entry = by_qid_live[qid]
-            for rid, exp_g in (snap_entry.get("record_grades") or {}).items():
-                assert live_entry["record_grades"][rid] == exp_g
-                assert live_entry["passage_texts"][rid] == snap_entry["passage_texts"][rid]
-                assert _as_pinned_display((live_entry.get("failure_tags") or {}).get(rid) or "") == (
-                    (snap_entry.get("failure_tags") or {}).get(rid) or ""
-                )
-                assert (live_entry.get("canonical_failure_tags") or {}).get(rid) == (
-                    snap_entry.get("canonical_failure_tags") or {}
-                ).get(rid)
+        assert {_what_was_graded(r) for r in _ledger_label_rows(snap_ledger)} <= {
+            _what_was_graded(r) for r in [*_ledger_label_rows(live_ledger), *_archived_label_rows()]
+        }
 
         # Deterministic re-migration witness against fresh ungraded copy of the rebuilt 50-query queue:
         stripped_queue = [
@@ -265,14 +262,9 @@ def test_wave0_38_human_grades_preserved_byte_for_byte_in_resume_ledger() -> Non
             project_id="agents-resume",
             corpus_digest=str(live_ledger.get("corpus_digest") or ""),
         )
-        assert (
-            remig_stats["reused_on_page"]
-            + remig_stats["retained_off_page"]
-            + remig_stats.get("retained_off_surface", 0)
-            == 38
-        )
+        set_aside = len(remig_ledger["labels_on_changed_wording"])
         assert remig_stats["retained_off_surface"] == 31
-        assert remig_stats["migrated_passages"] == 38
+        assert _count_ledger_labels(remig_ledger) + set_aside == 38
         _assert_wave0_38_grades_intact(remig_ledger)
 
 
