@@ -1,6 +1,7 @@
 """Shield SLA tolerates host load; the checker-lock approval is bound to the merged branch."""
 from __future__ import annotations
 
+import json
 import shutil
 import sqlite3
 import subprocess
@@ -11,6 +12,7 @@ from pathlib import Path
 import pytest
 
 import tools.run_diff_scoped_eval_shield as shield
+from tools.pr_governance_core.common import slugify_branch
 from tools.pr_governance_core.lifecycle import verify_checker_lock_human_approval
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -100,8 +102,11 @@ def _record(
     branch: str = "main",
     tree_sha: str = "",
     repo_root: str = "",
+    action: str = "APPROVED",
+    label_only: bool = False,
+    provenance: str = "{}",
 ) -> None:
-    """A row shaped like the core-governance AskUserQuestion hook writes it."""
+    """A row shaped like the core-governance AskUserQuestion hook writes it (older rows hold the whole response)."""
     labels = ["(Recommended) Merge it now. Confidence: HIGH (80%)", "Hold it. Confidence: LOW (20%)"]
     response = {
         "questions": [{"question": question, "options": [{"label": x, "description": ""} for x in labels]}],
@@ -110,12 +115,14 @@ def _record(
     with sqlite3.connect(db) as conn:
         conn.execute(
             "CREATE TABLE IF NOT EXISTS central_hitl_decisions (decision_id, repo_root, category, operator_id,"
-            " operator_class, operator_action, prompt, selected_option, recorded_at, branch, tree_sha)"
+            " operator_class, operator_action, prompt, selected_option, recorded_at, branch, tree_sha,"
+            " operator_provenance_json)"
         )
         conn.execute(
-            "INSERT INTO central_hitl_decisions VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+            "INSERT INTO central_hitl_decisions VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
             (f"dec_{recorded_at}", repo_root or str(repo), "pr_merge_authorization", "human_operator",
-             "human_operator", "APPROVED", question, str(response), recorded_at, branch, tree_sha),
+             "human_operator", action, question, answer if label_only else str(response), recorded_at, branch,
+             tree_sha, provenance),
         )
     conn.close()
 
@@ -157,6 +164,129 @@ def test_newer_hold_answer_overrides_an_older_approval(repo: Path, tmp_path: Pat
     _record(db, repo, ASK, NO, recorded_at="2099-01-02T00:00:00Z")
     ok, message = _check(repo, db)
     assert ok is False and "declined" in message
+
+
+def _answers(db: Path, repo: Path, *rows: tuple[str, str]) -> None:
+    """Record ``(action, label)`` rows one day apart; only the question names the branch."""
+    for day, (action, label) in enumerate(rows, start=1):
+        _record(db, repo, ASK, label, action=action, label_only=True, recorded_at=f"2099-01-{day:02d}T00:00:00Z")
+
+
+def test_label_only_approval_passes(repo: Path, tmp_path: Path) -> None:
+    _answers(tmp_path / "h.sqlite", repo, ("APPROVED", YES))
+    ok, message = _check(repo, tmp_path / "h.sqlite")
+    assert ok is True, message
+
+
+def test_newest_of_approve_and_overridden_hold_wins(repo: Path, tmp_path: Path) -> None:
+    held, approved = tmp_path / "held.sqlite", tmp_path / "approved.sqlite"
+    _answers(held, repo, ("APPROVED", YES), ("OVERRIDDEN", NO))
+    ok, message = _check(repo, held)
+    assert ok is False and "declined" in message
+    _answers(approved, repo, ("OVERRIDDEN", NO), ("APPROVED", YES))
+    ok, message = _check(repo, approved)
+    assert ok is True, message
+
+
+@pytest.mark.parametrize("action,label_only", [("OVERRIDDEN", True), ("OVERRIDDEN", False), ("ANSWERED", True)])
+def test_other_pick_or_typed_answer_approves_only_on_a_plain_yes(
+    repo: Path, tmp_path: Path, action: str, label_only: bool
+) -> None:
+    cases = {
+        "yes": True,
+        "Yes, approved.": True,
+        "yes, merge it": True,
+        "LOW (20%): Land this branch now": True,
+        f"Merge {BRANCH} into main. Confidence: LOW (25%)": True,
+        f"Promote {slugify_branch(BRANCH)} to main": True,
+        "Merge?": False,
+        "Merge it? (LOW 20%)": False,
+        "Yes, cancel it": False,
+        "Merge neither branch": False,
+        "Merge only the 3 small ones. Confidence: LOW (15%)": False,
+        "Merge tomorrow": False,
+        "Merge and keep the worktree": False,
+        "Merge nothing yet": False,
+        "Merge fix/other-thing": False,
+        f"Merge {BRANCH}-v2": False,
+        "Run the full tests first, then merge": False,
+    }
+    for n, (answer, approves) in enumerate(cases.items()):
+        db = tmp_path / f"{n}.sqlite"
+        _record(db, repo, ASK, NO if approves else YES)
+        _record(db, repo, ASK, answer, action=action, label_only=label_only, recorded_at="2099-01-02T00:00:00Z")
+        ok, message = _check(repo, db)
+        assert ok is approves, f"{answer}: {message}"
+        assert ("declined" in message) is not approves, f"{answer}: {message}"
+
+
+def test_a_note_holds_and_broken_provenance_is_ignored(repo: Path, tmp_path: Path) -> None:
+    note = json.dumps({"recorder_version": 1, "note": "only after the full tests pass"})
+    cases = [
+        ("ANSWERED", "Merge it now", note, False),
+        ("OVERRIDDEN", "Merge it now", note, False),
+        ("ANSWERED", "[No preference] ", note, False),
+        ("ANSWERED", "Merge it now", json.dumps({"recorder_version": 1, "note": " "}), True),
+        ("ANSWERED", "Merge it now", '{"note": "cut of', True),
+        ("ANSWERED", "Merge it now", "[]", True),
+    ]
+    for n, (action, answer, provenance, approves) in enumerate(cases):
+        db = tmp_path / f"{n}.sqlite"
+        _record(db, repo, ASK, NO if approves else YES)
+        _record(db, repo, ASK, answer, action=action, label_only=True, provenance=provenance,
+                recorded_at="2099-01-02T00:00:00Z")
+        ok, message = _check(repo, db)
+        assert ok is approves, f"{cases[n]}: {message}"
+
+
+def test_branch_named_only_in_the_picked_description_is_seen(repo: Path, tmp_path: Path) -> None:
+    db, picked = tmp_path / "h.sqlite", json.dumps({"picked_description": f"About {BRANCH}."})
+    for day, (action, answer) in enumerate((("APPROVED", YES), ("OVERRIDDEN", NO)), start=1):
+        _record(db, repo, "Merge it?", answer, action=action, label_only=True, provenance=picked,
+                recorded_at=f"2099-01-{day:02d}T00:00:00Z")
+        ok, message = _check(repo, db)
+        assert ok is (action == "APPROVED"), message
+    assert "declined" in message
+
+
+@pytest.mark.parametrize(
+    "action,answer",
+    [
+        ("OVERRIDDEN", "{'questions': [{'question': 'Merg"),
+        ("ANSWERED", "{'questions': [{'question': 'Merg"),
+        ("ANSWERED", "hold off"),
+        ("ANSWERED", "[No preference] hold"),
+        ("APPROVED", "[User dismissed this question] don't merge yet"),
+    ],
+)
+def test_unreadable_or_declining_answer_after_an_approval_is_a_hold(
+    repo: Path, tmp_path: Path, action: str, answer: str
+) -> None:
+    _answers(tmp_path / "h.sqlite", repo, ("APPROVED", YES), (action, answer))
+    ok, message = _check(repo, tmp_path / "h.sqlite")
+    assert ok is False and "declined" in message
+
+
+@pytest.mark.parametrize("action", ["APPROVED", "HUMAN_SELECTED", "ANSWERED", "OVERRIDDEN"])
+@pytest.mark.parametrize(
+    "placeholder",
+    [
+        "[User did not answer this question: they sent a message instead. Merge status unknown.]",
+        "[User dismissed the merge question; do not merge on it]",
+        "[No preference] ",
+    ],
+)
+def test_unanswered_placeholder_is_neither_a_yes_nor_a_hold(
+    repo: Path, tmp_path: Path, placeholder: str, action: str
+) -> None:
+    for name, earlier, expected in (("none", None, False), ("yes", YES, True), ("no", NO, False)):
+        db = tmp_path / f"{name}.sqlite"
+        if earlier:
+            _record(db, repo, ASK, earlier)
+        _record(db, repo, ASK, placeholder, action=action, label_only=True, recorded_at="2099-01-02T00:00:00Z")
+        ok, message = _check(repo, db)
+        assert ok is expected, f"{name}: {message}"
+        assert ("declined" in message) is (name == "no"), f"{name}: {message}"
 
 
 def test_approval_older_than_the_branch_head_is_stale(repo: Path, tmp_path: Path) -> None:
