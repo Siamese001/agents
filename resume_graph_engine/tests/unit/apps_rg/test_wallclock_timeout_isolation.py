@@ -101,12 +101,13 @@ def test_phase1_dispatcher_cuts_off_stalled_lane_and_blocks_post_timeout_writes(
     sections_root = tmp_path / "modular_r4" / "sections"
     late_write_attempted = threading.Event()
     late_write_finished = threading.Event()
+    release_stalled_lane = threading.Event()
 
     def _dispatch_fn(**kwargs: Any) -> dict[str, Any]:
         lane = str(kwargs.get("section") or "")
         lane_dir = Path(str(kwargs.get("artifact_dir") or (sections_root / lane)))
         if lane == "unify_bullets":
-            time.sleep(6.0)
+            release_stalled_lane.wait(timeout=20.0)
             late_write_attempted.set()
             _write_artifact(lane_dir / "orphaned_judge.json", {"late": True})
             _write_selector_timing_receipt(lane_dir, {"phase": "orphaned_late"})
@@ -151,15 +152,17 @@ def test_phase1_dispatcher_cuts_off_stalled_lane_and_blocks_post_timeout_writes(
         run_timeout_s=30.0,
     )
     elapsed = time.monotonic() - t0
-    # The lane stalls for 6s, so returning sooner proves the dispatcher did not wait for it.
-    assert elapsed < 5.0, f"Dispatcher did not return promptly on lane timeout: {elapsed:.3f}s"
+    # The lane is still held here, so returning at all proves the dispatcher did not wait for it.
+    assert not late_write_attempted.is_set()
+    assert elapsed < 15.0, f"Dispatcher did not return promptly on lane timeout: {elapsed:.3f}s"
     assert outcomes["unify_bullets"].exec_status == "error:LANE_TIMEOUT"
     assert outcomes["unify_bullets"].dispatch_result["fault"] == "timeout"
     assert outcomes["unify_narrative"].exec_status == "pre_run_blocked:UPSTREAM_DEPENDENCY_FAILED"
     assert outcomes["ibm_bullets"].exec_status == "ok"
     assert outcomes["ibm_narrative"].exec_status == "ok"
 
-    # Wait for the abandoned worker thread to wake up and attempt late writes.
+    # Let the abandoned worker thread wake up and attempt late writes.
+    release_stalled_lane.set()
     assert late_write_finished.wait(timeout=20.0)
     unify_dir = sections_root / "unify_bullets"
     assert is_lane_or_dir_cancelled(unify_dir)
