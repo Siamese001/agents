@@ -11,6 +11,7 @@ from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
 )
 from apps_rg.runtime.quality.result_binding import summary_result_binding_gate_row
 from apps_rg.runtime.validators.exec_summary_x2.purpose_clause_checks import executive_summary_purpose_clause_gates
+from apps_rg.runtime.validators.exec_summary_x2.summary_result_checks import summary_stated_result_gate
 from apps_rg.runtime.validators import executive_summary_x2 as _shape
 MIN_SENTENCES, MAX_SENTENCES, MAX_WORDS = _shape.EXEC_SUMMARY_MIN_SENTENCES, _shape.EXEC_SUMMARY_MAX_SENTENCES, _shape.EXEC_SUMMARY_MAX_WORDS
 MIN_CHARS, MAX_CHARS, MAX_CHARS_PER_SENTENCE = _shape.EXEC_SUMMARY_MIN_CHARS, _shape.EXEC_SUMMARY_MAX_CHARS, _shape.EXEC_SUMMARY_MAX_CHARS_PER_SENTENCE
@@ -160,7 +161,7 @@ def evaluate_executive_summary_v2_x2(
     gates.extend(evaluate_executive_summary_altitude_x2_gates(resume_display_text=text, first_sentence=sentences[0] if sentences else "", claim_ledger=claim_ledger, credential_elevation_ids=credential_elevation_ids, jd_text=jd_text, verified_corpus_lower=verified_corpus_lower))
     bind_gate = build_pre_x2_resume_graph_claim_binding_gate(section_id="executive_summary", claim_rows=claim_ledger, selected_fact_plan=selected_fact_plan)
     gates += [*([bind_gate] if bind_gate is not None else []), summary_result_binding_gate_row(sentences, selected_fact_plan, allowed_fact_ids)]
-    gates += [*reserved_detail_gates(text, selected_fact_plan), *executive_summary_purpose_clause_gates(sentences, claim_ledger, selected_fact_plan)]
+    gates += [*reserved_detail_gates(text, selected_fact_plan), *executive_summary_purpose_clause_gates(sentences, claim_ledger, selected_fact_plan), summary_stated_result_gate(sentences, claim_ledger, selected_fact_plan)]
     parse_ok = isinstance(parsed_output, Mapping) and bool(text)
     gates.append(_gate("x2_json_parse_valid", parse_ok, "valid" if parse_ok else "invalid", "valid JSON object"))
     if x1d_judges is not None:

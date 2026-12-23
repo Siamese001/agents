@@ -46,7 +46,10 @@ def test_insurance_it_strategy_whole_resume_allocation_fidelity() -> None:
     assert len(exec_roots) == 4
     assert any(r.startswith(("reb_insurtech_", "reb_ey_insurance_")) for r in head_roots)
     assert any(r.startswith(("reb_insurtech_", "reb_unify_regulated_")) for r in exec_roots)
-    assert "reb_slalom_engineering_practice_leadership" in exec_roots
+    # The leadership claim is the Unify team's (operator decision of 12/22/2026); the 105-person team stays in the Slalom section.
+    assert "reb_unify_platform_commercialization_leadership" in exec_roots
+    assert "reb_slalom_engineering_practice_leadership" not in exec_roots
+    assert "reb_slalom_engineering_practice_leadership" in {r["root_id"] for r in plan["assignments"] if str(r["section_id"]).startswith("slalom_")}
     assert "reb_early_career_credentials_quantitative_pedigree" in exec_roots
     assert by_slot["executive_summary:claim:01"]["metric_value"] != ""
     assert by_slot["executive_summary:claim:01"]["metric_unit"] == "PERCENT"
@@ -55,7 +58,11 @@ def test_insurance_it_strategy_whole_resume_allocation_fidelity() -> None:
     unify_slots = [r for r in plan["assignments"] if r["section_id"] == "unify_bullets"]
     unify_roots = {r["root_id"] for r in unify_slots}
     assert len(unify_roots) == plan["two_page_slot_budget"]["unify_bullets"]
-    assert unify_roots.isdisjoint(exec_roots)
+    # Two of the slots need an exact number and the summary tells two of the three Unify episodes that have one on
+    # this mandate, so one slot shares its work, with a figure the summary does not state.
+    shared = [r for r in unify_slots if r["root_id"] in exec_roots]
+    assert len(shared) <= 1 and all(r["metric_required"] is True and r["metric_value"] for r in shared)
+    assert not {r["metric_outcome_id"] for r in shared} & {by_slot[f"executive_summary:claim:{i:02d}"]["metric_outcome_id"] for i in range(1, 5)}
     assert by_slot["unify_bullets:bul_unify_005"]["metric_value"] != ""
     assert by_slot["unify_bullets:bul_unify_006"]["metric_value"] != ""
 
@@ -248,11 +255,16 @@ def test_truist_forward_deployed_engineering_allocation_excludes_cosell_bundles(
     }
     assert slalom_bullet_roots.isdisjoint(exec_roots)
     assert "reb_slalom_autonomous_agentic_sdlc_mcp" not in exec_roots
+    # The 105-person team is told in the Slalom section, never in the summary (operator decision of 12/22/2026).
+    slalom_roots = slalom_bullet_roots | {
+        str(row["root_id"]) for row in plan["assignments"] if str(row["section_id"]) == "slalom_narrative"
+    }
+    assert "reb_slalom_engineering_practice_leadership" not in exec_roots
     assert {
         "reb_slalom_engineering_practice_leadership",
         "reb_slalom_agentic_client_delivery",
         "reb_slalom_governed_runtime_scaling",
-    }.issubset(slalom_bullet_roots | exec_roots)
+    }.issubset(slalom_roots)
     assert {
         "reb_slalom_engineering_practice_leadership",
         "reb_slalom_agentic_client_delivery",

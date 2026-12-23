@@ -72,6 +72,8 @@ JD_REQUIREMENT_SOLVER_PREFERENCE = "per_slot_first_pick_per_requirement_by_simil
 # An optional slot with this fill rule (the executive summary's fourth claim) is filled after its
 # section's required slots, only by a row that covers a requirement none of them covers.
 JD_REQUIREMENT_GAP_FILL_RULE = "jd_requirement_gap_fill"
+# The fourth claim of a partnerships summary is the leadership episode, so no gap fill decides it.
+LEADERSHIP_FOURTH_CLAIM_RULE = "leadership_claim_takes_the_fourth"
 JD_REQUIREMENT_GAP_FILL_POLICY = (
     "after_section_required_slots_unused_lane_and_root_uncovered_elevated_credential_else_"
     "uncovered_line_clearing_alignment_floor_vs_mean_required_claim_v1"
@@ -513,6 +515,7 @@ __all__ = [
     "JD_REQUIREMENT_COVERAGE_SCHEMA_VERSION",
     "JD_REQUIREMENT_GAP_FILL_POLICY",
     "JD_REQUIREMENT_GAP_FILL_RULE",
+    "LEADERSHIP_FOURTH_CLAIM_RULE",
     "JD_REQUIREMENT_MATCH_FLOOR",
     "JD_REQUIREMENT_SOLVER_PREFERENCE",
     "JdRequirementExtraction",

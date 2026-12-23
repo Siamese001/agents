@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from functools import lru_cache
 import json
+import re
 from pathlib import Path
 from typing import Any, Mapping, Sequence
 
@@ -122,6 +123,66 @@ def approved_claim_stating_allocated_figures(row: Mapping[str, Any], *, repo_roo
         if claim and figures <= set(bullet_proof_figures(claim)):
             return claim
     return ""
+
+
+def approved_claim_states_figures(root_id: str, metric_text: str, *, repo_root: Path | None = None) -> bool:
+    """True when the summary's writer and judges are given an approved claim of ``root_id`` that states every figure
+    of ``metric_text``: its own claim, or one linked source claim. Any other figure is masked in the writer's view."""
+    from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import bullet_proof_figures
+
+    figures = set(bullet_proof_figures(metric_text))
+    bundle = _load_canonical_fact_corpora(str(repo_root or _default_repo_root()))[0].get(root_id) or {}
+    if figures <= set(bullet_proof_figures(str(bundle.get("claim_text") or ""))):
+        return True
+    row = {"metric_values": [metric_text], "linked_source_fact_ids": bundle.get("linked_source_fact_ids")}
+    return bool(approved_claim_stating_allocated_figures(row, repo_root=repo_root))
+
+
+def approved_claim_for_the_extra_sentence(rows: Sequence[Any], *, repo_root: Path | None = None) -> tuple[str, str]:
+    """(fact id, approved ledger claim) for the summary sentence no allocated claim fills, or ("", "").
+
+    The summary has at least ``EXEC_SUMMARY_MIN_SENTENCES`` sentences, so a plan with fewer claims asks for one that
+    tells other work of an allocated fact. Its proof is one linked source claim, word for word, that states a result
+    and shares the fewest words with what the rows already state. It gives no figure, because a figure is always
+    allocated, and no team size or growth: the leadership claim tells the team, and a team is told once.
+    """
+    from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
+        EXEC_SUMMARY_GROWTH_RE,
+        EXEC_SUMMARY_HEAD_COUNT_RE,
+        bullet_proof_figures,
+        executive_summary_text_states_result,
+    )
+    from apps_rg.runtime.validators.executive_summary_x2 import EXEC_SUMMARY_MIN_SENTENCES
+
+    facts = [row for row in rows if isinstance(row, Mapping)]
+    claims = {str(unit) for row in facts for unit in row.get("allocation_claim_unit_ids") or () if str(unit).startswith("executive_summary:")}
+    if not claims or len(claims) >= EXEC_SUMMARY_MIN_SENTENCES:
+        return "", ""
+
+    def _words(text: str) -> set[str]:
+        return {word[:6] for word in re.findall(r"[a-z]{4,}", text.lower())}
+
+    _bundles, facts_by_id = _load_canonical_fact_corpora(str(repo_root or _default_repo_root()))
+    told = {" ".join(str(row.get(key) or "").split()) for row in facts for key in ("claim_text", "display_override_text")}
+    told |= {approved_claim_stating_allocated_figures(row, repo_root=repo_root) for row in facts}
+    told_words = _words(" ".join(told))
+    found: list[tuple[float, str, str]] = []
+    for row in facts:
+        for source_id in row.get("linked_source_fact_ids") or ():
+            source = facts_by_id.get(str(source_id)) or {}
+            claim = " ".join(str(source.get("claim_text") or "").split())
+            if (
+                claim
+                and claim not in told
+                and str(source.get("allowed_resume_use") or "").startswith("allowed")
+                and not bullet_proof_figures(claim)
+                and not EXEC_SUMMARY_GROWTH_RE.search(claim)
+                and not EXEC_SUMMARY_HEAD_COUNT_RE.search(claim)
+                and executive_summary_text_states_result(claim)
+            ):
+                words = _words(claim)
+                found.append((len(words & told_words) / len(words), str(row.get("fact_id") or ""), claim))
+    return min(found)[1:] if found else ("", "")
 
 
 C0_FACT_ANCHOR_MIN_WORDS = 18
@@ -627,9 +688,14 @@ def select_disjoint_narrative_candidates(
 
     derived_rows: list[dict[str, Any]] = []
     narrative_skill_ids: set[str] = set()
+    # The leadership episode the summary shares is told here once; once every row is told, only the others repeat.
+    retold_pool = [row for row in alt_pool if row["root_id"] not in exec_roots]
     for index, source in enumerate(upstream_bullet_assignments, start=1):
         derived = dict(source)
-        alt = alt_pool[(index - 1) % len(alt_pool)] if alt_pool else None
+        if index <= len(alt_pool):
+            alt = alt_pool[index - 1]
+        else:
+            alt = retold_pool[(index - 1 - len(alt_pool)) % len(retold_pool)] if retold_pool else None
         if alt is None:
             repaired = _narrative_eligible_copy(derived, narrative_skill_ids=narrative_skill_ids)
             if repaired is not None:

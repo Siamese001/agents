@@ -502,6 +502,21 @@ def is_quantified_metric_outcome_text(value: str) -> bool:
     return bool(QUANTIFIED_METRIC_OUTCOME_RE.search(text))
 
 
+_PERCENT_RE: re.Pattern[str] = re.compile(r"\b\d[\d,.]*\s?%")
+_PERCENT_SETTING_RE: re.Pattern[str] = re.compile(
+    r"\b\d[\d,.]*\s?%\s+(?:confidence\s+)?(?:margin|floor|threshold|cutoff|tolerance|limit)\b", re.IGNORECASE
+)
+
+
+def states_only_configured_shares(value: str) -> bool:
+    """True when every share ``value`` gives is a setting of the thing built ("a 20% confidence margin and
+    65% floor"), not something the work achieved. "Gross margin expansion" is an achievement: the share is
+    followed by "gross"."""
+    text = str(value or "")
+    shares = _PERCENT_RE.findall(text)
+    return bool(shares) and len(shares) == len(_PERCENT_SETTING_RE.findall(text))
+
+
 def canonicalize_unify_gate_metric_text(text: str) -> str:
     """Canonicalize Unify cycle-time compression phrasings to the gate-canonical string."""
     if not text:

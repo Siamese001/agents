@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 from apps_rg.runtime.c0.c0_fact_anchor import build_fact_anchor, resolve_raw_chunk_text
 from apps_rg.runtime.c0.resume_graph_allocation import (
     NARRATIVE_DERIVATION_POLICY,
@@ -24,8 +26,16 @@ def _apps_rg_root() -> Path:
     return Path(__file__).resolve().parents[3] / "resume_graph_engine"
 
 
-def test_overview_and_bullet_disjoint_fact_partitioning_for_agentic_and_balanced_profiles() -> None:
+@pytest.mark.parametrize("semantic", [False, True], ids=["semantic_match_off", "semantic_match_on"])
+def test_overview_and_bullet_disjoint_fact_partitioning_for_agentic_and_balanced_profiles(
+    monkeypatch: pytest.MonkeyPatch, semantic: bool
+) -> None:
     repo_root = _apps_rg_root()
+    if semantic and not (repo_root / "artifacts/apps_rg/fact_inventory/augmented_skills_graph.sqlite").is_file():
+        pytest.skip(reason="the generated skills graph the semantic match reads is not in this checkout")
+    for name in ("APPS_RG_EMBEDDING_ENABLED", "EMBEDDING_ENABLED"):
+        monkeypatch.setenv(name, "1" if semantic else "0")
+    monkeypatch.delenv("CHROMA_PERSIST_DIR", raising=False)  # set by another test, it refuses a run without the match
     bundle = build_whole_resume_graph_allocation(
         repo_root=repo_root,
         target_role="SVP Agentic Engineering and Platform",
@@ -42,7 +52,15 @@ def test_overview_and_bullet_disjoint_fact_partitioning_for_agentic_and_balanced
         for row in assignments
         if row["section_id"] == "executive_summary"
     }
-    assert len(exec_roots) == 3
+    # Every summary tells the Unify team (operator decision of 12/22/2026), which leaves the posting's one requirement
+    # line to other work. Only the semantic match sees that line: the optional fourth claim then answers it.
+    assert "reb_unify_platform_commercialization_leadership" in exec_roots
+    (fourth,) = plan["optional_slot_decisions"]
+    assert len(exec_roots) == (4 if fourth["decision"] == "filled" else 3)
+    assert fourth["decision"] == ("filled" if semantic else "dropped")
+    if semantic:
+        assert fourth["reason"] == "covers_uncovered_jd_requirement"
+        assert not set(fourth["covered_uncovered_requirement_ids"]) & set(fourth["required_pick_requirement_ids"])
 
     for narrative_section, bullet_section in NARRATIVE_DERIVATION_POLICY.items():
         if bullet_section in ("ey_bullets", "insurtech_bullets"):

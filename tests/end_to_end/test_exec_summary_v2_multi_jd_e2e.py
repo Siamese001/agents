@@ -183,10 +183,11 @@ def test_six_jd_multi_industry_allocation_truth_firewall_and_v2_gates_e2e(case: 
         assert banned not in blob, f"Quarantined token {banned!r} leaked on {case['case_id']}"
 
     fids = sorted(allowed_ids)[:3]
-    # Every plan gives the summary one verified scale statement: the engineering practice, or for a
-    # partnerships role the partner channel and its revenue.
+    # Every plan gives the summary one verified scale statement: the Unify team and its revenue (operator decision of
+    # 12/22/2026; the 105-person team stays in the Slalom section), or the partner channel and its revenue.
+    assert "reb_slalom_engineering_practice_leadership" not in allowed_ids
     scale_sentences = {
-        "reb_slalom_engineering_practice_leadership": "Led 105 software engineers and data leaders across an energy and utility company, managing client relationships, delivery execution, and sales pipeline.",
+        "reb_unify_platform_commercialization_leadership": "Scaled the engineering organization from 8 to 28 around reusable agentic IP, generating $22M in revenue.",
         "reb_unify_partner_channel_cosell": "Generated $3M in partner-derived revenue from a global AI channel program, pairing cloud alliances with joint solution blueprints.",
     }
     scale_id = next((rid for rid in scale_sentences if rid in allowed_ids), "")

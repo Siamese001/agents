@@ -44,8 +44,9 @@ row lends the narrative the role's scope and nothing else: it is not evidence fo
 (the summary keeps every detail it had) and its wording is not reused. Its team size (the led
 group's head count, as ``row_role_scope`` states it: "105 software engineers and data leaders",
 or a led group's growth) is shared: the summary previews it and this one narrative backs it up,
-once each (operator decision on run ea8f794a4f80, "In both. Summary keeps 'Led 105', the Slalom
-section says it too"). Both payloads list it under ``shared_role_scale``. Every other section, the
+once each (operator decision of 12/22/2026: the summary tells the Unify team's growth from 8 to 28 with its
+$22M, and the 105-person team appears only in the Slalom section, which replaces the decision on run
+ea8f794a4f80: ``summary_leadership_claim``). Both payloads list it under ``shared_role_scale``. Every other section, the
 role's own bullets included, still leaves it to the summary (rule 2), so it appears at most once
 within the role; a count the summary must itself leave to a role section (rules 1 and 3) is not
 shared. Every other detail the derived row's prose states, its charter or program counts and its

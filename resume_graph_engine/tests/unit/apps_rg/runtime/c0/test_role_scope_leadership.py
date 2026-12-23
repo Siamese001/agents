@@ -8,8 +8,8 @@ the one other episode that states a team's growth lost its bullet slot because t
 headline had used up the three skills its pool kept.
 
 Role scope (who a role led) is typed apart from achievement details. The narrative of the employer
-says who the role led in its own words, with the team size it shares with the summary (operator
-decision on run ea8f794a4f80: the summary keeps "Led 105", the role section says it too); and a JD
+says who the role led in its own words, with the team size it shares with the summary (since the
+operator decision of 12/22/2026 the Unify team's; the 105 are told in the Slalom section only); and a JD
 line that asks for leading people gets a role bullet where a verified episode shows it.
 
 Run 89fb00004417: the Slalom writer was told the role led "105 software engineers" although the

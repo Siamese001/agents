@@ -1009,11 +1009,12 @@ _EXEC_SUMMARY_LEADERSHIP_SCALE_RE: re.Pattern[str] = re.compile(
     re.IGNORECASE,
 )
 
+# "delivery" is an activity, not an outcome: run 49's "headed 105 software engineers ... through delivery" passed on it.
 # A scale sentence must also say what the organization achieved or how it was run: a bare headcount
 # plus filler ("... portfolios with sustained operational discipline") reads as template padding.
 _EXEC_SUMMARY_SCALE_OUTCOME_RE: re.Pattern[str] = re.compile(
     r"(?:\d+(?:\.\d+)?\s*%|\$\d|\bzero\b|\b(?:by|into|through|while|so\s+that)\b\s+\w+ing\b|"
-    r"\b(?:cut|cutting|reduc\w*|lower\w*|grew|grow\w*|generat\w*|deliver\w*|accelerat\w*|standardiz\w*|"
+    r"\b(?:cut|cutting|reduc\w*|lower\w*|grew|grow\w*|generat\w*|deliver(?:ed|ing|s)?|accelerat\w*|standardiz\w*|"
     r"improv\w*|eliminat\w*|expand\w*|turn\w*\s+\w+\s+into|convert\w*|scal\w*\s+from)\b|"
     # an action gerund attached to the organization ("... organization modernizing core systems",
     # "... engineers, cutting ..."); free-standing -ing nouns (banking, lending, engineering) never count
@@ -1666,8 +1667,10 @@ DETAIL_COUNT_DURATION_HEADS: frozenset[str] = frozenset({
 #     program counts and its budget, portfolio, or SOW money included. The narrative still words
 #     the fact its own way: apart from the shared team-size phrase, no run of more than
 #     ``ROLE_SCOPE_MAX_SHARED_WORD_RUN`` consecutive words of that fact is reused.
-# Operator decision (run ea8f794a4f80): "In both. Summary keeps 'Led 105', the Slalom section says
-# it too": a job's team size may appear in the summary and in that job's own section, nowhere else.
+# Operator decision of 12/22/2026: the summary tells the Unify team ("grown from 8 to 28, with $22M revenue") and
+# the 105-person team appears only in the Slalom section (``summary_leadership_claim``). It replaces the decision on
+# run ea8f794a4f80 that kept the 105 in the summary. The sharing rule is unchanged: the team size the summary tells
+# may appear in the summary and in that job's own section, nowhere else.
 # The whole-resume reviewer allows exactly that pair (``role_scale_echo_rule``); the deterministic
 # checks allow it in that narrative (``role_scope_gates``) and keep failing every other repeat (the
 # reserved-detail gates in every other section, and the overlap engine for money figures).
@@ -1894,8 +1897,8 @@ def shared_role_scale_entries(section_plan: Any) -> list[dict[str, Any]]:
 # A team size the summary shares with a role section is written exactly as the evidence states it
 # in both places: it has no one-significant-digit "N+" lower bound. Run 519a2dfdd69d (run 40): the
 # summary wrote "Led 100+ software engineers and data leaders" while the Slalom narrative wrote
-# "105 software engineers and data leaders", the same team two ways; the operator decision is
-# "Summary keeps 'Led 105', the Slalom section says it too". Every other figure keeps its rules.
+# "105 software engineers and data leaders", the same team two ways. Since the operator decision of
+# 12/22/2026 the shared size is the Unify team's growth from 8 to 28. Every other figure keeps its rules.
 def _shared_entry_head_counts(row: Any) -> tuple[int, ...]:
     from collections.abc import Mapping
 
@@ -2806,12 +2809,15 @@ class WriterTaughtJudgeCheck(NamedTuple):
 # label, a chain of modifiers before one noun, an unexplained acronym). The source wording is the
 # candidate's verified record and stays as it is; every writer whose judges grade a cold-reader voice
 # check (pillar ``cold_reader_clarity``) is taught to restate it plainly (writer_taught_judge_checks
-# refuses a voice check taught without this rule).
+# refuses a voice check taught without this rule). Run 49's summary turned the label "IP-led revenue" into
+# "revenue led by that intellectual property", which a judge refused as stilted.
 SOURCE_WORDING_RESTATEMENT_RULE: str = (
     "RESTATE SOURCE WORDING PLAINLY: the source statements often use insider wording: a coined label, a "
     "chain of three or more modifiers before one noun, or an unexplained acronym. Say what such wording "
     "means in plain words a first-time reader can picture (what was built, run or sold, for whom, and with "
     "what result), keeping its meaning, scope and figures exactly; never copy the phrase as it stands, "
+    "never unpack a label word by word (revenue a product brought in is 'revenue from' that product, not "
+    "'revenue led by' it), "
     "never stack three or more modifiers before a noun, and spell out an acronym or leave it out."
 )
 # How a bullet surfaces a metric node that carries no figure. Its tokens are often coined labels, and "name one of
@@ -3097,6 +3103,139 @@ def executive_summary_growth_rule() -> str:
         "Managed is not grown: a statement that the candidate managed, led, or owned a thing, or managed its "
         f"growth, does not say it grew. Keep the statement's own verb; use {verbs} only when a cited statement "
         "says that same thing grew or gives the figure."
+    )
+
+
+# Run 49: "headed 105 software engineers and data leaders ..., and owned the work end to end, from new
+# business and executive relationships through delivery". Both judges answered distinct_mechanism_to_outcome
+# NO: the sentence states scope and no result. Its claim has none (the approved text gives the head count and
+# what was managed), and nothing told the writer so. ``executive_summary_claim_results_block`` tells the writer
+# which claims state a result, ``executive_summary_stated_result_rule`` says how a sentence uses it,
+# and ``summary_result_checks`` sends a draft that breaks the rule back to its writer before any judge.
+_SUMMARY_PEOPLE_HEADS = "|".join(sorted(ROLE_SCOPE_PEOPLE_HEADS))
+EXEC_SUMMARY_HEAD_COUNT_RE: re.Pattern[str] = re.compile(
+    rf"\b\d[\d,]*\+?\s+(?:[a-z/&-]+\s+){{0,3}}?(?:{_SUMMARY_PEOPLE_HEADS}|people)\b"
+    rf"(?:\s+(?:and|or)\s+(?:[a-z-]+\s+){{0,2}}?(?:{_SUMMARY_PEOPLE_HEADS})\b)?|"
+    rf"\b\d[\d,]*\+?-(?:{'|'.join(sorted(ROLE_SCOPE_HYPHEN_SIZE_UNITS))})\b",
+    re.IGNORECASE,
+)
+# A figure that moved from one value to another ("scaled the organization from 8 to 28"). Its first group is
+# the start and its second the end; a plain head count is a size, and growth between two is a result.
+EXEC_SUMMARY_GROWTH_RE: re.Pattern[str] = re.compile(
+    r"\bfrom\s+\$?(\d[\d,.]*\d|\d)\s?%?\s+(?:(?!(?:months?|weeks?|days?|hours?|minutes?)\b)[a-z-]+\s+)?to\s+\$?(\d[\d,.]*\d|\d)", re.IGNORECASE
+)
+# What a summary sentence can state as a result. A head count is a size, and "delivery", "ownership" and
+# "management" are activities, so none of them is listed.
+EXEC_SUMMARY_RESULT_SIGNAL_RE: re.Pattern[str] = re.compile(
+    r"\d(?:\.\d+)?\s*(?:%|percent\b|x\b)|\$\s?\d|\b(?:zero|faster|sooner|fewer)\b|\bfrom\s+[\w-]+\s+(?:months?|weeks?|days?|hours?)\s+to\b|"
+    r"\b(?:cut|cuts|cutting|sped|speed|speeds|speeding|grew|grow|grows|growing|won|kept|keeps?|keeping|held|holds|holding|"
+    r"reduc(?:e|es|ed|ing|tion|tions)|accelerat(?:e|es|ed|ing|ion)|shorten(?:s|ed|ing)?|compress(?:es|ed|ing|ion)?|"
+    r"improv(?:e|es|ed|ing|ement|ements)|increas(?:e|es|ed|ing)|generat(?:e|es|ed|ing)|expand(?:s|ed|ing)?|sav(?:es|ed|ing|ings)|"
+    r"eliminat(?:e|es|ed|ing)|prevent(?:s|ed|ing)?|strengthen(?:s|ed|ing)?|rais(?:es|ed|ing)|lower(?:s|ed|ing)|lift(?:s|ed|ing)?|"
+    r"halv(?:e|es|ed|ing)|doubl(?:e|es|ed|ing)|tripl(?:e|es|ed|ing)|quadrupl(?:e|es|ed|ing)|convert(?:s|ed|ing)?|secur(?:ed|ing)|sustain(?:s|ed|ing)?|enabl(?:e|es|ed|ing)|automat(?:e|es|ing)|"
+    r"deliver(?:s|ed|ing)?|mov(?:es|ed|ing)|shift(?:s|ed|ing)?|turn(?:s|ed|ing)?|migrat(?:es|ed|ing)|unif(?:ies|ied|ying)|"
+    r"standardiz(?:e|es|ed|ing)|tighten(?:s|ed|ing)?|ready\s+for\s+audit\w*|replay(?:ed|able)|trace(?:d|able)|traceability|reliabl[ey]|reliability|predictabl[ey]|dependabl[ey]|"
+    r"audit(?:ed|able|ability|-ready|-grade|\s+readiness))\b|"
+    # What the work now makes happen: "so agent actions follow explicit rules" (both judges accepted these).
+    r"\bso\s+(?:that\s+)?(?:(?:every|each|the|their|its|an?|autonomous|multi-agent)\s+)?[a-z-]+\s+(?:[a-z-]+\s+){0,2}?"
+    r"(?:follow|follows|act|acts|run|runs|stay|stays|propose|proposes|can|could|execute|executes|verify)\b",
+    re.IGNORECASE,
+)
+EXEC_SUMMARY_CLAIM_RESULTS_LABEL = "CLAIM_RESULTS"
+EXEC_SUMMARY_EXTRA_SENTENCE_LABEL = "EXTRA_SENTENCE"
+EXEC_SUMMARY_NO_STATED_RESULT = "no result stated"
+EXEC_SUMMARY_SEVERAL_RESULTS = "several results"
+# Turning custom work into a product. Two sentences on one claim that both tell it repeat a mechanism.
+EXEC_SUMMARY_PRODUCTIZED_RE: re.Pattern[str] = re.compile(
+    r"\b(?:convert|productiz|packag|commercializ)(?:e|es|ed|ing|ation)?\b|\bconversion\b|\b(?:reusab|repeatab)(?:le|ly|ility)\b", re.IGNORECASE
+)
+_MEASURED_RESULT_RE: re.Pattern[str] = re.compile(r"\$\s?\d[\d,.]*\s?[MBK]?\b|\b\d[\d,.]*\s?%", re.IGNORECASE)
+
+
+def executive_summary_text_states_result(text: str) -> bool:
+    """True when ``text`` states growth between two figures, or a result once its head counts are set aside."""
+    return bool(EXEC_SUMMARY_GROWTH_RE.search(str(text or "")) or EXEC_SUMMARY_RESULT_SIGNAL_RE.search(EXEC_SUMMARY_HEAD_COUNT_RE.sub(" ", str(text or ""))))
+
+
+def executive_summary_claim_result(row: Any) -> str:
+    """The approved result a summary claim's allocation row states, or "": its allocated metric, else its role
+    episode's outcome. An outcome that only repeats a head count, or holds writing guidance, is no result."""
+    from collections.abc import Mapping
+
+    if not isinstance(row, Mapping):
+        return ""
+    metric, outcome = (" ".join(str(row.get(key) or "").split()) for key in ("metric_text", "root_claim_outcome"))
+    if executive_summary_text_states_result(metric):
+        return metric
+    return outcome if states_delivered_result(outcome) and executive_summary_text_states_result(outcome) else ""
+
+
+def executive_summary_measured_results(text: str) -> set[str]:
+    """Each measured result of ``text``: money, a share, or growth between two figures. A lone count is a size."""
+    return {re.sub(r"[\s,]", "", m.group(0)).lower() for m in _MEASURED_RESULT_RE.finditer(text)} | {
+        f"{m[1]}->{m[2]}" for m in EXEC_SUMMARY_GROWTH_RE.finditer(text)
+    }
+
+
+def executive_summary_stated_result_rule() -> str:
+    """The summary writer's rule for tying each sentence to an approved result (the gate quotes it too)."""
+    return (
+        "RESULT IN EVERY SENTENCE: after the opening sentence, each sentence ties what the candidate did to a "
+        "result its own cited fact states. Scope, ownership or reach is not a result ('owned the work end to end', "
+        "'answered for new business and delivery'), and neither is a head count alone, nor the growth of one. A sentence "
+        "about a team states a result of the team's own claim, never one borrowed from other work, and with the team's "
+        "growth it also states what that claim says the business gained. WHO GETS THE CREDIT: credit "
+        "a result only to the work its statement credits. When a statement lists several measures and the last one "
+        "is followed by 'that' and a result, the result belongs to that last measure alone: never say or imply "
+        "that the list, 'together' or 'among the measures', brought it, and tell the other measures without it or "
+        "leave them out. The opening sentence tells a different piece of work from every later sentence, with its "
+        "own stated result told as something the candidate did; it is never a bare introduction followed by a second "
+        "sentence on the same work. SHOW HOW: name the one thing about the work, in its own claim's statements, that "
+        "a reader can connect to the payoff (what was built in, checked, recorded or reused), then the payoff in "
+        "ordinary spoken words; a payoff with nothing beside it that shows how reads as an assertion. ONE PAYOFF "
+        "ONCE: before writing, give every sentence its own payoff from its own claim's statements; no two sentences "
+        "end on the same kind of payoff, even in other words (being ready for audit, traceable, replayable or provable "
+        "is one kind). THE EXTRA SENTENCE: when there are fewer claims than sentences and "
+        f"{EXEC_SUMMARY_CLAIM_RESULTS_LABEL} marks a claim '{EXEC_SUMMARY_SEVERAL_RESULTS}', the extra sentence is that "
+        "claim's: one sentence tells what was built or sold and the money it brought, the other how the team was "
+        "grown and run and a different result of the same claim. Both cite that claim, each result is stated once, "
+        "and only the first says that work was converted, packaged or made reusable: the team sentence never "
+        "explains the growth by it, in any words. With no claim marked so, one sentence tells a team's whole claim, "
+        "what was built or sold, how far the team grew and the money it brought, and the extra sentence tells other "
+        f"work, for another client or industry: the {EXEC_SUMMARY_EXTRA_SENTENCE_LABEL} statement when one is given, "
+        "else a statement that gives its own result. It says that result in it: what the people who use the work can now do, check or rely on, as the statement gives it. Choose that "
+        "sentence's payoff before the others: when its statement gives only one, no other sentence ends on that kind "
+        "of payoff, the opening sentence included, which then takes a different one its own claim's statements give "
+        "(what the candidate built in or kept under control, rather than how it can be reviewed). "
+        f"Never make up a result for a claim {EXEC_SUMMARY_CLAIM_RESULTS_LABEL} marks "
+        f"'{EXEC_SUMMARY_NO_STATED_RESULT}'."
+    )
+
+
+def executive_summary_claim_results_block(rows: Sequence[Any], redact: Any = None) -> str:
+    """The writer's list of the approved result each allocated summary claim states, or "" with no claims."""
+    by_fact: dict[str, list[Any]] = {}
+    for row in rows:
+        by_fact.setdefault(str(row.get("root_id") or row.get("fact_id") or ""), []).append(row)
+    lines = []
+    for fact_id, own in by_fact.items():
+        # Two claim units may tell two approved figures of one episode, and a claim's own text may state its growth. A
+        # team's growth is told in the sentence that states the claim's result, so it is listed but is no second one.
+        results = [result for row in own if (result := executive_summary_claim_result(row))]
+        told = set().union(*(executive_summary_measured_results(result) for result in results))
+        text = " ".join(str(own[0].get("root_claim_text") or "").split())
+        several = len({redact(fact_id, result) if redact is not None else result for result in results}) > 1
+        if results and (more := executive_summary_measured_results(text) - told):
+            results.append(text)
+            several = several or any("->" not in result for result in more)
+        results = list(dict.fromkeys(redact(fact_id, result) if redact is not None else result for result in results))
+        mark = f" ({EXEC_SUMMARY_SEVERAL_RESULTS})" if several else ""
+        lines.append(f"- {fact_id}{mark}: {' / '.join(results) or EXEC_SUMMARY_NO_STATED_RESULT}")
+    if not lines:
+        return ""
+    return (
+        f"\n\n{EXEC_SUMMARY_CLAIM_RESULTS_LABEL} (the approved result each allocated claim states; restate it "
+        "plainly, and never add one where none is stated):\n" + "\n".join(lines) + "\n"
     )
 
 

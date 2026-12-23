@@ -37,12 +37,15 @@ def enrich_allowed_fact_packet_for_judges(
     allowed_fact_packet: Any,
     allowed_fact_ids: set[str] | frozenset[str] | list[str] | None = None,
 ) -> Any:
-    from apps_rg.runtime.c0.c0_fact_anchor import approved_claim_stating_allocated_figures
+    from apps_rg.runtime.c0.c0_fact_anchor import approved_claim_for_the_extra_sentence, approved_claim_stating_allocated_figures
     from apps_rg.runtime.sections.executive_summary_synthesis_contract import (
         FACT_C0_DISPLAY_OVERRIDES,
     )
 
     allowed_set = {str(x) for x in allowed_fact_ids} if allowed_fact_ids is not None else None
+
+    fact_rows = allowed_fact_packet.get("facts") if isinstance(allowed_fact_packet, Mapping) else allowed_fact_packet
+    extra_fact_id, extra_claim = approved_claim_for_the_extra_sentence(fact_rows if isinstance(fact_rows, list) else ())
 
     def _enrich_row(row: Any) -> Any:
         if not isinstance(row, Mapping):
@@ -57,6 +60,11 @@ def enrich_allowed_fact_packet_for_judges(
             # states it stands in the authorized field, so the writer may use the figure (its view masks any
             # figure outside the authorized fields) and both judges read the same proof for it.
             out["display_override_text"] = approved
+            out["display_substrate_authority"] = "union_claim_text_and_display_override_text"
+        if extra_claim and fid == extra_fact_id and extra_claim not in str(out.get("display_override_text") or ""):
+            # The summary owes one sentence more than the plan has claims. The approved claim that sentence tells
+            # stands beside the others: in the raw notes alone, one judge took it as proof and the other refused it.
+            out["display_override_text"] = " ".join(filter(None, (str(out.get("display_override_text") or ""), extra_claim)))
             out["display_substrate_authority"] = "union_claim_text_and_display_override_text"
         return out
 

@@ -283,7 +283,9 @@ def test_wave1_allocator_strips_partner_signals_caps_ibm_and_allocates_scale_and
         if r["section_id"] == "executive_summary"
     }
     exec_roots = {r["root_id"] for r in exec_by_slot.values()}
-    assert "reb_slalom_engineering_practice_leadership" in exec_roots
+    # The leadership claim is the Unify team's (operator decision of 12/22/2026); the 105-person team stays in the Slalom section.
+    assert "reb_unify_platform_commercialization_leadership" in exec_roots
+    assert "reb_slalom_engineering_practice_leadership" not in exec_roots
     # The elevated FSA is carried by the summary's JD-driven fourth claim: a claim whose own evidence
     # names the credential (any early-career episode that does), not a pinned credentials root.
     from apps_rg.runtime.c0.allocation.jd_requirement_coverage import credential_ids_named_by_row

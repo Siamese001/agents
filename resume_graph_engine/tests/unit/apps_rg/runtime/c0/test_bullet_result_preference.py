@@ -200,3 +200,43 @@ def test_the_real_allocation_leaves_no_bullet_slot_resultless_while_its_pool_hol
     explained = {e["slot_id"] for e in receipt["slots"] if e["decision"] != "slot_takes_work_that_states_a_result"}
     assert set(resultless) <= explained
     assert any(e["decision"] == "slot_takes_work_that_states_a_result" for e in receipt["slots"])
+
+
+HEAD_COUNT = "Led 105 software engineers and data leaders across a utility company."
+
+
+def _summary_run(pool: list[dict[str, Any]], *, optional: bool = False) -> tuple[Any, Any, Any]:
+    before = {"assignments": [pool[0]]}
+    plan, receipt = prefer_bullets_with_results(
+        before, candidate_sets={pool[0]["claim_unit_id"]: pool}, slot_specs=[{"slot_id": pool[0]["claim_unit_id"], "optional": optional}],
+        solve=_solver([]), role_needs=_needs({}),
+    )  # fmt: skip
+    return before, plan, receipt
+
+
+def test_a_summary_claim_takes_equally_fitting_work_that_states_a_result() -> None:
+    slot = "executive_summary:claim:03"
+    pool = [_row(slot, "reb_plain", 2.0), _row(slot, "reb_result", 2.0, outcome="Reduced audit effort for reviewers.")]
+    before, plan, _ = _summary_run(pool)
+    assert _picked(plan) == {slot: "reb_result"}
+    assert _summary_run(pool, optional=True)[1]["assignments"] == before["assignments"]
+
+
+def test_a_summary_claim_never_trades_role_fit_for_a_result() -> None:
+    slot = "executive_summary:claim:03"
+    before, plan, receipt = _summary_run([_row(slot, "reb_fits", 3.0), _row(slot, "reb_result", 2.0, outcome="Reduced audit effort for reviewers.")])
+    assert plan is before and receipt["summary_claims_without_a_stated_result"] == [slot]
+
+
+def test_a_summary_claim_stays_with_its_own_role() -> None:
+    slot = "executive_summary:claim:03"
+    older = {**_row(slot, "reb_older", 5.0, outcome="Reduced audit effort for reviewers."), "employer_lane": "older"}
+    before, plan, _ = _summary_run([{**_row(slot, "reb_recent", 3.0), "employer_lane": "recent"}, older])
+    assert plan is before
+
+
+def test_a_head_count_is_not_a_result_for_a_summary_claim() -> None:
+    slot = "executive_summary:claim:02"
+    row = _row(slot, "reb_team", 3.0, claim=HEAD_COUNT, outcome=HEAD_COUNT)
+    before, plan, receipt = _summary_run([row])
+    assert plan is before and receipt["slots"][0]["decision"] == "no_candidate_states_a_result"

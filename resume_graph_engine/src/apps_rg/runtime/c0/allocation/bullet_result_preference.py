@@ -17,6 +17,13 @@ the executive summary already tells is not offered. A pick is refused, and the n
 * a posting ask or brief fact that a section's role needs carry by a clause match, or
 * a section's only people-leadership bullet (``role_scope_coverage``).
 
+The executive summary's required claims get the same pass (its optional claim keeps its own fill rule), with
+the summary's test of a result (``executive_summary_claim_result``): a head count is a size, not a result.
+Work a bullet or another summary claim already tells is not offered to a summary claim. Neither is work from another
+role, nor work that fits the target role less well than the claim's own pick: the summary has three claims, and a
+partnerships posting would otherwise trade its alliance work for data modeling with a figure. The summary's only people-leadership claim is not replaced. A claim that stays without a result is named in the receipt, and
+the summary writer is told so.
+
 Posting relevance leads: when only the resultless work answers a role need the slot keeps it, and
 when the pool holds no work with a stated result the plan stands. The receipt records either case.
 """
@@ -36,6 +43,7 @@ from apps_rg.runtime.c0.allocation.role_scope_coverage import (
 from apps_rg.runtime.c0.allocation.section_role_needs import CLAUSE_TIER
 from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     business_outcome_proof_text,
+    executive_summary_claim_result,
     experience_bullet_mandatory_proof,
     experience_bullet_states_outcome,
 )
@@ -64,11 +72,26 @@ def row_states_result(row: Mapping[str, Any]) -> bool:
     )
 
 
-def _bullet_picks(plan: Mapping[str, Any]) -> dict[str, Mapping[str, Any]]:
+def _states_result(row: Mapping[str, Any]) -> bool:
+    """``row_states_result`` for a bullet; the summary's own test for a summary claim."""
+    if str(row.get("section_id") or "") == SUMMARY_SECTION_ID:
+        return bool(executive_summary_claim_result(row))
+    return row_states_result(row)
+
+
+def _summary_may_take(row: Mapping[str, Any], pick: Mapping[str, Any]) -> bool:
+    """Same role as the claim's own pick, and at least its fit to the target role."""
+    fit, floor = (float(r.get("target_alignment_score") or 0.0) for r in (row, pick))
+    return fit >= floor and str(row.get("employer_lane") or "") == str(pick.get("employer_lane") or "")
+
+
+def _judged_picks(plan: Mapping[str, Any]) -> dict[str, Mapping[str, Any]]:
+    """The role bullets' and the executive summary's picks, by slot."""
     return {
         str(row.get("claim_unit_id") or ""): row
         for row in plan.get("assignments") or ()
-        if isinstance(row, Mapping) and str(row.get("section_id") or "").endswith(BULLET_SECTION_SUFFIX)
+        if isinstance(row, Mapping)
+        and (str(row.get("section_id") or "").endswith(BULLET_SECTION_SUFFIX) or row.get("section_id") == SUMMARY_SECTION_ID)
     }
 
 
@@ -87,11 +110,11 @@ def _held_to_picks(
 
 
 def _resultless(plan: Mapping[str, Any]) -> list[str]:
-    return sorted(slot_id for slot_id, row in _bullet_picks(plan).items() if not row_states_result(row))
+    return sorted(slot_id for slot_id, row in _judged_picks(plan).items() if not _states_result(row))
 
 
 def _scope_sections(plan: Mapping[str, Any]) -> set[str]:
-    return {str(row.get("section_id") or "") for row in _bullet_picks(plan).values() if row_states_role_scope(row)}
+    return {str(row.get("section_id") or "") for row in _judged_picks(plan).values() if row_states_role_scope(row)}
 
 
 def answered_needs(record: Mapping[str, Any]) -> set[Need]:
@@ -121,23 +144,26 @@ def prefer_bullets_with_results(
         "rule": BULLET_RESULT_PREFERENCE_RULE,
         "slots": [],
     }
-    pending = _resultless(plan)
+    specs = [dict(spec) for spec in slot_specs]
+    optional = {str(spec.get("slot_id") or "") for spec in specs if spec.get("optional")}
+    pending = [slot_id for slot_id in _resultless(plan) if slot_id not in optional]
     if not pending:
         return plan, receipt
-    specs = [dict(spec) for spec in slot_specs]
     offered = {**candidate_sets, **(pools or {})}
     needs = answered_needs(role_needs(plan.get("assignments") or []))
     for slot_id in pending:
-        picks = _bullet_picks(plan)
+        picks = _judged_picks(plan)
         section_id, current = str(picks[slot_id].get("section_id") or ""), str(picks[slot_id].get("root_id") or "")
-        told = {str(r.get("root_id") or "") for sid, r in picks.items() if sid != slot_id and r.get("section_id") == section_id}
+        for_summary = section_id == SUMMARY_SECTION_ID
+        told = {str(r.get("root_id") or "") for sid, r in picks.items() if sid != slot_id and (for_summary or r.get("section_id") == section_id)}
         summary = {str(r.get("root_id") or "") for r in plan.get("assignments") or () if r.get("section_id") == SUMMARY_SECTION_ID}
         told |= summary - {current}
         required = next((str(spec.get("required_root_id") or "") for spec in specs if spec.get("slot_id") == slot_id), "")
         stating = [
             dict(row)
             for row in offered.get(slot_id) or ()
-            if row_states_result(row) and str(row.get("root_id") or "") not in told and (not required or str(row.get("root_id") or "") == required)
+            if _states_result(row) and str(row.get("root_id") or "") not in told and (not required or str(row.get("root_id") or "") == required)
+            and (not for_summary or _summary_may_take(row, picks[slot_id]))
         ]
         entry: dict[str, Any] = {"slot_id": slot_id, "root_id": current, "decision": "no_candidate_states_a_result", "refused": []}
         receipt["slots"].append(entry)
@@ -156,7 +182,7 @@ def prefer_bullets_with_results(
                 entry["refused"].append({"root_ids": sorted({str(r["root_id"]) for r in stating}), "reason": "no_solution"})
                 tiers.pop(0)
                 continue
-            root_id = str(_bullet_picks(solved)[slot_id].get("root_id") or "")
+            root_id = str(_judged_picks(solved)[slot_id].get("root_id") or "")
             lost = sorted(needs - kept)
             if lost:
                 entry["refused"].append({"root_ids": [root_id], "reason": "a_role_need_would_be_lost", "lost_needs": [list(n) for n in lost]})
@@ -167,7 +193,10 @@ def prefer_bullets_with_results(
                 entry.update(decision="slot_takes_work_that_states_a_result", new_root_id=root_id)
                 break
             tiers[0] = [row for row in stating if row["root_id"] != root_id]
-    receipt["slots_without_a_stated_result"] = _resultless(plan)
+    resultless = _resultless(plan)
+    summary_claims = [slot_id for slot_id in resultless if slot_id.startswith(f"{SUMMARY_SECTION_ID}:")]
+    receipt["slots_without_a_stated_result"] = [slot_id for slot_id in resultless if slot_id not in summary_claims]
+    receipt["summary_claims_without_a_stated_result"] = summary_claims
     return plan, receipt
 
 
