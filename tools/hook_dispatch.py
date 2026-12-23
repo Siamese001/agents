@@ -930,6 +930,7 @@ def handle_post_invocation(payload: Dict[str, Any], repo_root: Path) -> int:
                 active_repo_root=active_primary,
                 user_prompt=user_prompt_txt,
                 candidate_text=candidate_text,
+                payload=payload,
             )
             if repo_iso_res is not None:
                 print(json.dumps(repo_iso_res))

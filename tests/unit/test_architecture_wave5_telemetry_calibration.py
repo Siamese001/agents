@@ -202,7 +202,39 @@ def test_cli_e2e_emits_correlated_telemetry_and_manifest(tmp_path: Path) -> None
         "--demo",
     ])
 
-    with patch("apps_lic.__main__.main", return_value=0) as mock_outreach:
+    from apps_rg.integrations.managed_research_delegation import ResumeBriefingReady
+
+    # TestCorp does not exist, so a live web search for it can only fail; the telemetry is what is tested here.
+    briefing = tmp_path / "research" / "briefing.md"
+    briefing.parent.mkdir(parents=True)
+    briefing.write_text("# Briefing\n- Strategic focus", encoding="utf-8")
+    research_ready = ResumeBriefingReady(
+        request_id="req-1",
+        run_id="run-1",
+        trace_id="trace-1",
+        briefing_text=briefing.read_text(encoding="utf-8"),
+        research_run_id="research-1",
+        research_evidence_count=3,
+        confidence_score=0.92,
+        research_artifact_dir=str(briefing.parent),
+        result_hash="hash-1",
+        evidence_lineage=(),
+        apps_research_handoff_envelope={},
+        dispatch_duration_ms=50.0,
+        research_briefing_path=str(briefing),
+        brief_sha256="sha256:abc123brief",
+    )
+    campaign = tmp_path / "outreach" / "campaign.json"
+
+    def _write_campaign(*_args: object, **_kwargs: object) -> int:
+        campaign.parent.mkdir(parents=True, exist_ok=True)
+        campaign.write_text(json.dumps({"touches": [{"channel": "inmail"}]}), encoding="utf-8")
+        return 0
+
+    with patch(
+        "apps_rg.integrations.managed_research_delegation.dispatch_resume_research_briefing",
+        return_value=research_ready,
+    ), patch("apps_lic.__main__.main", side_effect=_write_campaign) as mock_outreach:
         code = run_e2e(args)
         assert code == 0
         assert mock_outreach.called

@@ -1,13 +1,8 @@
 """Test consolidated outputs for apps_research."""
 
-import sys
-from pathlib import Path
 from unittest.mock import MagicMock
 
 import pytest
-
-REPO_ROOT = Path(__file__).parent.parent.parent.parent
-sys.path.insert(0, str(REPO_ROOT))
 
 
 @pytest.mark.unit

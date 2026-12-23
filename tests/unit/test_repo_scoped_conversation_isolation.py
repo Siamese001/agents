@@ -114,6 +114,7 @@ def test_post_invocation_blocks_external_repo_and_unrelated_sibling_worktree_men
     handle_post_invocation(
         {
             "cwd": str(active),
+            "enforcePostRewrite": True,
             "steps": [
                 {"type": "USER_INPUT", "source": "USER_EXPLICIT", "content": "What is remaining?"},
                 {
@@ -142,6 +143,7 @@ def test_post_invocation_blocks_external_repo_and_unrelated_sibling_worktree_men
     handle_post_invocation(
         {
             "cwd": str(active),
+            "enforcePostRewrite": True,
             "steps": [
                 {"type": "USER_INPUT", "source": "USER_EXPLICIT", "content": "Summarize status"},
                 {
@@ -157,10 +159,28 @@ def test_post_invocation_blocks_external_repo_and_unrelated_sibling_worktree_men
     assert res_ext.get("terminationBehavior") == "force_continue"
     assert "external-beta-repo" in res_ext["injectSteps"][0]["ephemeralMessage"]
 
+    # Rewriting a finished reply is opt-in: without the flag the same leak passes through.
+    handle_post_invocation(
+        {
+            "cwd": str(active),
+            "steps": [
+                {"type": "USER_INPUT", "source": "USER_EXPLICIT", "content": "Summarize status"},
+                {
+                    "type": "ASSISTANT",
+                    "source": "MODEL",
+                    "content": "All checks passed here; external-beta-repo has one pending update.",
+                },
+            ],
+        },
+        repo_root=active,
+    )
+    assert json.loads(capsys.readouterr().out.strip()) == {"injectSteps": []}
+
     # 3. Discussing ONLY current turn's owned branch and main -> allowed cleanly
     handle_post_invocation(
         {
             "cwd": str(active),
+            "enforcePostRewrite": True,
             "steps": [
                 {"type": "USER_INPUT", "source": "USER_EXPLICIT", "content": "What is remaining?"},
                 {
@@ -188,6 +208,7 @@ def test_post_invocation_blocks_external_repo_and_unrelated_sibling_worktree_men
     handle_post_invocation(
         {
             "cwd": str(active),
+            "enforcePostRewrite": True,
             "steps": [
                 {"type": "USER_INPUT", "source": "USER_EXPLICIT", "content": "Please list all active worktrees"},
                 {
