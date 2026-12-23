@@ -118,3 +118,22 @@ def test_blind_protocol_orthogonality_routes_claude_work_to_openai_cli_and_refus
                 author_model_family=retired,
                 rubric_id="resume_sections:headline",
             )
+
+
+# Operator pass marks (12/22/2026). The scoring engine has no 0.95 tier; 1.00 gives the summary the same
+# outcome, because its best score with any miss is 0.90.
+OPERATOR_PASS_MARKS = {
+    "resume_sections:executive_summary": 0.95,
+    "resume_sections:competencies": 0.90,
+    "resume_sections:headline": 0.90,
+    "resume_sections:role_narrative": 0.90,
+}
+
+
+def test_every_enabled_profile_enforces_the_operator_pass_mark() -> None:
+    for profile in JudgeRubricRegistryV3.load().list_profiles():
+        mark = OPERATOR_PASS_MARKS.get(profile.profile_id, 0.85)
+        assert profile.pass_threshold >= mark, profile.profile_id
+        for check in profile.checks:
+            if round(1.0 - check.weight, 6) < mark:
+                assert check.critical, f"{profile.profile_id}: missing {check.id} must fail the section"

@@ -38,7 +38,7 @@ def test_role_episode_rubric_covers_proof_and_shape_invariants() -> None:
 
 
 def test_role_episode_rubric_default_threshold_documented() -> None:
-    assert DEFAULT_THRESHOLD == 0.80
+    assert DEFAULT_THRESHOLD == 0.85
 
 
 @pytest.mark.parametrize(

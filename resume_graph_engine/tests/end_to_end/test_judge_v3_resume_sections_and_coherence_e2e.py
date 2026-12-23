@@ -229,12 +229,10 @@ def test_non_critical_v3_checks_preserve_weights_floors_priming_and_writer_ortho
         judge_row_passes_4_7_human_bar,
     )
 
-    # 1. Executive summary: one non-critical NO still reaches the 0.85 pass mark and MUST PASS!
+    # 1. Executive summary (operator mark 0.95): its smallest miss scores 0.90, so any NO fails.
     exec_prof = get_apps_rg_v3_profile("executive_summary")
-    assert EXEC_SUMMARY_PASS_FLOOR_0_TO_1 == exec_prof.pass_threshold == 0.85
-    non_crit_check = next(
-        c for c in exec_prof.checks if not c.critical and c.id not in BLOCKING_DIFFERENTIATION_CHECK_IDS
-    )
+    assert EXEC_SUMMARY_PASS_FLOOR_0_TO_1 == exec_prof.pass_threshold >= 0.95
+    non_crit_check = min(exec_prof.checks, key=lambda c: c.weight)
     cand_text = "Built governed enterprise AI platform generating $42M partner co-sell pipeline."
     optional_miss_resp = {
         "cold_read_takeaway": "Strong grounded summary with minor cadence density in final clause.",
@@ -256,10 +254,29 @@ def test_non_critical_v3_checks_preserve_weights_floors_priming_and_writer_ortho
         section_id="executive_summary",
         candidate_text=cand_text,
     )
-    assert out_opt.pass_ is True
-    assert out_opt.decisive_failure is False
-    assert out_opt.normalized_score >= exec_prof.pass_threshold
-    assert judge_row_passes_4_7_human_bar(out_opt.to_dict()) is True
+    assert out_opt.pass_ is False
+    assert out_opt.normalized_score == 0.90
+    assert judge_row_passes_4_7_human_bar(out_opt.to_dict()) is False
+
+    # Role bullets (operator mark 0.85): one minor miss worth 0.15 still passes.
+    bullet_prof = get_apps_rg_v3_profile("slalom_bullets")
+    minor = next(c for c in bullet_prof.checks if not c.critical and c.id not in BLOCKING_DIFFERENTIATION_CHECK_IDS)
+    yes = {"reason": "The draft states this directly.", "verdict": "YES", "evidence_span": "governed enterprise AI platform"}
+    no = {"verdict": "NO", "evidence_span": "partner co-sell pipeline"}
+    out_bullets = _make_model_backed_output(
+        "slot1_judge",
+        "hash_bullets_85",
+        "gpt-6.2-sol",
+        {
+            "cold_read_takeaway": "Grounded bullets with one minor voice miss.",
+            "checks": {c.id: (no if c.id == minor.id else yes) for c in bullet_prof.checks},
+            "failure_tags": [minor.failure_tag],
+        },
+        section_id="slalom_bullets",
+        candidate_text=cand_text,
+    )
+    assert out_bullets.pass_ is True
+    assert out_bullets.normalized_score == bullet_prof.pass_threshold == 0.85
 
     # Retry feedback on failing 0_to_1 row never formats "/5.0"
     fail_row = {
@@ -274,12 +291,10 @@ def test_non_critical_v3_checks_preserve_weights_floors_priming_and_writer_ortho
     assert "unit_score=0.65 (threshold=0.80" in fb
     assert "/5.0" not in fb
 
-    # 2. Full-resume coherence: 3/4 checks YES (1 non-critical NO -> >= 0.80) MUST PASS!
+    # 2. Full-resume coherence (operator mark 0.85): its smallest miss scores 0.80, so any NO fails.
     coh_prof = get_apps_rg_v3_profile("full_resume_coherence")
-    assert DEFAULT_PASS_THRESHOLD == coh_prof.pass_threshold == 0.80
-    coh_non_crit = next(
-        c for c in coh_prof.checks if not c.critical and c.id not in BLOCKING_DIFFERENTIATION_CHECK_IDS
-    )
+    assert DEFAULT_PASS_THRESHOLD == coh_prof.pass_threshold == 0.85
+    coh_non_crit = next(c for c in coh_prof.checks if c.id not in BLOCKING_DIFFERENTIATION_CHECK_IDS and c.weight == 0.20)
     coh_80_resp = {
         "cold_read_takeaway": "Consistent whole-resume proof arc with slight transition stiffness.",
         "checks": {
@@ -294,10 +309,10 @@ def test_non_critical_v3_checks_preserve_weights_floors_priming_and_writer_ortho
     }
     j1 = _make_model_backed_output("slot1_judge", "h1", "gpt-6.2-sol", coh_80_resp, section_id="full_resume_coherence")
     j2 = _make_model_backed_output("openai_chatgpt", "h2", "gpt-oss-120b-medium", coh_80_resp, section_id="full_resume_coherence")
-    assert j1.pass_ is True and j2.pass_ is True
+    assert j1.pass_ is False and j2.pass_ is False
     agg = aggregate_full_resume_coherence([j1, j2], deterministic_blockers=[])
-    assert agg["full_resume_coherence_pass"] is True
-    assert agg["pass_threshold"] == 0.80
+    assert agg["full_resume_coherence_pass"] is False
+    assert agg["pass_threshold"] == 0.85
 
     # 3. Priming stripped from grade_only_judge_packet and coherence prompt
     sec_pkt = build_grade_only_judge_packet(

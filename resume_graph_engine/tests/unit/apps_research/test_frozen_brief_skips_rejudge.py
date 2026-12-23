@@ -387,6 +387,26 @@ def test_an_entry_whose_recorded_verdict_fails_is_never_reused(
     assert "no recorded judge pass" in record.hop_terminal_error
 
 
+def test_a_brief_frozen_under_a_lower_pass_mark_is_judged_again(store: Path, tmp_path: Path) -> None:
+    """The entry stores the mark it was judged under; today's higher mark still applies on reuse."""
+    receipt = fb.freeze_brief_from_producer_run(judged_producer_run(tmp_path), operator_briefing_text=OPERATOR)
+    path = Path(receipt["entry_path"])
+    entry = json.loads(path.read_text(encoding="utf-8"))
+    entry["frozen_judges"]["brief_judge_v3"].update(normalized_unit_score=0.8, pass_threshold=0.8)
+    entry["entry_sha256"] = fb._entry_digest(entry)
+    path.write_text(json.dumps(entry), encoding="utf-8")
+    with pytest.raises(fb.FrozenBriefError, match="current pass mark"):
+        fb.load_frozen_brief(entry["key"])
+
+
+def test_a_handoff_receipt_judged_under_a_lower_pass_mark_no_longer_passes() -> None:
+    from apps_research.integrations.apps_rg_handoff import x2_judge_receipt_passes
+
+    receipt = dict(_sidecar(BRIEF, trace_id=SOURCE_TRACE)["x2_judge_receipt"])
+    assert x2_judge_receipt_passes({**receipt, "score": 0.85, "threshold": 0.75}) is True
+    assert x2_judge_receipt_passes({**receipt, "score": 0.80, "threshold": 0.75}) is False
+
+
 def _saved_apps_rg_run(root: Path, producer: Path) -> Path:
     run = root / "saved_run"
     (run / "research").mkdir(parents=True)

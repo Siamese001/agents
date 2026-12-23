@@ -60,7 +60,7 @@ APPS_RG_HANDOFF_JUDGE_NAME = _JUDGE_PIN.provider_key
 APPS_RG_HANDOFF_JUDGE_PROVIDER = _JUDGE_PIN.provider
 APPS_RG_HANDOFF_JUDGE_MODEL = _JUDGE_PIN.model
 APPS_RG_HANDOFF_JUDGE_THINKING_LEVEL = _JUDGE_PIN.reasoning_effort
-APPS_RG_HANDOFF_X2_THRESHOLD = 0.75
+APPS_RG_HANDOFF_X2_THRESHOLD = 0.85
 APPS_RG_HANDOFF_X2_MAX_ATTEMPTS = 2
 APPS_RG_HANDOFF_EXIT_PROFILE_ID = "apps_research.apps_rg_handoff.exit.v1"
 APPS_RG_HANDOFF_GATE_MESH_SCHEMA = "apps_research.apps_rg_handoff_gate_mesh.v1"
@@ -694,7 +694,8 @@ def x2_judge_receipt_passes(receipt: Mapping[str, Any] | None) -> bool:
         threshold = float(receipt.get("threshold"))
     except (TypeError, ValueError):
         return False
-    return score >= threshold
+    # A stored receipt keeps the mark it was judged under; a mark raised since then still applies.
+    return score >= max(threshold, APPS_RG_HANDOFF_X2_THRESHOLD)
 
 
 def _bound_frozen_brief_reuse(

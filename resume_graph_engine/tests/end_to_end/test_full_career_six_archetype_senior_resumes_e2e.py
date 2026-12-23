@@ -271,6 +271,6 @@ def test_six_archetype_full_career_senior_resume_e2e(
         section_id="executive_summary",
         candidate_text=exec_text,
     )
-    assert failed_eval["score"] == failed_eval["threshold"] == 0.85
+    assert failed_eval["score"] == 0.85 < failed_eval["threshold"]
     assert failed_eval["pass"] is False
     assert failed_eval["decisive_failure"] is True

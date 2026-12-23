@@ -7,7 +7,7 @@ description: >
 
 passing_criteria:
   all_lenses_must_pass: true
-  min_composite_score: 0.75
+  min_composite_score: 0.85
 
 score_bands:
   - min_score: 0.00

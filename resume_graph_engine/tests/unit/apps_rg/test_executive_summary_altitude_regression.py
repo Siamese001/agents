@@ -296,8 +296,8 @@ def test_wave1_allocator_strips_partner_signals_caps_ibm_and_allocates_scale_and
 def test_wave3_judge_v3_rubric_high_stakes_packet_context_and_orthogonality() -> None:
     reg = JudgeRubricRegistryV3.load()
     prof = reg.get_profile("resume_sections:executive_summary")
-    assert prof.assurance_tier == "high_stakes"
-    assert math.isclose(prof.pass_threshold, 0.85, abs_tol=1e-6)
+    assert prof.assurance_tier == "release_critical"
+    assert prof.pass_threshold == 1.0  # operator mark 0.95: any missed check fails
     assert len(prof.checks) == 6
     assert math.isclose(sum(c.weight for c in prof.checks), 1.0, abs_tol=1e-6)
 

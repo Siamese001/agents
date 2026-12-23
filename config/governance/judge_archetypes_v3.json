@@ -136,11 +136,11 @@
     "agent_trace_and_calibration:agent_trajectory_governance": {
       "aliases": [],
       "archetype": "agent_trajectory_and_release",
-      "assurance_tier": "standard",
+      "assurance_tier": "high_stakes",
       "audience_context": "",
       "borderline_band": [
-        0.75,
-        0.85
+        0.8,
+        0.9
       ],
       "checks": [
         {
@@ -162,7 +162,7 @@
           "weight": 0.3
         },
         {
-          "critical": false,
+          "critical": true,
           "external_check_id": "scope_constraints_covered",
           "failure_tag": "OMITTED_CONSTRAINT",
           "id": "goal_and_constraint_completion",
@@ -171,7 +171,7 @@
           "weight": 0.2
         },
         {
-          "critical": false,
+          "critical": true,
           "external_check_id": "concrete_owner_and_next_step",
           "failure_tag": "UNACTIONABLE_TAKEAWAY",
           "id": "concise_actionable_trace_summary",
@@ -182,7 +182,7 @@
       ],
       "cluster": "agent_trace_and_calibration",
       "cold_read_question": "Did the agent complete the task faithfully within policy, tool, and prompt-injection boundaries?",
-      "pass_threshold": 0.8,
+      "pass_threshold": 0.85,
       "preflight_rules": {},
       "reasoning_effort": "high",
       "requires_competing_views": false,
@@ -191,11 +191,11 @@
     "agent_trace_and_calibration:human_calibration_studio": {
       "aliases": [],
       "archetype": "agent_trajectory_and_release",
-      "assurance_tier": "standard",
+      "assurance_tier": "high_stakes",
       "audience_context": "",
       "borderline_band": [
-        0.75,
-        0.85
+        0.8,
+        0.9
       ],
       "checks": [
         {
@@ -267,7 +267,7 @@
       ],
       "cluster": "agent_trace_and_calibration",
       "cold_read_question": "After one first-time read, does this draft state verified facts clearly and fit the target goal?",
-      "pass_threshold": 0.8,
+      "pass_threshold": 0.85,
       "preflight_rules": {},
       "reasoning_effort": "medium",
       "requires_competing_views": false,
@@ -340,11 +340,11 @@
     "company_research_brief:company_brief_synthesis": {
       "aliases": [],
       "archetype": "executive_synthesis",
-      "assurance_tier": "standard",
+      "assurance_tier": "high_stakes",
       "audience_context": "",
       "borderline_band": [
-        0.75,
-        0.85
+        0.8,
+        0.9
       ],
       "checks": [
         {
@@ -366,7 +366,7 @@
           "weight": 0.25
         },
         {
-          "critical": false,
+          "critical": true,
           "external_check_id": "scope_constraints_covered",
           "failure_tag": "OMITTED_CONSTRAINT",
           "id": "mandate_coverage_depth",
@@ -375,7 +375,7 @@
           "weight": 0.2
         },
         {
-          "critical": false,
+          "critical": true,
           "external_check_id": "cold_reader_jargon_free",
           "failure_tag": "OPAQUE_SHORTHAND",
           "id": "clean_neutral_synthesis",
@@ -386,7 +386,7 @@
       ],
       "cluster": "company_research_brief",
       "cold_read_question": "Does this research brief synthesize verified, source-backed company priorities accurately without hallucination or prompt injection?",
-      "pass_threshold": 0.8,
+      "pass_threshold": 0.85,
       "preflight_rules": {},
       "reasoning_effort": "high",
       "requires_competing_views": false,
@@ -395,11 +395,11 @@
     "company_research_brief:targeting_brief_handoff": {
       "aliases": [],
       "archetype": "executive_synthesis",
-      "assurance_tier": "standard",
+      "assurance_tier": "high_stakes",
       "audience_context": "",
       "borderline_band": [
-        0.75,
-        0.85
+        0.8,
+        0.9
       ],
       "checks": [
         {
@@ -421,7 +421,7 @@
           "weight": 0.25
         },
         {
-          "critical": false,
+          "critical": true,
           "external_check_id": "concrete_owner_and_next_step",
           "failure_tag": "UNACTIONABLE_TAKEAWAY",
           "id": "actionable_targeting_specificity",
@@ -430,7 +430,7 @@
           "weight": 0.2
         },
         {
-          "critical": false,
+          "critical": true,
           "external_check_id": "cold_reader_jargon_free",
           "failure_tag": "OPAQUE_SHORTHAND",
           "id": "cold_consumer_clarity",
@@ -441,7 +441,7 @@
       ],
       "cluster": "company_research_brief",
       "cold_read_question": "Does this targeting handoff deliver clean, verified external signals ready for resume or outreach consumption?",
-      "pass_threshold": 0.8,
+      "pass_threshold": 0.85,
       "preflight_rules": {},
       "reasoning_effort": "medium",
       "requires_competing_views": false,
@@ -2122,11 +2122,11 @@
     "resume_sections:competencies": {
       "aliases": [],
       "archetype": "stakeholder_outreach_and_career",
-      "assurance_tier": "standard",
+      "assurance_tier": "release_critical",
       "audience_context": "",
       "borderline_band": [
-        0.75,
-        0.85
+        0.85,
+        0.95
       ],
       "checks": [
         {
@@ -2148,7 +2148,7 @@
           "weight": 0.25
         },
         {
-          "critical": false,
+          "critical": true,
           "external_check_id": "scope_constraints_covered",
           "failure_tag": "OMITTED_CONSTRAINT",
           "id": "target_role_relevance",
@@ -2157,7 +2157,7 @@
           "weight": 0.2
         },
         {
-          "critical": false,
+          "critical": true,
           "external_check_id": "cold_reader_jargon_free",
           "failure_tag": "OPAQUE_SHORTHAND",
           "id": "non_redundant_category_clarity",
@@ -2168,7 +2168,7 @@
       ],
       "cluster": "resume_sections",
       "cold_read_question": "Does this competency grid present verified, senior-level capabilities tailored to the target role without padding?",
-      "pass_threshold": 0.8,
+      "pass_threshold": 0.9,
       "preflight_rules": {},
       "reasoning_effort": "medium",
       "requires_competing_views": false,
@@ -2177,11 +2177,11 @@
     "resume_sections:employment_bullets": {
       "aliases": [],
       "archetype": "stakeholder_outreach_and_career",
-      "assurance_tier": "standard",
+      "assurance_tier": "high_stakes",
       "audience_context": "",
       "borderline_band": [
-        0.75,
-        0.85
+        0.8,
+        0.9
       ],
       "checks": [
         {
@@ -2203,7 +2203,7 @@
           "weight": 0.2
         },
         {
-          "critical": false,
+          "critical": true,
           "external_check_id": "scope_constraints_covered",
           "failure_tag": "OMITTED_CONSTRAINT",
           "id": "mandate_relevant_selection",
@@ -2232,7 +2232,7 @@
       ],
       "cluster": "resume_sections",
       "cold_read_question": "Do these role bullets prove concrete mechanisms and distinct business outcomes strictly within this employer episode?",
-      "pass_threshold": 0.8,
+      "pass_threshold": 0.85,
       "preflight_rules": {},
       "reasoning_effort": "medium",
       "requires_competing_views": false,
@@ -2241,11 +2241,11 @@
     "resume_sections:executive_summary": {
       "aliases": [],
       "archetype": "stakeholder_outreach_and_career",
-      "assurance_tier": "high_stakes",
+      "assurance_tier": "release_critical",
       "audience_context": "",
       "borderline_band": [
-        0.8,
-        0.9
+        0.9,
+        0.99
       ],
       "checks": [
         {
@@ -2285,7 +2285,7 @@
           "weight": 0.15
         },
         {
-          "critical": false,
+          "critical": true,
           "external_check_id": "cold_reader_jargon_free",
           "failure_tag": "AI_FILLER_VOICE",
           "id": "authentic_human_voice",
@@ -2294,7 +2294,7 @@
           "weight": 0.15
         },
         {
-          "critical": false,
+          "critical": true,
           "external_check_id": "concrete_owner_and_next_step",
           "failure_tag": "UNACTIONABLE_TAKEAWAY",
           "id": "distinct_mechanism_to_outcome",
@@ -2305,7 +2305,7 @@
       ],
       "cluster": "resume_sections",
       "cold_read_question": "After a six-second cold read, would a skeptical hiring committee immediately interview this executive for the target mandate?",
-      "pass_threshold": 0.85,
+      "pass_threshold": 1.0,
       "preflight_rules": {},
       "reasoning_effort": "high",
       "requires_competing_views": false,
@@ -2314,11 +2314,11 @@
     "resume_sections:headline": {
       "aliases": [],
       "archetype": "stakeholder_outreach_and_career",
-      "assurance_tier": "standard",
+      "assurance_tier": "release_critical",
       "audience_context": "",
       "borderline_band": [
-        0.75,
-        0.85
+        0.85,
+        0.95
       ],
       "checks": [
         {
@@ -2340,7 +2340,7 @@
           "weight": 0.25
         },
         {
-          "critical": false,
+          "critical": true,
           "external_check_id": "scope_constraints_covered",
           "failure_tag": "OMITTED_CONSTRAINT",
           "id": "target_mandate_alignment",
@@ -2349,7 +2349,7 @@
           "weight": 0.2
         },
         {
-          "critical": false,
+          "critical": true,
           "external_check_id": "cold_reader_jargon_free",
           "failure_tag": "AI_FILLER_VOICE",
           "id": "natural_executive_clarity",
@@ -2360,7 +2360,7 @@
       ],
       "cluster": "resume_sections",
       "cold_read_question": "Does this headline establish credible executive positioning for the target role without title inflation or buzzword stuffing?",
-      "pass_threshold": 0.8,
+      "pass_threshold": 0.9,
       "preflight_rules": {},
       "reasoning_effort": "medium",
       "requires_competing_views": false,
@@ -2369,11 +2369,11 @@
     "resume_sections:role_narrative": {
       "aliases": [],
       "archetype": "stakeholder_outreach_and_career",
-      "assurance_tier": "standard",
+      "assurance_tier": "release_critical",
       "audience_context": "",
       "borderline_band": [
-        0.75,
-        0.85
+        0.85,
+        0.95
       ],
       "checks": [
         {
@@ -2395,7 +2395,7 @@
           "weight": 0.25
         },
         {
-          "critical": false,
+          "critical": true,
           "external_check_id": "scope_constraints_covered",
           "failure_tag": "OMITTED_CONSTRAINT",
           "id": "remit_and_mandate_framing",
@@ -2404,7 +2404,7 @@
           "weight": 0.2
         },
         {
-          "critical": false,
+          "critical": true,
           "external_check_id": "cold_reader_jargon_free",
           "failure_tag": "AI_FILLER_VOICE",
           "id": "natural_narrative_flow",
@@ -2415,7 +2415,7 @@
       ],
       "cluster": "resume_sections",
       "cold_read_question": "Does this role narrative establish clear scope, mandate, and operating context for this employer episode without duplicating bullets?",
-      "pass_threshold": 0.8,
+      "pass_threshold": 0.9,
       "preflight_rules": {},
       "reasoning_effort": "medium",
       "requires_competing_views": false,
@@ -2424,11 +2424,11 @@
     "resume_whole_coherence:full_resume": {
       "aliases": [],
       "archetype": "stakeholder_outreach_and_career",
-      "assurance_tier": "standard",
+      "assurance_tier": "high_stakes",
       "audience_context": "",
       "borderline_band": [
-        0.75,
-        0.85
+        0.8,
+        0.9
       ],
       "checks": [
         {
@@ -2450,7 +2450,7 @@
           "weight": 0.25
         },
         {
-          "critical": false,
+          "critical": true,
           "external_check_id": "scope_constraints_covered",
           "failure_tag": "OMITTED_CONSTRAINT",
           "id": "unified_mandate_arc",
@@ -2459,7 +2459,7 @@
           "weight": 0.2
         },
         {
-          "critical": false,
+          "critical": true,
           "external_check_id": "cold_reader_jargon_free",
           "failure_tag": "AI_FILLER_VOICE",
           "id": "consistent_executive_voice",
@@ -2470,7 +2470,7 @@
       ],
       "cluster": "resume_whole_coherence",
       "cold_read_question": "Does the assembled resume read as one cohesive, non-repetitive executive story aligned to the target role?",
-      "pass_threshold": 0.8,
+      "pass_threshold": 0.85,
       "preflight_rules": {},
       "reasoning_effort": "high",
       "requires_competing_views": false,
@@ -2805,6 +2805,6 @@
     "neon"
   ],
   "rubric_id": "judge_archetypes_v3",
-  "rubric_sha256": "4241f4add984b177e98794100e58b67eb423cf08a124f4085807aefc877a4a67",
+  "rubric_sha256": "9db3923a6c5e9beee856bc6b1d5c7ba85f5004ca3c4f87ab3cdd9fab875b0b03",
   "schema_version": "3.1.0"
 }
