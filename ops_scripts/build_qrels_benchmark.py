@@ -106,9 +106,9 @@ _NEGATIVE_PROBES: tuple[tuple[str, str, str, str, str], ...] = (
 # including 5 Tier-1 3x paraphrase clusters) anchored 100% to live external_eligible=1 semantic_unit rows.
 _CORPUS_FIRST_SPECS: tuple[tuple[str, str, str, str, str, str, str, str], ...] = (
     # --- TIER 1: Paraphrase Invariance Clusters (5 topics x 3 styles = 15 queries) ---
-    ("q_t1_01a", "topic_t1_01_slalom_org_scale", "dev", "outreach_engine", "tier1_paraphrase_cluster", "executive", "engagement_episode:3e9f1221f677d62a", "How large an engineering and data organization did the candidate lead across client AI programs at Slalom?"),
-    ("q_t1_01b", "topic_t1_01_slalom_org_scale", "dev", "outreach_engine", "tier1_paraphrase_cluster", "engineering", "engagement_episode:3e9f1221f677d62a", "What multi-pod delivery structure and charter portfolio did Slalom use to run enterprise utility AI workstreams?"),
-    ("q_t1_01c", "topic_t1_01_slalom_org_scale", "dev", "outreach_engine", "tier1_paraphrase_cluster", "shorthand", "engagement_episode:3e9f1221f677d62a", "Slalom multi-charter engineering team leadership Fortune 200 utility AI"),
+    ("q_t1_01a", "topic_t1_01_slalom_org_scale", "dev", "outreach_engine", "tier1_paraphrase_cluster", "executive", "engagement_episode:4deb0471020a5405", "How large an engineering and data organization did the candidate lead across client AI programs at Slalom?"),
+    ("q_t1_01b", "topic_t1_01_slalom_org_scale", "dev", "outreach_engine", "tier1_paraphrase_cluster", "engineering", "engagement_episode:4deb0471020a5405", "What client, delivery, and sales pipeline responsibilities came with leading Slalom's engineering organization at an energy and utility company?"),
+    ("q_t1_01c", "topic_t1_01_slalom_org_scale", "dev", "outreach_engine", "tier1_paraphrase_cluster", "shorthand", "engagement_episode:4deb0471020a5405", "Slalom engineering and data team leadership energy utility client delivery"),
 
     ("q_t1_02a", "topic_t1_02_unify_ai_pdlc", "dev", "apps_research", "tier1_paraphrase_cluster", "executive", "engagement_episode:b76ea5b09297acc4", "How did Unify shorten the path from experimental AI concepts to audited enterprise deployments?"),
     ("q_t1_02b", "topic_t1_02_unify_ai_pdlc", "dev", "apps_research", "tier1_paraphrase_cluster", "engineering", "engagement_episode:b76ea5b09297acc4", "What standardized intake, validation, monitoring, and release-readiness gates governed Unify's AI delivery lifecycle?"),
@@ -118,9 +118,9 @@ _CORPUS_FIRST_SPECS: tuple[tuple[str, str, str, str, str, str, str, str], ...] =
     ("q_t1_03b", "topic_t1_03_insurtech_econ", "calibration", "outreach_engine", "tier1_paraphrase_cluster", "engineering", "engagement_episode:c877788fa88ec6ce", "How were legacy technical-debt retirement and workload economics modeled for carrier cloud transitions?"),
     ("q_t1_03c", "topic_t1_03_insurtech_econ", "calibration", "outreach_engine", "tier1_paraphrase_cluster", "shorthand", "engagement_episode:c877788fa88ec6ce", "InsurTech AWS migration business case workload economics cost control"),
 
-    ("q_t1_04a", "topic_t1_04_ey_greeks", "calibration", "resume_graph_engine", "tier1_paraphrase_cluster", "executive", "engagement_episode:176d51dc77e00fda", "Leadership of insurer capital and market-risk hedging programs"),
-    ("q_t1_04b", "topic_t1_04_ey_greeks", "calibration", "resume_graph_engine", "tier1_paraphrase_cluster", "engineering", "engagement_episode:176d51dc77e00fda", "Pricing exotic derivatives and liability sensitivities to design annuity hedges"),
-    ("q_t1_04c", "topic_t1_04_ey_greeks", "calibration", "resume_graph_engine", "tier1_paraphrase_cluster", "shorthand", "engagement_episode:176d51dc77e00fda", "Variable annuity hedging, exotic options, liability Greeks"),
+    ("q_t1_04a", "topic_t1_04_ey_greeks", "calibration", "resume_graph_engine", "tier1_paraphrase_cluster", "executive", "engagement_episode:f96823b110c6a709", "Leadership of insurer capital and market-risk hedging programs"),
+    ("q_t1_04b", "topic_t1_04_ey_greeks", "calibration", "resume_graph_engine", "tier1_paraphrase_cluster", "engineering", "engagement_episode:f96823b110c6a709", "Pricing exotic derivatives and liability sensitivities to design annuity hedges"),
+    ("q_t1_04c", "topic_t1_04_ey_greeks", "calibration", "resume_graph_engine", "tier1_paraphrase_cluster", "shorthand", "engagement_episode:f96823b110c6a709", "Variable annuity hedging, exotic options, liability Greeks"),
 
     ("q_t1_05a", "topic_t1_05_slalom_vision", "final_holdout", "outreach_engine", "tier1_paraphrase_cluster", "executive", "metric_outcome_story:0255d231b81ce295", "What commercial computer-vision engagement automated power-plant equipment inspection into enterprise asset management?"),
     ("q_t1_05b", "topic_t1_05_slalom_vision", "final_holdout", "outreach_engine", "tier1_paraphrase_cluster", "engineering", "metric_outcome_story:0255d231b81ce295", "How did Slalom combine vision-model extraction with deterministic adjudication for high-confidence IBM Maximo ingestion?"),
@@ -138,30 +138,29 @@ _CORPUS_FIRST_SPECS: tuple[tuple[str, str, str, str, str, str, str, str], ...] =
     ("q_t2_09", "topic_t2_09_insurtech_underwrite_ha", "dev", "resume_graph_engine", "tier2_cross_domain_orthogonal", "engineering", "engagement_episode:54b88de8308b09c0", "Modernize insurance underwriting and policy systems for always-on, low-latency processing"),
     ("q_t2_26", "topic_t2_26_slalom_aipdlc_charters", "dev", "outreach_engine", "tier2_cross_domain_orthogonal", "executive", "engagement_episode:4e0a4f5776f5d501", "How did Slalom commercialize a value-modeled AI Product Delivery Lifecycle charter framework across utility lines of business?"),
     ("q_t2_27", "topic_t2_27_slalom_sidecar_platform", "dev", "resume_graph_engine", "tier2_cross_domain_orthogonal", "engineering", "engagement_episode:9b8c4ee38d165044", "AI-agent-driven software delivery with automated governance and release-readiness gates"),
-    ("q_t2_28", "topic_t2_28_unify_runtime_rollback", "dev", "apps_research", "tier2_cross_domain_orthogonal", "engineering", "", "How did Unify engineer runtime reliability governance and deterministic rollback controls for enterprise AI services?"),
     ("q_t2_29", "topic_t2_29_ibm_bank_cloud_arch", "dev", "resume_graph_engine", "tier2_cross_domain_orthogonal", "engineering", "engagement_episode:33741e16d3943a51", "Cloud modernization architecture on AWS for regulated banks and insurers"),
     ("q_t2_30", "topic_t2_30_ibm_value_realization", "dev", "outreach_engine", "tier2_cross_domain_orthogonal", "executive", "engagement_episode:6b13f7fbeec64a4b", "How did IBM run client value-realization motions linking cloud adoption progress with account expansion readiness?"),
 
     ("q_t2_10", "topic_t2_10_insurtech_pricing_bi", "calibration", "apps_research", "tier2_cross_domain_orthogonal", "engineering", "engagement_episode:afdda99ca8293647", "What real-time data ingestion and business intelligence analytics supported carrier underwriting and pricing decisions?"),
     ("q_t2_11", "topic_t2_11_unify_dep_graph", "calibration", "resume_graph_engine", "tier2_cross_domain_orthogonal", "engineering", "engagement_episode:83fb8872b56b61c1", "Code dependency mapping with automated pre-merge checks for safe refactoring"),
-    ("q_t2_12", "topic_t2_12_unify_ip_product", "calibration", "apps_research", "tier2_cross_domain_orthogonal", "executive", "engagement_episode:2770c81f871f1a09", "How did Unify package internal agentic capabilities into commercial repeatable software IP?"),
+    ("q_t2_12", "topic_t2_12_unify_ip_product", "calibration", "apps_research", "tier2_cross_domain_orthogonal", "executive", "engagement_episode:9e888416a01b4cf2", "How did Unify package internal agentic capabilities into commercial repeatable software IP?"),
     ("q_t2_13", "topic_t2_13_ibm_quota_lead", "calibration", "resume_graph_engine", "tier2_cross_domain_orthogonal", "executive", "engagement_episode:233a2e14d79d96ac", "Quota-carrying technical sales leadership growing financial-services enterprise accounts"),
     ("q_t2_14", "topic_t2_14_unify_dist_data", "calibration", "outreach_engine", "tier2_cross_domain_orthogonal", "engineering", "engagement_episode:51776055a60034f4", "How did Unify architect resilient distributed cloud infrastructure over governed enterprise datasets?"),
     ("q_t2_15", "topic_t2_15_ibm_sf_arr", "calibration", "apps_research", "tier2_cross_domain_orthogonal", "executive", "metric_outcome_story:10beac6f04721010", "What commercial growth did IBM achieve from AI-powered Salesforce account scoring within its AWS alliance?"),
     ("q_t2_16", "topic_t2_16_insurtech_naic_nydfs", "calibration", "resume_graph_engine", "tier2_cross_domain_orthogonal", "exact_identifier", "skill_evidence_cluster:6af3afdbf5b13863", "Insurance cloud compliance covering NAIC data security and NYDFS cybersecurity rules"),
     ("q_t2_17", "topic_t2_17_actuarial_capital", "calibration", "outreach_engine", "tier2_cross_domain_orthogonal", "shorthand", "skill_evidence_cluster:25b68159b4383568", "Towers Perrin ING Aetna early actuarial capital modeling experience"),
     ("q_t2_31", "topic_t2_31_ibm_si_isv_cosell", "calibration", "outreach_engine", "tier2_cross_domain_orthogonal", "executive", "engagement_episode:c84a973aab400c60", "How did IBM lead AWS alliance co-sell motions and joint SI/ISV go-to-market programs for financial institutions?"),
-    ("q_t2_32", "topic_t2_32_ey_ccar_stress_validation", "calibration", "resume_graph_engine", "tier2_cross_domain_orthogonal", "engineering", "engagement_episode:fba649b94e1ccc6b", "Bank capital stress testing under CCAR with challenger models and model-risk fixes"),
+    ("q_t2_32", "topic_t2_32_ey_ccar_stress_validation", "calibration", "resume_graph_engine", "tier2_cross_domain_orthogonal", "engineering", "engagement_episode:d0a5c2af5e852e4e", "Bank capital stress testing under CCAR with challenger models and model-risk fixes"),
     ("q_t2_33", "topic_t2_33_insurtech_lean_audit_delivery", "calibration", "outreach_engine", "tier2_cross_domain_orthogonal", "executive", "engagement_episode:3c7d61c89cbe81d2", "How did InsurTech execute lean resource-conscious insurer cloud delivery without sacrificing audit control discipline?"),
     ("q_t2_34", "topic_t2_34_early_hpc_stochastic_capital", "calibration", "apps_research", "tier2_cross_domain_orthogonal", "engineering", "engagement_episode:5c1556ded5f926ed", "How were stochastic capital models and high-performance compute valuation frameworks built during early actuarial roles?"),
     ("q_t2_35", "topic_t2_35_early_statutory_reserving", "calibration", "resume_graph_engine", "tier2_cross_domain_orthogonal", "engineering", "engagement_episode:a35202b80ad6e1be", "Actuarial pricing and statutory reserving for life and annuity products with embedded options"),
 
-    ("q_t2_18", "topic_t2_18_slalom_citations", "final_holdout", "resume_graph_engine", "tier2_cross_domain_orthogonal", "executive", "metric_outcome_story:00bc222059e91f7a", "Which Slalom outcome demonstrates verified source attribution and clean refusal precision in governed enterprise AI?"),
-    ("q_t2_19", "topic_t2_19_unify_margin", "final_holdout", "apps_research", "tier2_cross_domain_orthogonal", "executive", "metric_outcome_story:02fce348f96071c9", "How did Unify's commercial platform operating model impact gross margin performance?"),
-    ("q_t2_20", "topic_t2_20_slalom_closed_loop", "final_holdout", "resume_graph_engine", "tier2_cross_domain_orthogonal", "engineering", "metric_outcome_story:03042d306f49c268", "How does Slalom production telemetry feed continuous retrieval accuracy and routing improvements automatically?"),
+    ("q_t2_18", "topic_t2_18_slalom_citations", "final_holdout", "resume_graph_engine", "tier2_cross_domain_orthogonal", "executive", "metric_outcome_story:d7cf218569738023", "Which Slalom outcome demonstrates governed telemetry and runtime verification covering AI agents already in deployment?"),
+    ("q_t2_19", "topic_t2_19_unify_margin", "final_holdout", "apps_research", "tier2_cross_domain_orthogonal", "executive", "metric_outcome_story:6f41e1e7602c8e2c", "What IP-led revenue did Unify's AI platform commercialization generate?"),
+    ("q_t2_20", "topic_t2_20_slalom_closed_loop", "final_holdout", "resume_graph_engine", "tier2_cross_domain_orthogonal", "engineering", "metric_outcome_story:dbbc4829372b6a49", "Which Slalom outcome covers closed-loop learning used to calibrate its agentic platform?"),
     ("q_t2_21", "topic_t2_21_insurtech_cutover", "final_holdout", "outreach_engine", "tier2_cross_domain_orthogonal", "engineering", "metric_outcome_story:1cb65bc905370816", "What migration cutover downtime discipline and zero-rollback record did InsurTech sustain across carrier workloads?"),
-    ("q_t2_22", "topic_t2_22_ey_core_decomp", "final_holdout", "resume_graph_engine", "tier2_cross_domain_orthogonal", "multi_hop", "engagement_episode:800e4450459e6aff", "How did Ernst & Young decompose legacy policy and claims systems into configurable insurance rule templates?"),
-    ("q_t2_23", "topic_t2_23_ey_reg_analytics", "final_holdout", "apps_research", "tier2_cross_domain_orthogonal", "engineering", "engagement_episode:58d5bf4ccd46d96e", "How did Ernst & Young link predictive risk analytics with audit controls and data lineage for global banks?"),
+    ("q_t2_22", "topic_t2_22_ey_core_decomp", "final_holdout", "resume_graph_engine", "tier2_cross_domain_orthogonal", "multi_hop", "engagement_episode:5045fab91928cb33", "How did Ernst & Young decompose legacy policy and claims systems into configurable insurance rule templates?"),
+    ("q_t2_23", "topic_t2_23_ey_reg_analytics", "final_holdout", "apps_research", "tier2_cross_domain_orthogonal", "engineering", "engagement_episode:80a8de6b0bc70db7", "How did Ernst & Young link predictive risk analytics with audit controls and data lineage for global banks?"),
     ("q_t2_24", "topic_t2_24_ibm_devsecops", "final_holdout", "apps_research", "tier2_cross_domain_orthogonal", "engineering", "engagement_episode:0b89bbaf0cbb42fe", "How did IBM engineer DevSecOps release resilience with automated security scanning and deployment blueprints?"),
     ("q_t2_25", "topic_t2_25_unify_reg_cloud", "final_holdout", "outreach_engine", "tier2_cross_domain_orthogonal", "executive", "skill_evidence_cluster:e322f8c2a20b7107", "What cloud-native platform engineering capabilities served regulated financial services clients at Unify?"),
 
@@ -180,7 +179,7 @@ _CORPUS_FIRST_SPECS: tuple[tuple[str, str, str, str, str, str, str, str], ...] =
     ("q_t3_12", "topic_t3_12_ibm_aws_accel_trap", "calibration", "outreach_engine", "tier3_adversarial_hard_negative", "shorthand", "engagement_episode:fa66e296be4d22bc", "IBM AWS partner offering reusable cloud migration blueprints streaming analytics"),
     ("q_t3_13", "topic_t3_13_insurtech_soc2_trap", "calibration", "apps_research", "tier3_adversarial_hard_negative", "exact_identifier", "engagement_episode:325cad61d34173a4", "SOC 2 aligned AWS security controls for regulated insurers adopting analytics and ML"),
     ("q_t3_14", "topic_t3_14_insurtech_gw_policy_trap", "calibration", "apps_research", "tier3_adversarial_hard_negative", "multi_hop", "engagement_episode:e81a4da720986825", "How did AWS modernization connect with Guidewire policy administration and core insurance data models?"),
-    ("q_t3_15", "topic_t3_15_ey_bcbs239_trap", "final_holdout", "resume_graph_engine", "tier3_adversarial_hard_negative", "engineering", "engagement_episode:ba63c12a08a64d64", "How did Ernst & Young structure three-lines-of-defense ERM accountability and BCBS 239 risk-data aggregation?"),
+    ("q_t3_15", "topic_t3_15_ey_bcbs239_trap", "final_holdout", "resume_graph_engine", "tier3_adversarial_hard_negative", "engineering", "engagement_episode:88fe4b0536404213", "How did Ernst & Young structure three-lines-of-defense ERM accountability and BCBS 239 risk-data aggregation?"),
     ("q_t3_16", "topic_t3_16_ibm_bcbs_uptime_trap", "final_holdout", "outreach_engine", "tier3_adversarial_hard_negative", "engineering", "metric_outcome_story:063d5be8061718c1", "Which IBM AWS partner migration blueprints sustained high production uptime under BCBS 239 governance?"),
     ("q_t3_17", "topic_t3_17_ey_ma_risk_consolidation_trap", "final_holdout", "resume_graph_engine", "tier3_adversarial_hard_negative", "executive", "metric_outcome_story:78c43a65839529c6", "How did post-merger technology integration and risk-model consolidation unify compliance governance across a regulated financial portfolio?"),
     ("q_t3_18", "topic_t3_18_unify_bank_ai_gov_trap", "final_holdout", "outreach_engine", "tier3_adversarial_hard_negative", "multi_hop", "engagement_episode:a957a7264b101a8d", "How did Unify establish regulated financial-services AI governance, model-risk controls, and automated compliance checks?"),
@@ -188,27 +187,27 @@ _CORPUS_FIRST_SPECS: tuple[tuple[str, str, str, str, str, str, str, str], ...] =
     ("q_t3_20", "topic_t3_20_unify_ready_gates_trap", "final_holdout", "apps_research", "tier3_adversarial_hard_negative", "shorthand", "metric_outcome_story:84e68004516c980f", "Unify production-readiness quality gates across the AI solution lifecycle"),
 
     # --- Wave 3B Judge-v3-verified resume_graph_engine tuning answerable topics (35 unique topics) ---
-    ("q_rg_t01", "topic_rg_t01_epoch_actuarial_fin_eng", "dev", "resume_graph_engine", "tier2_cross_domain_orthogonal", "multi_hop", "career_epoch_summary:c4dffc3d95aef8a8", "Actuarial career foundation spanning capital modeling, derivatives, and hedging"),
+    ("q_rg_t01", "topic_rg_t01_epoch_actuarial_fin_eng", "dev", "resume_graph_engine", "tier2_cross_domain_orthogonal", "multi_hop", "career_epoch_summary:ed2a54a37fb9ca8c", "Actuarial career foundation spanning capital modeling, derivatives, and hedging"),
     ("q_rg_t02", "topic_rg_t02_epoch_cloud_data_platform", "dev", "resume_graph_engine", "tier2_cross_domain_orthogonal", "multi_hop", "career_epoch_summary:e7f53a74b6b3742b", "Background in insurance cloud data platforms, IT strategy, and systems integration"),
     ("q_rg_t03", "topic_rg_t03_insurtech_kms_pii_tokenization", "dev", "resume_graph_engine", "tier2_cross_domain_orthogonal", "exact_identifier", "metric_outcome_story:eb5bc91f38d72976", "Field-level encryption and tokenization of policyholder personal data"),
     ("q_rg_t04", "topic_rg_t04_insurtech_kinesis_s3_feeds", "dev", "resume_graph_engine", "tier2_cross_domain_orthogonal", "exact_identifier", "metric_outcome_story:7b4a4e66fad78704", "Real-time streaming data pipelines for insurance underwriting and claims decisions"),
-    ("q_rg_t05", "topic_rg_t05_slalom_acoustic_airgap_no_egress", "dev", "resume_graph_engine", "tier2_cross_domain_orthogonal", "engineering", "metric_outcome_story:51a38b0f1e532fb6", "Privacy-first voice capture that keeps sensitive executive audio off the cloud"),
-    ("q_rg_t06", "topic_rg_t06_slalom_cross_provider_judge_panels", "dev", "resume_graph_engine", "tier2_cross_domain_orthogonal", "engineering", "metric_outcome_story:d9e269e4b8ee25c0", "Independent LLM judges that catch unsupported claims before AI output reaches executives"),
-    ("q_rg_t07", "topic_rg_t07_slalom_gate_mesh_conformance", "dev", "resume_graph_engine", "tier3_adversarial_hard_negative", "engineering", "metric_outcome_story:45628bf40944827c", "Fail-closed release gates that keep safety-critical AI agent workflows deterministic"),
-    ("q_rg_t08", "topic_rg_t08_slalom_volume_price_nav_charters", "dev", "resume_graph_engine", "tier2_cross_domain_orthogonal", "exact_identifier", "metric_outcome_story:817dc263a19d2e87", "Business cases for reusable agentic AI patterns based on labor savings and break-even"),
+    ("q_rg_t05", "topic_rg_t05_slalom_acoustic_airgap_no_egress", "dev", "resume_graph_engine", "tier2_cross_domain_orthogonal", "engineering", "metric_outcome_story:f5e11fe891f0e86d", "Privacy-first voice capture that keeps sensitive executive audio off the cloud"),
+    ("q_rg_t06", "topic_rg_t06_slalom_cross_provider_judge_panels", "dev", "resume_graph_engine", "tier2_cross_domain_orthogonal", "engineering", "metric_outcome_story:6d2c7109edb4b913", "Use several AI models as independent judges and recalibrate scoring rubrics from the results"),
+    ("q_rg_t07", "topic_rg_t07_slalom_gate_mesh_conformance", "dev", "resume_graph_engine", "tier3_adversarial_hard_negative", "engineering", "metric_outcome_story:3ff942ed166ff634", "Fail-closed, deterministic validation gates that critical AI workflows must pass"),
+    ("q_rg_t08", "topic_rg_t08_slalom_volume_price_nav_charters", "dev", "resume_graph_engine", "tier2_cross_domain_orthogonal", "exact_identifier", "metric_outcome_story:bbd1bf352bc9a996", "Standardize a verifiable AI product delivery process across multiple business units"),
     ("q_rg_t09", "topic_rg_t09_unify_blast_radius_visibility", "dev", "resume_graph_engine", "tier2_cross_domain_orthogonal", "shorthand", "metric_outcome_story:1235d33ac5a5cb65", "Map legacy system dependencies to show the impact of changes before modernization"),
     ("q_rg_t10", "topic_rg_t10_unify_l0_route_policy_dispatch", "dev", "resume_graph_engine", "tier2_cross_domain_orthogonal", "exact_identifier", "metric_outcome_story:471bdca0211faaeb", "Policy-based routing that deterministically selects which agent workflow runs"),
-    ("q_rg_t11", "topic_rg_t11_unify_team_expansion_productization", "dev", "resume_graph_engine", "tier2_cross_domain_orthogonal", "executive", "metric_outcome_story:24109e79009245f8", "Scale a machine learning engineering organization while productizing AI platform capabilities"),
+    ("q_rg_t11", "topic_rg_t11_unify_team_expansion_productization", "dev", "resume_graph_engine", "tier2_cross_domain_orthogonal", "executive", "metric_outcome_story:237d6e5a4fca2279", "Scale a machine learning engineering organization while productizing AI platform capabilities"),
     ("q_rg_t12", "topic_rg_t12_unify_consumption_renewal_signals", "dev", "resume_graph_engine", "tier2_cross_domain_orthogonal", "executive", "metric_outcome_story:d0d5e851073237e2", "Instrument AI platform usage and renewal signals to drive enterprise adoption"),
     ("q_rg_t13", "topic_rg_t13_ibm_explainable_compliance_false_pos", "dev", "resume_graph_engine", "tier3_adversarial_hard_negative", "engineering", "metric_outcome_story:30b9705ba79d5bb0", "Interpretable fraud and risk detection models that cut false alerts for compliance staff"),
     ("q_rg_t14", "topic_rg_t14_ibm_budget_dashboards_cost_opt", "dev", "resume_graph_engine", "tier2_cross_domain_orthogonal", "executive", "skill_evidence_cluster:b3cbb1639fec8bf5", "Budget transparency dashboards that free up underused resources for finance leaders"),
-    ("q_rg_t15", "topic_rg_t15_ey_challenger_model_variants", "dev", "resume_graph_engine", "tier3_adversarial_hard_negative", "engineering", "metric_outcome_story:0c24ff4cc6ad4aaf", "Validate challenger models against production models across regulatory and capital processes"),
+    ("q_rg_t15", "topic_rg_t15_ey_challenger_model_variants", "dev", "resume_graph_engine", "tier3_adversarial_hard_negative", "engineering", "metric_outcome_story:aed26de8980f271d", "Validate challenger models against production models across regulatory and capital processes"),
     ("q_rg_t16", "topic_rg_t16_ey_doc_standards_data_catalogs", "dev", "resume_graph_engine", "tier2_cross_domain_orthogonal", "shorthand", "skill_evidence_cluster:fb7f565253aa4085", "Documentation standards and central data catalogs that speed up audits"),
     ("q_rg_t17", "topic_rg_t17_early_rho_interest_rate_hedging", "dev", "resume_graph_engine", "tier2_cross_domain_orthogonal", "shorthand", "skill_evidence_cluster:0f929092c529af18", "Interest-rate risk hedging and rho sensitivity analysis"),
     ("q_rg_t18", "topic_rg_t18_unify_meddpicc_deal_qualification", "dev", "resume_graph_engine", "tier2_cross_domain_orthogonal", "exact_identifier", "skill_evidence_cluster:ee90f8dd407d6478", "Qualify complex enterprise deals with MEDDPICC and build buy-in among decision makers"),
-    ("q_rg_t19", "topic_rg_t19_slalom_multirole_decision_recs", "calibration", "resume_graph_engine", "tier2_cross_domain_orthogonal", "executive", "metric_outcome_story:88fd5c48f8a5b874", "Multi-agent decision support that produces audited recommendations for executives"),
-    ("q_rg_t20", "topic_rg_t20_slalom_bayesian_hitl_auditability", "calibration", "resume_graph_engine", "tier3_adversarial_hard_negative", "multi_hop", "metric_outcome_story:c5ecae2b231addbb", "Escalate low-confidence AI decisions to human reviewers with an auditable trail"),
-    ("q_rg_t21", "topic_rg_t21_slalom_quarterly_sow_expansion", "calibration", "resume_graph_engine", "tier2_cross_domain_orthogonal", "executive", "metric_outcome_story:f347355107938df8", "Reusable AI delivery playbooks that expand consulting statements of work"),
+    ("q_rg_t19", "topic_rg_t19_slalom_multirole_decision_recs", "calibration", "resume_graph_engine", "tier2_cross_domain_orthogonal", "executive", "metric_outcome_story:5899483c46290f3a", "Decision-support systems where specialized AI reasoning roles evaluate options in stages"),
+    ("q_rg_t20", "topic_rg_t20_slalom_bayesian_hitl_auditability", "calibration", "resume_graph_engine", "tier3_adversarial_hard_negative", "multi_hop", "metric_outcome_story:b80bbd6f65fa7cc6", "Escalate AI decisions to human reviewers when model confidence is low or ambiguous"),
+    ("q_rg_t21", "topic_rg_t21_slalom_quarterly_sow_expansion", "calibration", "resume_graph_engine", "tier2_cross_domain_orthogonal", "executive", "metric_outcome_story:ec9ca85043ce059b", "Set common architecture standards and reusable design patterns for AI agents across business lines"),
     ("q_rg_t22", "topic_rg_t22_unify_semantic_edge_refactor_safety", "calibration", "resume_graph_engine", "tier2_cross_domain_orthogonal", "shorthand", "metric_outcome_story:636bad68da2bad61", "Governance controls that keep large-scale code refactoring safe"),
     ("q_rg_t23", "topic_rg_t23_unify_continue_repair_rollback_stop", "calibration", "resume_graph_engine", "tier2_cross_domain_orthogonal", "engineering", "metric_outcome_story:d7433b719177b57a", "Runtime checks that decide whether an AI agent continues, retries, rolls back, or stops"),
     ("q_rg_t24", "topic_rg_t24_unify_ha_distributed_service_patterns", "calibration", "resume_graph_engine", "tier2_cross_domain_orthogonal", "shorthand", "metric_outcome_story:8986eb7fa33d7283", "Highly available distributed services for enterprise AI platforms on AWS and Databricks"),
@@ -217,8 +216,8 @@ _CORPUS_FIRST_SPECS: tuple[tuple[str, str, str, str, str, str, str, str], ...] =
     ("q_rg_t27", "topic_rg_t27_ibm_saas_arr_churn_ltv_cac", "calibration", "resume_graph_engine", "tier3_adversarial_hard_negative", "exact_identifier", "skill_evidence_cluster:06a4613973fdd0da", "Own recurring revenue health, including churn, ARR growth, and customer acquisition payback"),
     ("q_rg_t28", "topic_rg_t28_ibm_multichannel_gtm_mktg_prod_sales", "calibration", "resume_graph_engine", "tier2_cross_domain_orthogonal", "multi_hop", "skill_evidence_cluster:4e29820ee1fa39ef", "Go-to-market strategy that aligns marketing, product, and sales to grow ARR"),
     ("q_rg_t29", "topic_rg_t29_ibm_sales_forecasting_crm_harmony", "calibration", "resume_graph_engine", "tier3_adversarial_hard_negative", "executive", "skill_evidence_cluster:8ef25bf3ebefc49f", "Sales forecasting that combines CRM data with executive input for reliable revenue projections"),
-    ("q_rg_t30", "topic_rg_t30_ey_capital_liquidity_reconciliation", "calibration", "resume_graph_engine", "tier3_adversarial_hard_negative", "multi_hop", "metric_outcome_story:94c6232a316588ea", "Keep capital and liquidity assumptions consistent between finance, risk, and validation teams"),
-    ("q_rg_t31", "topic_rg_t31_ey_model_risk_audit_remediation", "calibration", "resume_graph_engine", "tier2_cross_domain_orthogonal", "engineering", "metric_outcome_story:90b5da0e636c325e", "Close out audit and model-risk issues by strengthening validation and controls"),
+    ("q_rg_t30", "topic_rg_t30_ey_capital_liquidity_reconciliation", "calibration", "resume_graph_engine", "tier3_adversarial_hard_negative", "multi_hop", "metric_outcome_story:5e7a940400c7428d", "Keep capital and liquidity assumptions consistent between finance, risk, and validation teams"),
+    ("q_rg_t31", "topic_rg_t31_ey_model_risk_audit_remediation", "calibration", "resume_graph_engine", "tier2_cross_domain_orthogonal", "engineering", "metric_outcome_story:0385dfd5cc71e229", "Close out audit and model-risk issues by strengthening validation and controls"),
     ("q_rg_t32", "topic_rg_t32_ey_finra_sec_securities_mandates", "calibration", "resume_graph_engine", "tier3_adversarial_hard_negative", "exact_identifier", "skill_evidence_cluster:3fa525153cce0797", "Securities compliance with FINRA and SEC requirements"),
     ("q_rg_t33", "topic_rg_t33_ey_actuarial_software_sale_rollout", "calibration", "resume_graph_engine", "tier2_cross_domain_orthogonal", "shorthand", "skill_evidence_cluster:ebe1b5fd70c525c6", "Selling and rolling out actuarial software to insurance clients"),
     ("q_rg_t34", "topic_rg_t34_early_theta_time_decay_hedging", "calibration", "resume_graph_engine", "tier2_cross_domain_orthogonal", "shorthand", "skill_evidence_cluster:793fa118008153d9", "Option time-value risk management, including theta hedging"),
@@ -304,29 +303,14 @@ def _resolve_live_anchor_unit_id(
     catalog: Mapping[str, Mapping[str, Any]],
     claimed_by_other_topics: set[str],
 ) -> str:
-    """Resolve `preferred_uid` directly when live, else deterministically bind best live eligible unit."""
-    if preferred_uid in catalog and preferred_uid not in claimed_by_other_topics:
-        return preferred_uid
-    q_toks = _content_tokens(query_text)
-    preferred_prefix = preferred_uid.split(":", 1)[0] if ":" in preferred_uid else ""
-    best_score = -1.0
-    best_uid = ""
-    for uid, rec in catalog.items():
-        if uid in claimed_by_other_topics:
-            continue
-        c_toks = _content_tokens(str(rec.get("retrieval_text") or ""))
-        if not c_toks:
-            continue
-        recall = len(q_toks & c_toks) / max(1, len(q_toks))
-        jacc = len(q_toks & c_toks) / max(1, len(q_toks | c_toks))
-        type_bonus = 0.05 if str(rec.get("record_type") or "") == preferred_prefix else 0.0
-        sc = 0.65 * recall + 0.35 * jacc + type_bonus
-        if sc > best_score:
-            best_score = sc
-            best_uid = uid
-    if not best_uid:
-        raise KeyError(f"Unable to resolve live semantic_unit anchor for query: {query_text!r}")
-    return best_uid
+    """Return the declared target, or fail: a guessed substitute would make people grade against a wrong answer."""
+    if preferred_uid not in catalog:
+        raise KeyError(
+            f"Target {preferred_uid!r} is not an eligible semantic_unit; give this question a new target: {query_text!r}"
+        )
+    if preferred_uid in claimed_by_other_topics:
+        raise ValueError(f"Target {preferred_uid!r} already belongs to another topic: {query_text!r}")
+    return preferred_uid
 
 
 def _assert_zero_holdout_leakage_and_jaccard(specs: list[dict[str, Any]]) -> None:
@@ -676,6 +660,84 @@ def _partition_off_surface_ledger_grades(
     return ledger_doc, updated_stats
 
 
+CHANGED_WORDING_ARCHIVE_NAME = "human_labels_on_changed_wording.v1.json"
+_LABEL_MAP_KEYS = ("record_grades", "quarantined_records", "passage_texts", "failure_tags", "canonical_failure_tags")
+
+
+def _same_text(left: Any, right: Any) -> bool:
+    return " ".join(str(left or "").split()).lower() == " ".join(str(right or "").split()).lower()
+
+
+def _set_aside_changed_wording(
+    new_queue: Sequence[Mapping[str, Any]],
+    prior_ledger: Mapping[str, Any] | None,
+    prior_queue: Sequence[Mapping[str, Any]] | None,
+) -> tuple[dict[str, Any] | None, list[dict[str, Any]] | None, list[dict[str, Any]]]:
+    """Take out grades whose question or passage now reads differently: nobody graded the new words.
+
+    The shared migration matches on (query_id, record_id) alone, so an edited passage that keeps its id would
+    inherit a grade given to other words. Returns copies of the priors without those grades, plus the grades.
+    """
+    shown = {
+        (str(q.get("query_id") or ""), str(c.get("record_id") or "")): (q.get("query_text"), c.get("core_statement"))
+        for q in new_queue
+        for c in q.get("candidates") or ()
+    }
+
+    def _changed(query_id: str, record_id: str, query_text: Any, passage: Any) -> bool:
+        now = shown.get((query_id, record_id))
+        if now is None:
+            return False
+        return not _same_text(passage, now[1]) or bool(query_text and not _same_text(query_text, now[0]))
+
+    set_aside: list[dict[str, Any]] = []
+    ledger = json.loads(json.dumps(prior_ledger)) if prior_ledger else None
+    for entry in (ledger or {}).get("human_graded_queries") or ():
+        qid = str(entry.get("query_id") or "")
+        graded = {**(entry.get("record_grades") or {}), **{k: "Q" for k in entry.get("quarantined_records") or {}}}
+        for rid, grade in graded.items():
+            passage = (entry.get("passage_texts") or {}).get(rid)
+            if not _changed(qid, str(rid), entry.get("query_text"), passage):
+                continue
+            set_aside.append({
+                "query_id": qid, "record_id": rid, "grade": grade, "query_text": entry.get("query_text"),
+                "passage_text": passage, "failure_tags": (entry.get("failure_tags") or {}).get(rid, ""),
+                "canonical_failure_tags": (entry.get("canonical_failure_tags") or {}).get(rid, ""),
+            })
+            for key in _LABEL_MAP_KEYS:
+                if isinstance(entry.get(key), dict):
+                    entry[key].pop(rid, None)
+    queue = json.loads(json.dumps(list(prior_queue))) if prior_queue else None
+    for page in queue or ():
+        for cand in page.get("candidates") or ():
+            if cand.get("relevance_label") is not None and _changed(
+                str(page.get("query_id") or ""), str(cand.get("record_id") or ""),
+                page.get("query_text"), cand.get("core_statement"),
+            ):
+                for key in ("relevance_label", "failure_tags", "canonical_failure_tags"):
+                    cand.pop(key, None)
+    return ledger, queue, set_aside
+
+
+def _merge_changed_wording_archive(out_dir: Path, *groups: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
+    """The saved archive plus any new rows, without repeats; the studio never writes this file."""
+    path = out_dir / CHANGED_WORDING_ARCHIVE_NAME
+    rows = list(json.loads(path.read_text(encoding="utf-8"))["labels"]) if path.is_file() else []
+    for row in (row for group in groups for row in group):
+        if row not in rows:
+            rows.append(dict(row))
+    return rows
+
+
+def _write_changed_wording_archive(out_dir: Path, rows: Sequence[Mapping[str, Any]]) -> None:
+    payload = {
+        "schema_version": "1.0.0",
+        "meaning": "Human grades kept with the exact words that were graded; the words shown today differ.",
+        "labels": list(rows),
+    }
+    (out_dir / CHANGED_WORDING_ARCHIVE_NAME).write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+
+
 def migrate_verified_human_labels(
     new_queue: Sequence[Mapping[str, Any]],
     *,
@@ -685,7 +747,11 @@ def migrate_verified_human_labels(
     corpus_digest: str = "",
     expected_surface: str | None = None,
 ) -> tuple[list[dict[str, Any]], dict[str, Any], dict[str, int]]:
-    """Migrate verified human labels while tagging off-surface entries as `retained_off_surface` (never deleted)."""
+    """Migrate verified human labels while tagging off-surface entries as `retained_off_surface` (never deleted).
+
+    Grades given to words that have since changed are returned under `labels_on_changed_wording`, not applied.
+    """
+    prior_ledger, prior_queue, set_aside = _set_aside_changed_wording(new_queue, prior_ledger, prior_queue)
     migrated_q, ledger_doc, stats = cg_migrate_verified_human_labels(
         new_queue,
         prior_ledger=prior_ledger,
@@ -706,6 +772,7 @@ def migrate_verified_human_labels(
         stats = {**stats, "retained_off_surface": 0}
         ledger_doc["retained_off_surface_passage_labels"] = 0
         ledger_doc["migration_stats"] = stats
+    ledger_doc["labels_on_changed_wording"] = set_aside
     return migrated_q, ledger_doc, stats
 
 
@@ -1217,7 +1284,8 @@ def _run_unified_qrels_build(repo_root: Path, *, write_ground_truth: bool) -> di
         corpus_digest=corpus_digest,
     )
     _stamp_candidate_needs_tag(migrated_queue)
-    migrated_label_count = _count_ledger_labels(ledger_doc)
+    changed_wording = ledger_doc.pop("labels_on_changed_wording")
+    migrated_label_count = _count_ledger_labels(ledger_doc) + len(changed_wording)
     if migrated_label_count < prior_label_count:
         raise RuntimeError(
             f"LABEL_LOSS_GUARD: rebuild would lower human labels {prior_label_count} -> {migrated_label_count}; aborting before any write."
@@ -1304,7 +1372,8 @@ def _run_unified_qrels_build(repo_root: Path, *, write_ground_truth: bool) -> di
     )
     _stamp_candidate_needs_tag(resume_migrated_queue)
     assert_single_surface_queue(resume_migrated_queue, expected_surface="resume_graph_engine")
-    resume_migrated_label_count = _count_ledger_labels(resume_ledger_doc)
+    resume_changed_wording = resume_ledger_doc.pop("labels_on_changed_wording")
+    resume_migrated_label_count = _count_ledger_labels(resume_ledger_doc) + len(resume_changed_wording)
     if resume_migrated_label_count < prior_label_count:
         raise RuntimeError(
             f"LABEL_LOSS_GUARD: Resume rebuild would lower human labels {prior_label_count} -> {resume_migrated_label_count}; aborting before any write."
@@ -1348,6 +1417,10 @@ def _run_unified_qrels_build(repo_root: Path, *, write_ground_truth: bool) -> di
     resume_part_path.write_text(json.dumps(resume_partitions, indent=2) + "\n", encoding="utf-8")
     resume_pool_path.write_text(json.dumps(resume_pool_payload, indent=2) + "\n", encoding="utf-8")
     resume_queue_path.write_text(json.dumps(resume_migrated_queue, indent=2) + "\n", encoding="utf-8")
+    _write_changed_wording_archive(
+        resume_ledger_path.parent,
+        _merge_changed_wording_archive(resume_ledger_path.parent, changed_wording, resume_changed_wording),
+    )
     resume_ledger_path.write_text(json.dumps(resume_ledger_doc, indent=2) + "\n", encoding="utf-8")
 
     if not write_ground_truth:
