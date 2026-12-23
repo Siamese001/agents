@@ -223,9 +223,11 @@ WHOLE_RESUME_OMISSION_CHECK = "unified_mandate_arc"
 def whole_resume_role_needs(plan: Mapping[str, Any]) -> list[dict[str, Any]]:
     """The asks the sealed plan assigned to any section, one entry per ask, with the work each section answers it with.
 
-    A section's nearest-ask work counts only when no section answers that ask outright, and a role that answers no
-    ask adds none: its section's own judges grade that. An ask no approved fact answers is on no section's list, so it is never
-    an omission here.
+    An ask the plan folded into another need (``also_answers``: the same work answers both) is an ask of its own
+    here, answered by that need's work, so this review sees every ask the section judges were shown. A section's
+    nearest-ask work counts only when no section answers that ask outright, and a role that answers no ask adds
+    none: its section's own judges grade that. An ask no approved fact answers is on no section's list, so it is
+    never an omission here.
     """
     record = plan.get(SECTION_ROLE_NEEDS_KEY)
     sections = record.get("sections") if isinstance(record, Mapping) else None
@@ -234,16 +236,18 @@ def whole_resume_role_needs(plan: Mapping[str, Any]) -> list[dict[str, Any]]:
         for need in needs or ():
             if need.get("match_tier") == OWN_WORK_TIER:
                 continue
-            key = (str(need.get("source") or ""), str(need.get("source_id") or need.get("ask") or ""))
-            entry = asks.setdefault(key, {"source": need.get("source"), "ask": need.get("ask"), "answers": []})
-            entry["answers"].append(
-                {
-                    "section_id": section_id,
-                    "answered_part": list(need.get("answered_part") or ()),
-                    "statement": need.get("statement"),
-                    "closest": need.get("match_tier") == CLOSEST_TIER,
-                }
-            )
+            # A folded ask was matched outright, whatever the tier of the need that carries it.
+            for ask, closest in ((need, need.get("match_tier") == CLOSEST_TIER), *((a, False) for a in need.get("also_answers") or ())):
+                key = (str(ask.get("source") or ""), str(ask.get("source_id") or ask.get("ask") or ""))
+                entry = asks.setdefault(key, {"source": ask.get("source"), "ask": ask.get("ask"), "answers": []})
+                entry["answers"].append(
+                    {
+                        "section_id": section_id,
+                        "answered_part": list(ask.get("answered_part") or ()),
+                        "statement": need.get("statement"),
+                        "closest": closest,
+                    }
+                )
     for entry in asks.values():
         outright = [answer for answer in entry["answers"] if not answer["closest"]]
         # One line per piece of work, whichever sections were given it.

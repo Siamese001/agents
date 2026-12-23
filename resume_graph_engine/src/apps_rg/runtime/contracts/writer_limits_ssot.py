@@ -32,6 +32,40 @@ def limit_text(value: float | int) -> str:
     return str(int(number)) if number.is_integer() else f"{number:g}"
 
 
+# --------------------------------------------------------------------------- approved-fact copying
+#: A Unify bullet that shares this many consecutive words with its slot's approved fact text fails
+#: ``x2_unify_no_archive_claim_verbatim`` (validators/unify_x2/gate_evals.py).
+UNIFY_FACT_COPY_FAILS_AT_WORDS = 8
+
+
+def unify_fact_copy_rule() -> str:
+    """The copied-run limit of that gate, as the Unify bullet writer is told it."""
+    return (
+        f"FACT COPY LIMIT: no bullet_text may share {UNIFY_FACT_COPY_FAILS_AT_WORDS} or more words in a row with its "
+        "slot's own approved fact text (the statement of the slot's work, wherever this prompt shows it); figures "
+        "count as words. Keep every figure and name exactly and change the words around them, even where the fact "
+        "is already in plain words."
+    )
+
+
+def unify_fact_copy_slot_rule(fact_text: str) -> str:
+    """The run of a slot's fact that a writer keeps because it holds the figure ("" when no figure sits in one).
+
+    Told the limit alone, two live drafts of bul_unify_005 still kept "scaled the engineering organization from
+    8 to 28": the figures must stay, so the slot names the words around them that must not.
+    """
+    words = str(fact_text or "").rstrip(" .").split()
+    last = max((i for i, word in enumerate(words) if any(ch.isdigit() for ch in word)), default=-1)
+    start = last - UNIFY_FACT_COPY_FAILS_AT_WORDS + 1
+    if start < 0:
+        return ""
+    run = " ".join(words[start : last + 1]).strip(",;")
+    return (
+        f"FACT COPY LIMIT for this slot: its fact says '{run}', which is already {UNIFY_FACT_COPY_FAILS_AT_WORDS} words. "
+        "If this bullet states that, keep the figures and use another verb and another name for what was counted."
+    )
+
+
 # --------------------------------------------------------------------------- overlap limits
 def _pair_idf_cosine_max(pair_kind: str) -> float:
     """The IDF cosine ceiling the overlap engine's pairwise loop applies to ``pair_kind`` (its own accessor)."""

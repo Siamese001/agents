@@ -447,9 +447,14 @@ COMPETENCY_TERM_EVIDENCE_RULE: str = (
 # judges failed "single authoritative exit disposition governance", a term built from an engine row's
 # own design description ("... with single authoritative X3 outcome"); a qualifier that says how the
 # engine is built is shorthand to a reader, so it is left out too.
+# Engineering idioms a cold reader does not know. The Skills rule below and the bullet writers' metric-label rule
+# (METRIC_LABEL_PLAIN_RULE) name the same examples.
+ENGINEERING_IDIOM_EXAMPLES: tuple[str, ...] = ("blast radius",)
+_ENGINEERING_IDIOMS_SHOWN = ", ".join(f"'{term}'" for term in ENGINEERING_IDIOM_EXAMPLES)
+
 COMPETENCY_INTERNAL_NAME_RULE: str = (
     "an internal state, rule or component name or shorthand in a row (ALL-CAPS states, CamelCase names, "
-    "abbreviations such as 'deps', engineering jargon such as 'blast radius', 'X is never Y' rules, and "
+    f"abbreviations such as 'deps', engineering jargon such as {_ENGINEERING_IDIOMS_SHOWN}, 'X is never Y' rules, and "
     "qualifiers that describe how the candidate's own engine is built, such as 'single authoritative' or "
     "'exit disposition') is left out or named with other words that row already shows, never translated "
     "into plain words the row's skill wording and verified evidence do not contain, and never written as a "
@@ -2004,6 +2009,16 @@ def role_scope_relation_rule(row: Any) -> str:
     )
 
 
+# The whole-resume reviewer's rule for the relation ``role_scope_judge_evidence`` states. Once the packet backs a
+# team's size, an inflated verb ("managed" for a group the facts say was guided) leaves no unbacked figure to flag.
+ROLE_SCOPE_RELATION_JUDGE_RULE: str = (
+    "role_scope_evidence states how a role related to each group its facts name. For "
+    "end_to_end_factual_consistency, words in any section that say the candidate led, managed, directed or built "
+    "such a group must match its relation_stated: a stronger verb than the facts state is a NO, even when the "
+    "group's size is correct."
+)
+
+
 def role_scope_judge_evidence(section_plan: Any) -> dict[str, Any] | None:
     """The role-scope evidence a role narrative's writer was given, for the judges' fact packet
     (``allowed_fact_packet["role_scope_evidence"]``), so a sentence that keeps the facts' relation to
@@ -2716,8 +2731,44 @@ SOURCE_WORDING_RESTATEMENT_RULE: str = (
 # accepts a sentence that keeps most of a token's content words, so the writer is told that form.
 METRIC_LABEL_PLAIN_RULE: str = (
     "say in plain words what one of its surface_tokens names, keeping most of that token's main words but "
-    "spread through the sentence, not stacked together as a label"
+    "spread through the sentence, not stacked together as a label, choosing its ordinary words and replacing an "
+    f"engineering idiom in it (such as {_ENGINEERING_IDIOMS_SHOWN}, hyphenated or not) by what it means"
 )
+# How much of a metric phrase a restatement keeps: the share of its main words that
+# reasoning/bullet_fact_entailment.metric_phrase_entailed_in_text needs. The IBM lane replaces a bullet below it
+# with composed source text (sections/ibm_bullets/frozen_allocation.py), so the writer is told the same share.
+METRIC_PHRASE_MIN_STEM_RATIO: float = 0.60
+
+
+def metric_restatement_form_rule() -> str:
+    """The wording a restated metric keeps, as ``metric_phrase_entailed_in_text`` reads it."""
+    return (
+        f"keep at least {round(METRIC_PHRASE_MIN_STEM_RATIO * 10)} in 10 of its main words, choosing its ordinary "
+        "words and spreading them through the sentence, and replace the coined or insider words among the rest by "
+        "what they mean"
+    )
+
+
+# Words the density gate reads as what finished work provides. A slot whose evidence states no measured result is
+# told the ones its own evidence states, in the form the gate reads: run 49's redraft wrote "highly available",
+# the evidence's other form, and the gate found no outcome in it.
+FINISHED_WORK_PROPERTY_NOUNS: tuple[str, ...] = ("high availability", "reliability", "resilience", "uptime", "adoption")
+
+
+def bullet_finished_work_rule(evidence_texts: Sequence[str]) -> str:
+    """The third metric contract's outcome line: what the finished work provides, by a noun the gate reads."""
+    evidence = " ".join(re.sub(r"[-\s]+", " ", str(text or "").lower()) for text in evidence_texts)
+    stated = [noun for noun in FINISHED_WORK_PROPERTY_NOUNS if re.search(rf"\b{noun}\b", evidence)]
+    named = (
+        f" and name it with this noun, which the bullet check reads as the outcome: {' or '.join(repr(n) for n in stated)} "
+        "(an adjective form of it is not read)"
+        if stated
+        else ""
+    )
+    return (
+        "The approved evidence states no measured result for this work: say what the finished work provides, as "
+        f"the evidence states it{named}, and never add a result no statement states"
+    )
 # Judge-packet fields that name a capability rather than state work (judges/judge_evidence_statements.py
 # marks their statements as capability labels; "skill_*" keys are labels too).
 CAPABILITY_LABEL_FIELDS: tuple[str, ...] = (
@@ -3116,23 +3167,36 @@ def bullet_sibling_figures_rule(owned: Any) -> str:
 
 
 # The figure tokens the IBM metric-anchor check (validators/ibm_x2/metric_and_overlap_checks.py) finds in a slot's
-# metric. A metric with none ("... compressed from weeks to hours ...") passes that check only word for word.
+# metric. A metric with none may state its measured change in words ("... compressed from weeks to hours ..."): the
+# check then needs that change and the rest of the metric's meaning. One with neither passes only word for word.
 METRIC_ANCHOR_TOKEN_RE = re.compile(r"[\$\d][\$\d\.\,\%a-z\-]*")
+_WORDED_DURATION = r"(?:[a-z]+\s+)?(?:second|minute|hour|day|week|month|quarter|year)s?"
+_METRIC_WORDED_CHANGE_RE = re.compile(rf"\bfrom\s+{_WORDED_DURATION}\s+to\s+{_WORDED_DURATION}\b", re.IGNORECASE)
+
+
+def metric_worded_change(metric: str) -> str:
+    """The measured change a metric states in words ("from weeks to hours"), or "" when it states none."""
+    match = _METRIC_WORDED_CHANGE_RE.search(" ".join(str(metric or "").split()))
+    return match.group(0).lower() if match else ""
 
 
 def bullet_quantified_proof_note(metric: str) -> str:
     """How a bullet writer uses the slot's quantified metric: the figure and its meaning are fixed, the wording is
-    not, unless the metric states its result without a figure token, which the anchor check reads word for word.
+    not. A metric with no figure token fixes the change it states in words; one with neither is read word for word.
 
     Run 49: told to include the metric "exactly", the writer copied "traceable M&A technology-integration
     synergy" into a bullet that both section judges and the whole-resume review marked as jargon.
     """
-    if not METRIC_ANCHOR_TOKEN_RE.search(str(metric or "").lower()):
+    if METRIC_ANCHOR_TOKEN_RE.search(str(metric or "").lower()):
+        fixed, named = "with its exact figure and what that figure measures", "figure"
+    elif change := metric_worded_change(metric):
+        fixed, named = f"with its measured change exactly as '{change}' and what changed", "measured change"
+    else:
         return "MANDATORY: include this exact quantified metric proof, word for word, in bullet_text within the single sentence"
     return (
-        "MANDATORY: state this quantified metric proof in bullet_text within the single sentence, with its exact "
-        "figure and what that figure measures. The figure and the meaning are fixed; the wording is not: RESTATE "
-        "SOURCE WORDING PLAINLY applies to this line, so say in plain words what a coined label in it means"
+        f"MANDATORY: state this quantified metric proof in bullet_text within the single sentence, {fixed}. The "
+        f"{named} and the meaning are fixed; the wording is not: RESTATE SOURCE WORDING PLAINLY applies to this line. "
+        f"Say in plain words what a coined label in it means, but {metric_restatement_form_rule()}"
     )
 
 
@@ -3198,6 +3262,7 @@ def bullet_business_outcome_proof_rule(outcome: str) -> str:
         "When this line tells the work and then what it achieved ('Strengthened A, B and C, improving D'), A, B "
         "and C are the work and only D is the result: open with the work, state D as achieved, and never write "
         "one piece of that work as the cause of another ('built B, which strengthened A'). "
+        "When this line lists several results, state every one of them, each in a few plain words. "
         "Drop figures beyond the figure stacking cap and any detail the executive summary owns, never the "
         "result itself; a bullet that only describes what was built is invalid. State the result in plain "
         "words with its meaning unchanged: a coined label in it is restated, never copied (RESTATE SOURCE "

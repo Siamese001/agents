@@ -1058,7 +1058,7 @@ def test_wave4_ibm_3slot_selector_gate_density_and_episode_grounding(tmp_path: P
     assert "Dimensional modeling and executive BI semantic views" not in pack_text
     assert "Data-quality and lineage controls embedded in reporting workflows" not in pack_text
     assert "JUDGE_VISIBLE_EVIDENCE" in pack_text
-    assert "verbatim bound_skills.allowed_phrases" in _legacy_i0(ibm_payload, active_bullet_ids=("bul_ibm_003",))
+    assert "every technical mechanism MUST be one that the slot's bound_skills.allowed_phrases" in _legacy_i0(ibm_payload, active_bullet_ids=("bul_ibm_003",))
 
 
 def test_wave5_competencies_judge_packet_populates_categories_and_display_text(tmp_path: Path) -> None:

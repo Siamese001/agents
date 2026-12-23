@@ -30,6 +30,7 @@ def _eval_unify_plan_and_archive_overlap(
     proof_pool_metadata: dict[str, Any] | None,
 ) -> tuple[dict[str, Any], list[Any], str, list[str], list[str]]:
     """Extract Unify selected_fact_plan, ledger IDs, selection method, and archive overlap hits."""
+    from apps_rg.runtime.contracts.writer_limits_ssot import UNIFY_FACT_COPY_FAILS_AT_WORDS
     from apps_rg.runtime.sections.unify_bullets_graph_evidence import (
         max_consecutive_word_overlap,
     )
@@ -69,7 +70,7 @@ def _eval_unify_plan_and_archive_overlap(
         bid = str(bullet.get("bullet_id") or "")
         archive = claim_by_slot.get(bid, "")
         text = str(bullet.get("bullet_text") or "")
-        if archive and max_consecutive_word_overlap(archive, text) >= 8:
+        if archive and max_consecutive_word_overlap(archive, text) >= UNIFY_FACT_COPY_FAILS_AT_WORDS:
             archive_hits.append(bid)
 
     return plan_raw, plan_facts, selection_method, ledger_ids, archive_hits

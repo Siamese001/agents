@@ -73,6 +73,15 @@ def find_role_episode_bundle(bundle_id: str, *, bundle_dir: Path | None = None) 
     return None
 
 
+def role_episode_bundles_by_id(*, bundle_dir: Path | None = None) -> dict[str, dict[str, Any]]:
+    """Every employer's role episode bundles by ID, read once for a caller that resolves many sources."""
+    found: dict[str, dict[str, Any]] = {}
+    for path in sorted(Path(bundle_dir or ROLE_EPISODE_BUNDLE_DIR).glob("*_role_episode_bundles.json")):
+        for bundle in get_all_role_episode_bundles(path):
+            found.setdefault(str(bundle.get("role_episode_bundle_id") or ""), bundle)
+    return found
+
+
 def get_role_episode_bundles_for_section(path: Path, section_id: str) -> list[dict[str, Any]]:
     """Return bundles eligible for a section."""
     section = str(section_id or "").strip()

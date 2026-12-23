@@ -42,6 +42,7 @@ from apps_rg.runtime.judges.section_role_needs_block import (
 )
 from apps_rg.runtime.judges.v3_section_judge import get_apps_rg_v3_profile
 from apps_rg.runtime.section_judge_policy import REQUIRED_JUDGE_PROVIDER_KEYS
+from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import ROLE_SCOPE_RELATION_JUDGE_RULE
 from apps_rg.runtime.sections.competencies_certification_contract import (
     check_competencies_no_reserved_certification_category,
 )
@@ -146,6 +147,8 @@ def build_full_resume_evidence_packet(
     """
     metric_index = _load_approved_metric_outcome_nodes()
     section_evidence: list[dict[str, Any]] = []
+    sources = _plan_evidence.EvidenceSources(allocation_plan, metric_index)
+    evidence_by_section: dict[str, list[tuple[str, str]]] = {}
     for section in final_resume.get("sections") or []:
         if not isinstance(section, dict):
             continue
@@ -260,8 +263,15 @@ def build_full_resume_evidence_packet(
             allocated_texts = (
                 _plan_evidence.plan_evidence_texts(facts, role_scope) if allocation_plan is not None else []
             )
+            evidence, own_evidence = (
+                _plan_evidence.section_evidence(
+                    snapshot, metric_index, sources, section_id=sid, allocated_texts=allocated_texts, own_facts_only=own
+                )
+                for own in (False, True)
+            )
+            evidence_by_section[sid] = evidence
             verified_statements = _plan_evidence.section_verified_statements(
-                snapshot, claims, metric_index, section_id=sid, allocated_texts=allocated_texts
+                claims, own_evidence, sources, section_id=sid
             )
             if verified_statements:
                 section_entry["verified_statements"] = verified_statements
@@ -269,7 +279,7 @@ def build_full_resume_evidence_packet(
                 snapshot,
                 (cl["claim_text"] for cl in claims),
                 metric_index,
-                allocated_texts=allocated_texts,
+                evidence=evidence,
             )
             if role_scope:
                 section_entry["role_scope_evidence"] = role_scope
@@ -451,6 +461,7 @@ def build_full_resume_evidence_packet(
                     }
                 )
 
+            evidence_by_section[sid] = [(row["fact_id"], row["claim_text"]) for row in locked_facts]
             if locked_claims or locked_facts or locked_bindings:
                 section_evidence.append(
                     {
@@ -491,6 +502,8 @@ def build_full_resume_evidence_packet(
         "authority_semantics": [
             "This packet is authoritative verified candidate proof; TARGETING_CONTEXT is not proof.",
             "For end_to_end_factual_consistency, verify every claim and numeric figure against BOTH the rendered body sections AND this CANDIDATE_EVIDENCE_PACKET (including selected_candidate_facts, verified_statements, metric_outcome_ids, metric_values, and verified_claim_metrics).",
+            "Each verified_statements entry names the work and employer it comes from; a statement about one employer never supports a claim about another.",
+            ROLE_SCOPE_RELATION_JUDGE_RULE,
             "verified_role_headers and every LOCKED_BASE_RESUME section are the candidate's own verified base resume, printed as written.",
             "Graph IDs, source-fact IDs, and approved metric_outcome_nodes in CANDIDATE_EVIDENCE_PACKET are verified candidate claim authority.",
             "Whole-resume allocation intentionally places a verified graph fact or metric in exactly one rendered section (for example, Executive Summary only) to satisfy zero_cross_section_metric_echo, except a role's team size listed in shared_role_scale, which the Executive Summary previews and that role's own section backs up (SCALE_PREVIEW_RULE); surface-text repetition is not required for support, and NEVER flag a graph-verified Executive Summary metric as HALLUCINATED_FACT merely because it is not repeated in body experience bullets.",
@@ -501,7 +514,9 @@ def build_full_resume_evidence_packet(
             for row in shared_role_scale
         ],
         "verified_role_headers": base_role_header_lines_from_final_resume(final_resume),
-        "same_number_different_results": _plan_evidence.same_number_different_results(section_evidence),
+        "same_number_different_results": _plan_evidence.same_number_different_results(
+            section_evidence, evidence_by_section, sources
+        ),
         "whole_resume_role_needs": whole_resume_role_needs(allocation_plan) if allocation_plan is not None else [],
         "overlap_engine_report": ov_report.to_dict(),
     }

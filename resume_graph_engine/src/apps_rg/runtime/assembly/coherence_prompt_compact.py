@@ -98,8 +98,13 @@ def compact_evidence_packet_for_prompt(evidence_packet: dict[str, Any]) -> dict[
             ]
         if sec.get("verified_statements"):
             shown = {str(fact.get("claim_text") or "") for fact in facts_compact}
+            by_source: dict[tuple[str, str], list[str]] = {}
+            for row in sec["verified_statements"]:
+                if row["statement"] not in shown:
+                    by_source.setdefault((row["source_id"], row["employer"]), []).append(row["statement"])
             compact_sec["verified_statements"] = [
-                row["statement"] for row in sec["verified_statements"] if row["statement"] not in shown
+                {"source_id": source, **({"employer": employer} if employer else {}), "statements": statements}
+                for (source, employer), statements in by_source.items()
             ]
         if sec.get("role_scope_evidence"):
             compact_sec["role_scope_evidence"] = sec["role_scope_evidence"]

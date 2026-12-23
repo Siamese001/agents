@@ -4,7 +4,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import METRIC_ANCHOR_TOKEN_RE
+from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import METRIC_ANCHOR_TOKEN_RE, metric_worded_change
 from apps_rg.runtime.validators.ibm_x2.constants import (
     IBM_METRIC_ANCHOR_RULES,
     TAXONOMY_LABEL_PREFIX_PATTERN,
@@ -66,6 +66,11 @@ def _ibm_metric_anchors_on_assigned_bullets(
                 if chunk and chunk in tl:
                     has_canonical = True
                     break
+            change = "" if METRIC_ANCHOR_TOKEN_RE.search(plan_metric) else metric_worded_change(plan_metric)
+            if change and change in " ".join(tl.split()):
+                from apps_rg.runtime.reasoning.bullet_fact_entailment import metric_phrase_entailed_in_text
+
+                has_canonical = metric_phrase_entailed_in_text(plan_metric, tl)
             if has_canonical:
                 continue
         failures.append(f"{root}_missing_metric_token")

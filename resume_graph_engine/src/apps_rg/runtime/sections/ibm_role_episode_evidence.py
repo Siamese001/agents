@@ -656,17 +656,17 @@ def format_ibm_role_episode_evidence_pack(
         if _story or _raw_chunk:
             lines.append(
                 "  slot_fact_story (X1D GRADING ANCHOR — this bullet MUST restate THIS activity "
-                "and restrict ALL technical mechanism phrasing strictly to verbatim bound_skills.allowed_phrases "
-                "and verbatim_grounding_anchor/raw_chunk atoms; NEVER invent ungrounded technical sub-phrases "
-                "such as 'dimensional BI semantic views' or 'metadata lineage controls' unless present verbatim "
-                "below. EVERY bullet must ALSO satisfy ALL of: "
+                "and name ONLY technical mechanisms that bound_skills.allowed_phrases or the "
+                "verbatim_grounding_anchor/raw_chunk below name, said in plain words (RESTATE SOURCE WORDING PLAINLY); "
+                "NEVER invent ungrounded technical sub-phrases such as 'dimensional BI semantic views' or 'metadata "
+                "lineage controls' that nothing below names. EVERY bullet must ALSO satisfy ALL of: "
                 "(1) open with an active executive verb that claims no more ownership than this slot's evidence "
                 "states (a delivery verb such as Built, Delivered, Designed or Architected; Led, Directed or Owned "
                 "only for what a statement says the candidate led, directed or owned, with the object that "
                 "statement gives: owning a role within an effort is not owning the effort; never "
                 "the ledger's weak verb like 'Conducted'); (2) carry an organizational scale signal "
                 "(enterprise/portfolio/cross-functional); (3) name >=1 concrete technology or "
-                "mechanism token grounded verbatim below — a bullet with zero named tech fails "
+                "mechanism that the evidence below names — a bullet with zero named tech fails "
                 "the deterministic specificity gate even when the story is faithful):"
             )
             # The writer is never handed a held figure this slot may not state (the hold gate's own
@@ -695,7 +695,7 @@ def format_ibm_role_episode_evidence_pack(
                 lines.append(f"    {_sibling_rule}")
 
         if skill_ids:
-            lines.append("  bound_skills (graph authority — verbatim allowed_phrases anchors only):")
+            lines.append("  bound_skills (graph authority — allowed_phrases anchors only):")
             for sid in skill_ids:
                 sk = skill_index.get(sid) or {}
                 phrases = redact_ibm_held_figures(", ".join(list(sk.get("allowed_phrases") or [])[:5]), slot_id=slot_id)

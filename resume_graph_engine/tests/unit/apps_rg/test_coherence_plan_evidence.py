@@ -15,6 +15,7 @@ import pytest
 from apps_rg.runtime.assembly import full_resume_llm_coherence as coherence
 from apps_rg.runtime.assembly.coherence_plan_evidence import (
     ALLOCATION_PLAN_UNAVAILABLE,
+    EvidenceSources,
     bound_allocation_plan,
     same_number_different_results,
 )
@@ -26,8 +27,13 @@ from apps_rg.runtime.c0.allocation.contracts_and_validation import (
     canonical_allocation_digest,
 )
 from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
+    COMPETENCY_INTERNAL_NAME_RULE,
+    ENGINEERING_IDIOM_EXAMPLES,
+    FINISHED_WORK_PROPERTY_NOUNS,
     METRIC_LABEL_PLAIN_RULE,
+    METRIC_PHRASE_MIN_STEM_RATIO,
     SAME_NUMBER_RULE_ID,
+    bullet_finished_work_rule,
     bullet_quantified_proof_note,
     role_scope_prompt_block,
 )
@@ -37,6 +43,15 @@ from apps_rg.runtime.judges.section_role_needs_block import (
 )
 from apps_rg.runtime.quality.overlap_engine import ResumeUnit, evaluate_resume_overlap
 from apps_rg.runtime.validators.unify_role_episode_x2 import _metric_token_visible_in_text
+from apps_rg.runtime.contracts.writer_limits_ssot import (
+    UNIFY_FACT_COPY_FAILS_AT_WORDS,
+    unify_fact_copy_rule,
+    unify_fact_copy_slot_rule,
+)
+from apps_rg.runtime.sections.ibm_bullets.frozen_allocation import _materialize_ibm_bullets_from_frozen_allocation
+from apps_rg.runtime.sections.unify_graph_role_episode_registry import get_bundle_by_id
+from apps_rg.runtime.validators.bullet_quality_floor_x2 import check_experience_bullet_evidence_density
+from apps_rg.runtime.validators.unify_x2.gate_evals import _eval_unify_plan_and_archive_overlap
 from apps_rg.runtime.validators.ibm_x2.metric_and_overlap_checks import _ibm_metric_anchors_on_assigned_bullets
 
 _TEAM_METRIC = "adoption workshops across a 20-member distributed global team spanning EMEA and APAC"
@@ -231,27 +246,49 @@ def test_a_metric_label_without_a_figure_is_restated_in_words_the_visibility_gat
     assert _metric_token_visible_in_text(metric, "Mapped how old systems call each other.") is None
     assert "keeping most of that token's main words" in METRIC_LABEL_PLAIN_RULE
     assert "not stacked together as a label" in METRIC_LABEL_PLAIN_RULE
+    # The redraft kept "blast radius" as one of the label's main words. The rule names the idiom, from the list the
+    # Skills rule uses, and the gate accepts the sentence above, which states none.
+    for idiom in ENGINEERING_IDIOM_EXAMPLES:
+        assert idiom not in plain.lower()
+        assert f"'{idiom}'" in METRIC_LABEL_PLAIN_RULE and f"'{idiom}'" in COMPETENCY_INTERNAL_NAME_RULE
 
 
-def test_a_bare_number_is_two_results_only_when_different_things_are_counted() -> None:
-    grew = _section("acme_bullets", "Grew the engineering team from 8 to 28 people.", "fact_a")
-    won = _section("beta_bullets", "Won signed work from 5 of 8 depot assessments.", "fact_b")
-    assert [r["figure"] for r in same_number_different_results([grew, won])] == ["8"]
-    again = _section("beta_bullets", "Hired engineers until the team went from 8 to 28 people.", "fact_b")
-    assert same_number_different_results([grew, again]) == []
+# Production-shaped ids: a summary cites a role episode and its metric node, a bullet cites its slot and a ledger fact.
+_FILINGS, _HIRING = "reb_unify_regulated_enterprise_ai_governance", "reb_unify_platform_commercialization_leadership"
+_SLOTS = {"bul_unify_001": _FILINGS, "bul_unify_005": _HIRING, "bul_ey_001": "reb_ey_audit", "bul_slalom_001": "reb_slalom_pilots"}
+_EVIDENCE = {
+    "executive_summary": [("metric_unify_compliance_submission_acceleration_40pct", "40% faster regulatory compliance submissions via LLM document intelligence")],
+    "unify_bullets": [
+        (_FILINGS, "Deployed LLM-based document intelligence to accelerate regulatory submissions by 40%."),
+        ("bul_unify_005", "Scaled the engineering organization from 8 to 28."),
+    ],
+    "ey_bullets": [("bul_ey_001", "Cut audit remediation costs by 40%.")],
+    "slalom_bullets": [("bul_slalom_001", "Converted 5 of 8 depot assessments into signed work.")],
+}
 
 
 def _section(section_id: str, text: str, *sources: str) -> dict[str, Any]:
     return {"section_id": section_id, "visible_claims": [{"claim_text": text, "source_fact_ids": list(sources)}]}
 
 
-_FASTER = _section("executive_summary", "Deployed document review that made regulatory submissions 40% faster.", "fact_a")
-_COSTS = _section("early_career", "Achieved a 40% reduction in audit remediation costs.", "fact_b")
+def _listed(*sections: dict[str, Any]) -> list[dict[str, Any]]:
+    assignments = [{"section_id": "x", "claim_unit_id": f"x:{slot}", "root_id": root} for slot, root in _SLOTS.items()]
+    return same_number_different_results(sections, _EVIDENCE, EvidenceSources({"assignments": assignments}, {}))
+
+
+_FASTER = _section(
+    "executive_summary", "Deployed document review that made regulatory submissions 40% faster.",
+    _FILINGS, "metric_unify_compliance_submission_acceleration_40pct",
+)
+_COSTS = _section("ey_bullets", "Achieved a 40% reduction in audit remediation costs.", "bul_ey_001")
+_GREW = _section("unify_bullets", "Grew the engineering team from 8 to 28 people.", "bul_unify_005", "fact_engineering_platform_006")
+_WON = _section("slalom_bullets", "Won signed work from 5 of 8 depot assessments.", "bul_slalom_001")
 
 
 def test_one_number_for_two_results_is_named_as_two_results() -> None:
-    (row,) = same_number_different_results([_FASTER, _COSTS])
-    assert row["figure"] == "40%" and [u["section_id"] for u in row["uses"]] == ["executive_summary", "early_career"]
+    (row,) = _listed(_FASTER, _COSTS)
+    assert row["figure"] == "40%" and [u["section_id"] for u in row["uses"]] == ["executive_summary", "ey_bullets"]
+    assert [r["figure"] for r in _listed(_GREW, _WON)] == ["8"]
     prompt = _prompt({"sections": [], "same_number_different_results": [row]})
     assert f"{SAME_NUMBER_RULE_ID}: For zero_cross_section_metric_echo" in prompt
     assert "words that state the same result for the same work still do" in prompt
@@ -261,13 +298,54 @@ def test_one_number_for_two_results_is_named_as_two_results() -> None:
 @pytest.mark.parametrize(
     "third",
     [
-        _section("acme_bullets", "Built a review tool that made regulatory submissions 40% faster.", "fact_c"),  # the same result
-        _section("acme_bullets", "Cut claims leakage by 40%.", "fact_b"),  # evidence another use already cites
-        _section("acme_bullets", "Cut claims leakage by 40%."),  # no evidence named
+        # The summary's result in other words, under a slot id the summary never cites.
+        _section("unify_bullets", "Cut the time banks need to file with supervisors by 40% using automated document reading.", "bul_unify_005"),
+        _section("unify_bullets", "Made regulatory submissions 40% faster.", "bul_unify_001"),
+        # No verified text of the section states the figure, or the claim's section has no evidence at all.
+        _section("slalom_bullets", "Cut claims leakage by 40%.", "bul_slalom_001"),
+        _section("acme_bullets", "Cut claims leakage by 40%."),
     ],
 )
 def test_a_figure_with_any_use_that_may_be_a_repeat_is_never_excused(third: dict[str, Any]) -> None:
-    assert same_number_different_results([_FASTER, _COSTS, third]) == []
+    assert _listed(_FASTER, _COSTS, third) == []
+
+
+def test_a_headcount_change_restated_in_another_section_is_not_a_second_result() -> None:
+    """Both numbers of "from 8 to 28" repeat, and this section's evidence states an 8 of its own but no 28."""
+    again = _section("slalom_bullets", "Hired talent, taking headcount from 8 to 28 in one year.", "bul_slalom_001")
+    assert _listed(_GREW, again) == []
+
+
+def test_another_employers_work_is_never_shown_as_a_role_sections_own_evidence() -> None:
+    """The draft's own ids choose what is read: an IBM claim citing Unify work had that work shown as its proof."""
+    claim = "Converted bespoke client delivery into reusable platform IP and earned $22M at IBM."
+    own = "reb_ibm_aws_modernization_architecture"
+    plan = _plan()
+    plan["assignments"] = [{**plan["assignments"][0], "section_id": "ibm_narrative", "root_id": own}]
+
+    def _packet(section_id: str, *cited: str) -> dict[str, Any]:
+        snapshot = {"claim_ledger": [{"claim_text": claim, "source_fact_ids": list(cited)}], "selected_fact_plan": {"note": "x"}}
+        return coherence.build_full_resume_evidence_packet({"sections": [{"section_id": section_id, "l2_output_snapshot": snapshot}]}, plan)
+
+    borrowed = _packet("ibm_narrative", _HIRING, own)
+    section = borrowed["sections"][0]
+    assert {row["employer"] for row in section["verified_statements"]} <= {"IBM", ""}
+    assert section["unbacked_figures"] == ["$22m"]
+    assert "Converted bespoke client delivery into reusable platform IP deployed" not in _prompt(borrowed)
+    # The summary covers the whole career; each statement there carries its source and employer to the judge.
+    prompt = _prompt(_packet("executive_summary", _HIRING))
+    assert "Converted bespoke client delivery into reusable platform IP deployed" in prompt
+    assert '"employer":"Unify Consulting"' in prompt and f'"source_id":"{_HIRING}"' in prompt
+
+
+def test_the_judge_is_told_to_hold_every_section_to_the_relation_the_facts_state() -> None:
+    plan = _plan()
+    packet = coherence.build_full_resume_evidence_packet(_resume(plan["allocation_plan_digest"], "Managed a 20-member team."), plan)
+    assert "unbacked_figures" not in packet["sections"][0]  # the size is right; only the verb is inflated
+    prompt = _prompt(packet)
+    assert "they do not say the role led or managed it" in prompt
+    assert "words in any section that say the candidate led, managed, directed or built such a group must match its relation_stated" in prompt
+    assert "a stronger verb than the facts state is a NO" in prompt
 
 
 def test_the_review_reads_the_needs_the_plan_assigned_and_no_others() -> None:
@@ -283,6 +361,20 @@ def test_the_review_reads_the_needs_the_plan_assigned_and_no_others() -> None:
     assert "so generic that it could describe any candidate" in prompt
     assert "chess" not in prompt and "Ran a print shop" not in prompt
     assert render_whole_resume_role_needs_block([]) == ""
+
+
+def test_an_ask_folded_into_another_need_is_still_a_need_of_the_whole_resume() -> None:
+    """Run 49: two answered posting asks sat only in ``also_answers``, so leaving them out was "not an omission"."""
+    folded = {"source": "job_posting", "source_id": "jd3", "ask": "Run agents in production.", "answered_part": ["agents in production"]}
+    same_ask = {"source": "job_posting", "source_id": "jd2", "ask": _FREIGHT["ask"], "answered_part": ["contracts"]}
+    plan = {"section_role_needs": {"sections": {"headline": [_FREIGHT], "acme_bullets": [{**_SHRINK, "also_answers": [folded, same_ask]}],
+                                                "beta_bullets": [{**_NEAREST, "also_answers": [folded]}]}}}
+    needs = {n["ask"]: n["answers"] for n in whole_resume_role_needs(plan)}
+    assert list(needs) == [_FREIGHT["ask"], _SHRINK["ask"], folded["ask"]]
+    assert [(a["statement"], a["answered_part"]) for a in needs[folded["ask"]]] == [
+        (_SHRINK["statement"], ["agents in production"]), (_NEAREST["statement"], ["agents in production"])]
+    assert not any(a["closest"] for a in needs[folded["ask"]])
+    assert [a["statement"] for a in needs[_FREIGHT["ask"]]] == [_FREIGHT["statement"], _SHRINK["statement"]]
 
 
 def _role_scope_plan(shared: bool) -> dict[str, Any]:
@@ -341,7 +433,69 @@ def test_a_mandatory_metric_fixes_the_figure_and_the_meaning_not_the_source_word
 
     # The writer is told what the anchor check accepts: a figure token is enough, a metric with none is read whole.
     assert _anchored("Governed what the depots saved together across a $1B portfolio.", metric)
-    wordless = "stress-test cycles compressed from weeks to hours"
-    assert "word for word" in bullet_quantified_proof_note(wordless)
-    assert _anchored(f"Delivered {wordless} for banks.", wordless)
-    assert not _anchored("Cut stress tests from weeks to hours for banks.", wordless)
+    # A change measured in words is fixed; the label around it is not.
+    worded = "CCAR and derivative stress-test cycles compressed from weeks to hours across containerized HPC risk workflows"
+    note = bullet_quantified_proof_note(worded)
+    assert "'from weeks to hours'" in note and "word for word" not in note
+    plain = "Built risk systems that compressed CCAR capital-review and derivative stress tests {change} with containerized high-performance computing."
+    assert _anchored(plain.format(change="from weeks to hours"), worded)
+    for dropped in ("", "from hours to weeks", "from weeks to days"):
+        assert not _anchored(plain.format(change=dropped), worded), dropped
+    assert not _anchored("Cut a reporting job from weeks to hours for banks.", worded)  # the change, for other work
+    # A metric with neither a figure nor a measured change is still read whole, and the writer is told so.
+    bare = "executive architecture workshops for regulated banks"
+    assert "word for word" in bullet_quantified_proof_note(bare)
+    assert not _anchored("Ran architecture workshops with bank executives.", bare)
+
+
+def test_an_ibm_bullet_restated_as_the_note_asks_is_not_swapped_for_source_text() -> None:
+    metric = "traceable M&A technology-integration synergy and risk-model consolidation across a $1B regulated financial portfolio"
+    row = {
+        "section_id": "ibm_bullets", "claim_unit_id": "ibm_bullets:bul_ibm_001", "metric_text": metric,
+        "root_claim_text": "Built decision-support data models and BI views that connected modernization programs to executive operating decisions",
+    }
+
+    def _printed(text: str) -> str:
+        parsed = {"bullets": [{"bullet_id": "bul_ibm_001", "bullet_text": text}]}
+        assert _materialize_ibm_bullets_from_frozen_allocation(parsed, selected_fact_plan={"allocation_assignments": [row]})
+        return parsed["bullets"][0]["bullet_text"]
+
+    follows = (
+        "Built data models and BI dashboards that made technology integration savings from mergers traceable and "
+        "brought risk models together across a $1B regulated financial portfolio, which improved executive decisions."
+    )
+    too_loose = "Built BI dashboards that tracked savings from joining merged banks' systems worth $1B, which improved executive decisions."
+    assert _printed(follows) == follows
+    assert _printed(too_loose) != too_loose  # the limit the note states
+    assert f"at least {round(METRIC_PHRASE_MIN_STEM_RATIO * 10)} in 10 of its main words" in bullet_quantified_proof_note(metric)
+
+
+def test_a_slot_with_no_measured_result_is_told_the_noun_its_check_reads() -> None:
+    """Run 49's redraft wrote "highly available", which the density check does not read, on a "say it in its own words" line."""
+    bundle = get_bundle_by_id("reb_unify_distributed_ecosystem_engineering")
+    assert bundle is not None
+    rule = bullet_finished_work_rule([*bundle["executive_scope_signals"], *bundle["architecture_scope_signals"]])
+    assert "'high availability'" in rule and "'reliability'" not in rule and "'uptime'" not in rule
+    draft = "Architected cloud-native microservices on AWS and Databricks Lakehouse that connected data pipelines and vector services{outcome}."
+    assert not check_experience_bullet_evidence_density("b", draft.format(outcome="")).passed
+    for noun in FINISHED_WORK_PROPERTY_NOUNS:
+        assert check_experience_bullet_evidence_density("b", draft.format(outcome=f" with {noun}")).passed, noun
+    assert "name it with this noun" not in bullet_finished_work_rule(["Ran a depot."])
+
+
+def test_the_writer_is_told_the_copied_run_limit_the_gate_applies() -> None:
+    fact = "Productized platform capabilities into commercial IP and scaled the engineering organization from 8 to 28"
+
+    def _hits(text: str) -> list[str]:
+        plan = {"facts": [{"fact_id": "bul_unify_005", "claim_text": fact}]}
+        return _eval_unify_plan_and_archive_overlap([{"bullet_id": "bul_unify_005", "bullet_text": text}], {"selected_fact_plan": plan}, None)[4]
+
+    words = fact.split()
+    assert _hits("Earned revenue: " + " ".join(words[-UNIFY_FACT_COPY_FAILS_AT_WORDS:])) == ["bul_unify_005"]
+    assert _hits("Earned revenue: " + " ".join(words[-UNIFY_FACT_COPY_FAILS_AT_WORDS + 1 :])) == []
+    assert _hits("Grew the engineering team from 8 to 28 people.") == []
+    assert f"may share {UNIFY_FACT_COPY_FAILS_AT_WORDS} or more words in a row" in unify_fact_copy_rule()
+    # The slot line names the run a writer keeps for its figures, and that run is one the gate refuses.
+    kept = unify_fact_copy_slot_rule(fact).split("'")[1]
+    assert kept == "scaled the engineering organization from 8 to 28" and _hits(f"{kept}, earning revenue") == ["bul_unify_005"]
+    assert unify_fact_copy_slot_rule("Built depot graphs that expose chains and reduce the risk of change") == ""

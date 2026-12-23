@@ -4,7 +4,8 @@ Run 49 passed every section and was refused by this review for three things the 
 the IBM narrative's team fact reached the section's writer and judges but not this packet, which called
 its figure unbacked; one percentage that measures two different results was read as a repeat; and the
 review picked its own list of what the role needs. The plan is digest-checked against the plan the
-assembled sections were written from, so nothing a draft says can add evidence here.
+assembled sections were written from. Ids a draft cites can only point at verified evidence, and in a role
+section only at evidence of that role's own employer.
 """
 from __future__ import annotations
 
@@ -12,9 +13,10 @@ import re
 from collections.abc import Iterable, Mapping, Sequence
 from itertools import combinations
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 from apps_rg.config.runtime_env import get_runtime_env_str
+from apps_rg.runtime.assembly.coherence_figure_evidence import figure_keys
 from apps_rg.runtime.c0.allocation.contracts_and_validation import (
     ALLOCATION_PLAN_ENV,
     ResumeGraphAllocationError,
@@ -29,6 +31,7 @@ from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
 from apps_rg.runtime.contracts.metric_lexical_primitives import redact_ibm_held_figures
 from apps_rg.runtime.quality.resume_details import ResumeDetail, extract_details, prose_units
 from apps_rg.runtime.quality.text_units import extract_content_stems
+from apps_rg.runtime.sections.role_episode_bundle_registry import role_episode_bundles_by_id
 from apps_rg.runtime.sections.section_evidence_texts import section_evidence_texts
 
 ALLOCATION_PLAN_UNAVAILABLE = "coherence_review_allocation_plan_unavailable"
@@ -42,6 +45,9 @@ _WRITING_GUIDANCE_RE = re.compile(r"metric_outcome_id|^(?:Frame|Surface)\b")
 # A bare number ("8", "28", "20-member"): no currency, percentage or decimal part, and not a year.
 _BARE_NUMBER_RE = re.compile(r"(?<![\w$.,/])(?!(?:19|20)\d\d\b)(\d{1,6})(?![\d,.]*\d|\s?(?:%|percent\b)|\w)")
 _NUMBER_CONTEXT_WORDS = 4
+# "bul_ibm_001_metric_0efc6f9a" is the metric row of slot "bul_ibm_001".
+_SLOT_SATELLITE_RE = re.compile(r"(?<=\d)_metric_[0-9a-f]+$")
+_ROLE_SECTION_SUFFIXES = ("_bullets", "_narrative")
 _SAVED_PLAN = Path("resume_graph_allocation") / "resume_graph_allocation_plan.json"
 
 
@@ -149,31 +155,106 @@ def plan_evidence_texts(facts: Iterable[Mapping[str, Any]], role_scope: Mapping[
     return out
 
 
-def section_verified_statements(
+class EvidenceSources:
+    """Which role episode, and so which employer, each evidence id belongs to.
+
+    A claim cites a bullet slot (``bul_*``), a metric node, a ledger fact or a role episode bundle for the same
+    piece of work, so ids are compared by the bundles they resolve to. Slots and facts are resolved from the
+    sealed plan's assignments, metric nodes and facts from the bundles themselves.
+    """
+
+    def __init__(self, plan: Mapping[str, Any] | None, metric_index: Mapping[str, Mapping[str, Any]]) -> None:
+        self._bundles = role_episode_bundles_by_id()
+        self._roots: dict[str, set[str]] = {}
+        self._section_employers: dict[str, set[str]] = {}
+        for root, bundle in self._bundles.items():
+            for source in (*(bundle.get("linked_metric_outcome_ids") or ()), *(bundle.get("linked_source_fact_ids") or ())):
+                self._roots.setdefault(str(source), set()).add(root)
+        for metric_id, node in metric_index.items():
+            if root := str(node.get("role_episode_bundle_id") or ""):
+                self._roots.setdefault(metric_id, set()).add(root)
+        for row in (plan or {}).get("assignments") or ():
+            root = str(row.get("root_id") or "") if isinstance(row, Mapping) else ""
+            if not root:
+                continue
+            unit = str(row.get("claim_unit_id") or "")
+            for source in (unit, unit.rsplit(":", 1)[-1], str(row.get("fact_id") or "")):
+                if source:
+                    self._roots.setdefault(source, set()).add(root)
+            if employer := self._employer(root):
+                self._section_employers.setdefault(str(row.get("section_id") or ""), set()).add(employer)
+
+    def _employer(self, root: str) -> str:
+        return str((self._bundles.get(root) or {}).get("employer") or "")
+
+    def roots(self, source_id: str) -> frozenset[str]:
+        """The bundles ``source_id`` belongs to, or the id itself when no bundle names it."""
+        found: set[str] = set()
+        for part in (p.strip() for p in str(source_id or "").split(",")):
+            slot = _SLOT_SATELLITE_RE.sub("", part)
+            if part:
+                found |= self._roots.get(part) or self._roots.get(slot) or {slot}
+        return frozenset(found)
+
+    def employers(self, source_id: str) -> list[str]:
+        return sorted({employer for root in self.roots(source_id) if (employer := self._employer(root))})
+
+    def allowed_in(self, section_id: str, source_id: str) -> bool:
+        """False when a role section's draft names evidence of work done for another employer.
+
+        Only the draft's own ids can bring such evidence in, and shown beside the claim it would read as proof
+        of it. A section that covers the whole career (headline, summary, skills) may use any employer's.
+        """
+        if not section_id.endswith(_ROLE_SECTION_SUFFIXES):
+            return True
+        own, named = self._section_employers.get(section_id), self.employers(source_id)
+        return not own or not named or bool(own & set(named))
+
+
+def section_evidence(
     snapshot: Mapping[str, Any],
-    claims: Sequence[Mapping[str, Any]],
     metric_index: Mapping[str, Mapping[str, Any]],
+    sources: EvidenceSources,
     *,
     section_id: str,
     allocated_texts: Iterable[tuple[str, str]] = (),
+    own_facts_only: bool = False,
+) -> list[tuple[str, str]]:
+    """(source id, verified text) for one section: what its plan and claims cite, then its sealed allocation.
+
+    ``own_facts_only`` reads a plan that has fact rows by those rows alone: a sliced plan also names the
+    candidates its section was not given.
+    """
+    plan = snapshot.get("selected_fact_plan")
+    plan = plan if isinstance(plan, Mapping) else {}
+    if own_facts_only and plan.get("facts"):
+        plan = {key: plan.get(key) for key in ("facts", "allocation_assignments")}
+    return [
+        (source, text)
+        for source, text in (
+            *section_evidence_texts(plan, snapshot.get("claim_ledger"), metric_index=metric_index),
+            *allocated_texts,
+        )
+        if sources.allowed_in(section_id, source)
+    ]
+
+
+def section_verified_statements(
+    claims: Sequence[Mapping[str, Any]],
+    evidence: Iterable[tuple[str, str]],
+    sources: EvidenceSources,
+    *,
+    section_id: str,
 ) -> list[dict[str, str]]:
-    """The verified sentences behind each claim, from everything the section was built from.
+    """The verified sentences behind each claim, each with its source and employer.
 
     A packet fact row holds one claim line, so run 49's packet named neither the client nor the platform move
     of a bullet its writer took whole from the slot's proof text, and the review called it invented. For each
     claim, the sentences that cover most of its words are carried, until none covers another word. The text
     is always the evidence's own: a claim with nothing behind it gets no statement that says what it says.
     """
-    plan = snapshot.get("selected_fact_plan")
-    plan = plan if isinstance(plan, Mapping) else {}
-    if plan.get("facts"):
-        # Only what the section's own facts name: a sliced plan also names other employers' candidates.
-        plan = {key: plan.get(key) for key in ("facts", "allocation_assignments")}
     sentences: dict[str, str] = {}
-    for source, text in (
-        *section_evidence_texts(plan, snapshot.get("claim_ledger"), metric_index=metric_index),
-        *allocated_texts,
-    ):
+    for source, text in evidence:
         for part in _STATEMENT_BREAK_RE.split(text):
             sentence = " ".join(part.split())
             if section_id.startswith("ibm_"):  # a held figure is no evidence for any reader
@@ -190,7 +271,14 @@ def section_verified_statements(
                 break
             open_words -= stems[best]
             kept.setdefault(best, sentences[best])
-    return [{"source_id": source, "statement": sentence[:MAX_STATEMENT_CHARS]} for sentence, source in kept.items()]
+    return [
+        {
+            "source_id": source,
+            "employer": ", ".join(sources.employers(source)),
+            "statement": sentence[:MAX_STATEMENT_CHARS],
+        }
+        for sentence, source in kept.items()
+    ]
 
 
 def _bare_numbers(unit: str) -> list[ResumeDetail]:
@@ -209,48 +297,97 @@ def _different_results(left: ResumeDetail, right: ResumeDetail) -> bool:
     return not left.same_detail(right)
 
 
-def _figure_uses(section_evidence: Sequence[Mapping[str, Any]]) -> list[tuple[str, str, frozenset[str], ResumeDetail]]:
+class _FigureUse(NamedTuple):
+    """One figure one section states: its words, and the verified evidence that states the figure."""
+
+    section_id: str
+    unit: str
+    figures: frozenset[str]
+    roots: frozenset[str]
+    sentences: frozenset[str]
+    detail: ResumeDetail
+
+
+def _figure_source(
+    figure: str, cited: Iterable[str], evidence: Sequence[tuple[str, str]], sources: EvidenceSources
+) -> tuple[frozenset[str], frozenset[str]]:
+    """(role episodes, sentences) of the evidence that states ``figure``: what the claim cites, else the section's."""
+    stating = [
+        (sources.roots(source), " ".join(sentence.lower().split()))
+        for source, text in evidence
+        for sentence in _STATEMENT_BREAK_RE.split(text)
+        if figure in figure_keys(sentence)
+    ]
+    cited_roots = {root for source in cited for root in sources.roots(source)}
+    rows = [row for row in stating if row[0] & cited_roots] or stating
+    return frozenset(root for roots, _ in rows for root in roots), frozenset(sentence for _, sentence in rows)
+
+
+def _figure_uses(
+    section_evidence_rows: Sequence[Mapping[str, Any]],
+    evidence_by_section: Mapping[str, Sequence[tuple[str, str]]],
+    sources: EvidenceSources,
+) -> list[_FigureUse]:
     uses = []
-    for section in section_evidence:
+    for section in section_evidence_rows:
+        section_id = str(section.get("section_id") or "")
+        evidence = evidence_by_section.get(section_id) or ()
+        stated = {figure for _, text in evidence for figure in figure_keys(text)}
         for claim in section.get("visible_claims") or ():
-            sources = frozenset(str(s) for s in claim.get("source_fact_ids") or ())
+            cited = [str(s) for s in claim.get("source_fact_ids") or ()]
             for unit in prose_units(str(claim.get("claim_text") or "")):
-                details = [d for d in extract_details(unit) if d.is_percentage] + _bare_numbers(unit)
-                uses.extend((str(section.get("section_id") or ""), unit, sources, d) for d in details)
+                figures = frozenset(figure_keys(unit))
+                for detail in [d for d in extract_details(unit) if d.is_percentage] + _bare_numbers(unit):
+                    figure = next(iter(figure_keys(detail.key.split(":", 1)[1])), "")
+                    # A sentence with any figure its evidence does not state has no known source for the rest.
+                    found = _figure_source(figure, cited, evidence, sources) if figures <= stated else (frozenset(), frozenset())
+                    uses.append(_FigureUse(section_id, unit, figures, *found, detail))
     return uses
 
 
-def same_number_different_results(section_evidence: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
+def _known_to_differ(left: _FigureUse, right: _FigureUse) -> bool:
+    """True only when verified evidence shows two uses of a figure are two results."""
+    return bool(
+        left.roots
+        and right.roots
+        and not left.roots & right.roots
+        and not left.sentences & right.sentences
+        and len(left.figures & right.figures) == 1  # "from 8 to 28" twice is one change, whatever is cited
+        and _different_results(left.detail, right.detail)
+    )
+
+
+def same_number_different_results(
+    section_evidence_rows: Sequence[Mapping[str, Any]],
+    evidence_by_section: Mapping[str, Sequence[tuple[str, str]]],
+    sources: EvidenceSources,
+) -> list[dict[str, Any]]:
     """Percentages and bare numbers two sections state for different things, each use with its words.
 
-    Uses are listed only when they measure different things (for a percentage, the overlap check's own
-    comparison ``ResumeDetail.same_detail``; for a bare number, no word in common around it) and their claims
-    cite no evidence in common. A money figure is never listed. A figure with any use that does
-    collide with another section's, or that cites the same evidence, is left out whole: it may be a repeat.
+    Uses are listed only when the verified evidence that states the figure belongs to different role episodes
+    and their words measure different things (for a percentage, the overlap check's own comparison
+    ``ResumeDetail.same_detail``; for a bare number, no word in common around it). Words alone never decide: a
+    repeat can be reworded. A money figure is never listed. A figure with any use whose evidence is shared or
+    not found is left out whole: it may be a repeat.
     """
-    by_figure: dict[str, list[tuple[str, str, frozenset[str], ResumeDetail]]] = {}
-    for use in _figure_uses(section_evidence):
-        by_figure.setdefault(use[3].key, []).append(use)
-    rows: list[dict[str, Any]] = []
-    for key, uses in by_figure.items():
-        if len({u[0] for u in uses}) < 2:
-            continue
-        distinct = all(
-            a[2] and b[2] and not a[2] & b[2] and _different_results(a[3], b[3]) for a, b in combinations(uses, 2)
-        )
-        if distinct:
-            rows.append(
-                {"figure": key.split(":", 1)[1], "uses": [{"section_id": sid, "states": unit} for sid, unit, _, _ in uses]}
-            )
-    return rows
+    by_figure: dict[str, list[_FigureUse]] = {}
+    for use in _figure_uses(section_evidence_rows, evidence_by_section, sources):
+        by_figure.setdefault(use.detail.key, []).append(use)
+    return [
+        {"figure": key.split(":", 1)[1], "uses": [{"section_id": use.section_id, "states": use.unit} for use in uses]}
+        for key, uses in by_figure.items()
+        if len({use.section_id for use in uses}) > 1 and all(_known_to_differ(a, b) for a, b in combinations(uses, 2))
+    ]
 
 
 __all__ = [
     "ALLOCATION_PLAN_UNAVAILABLE",
+    "EvidenceSources",
     "allocated_facts",
     "bound_allocation_plan",
     "plan_evidence_texts",
     "same_number_different_results",
+    "section_evidence",
     "section_plan_digests",
     "section_role_scope_evidence",
     "section_verified_statements",
