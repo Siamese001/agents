@@ -73,3 +73,18 @@ def test_edited_passage_does_not_inherit_a_grade_given_to_other_words() -> None:
     kept = rebuilt["labels_on_changed_wording"]
     assert [(k["record_id"], k["grade"], k["passage_text"]) for k in kept] == [("unit:b", 3, graded_words)]
     assert ledger["human_graded_queries"][0]["record_grades"] == {"unit:b": 3}
+
+
+def test_reworded_question_sets_aside_every_grade_given_to_the_old_question() -> None:
+    ledger = {"human_graded_queries": [{
+        "query_id": "oq_x", "topic_id": "topic_x", "surface": "outreach_engine", "query_text": "How was cost controlled?",
+        "record_grades": {"unit:b": 2, "unit:off_page": 1},
+        "passage_texts": {"unit:b": "[Claim] risk controls", "unit:off_page": "[Claim] other"},
+    }]}
+    _queue, rebuilt, _stats = migrate_verified_human_labels(
+        [_page("unit:b")], prior_ledger=ledger, project_id="agents-outreach", corpus_digest="d",
+    )
+    assert _count_ledger_labels(rebuilt) == 0
+    assert {(k["record_id"], k["grade"], k["query_text"]) for k in rebuilt["labels_on_changed_wording"]} == {
+        ("unit:b", 2, "How was cost controlled?"), ("unit:off_page", 1, "How was cost controlled?"),
+    }

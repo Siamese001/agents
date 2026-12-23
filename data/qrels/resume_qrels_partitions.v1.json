@@ -1,7 +1,7 @@
 {
   "schema_version": "2.0.0",
   "surface": "resume_graph_engine",
-  "corpus_digest": "7b246dddc6fa49921b077c58da609816829551b033e5e2455d692a08c9d0f2a2",
+  "corpus_digest": "bfddcb8f7b9aeb535a6c179a4defd80d18c941df6a41d931dc42d6d339c25487",
   "partition_strategy": "topic_grouped_zero_family_leakage",
   "topic_assignments": {
     "dev": [

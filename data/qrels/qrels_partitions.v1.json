@@ -1,6 +1,6 @@
 {
   "schema_version": "2.0.0",
-  "corpus_digest": "7b246dddc6fa49921b077c58da609816829551b033e5e2455d692a08c9d0f2a2",
+  "corpus_digest": "bfddcb8f7b9aeb535a6c179a4defd80d18c941df6a41d931dc42d6d339c25487",
   "partition_strategy": "topic_grouped_zero_family_leakage",
   "topic_assignments": {
     "dev": [
@@ -17,7 +17,6 @@
       "topic_t2_09_insurtech_underwrite_ha",
       "topic_t2_26_slalom_aipdlc_charters",
       "topic_t2_27_slalom_sidecar_platform",
-      "topic_t2_28_unify_runtime_rollback",
       "topic_t2_29_ibm_bank_cloud_arch",
       "topic_t2_30_ibm_value_realization",
       "topic_t3_01_ibm_exec_ml_trap",
@@ -305,7 +304,6 @@
       "q_t2_09",
       "q_t2_26",
       "q_t2_27",
-      "q_t2_28",
       "q_t2_29",
       "q_t2_30",
       "q_t3_01",
@@ -581,8 +579,8 @@
     ]
   },
   "summary": {
-    "total_queries": 286,
-    "dev_queries": 52,
+    "total_queries": 285,
+    "dev_queries": 51,
     "calibration_queries": 45,
     "final_holdout_queries": 189
   }
