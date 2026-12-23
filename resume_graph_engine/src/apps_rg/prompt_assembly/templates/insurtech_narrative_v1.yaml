@@ -10,7 +10,7 @@ purpose: >
   active proof pool; targeting context is targeting_only and jd_used_as_proof
   must remain false. Anchor the narrative in the ROLE_HEADER venture and platform
   charter and the scope the allowed InsurTech facts state (name only programs,
-  controls, and regulators those facts mention) without echoing the 3 companion bullets
+  controls, and regulators those facts mention) without echoing the companion bullets
   (policy-administration migration waves, SOC 2/KMS/Guidewire execution details,
   or bullet phrasing). NEVER inject ungrounded JD buzzwords such as
   'governed decisioning'.
@@ -30,7 +30,7 @@ methodology_contract:
     - "bare or undefined acronyms (e.g. MGA/MGAs must be expanded as managing general agents (MGAs))"
     - "JD or briefing used as claim evidence"
     - "ungrounded JD buzzwords such as 'governed decisioning' not grounded in InsurTech facts"
-    - "echoing the 3 companion bullets on policy-administration alignment or SOC 2/KMS details instead of framing the Co-Founder & VP of Engineering venture charter"
+    - "echoing the companion bullets on policy-administration alignment or SOC 2/KMS details instead of framing the Co-Founder & VP of Engineering venture charter"
 output_contract:
   format: json_object
   required_keys:

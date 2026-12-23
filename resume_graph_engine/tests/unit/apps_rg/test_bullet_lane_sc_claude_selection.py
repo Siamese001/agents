@@ -444,6 +444,15 @@ def test_ibm_bullets_adaptive_sc_expands_to_four_when_selector_gate_fails(tmp_pa
             provider_response={},
         )
 
+    # A winning set also has to pass the overlap check, so the bullets must differ from each other.
+    distinct_bullets = (
+        "Grew joint AWS alliance revenue through banking co-sell pursuits.",
+        "Built executive dashboards that exposed underused budget pools.",
+        "Modeled merger synergies for insurance buyers weighing integration costs.",
+        "Replaced monolithic risk engines with containerized microservices.",
+        "Mentored solution architects on discovery workshops and pricing.",
+    )
+
     def _selector_stub(*_a: object, **_: object) -> PoolSelectionResult:
         selector_calls["count"] += 1
         if selector_calls["count"] == 1:
@@ -461,8 +470,8 @@ def test_ibm_bullets_adaptive_sc_expands_to_four_when_selector_gate_fails(tmp_pa
         return PoolSelectionResult(
             merged_parsed={
                 "bullets": [
-                    {"bullet_id": bid, "bullet_text": f"IBM final {bid}", "source_fact_ids": [bid]}
-                    for bid in IBM_BULLET_IDS
+                    {"bullet_id": bid, "bullet_text": text, "source_fact_ids": [bid]}
+                    for bid, text in zip(IBM_BULLET_IDS, distinct_bullets, strict=True)
                 ],
                 "claim_ledger": [],
             },
@@ -832,12 +841,12 @@ def test_selector_entailment_emptied_slot_lands_in_selection_gate_slots_missing(
             [
                 {
                     "bullet_id": "bul_unify_001",
-                    "bullet_text": "Delivered the platform spine.",
+                    "bullet_text": "Delivered reusable platform spine services across enterprise programs, accelerating partner adoption.",
                     "source_fact_ids": ["bul_unify_001"],
                 },
                 {
                     "bullet_id": "bul_unify_002",
-                    "bullet_text": "Drove $99M accelerator revenue.",
+                    "bullet_text": "Built a dependency graph accelerator for platform teams, driving $99M in revenue.",
                     "source_fact_ids": ["bul_unify_002"],
                 },
             ],
@@ -987,12 +996,17 @@ def test_employment_bullet_rubric_not_exec_summary_dimensions() -> None:
     ibm_ids = {d.dimension_id for d in employment_bullet_dimensions("ibm_bullets")}
     assert not unify_ids & FORBIDDEN_EXEC_SUMMARY_DIMENSION_IDS
     assert not ibm_ids & FORBIDDEN_EXEC_SUMMARY_DIMENSION_IDS
-    assert "bullet_line_discipline" in unify_ids
-    assert "evidence_density" in unify_ids
-    assert "foundation_enterprise_credibility" in ibm_ids
+    shared_checks = {
+        "episode_fact_grounding",
+        "crisp_active_bullet_voice",
+        "cross_bullet_outcome_diversity",
+        "cross_employer_scope_purity",
+        "mandate_relevant_selection",
+    }
+    assert unify_ids == ibm_ids == shared_checks
     assert "executive_signal" not in UNIFY_RUBRIC
     assert "synthesis_quality" not in IBM_RUBRIC
-    assert "claim_ledger_grounding" in pool_selector_dimension_ids("unify_bullets")
+    assert set(pool_selector_dimension_ids("unify_bullets")) == shared_checks
 
 
 def test_employment_pool_x1d_is_single_claude_judge(tmp_path) -> None:

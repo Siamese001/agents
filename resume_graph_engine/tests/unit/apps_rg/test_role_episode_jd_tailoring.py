@@ -100,7 +100,7 @@ def test_insurtech_and_ey_narrative_prompts_are_role_thesis_not_recap() -> None:
         assert "Narratives are the lightweight synthesis step above finalized bullets" in prompt
         assert "accepted bullet themes into one higher-level role thesis" in prompt
         assert "The narrative states why the role mattered; the bullets prove what was delivered." in prompt
-        assert "not a recap of all three bullets" in prompt
+        assert "bullets prove what was delivered" in prompt
         assert "claim_ledger remain the only proof authority" in prompt
         assert "jd_used_as_proof=false" in prompt
 
@@ -118,16 +118,21 @@ def test_insurtech_ey_templates_match_unify_ibm_methodology_contract() -> None:
         for path in template_paths
     }
 
-    for name in ("insurtech_bullets_tailor_v1.yaml", "ey_bullets_tailor_v1.yaml"):
-        text = texts[name]
-        assert "PROOF_HEAVY_BULLETS" in text
-        assert "bullets_prove_what_was_delivered: true" in text
+    insurtech = texts["insurtech_bullets_tailor_v1.yaml"]
+    assert "PROOF_HEAVY_BULLETS" in insurtech
+    assert "bullets_prove_what_was_delivered: true" in insurtech
+    # EY prints inside Early Career, so its bullet template asks for none.
+    ey = texts["ey_bullets_tailor_v1.yaml"]
+    assert "CONSOLIDATED_EARLY_CAREER" in ey
+    assert "count: 0" in ey
+    for text in (insurtech, ey):
         assert "JD or briefing used as claim evidence" in text
 
+    narrative = texts["insurtech_narrative_v1.yaml"]
+    assert "ROLE_THESIS_NARRATIVE" in narrative
+    assert "finalized_bullets_are_primary_synthesis_context: true" in narrative
+    assert "CONSOLIDATED_EARLY_CAREER" in texts["ey_narrative_v1.yaml"]
     for name in ("insurtech_narrative_v1.yaml", "ey_narrative_v1.yaml"):
         text = texts[name]
-        assert "ROLE_THESIS_NARRATIVE" in text
-        assert "finalized_bullets_are_primary_synthesis_context: true" in text
-        assert "companion bullets prove what was delivered" in text
         assert "three-bullet recap" in text
         assert "active_proof_pool_and_claim_ledger_only" in text

@@ -278,6 +278,7 @@ class TestX2RoleEpisodeGates:
                 "claim_unit_id": "ibm_bullets:bul_ibm_003",
                 "root_id": "reb_ibm_revenue_sales_target_execution",
                 "skill_id": "skill_partner_pnl_oversight",
+                "skill_label": "P&L Oversight",
                 "root_claim_text": "Led the technical solution work, measured against a sales quota, on enterprise sales pursuits and account-growth efforts",
             },
             {
@@ -305,8 +306,8 @@ class TestX2RoleEpisodeGates:
         by_id = {row["bullet_id"]: row for row in parsed["bullets"]}
         assert "20% joint revenue growth" in by_id["bul_ibm_001"]["bullet_text"]
         assert by_id["bul_ibm_001"]["has_metric"] is True
-        assert "P&L oversight" in by_id["bul_ibm_003"]["bullet_text"]
-        assert "reference architectures" in by_id["bul_ibm_004"]["bullet_text"]
+        assert "P&L Oversight" in by_id["bul_ibm_003"]["bullet_text"]
+        assert "reference architecture" in by_id["bul_ibm_004"]["bullet_text"]
         assert by_id["bul_ibm_004"]["has_metric"] is False
         _, _, technical_pass, technical_results, _, _ = run_bullet_quality_floor_gates(
             parsed["bullets"],
@@ -389,7 +390,7 @@ class TestX2RoleEpisodeGates:
 
 def test_current_ibm_presales_and_deal_support_allocations_surface_mechanisms() -> None:
     from apps_rg.runtime.sections.ibm_bullets_graph_evidence import (
-        IBM_BULLET_MECHANISM_VOCAB,
+        ibm_slot_mechanism_vocab,
     )
     from apps_rg.runtime.sections.ibm_bullets_lane import (
         _materialize_ibm_bullets_from_frozen_allocation,
@@ -419,7 +420,7 @@ def test_current_ibm_presales_and_deal_support_allocations_surface_mechanisms() 
                 (
                     "reb_ibm_presales_solution_engineering",
                     "skill_p2_gtm_solution_mapping",
-                    "Led technical discovery and solution mapping for enterprise pursuits",
+                    "Led AWS Partner pre-sales solution engineering, executive architecture workshops, and commercial pilot validation",
                 ),
                 (
                     "reb_ibm_revenue_sales_target_execution",
@@ -436,14 +437,21 @@ def test_current_ibm_presales_and_deal_support_allocations_surface_mechanisms() 
         parsed, selected_fact_plan={"allocation_assignments": allocations}
     )
     by_id = {row["bullet_id"]: row["bullet_text"] for row in parsed["bullets"]}
-    assert "delivery-ready solution handoffs" in by_id["bul_ibm_003"]
-    assert "pipeline discipline" in by_id["bul_ibm_004"]
+    assert "solution mapping" in by_id["bul_ibm_003"]
+    assert "enterprise deal support" in by_id["bul_ibm_004"]
     _, _, technical_pass, technical_rows, _, _ = run_bullet_quality_floor_gates(
         parsed["bullets"],
         section_id="ibm_bullets",
-        mechanism_vocab_by_slot=IBM_BULLET_MECHANISM_VOCAB,
+        mechanism_vocab_by_slot=ibm_slot_mechanism_vocab(
+            [
+                {"fact_id": row["claim_unit_id"].split(":")[1], "role_episode_bundle_id": row["root_id"]}
+                for row in allocations
+            ]
+        ),
     )
-    assert technical_pass, [row.failure_reason for row in technical_rows]
+    # The sales-target claim names no technology, and nothing pastes one in for it.
+    assert technical_pass is False
+    assert [row.bullet_id for row in technical_rows if not row.passed] == ["bul_ibm_004"]
 
 
 class TestForbiddenMetricsScan:

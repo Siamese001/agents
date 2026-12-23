@@ -14,6 +14,7 @@ from tests.unit.apps_rg.section_rigor.gate_coverage_registry import (
     weak_fail_gate_ids_by_lane,
 )
 from tests.unit.apps_rg.section_rigor.lane_registry import LANE_CRITICAL_GATES, weak_fail_cases
+from tests.unit.apps_rg.section_rigor.weak_payloads import _gate_pass
 
 
 def _weak_fail_gate_allowed(lane: str, gate_id: str) -> bool:
@@ -41,6 +42,11 @@ def test_weak_fail_cases_reference_valid_lanes_and_critical_gates() -> None:
         assert _weak_fail_gate_allowed(case.lane, case.gate_id), (
             f"{case.gate_id} not in critical gates for {case.lane}"
         )
+
+
+@pytest.mark.parametrize("case", weak_fail_cases(), ids=lambda case: f"{case.lane}-{case.gate_id}")
+def test_weak_payload_trips_its_named_gate(case) -> None:
+    assert _gate_pass(case.run_gates(), case.gate_id) is False
 
 
 def test_each_lane_has_at_least_one_weak_fail_anchor() -> None:

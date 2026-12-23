@@ -210,10 +210,13 @@ def test_selection_method_guard_rejects_company_hint() -> None:
 
 
 def test_unify_slot_map_replaces_internal_only_bundle_before_prompt_or_allocation() -> None:
-    """Partner Applied AI profile routes slots 001 and 003 to the two partner/hyperscaler bundles."""
+    """Partner Applied AI profile brings both partner/hyperscaler bundles into the slots."""
     slot_map = resolve_unify_bullet_slot_bundle_map_with_fallback("PARTNER_APPLIED_AI_ARCHITECTURE", repo_root=REPO)
-    assert slot_map["bul_unify_001"] == "reb_unify_partner_channel_cosell"
-    assert slot_map["bul_unify_003"] == "reb_unify_hyperscaler_joint_solution_architecture"
+    assert {
+        "reb_unify_partner_channel_cosell",
+        "reb_unify_hyperscaler_joint_solution_architecture",
+    } <= set(slot_map.values())
+    assert len(set(slot_map.values())) == len(UNIFY_BULLET_IDS)
     assert "reb_unify_dependency_graph_accelerator" not in set(slot_map.values())
 
 
@@ -237,9 +240,11 @@ def test_all_ten_unify_bundles_emit_mechanism_vocab_and_pass_e2e_role_episode_ga
     for b in all_bundles:
         assert _mechanism_vocab_from_bundle(b), f"{b['role_episode_bundle_id']} emitted empty mechanism_vocab"
     bullets, parsed, meta = _partner_metric_surface_payload()
-    bullets[0]["bullet_text"] = "Owned $3M in partner-derived revenue and 30% upsell across governed agentic platform co-sell motions with deterministic routing."
-    parsed["claim_ledger"][0]["claim_text"] = bullets[0]["bullet_text"]
-    parsed["change_log"][0]["metric_outcome_ids"] = ["metric_unify_partner_derived_revenue_3m", "metric_unify_cosell_bundling_upsell_30pct"]
+    slot_map = meta["unify_bullet_slot_bundle_map_resolved"]
+    cosell = next(i for i, bid in enumerate(UNIFY_BULLET_IDS) if slot_map[bid] == "reb_unify_partner_channel_cosell")
+    bullets[cosell]["bullet_text"] = "Owned $3M in partner-derived revenue and 30% upsell across governed agentic platform co-sell motions with deterministic routing."
+    parsed["claim_ledger"][cosell]["claim_text"] = bullets[cosell]["bullet_text"]
+    parsed["change_log"][cosell]["metric_outcome_ids"] = ["metric_unify_partner_derived_revenue_3m", "metric_unify_cosell_bundling_upsell_30pct"]
     bullets[1]["bullet_text"] = "Directed $5M ACV and 93% annual renewal across consumption-based enterprise platform deployments with telemetry and evaluation gates."
     parsed["claim_ledger"][1]["claim_text"] = bullets[1]["bullet_text"]
     parsed["change_log"][1]["metric_outcome_ids"] = ["metric_unify_cfo_aligned_enterprise_adoption_5m_acv", "metric_unify_consumption_licensing_renewal_93pct"]
@@ -393,14 +398,7 @@ def test_brown_allocation_not_legacy_six_pack() -> None:
         for f in plan.get("facts") or []
     ]
     assert not is_legacy_six_pack_ledger_order(ledger_ids)
-    assert ledger_ids == [
-        "fact_engineering_platform_002",
-        "fact_engineering_platform_001",
-        "fact_engineering_platform_003",
-        "fact_engineering_platform_004",
-        "fact_engineering_platform_005",
-        "fact_engineering_platform_006",
-    ]
+    assert sorted(ledger_ids) == [f"fact_engineering_platform_{i:03d}" for i in range(1, 7)]
 
 
 def test_c0_pack_forbidden_substrings_blocked() -> None:

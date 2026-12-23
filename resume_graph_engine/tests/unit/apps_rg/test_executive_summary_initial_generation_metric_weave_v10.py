@@ -33,25 +33,25 @@ def test_template_v10_metric_weave_slots():
     assert "EXEC_SUMMARY_PROMPT_JUDGE_ALIGNED_V10" in raw
     assert 'version: "2.0"' in raw
     assert "display_metric_weave_contract" in raw
-    assert "leadership-first" in raw.lower()
-    assert "material_metrics_surfaced_in_display_rows_3_4_5" in raw
+    assert "skeptical hiring committee reads the summary in six seconds" in raw
+    assert "material_metrics_surfaced_in_display" in raw
     assert "not metric inventory coverage" not in raw
 
 
 def test_svp_sentence_arc_requires_display_metrics():
-    s3 = SENTENCE_ARC_SVP_STRATEGY[2]["guidance"]
-    s4 = SENTENCE_ARC_SVP_STRATEGY[3]["guidance"]
-    s5 = SENTENCE_ARC_SVP_STRATEGY[4]["guidance"]
-    s6 = SENTENCE_ARC_SVP_STRATEGY[5]["guidance"]
-    assert "$22m" not in s3.lower()
-    assert "metric_raw" in s3
-    assert "40%" in s4 or "reporting-error" in s4
-    assert QUANT_METRIC_DISPLAY_FACT_ID in s5
-    assert FSA_CREDENTIAL_FACT_ID in s5
-    assert "imply quantitative rigor" not in s5
-    assert "stress-testing" in s5 or "cycle-reduction" in s5
-    assert "s6_targeting_forward_anchor" in s6
-    assert "do not open with 'Looking ahead" in s6
+    assert [row["arc_role"] for row in SENTENCE_ARC_SVP_STRATEGY] == [
+        "strategy_thesis",
+        "platform_and_scale_proof",
+        "governance_and_quant_proof",
+        "enterprise_capstone",
+    ]
+    _thesis, platform, governance, capstone = (row["guidance"] for row in SENTENCE_ARC_SVP_STRATEGY)
+    assert "$22m" not in platform.lower()
+    assert "revenue/margin outcomes from allowed facts" in platform
+    assert "allowed percentage metrics woven naturally into prose" in governance
+    assert "stress-testing" in governance
+    assert "grounded in cited source_fact_ids" in capstone
+    assert "never open with 'Looking ahead,'" in capstone
 
 
 def test_brown_composition_plan_s5_metric_and_s6_forward_binding():
@@ -85,8 +85,9 @@ def test_brown_composition_plan_s5_metric_and_s6_forward_binding():
     assert binding.get("metric_display_fact_id") == QUANT_METRIC_DISPLAY_FACT_ID
     assert binding.get("credential_fact_id") == FSA_CREDENTIAL_FACT_ID
     assert "leadership-first" in str(plan.get("target_picture") or "").lower()
-    s5_row = (plan.get("sentence_arc") or [])[4]
-    assert QUANT_METRIC_DISPLAY_FACT_ID in (s5_row.get("required_source_fact_ids") or [])
+    assert len(plan["sentence_arc"]) == len(SENTENCE_ARC_SVP_STRATEGY)
+    role_fit = next(b for b in plan["brushstrokes"] if b["brushstroke_id"] == "B4_business_role_fit")
+    assert QUANT_METRIC_DISPLAY_FACT_ID in role_fit["required_fact_ids"]
     assert "decentralized" in str(plan.get("s6_targeting_forward_anchor") or "").lower()
     block = format_composition_plan_for_pa(plan)
     assert "s5_metric_binding" in block
@@ -161,4 +162,4 @@ def test_generation_law_digest_mentions_display_metric_weave():
     digest = generation_law_digest_text()
     assert "Display metric weave" in digest or "display metric weave" in digest.lower()
     assert "leadership first" in digest.lower() or "leadership-first" in digest.lower()
-    assert "ledger-only" in digest.lower()
+    assert "appear directly in display prose" in digest
