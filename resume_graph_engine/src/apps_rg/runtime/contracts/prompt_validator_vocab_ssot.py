@@ -1593,14 +1593,25 @@ ROLE_SCOPE_MAX_SHARED_WORD_RUN = 4
 # found the IBM narrative hanging a mechanism off its team phrase (a "team with <mechanism>" build),
 # which reads as a stitched fact list; the Slalom narrative's "Directed 105 software engineers and data
 # leaders serving an energy and utility company, with a mandate to ..." keeps the group in its own
-# clause and passed.
+# clause and passed. Whom the group served is said once: run 49's narrative copied that wording from this
+# rule's own example while the summary named the same client beside the same team size, and the two
+# sentences read as one (overlap 0.405 against a 0.35 limit; 0.314 without those words).
 ROLE_SCOPE_TEAM_CLAUSE_RULE: str = (
     "Name the group as the object of a leading verb ('led', 'directed', 'managed', 'built') in a clause "
     "of its own, and end that clause at the group: never hang another fact, system, control or result "
     "off the team phrase ('a 20-member team with model lineage controls' and 'a team that enforced "
-    "release gates' are wrong). Words that only say whom or where the group served may follow it "
-    "('... serving an energy and utility company', '... across EMEA and APAC'); state anything else "
-    "after a comma or in another clause ('..., with a mandate to ...', '... and held that work to ...')."
+    "release gates' are wrong). State anything else after a comma or in another clause ('..., with a "
+    "mandate to ...', '... and held that work to ...')."
+)
+# Whether words saying whom or where the group served may follow the team phrase.
+ROLE_SCOPE_TEAM_SETTING_OWN_RULE: str = (
+    "Words that only say whom or where the group served may follow it ('... serving <the clients the facts "
+    "name>', '... across <the regions the facts name>')."
+)
+ROLE_SCOPE_TEAM_SETTING_SHARED_RULE: str = (
+    "The executive summary already pairs this team size with whom the team served and what it managed, so do "
+    "not say that again: put nothing after the group about its client, its client's industry or what the team "
+    "managed, and pair the team size with this role's other work, from the other facts allocated to this section."
 )
 # Plural head nouns that make a counted phrase a count of people ("105 software engineers"). The
 # led group runs on over the people nouns coordinated with it ("105 software engineers and data
@@ -2053,7 +2064,8 @@ def role_scope_prompt_block(section_plan: Any) -> str:
             f"The verified facts for this role state who it led: {', '.join(leading)}."
             + (f" They word it: {'; '.join(worded)}." if worded else "")
             + " Say in the sentence that the role led them, as the scope of the role and not as an achievement, "
-            f"so the role reads as leading people and not only as building systems. {ROLE_SCOPE_TEAM_CLAUSE_RULE}"
+            f"so the role reads as leading people and not only as building systems. {ROLE_SCOPE_TEAM_CLAUSE_RULE} "
+            + (ROLE_SCOPE_TEAM_SETTING_SHARED_RULE if shared and scale else ROLE_SCOPE_TEAM_SETTING_OWN_RULE)
         )
     lines.extend(role_scope_relation_rule(row) for row in not_led)
     if shared and scale:
@@ -2399,6 +2411,36 @@ def role_scale_echo_rule(entries: Sequence[Any]) -> str:
         "figure included: in Skills and a bullet, in two roles, twice within one role, twice in the summary, "
         "in the summary and a different role, or in the summary and the same role when the figure is not "
         "that role's team size."
+    )
+
+
+SAME_NUMBER_RULE_ID = "SAME_NUMBER_DIFFERENT_RESULT_RULE"
+
+
+def same_number_rule(rows: Sequence[Any]) -> str:
+    """The reviewer's rule for one number that measures two different things ("" when the resume has none).
+
+    ``rows`` are the packet's ``same_number_different_results`` rows
+    (``coherence_plan_evidence.same_number_different_results``): the resume's own detail comparison and
+    the claims' own evidence both say the two uses are different results.
+    """
+    from collections.abc import Mapping
+
+    shown = "; ".join(
+        f"{row.get('figure')}: " + " versus ".join(f'"{use.get("states")}" ({use.get("section_id")})' for use in row.get("uses") or ())
+        for row in rows
+        if isinstance(row, Mapping) and row.get("uses")
+    )
+    if not shown:
+        return ""
+    return (
+        f"{SAME_NUMBER_RULE_ID}: For zero_cross_section_metric_echo, a repeated figure is one result stated "
+        "again: the same number for the same thing measured, in the same or other words. Results from "
+        "different verified facts that happen to share a number are different results, not a repeat. Such "
+        f"numbers in this resume, each use with the words that state it: {shown}. The shared number alone does "
+        "not make a listed use an echo; words that state the same result for the same work still do. Any other "
+        f"figure in more than one section is graded under {ROLE_SCALE_ECHO_RULE_ID}, and a further statement of "
+        "a listed result is an echo of it."
     )
 
 
@@ -3063,6 +3105,27 @@ def bullet_sibling_figures_rule(owned: Any) -> str:
         f"SIBLING FIGURES: other bullets of this section own these figures: {shown}. The section allows each "
         "figure once, so never write one of them in this bullet, even where this slot's evidence or mandatory "
         "result repeats it: state that outcome without the figure or leave it out."
+    )
+
+
+# The figure tokens the IBM metric-anchor check (validators/ibm_x2/metric_and_overlap_checks.py) finds in a slot's
+# metric. A metric with none ("... compressed from weeks to hours ...") passes that check only word for word.
+METRIC_ANCHOR_TOKEN_RE = re.compile(r"[\$\d][\$\d\.\,\%a-z\-]*")
+
+
+def bullet_quantified_proof_note(metric: str) -> str:
+    """How a bullet writer uses the slot's quantified metric: the figure and its meaning are fixed, the wording is
+    not, unless the metric states its result without a figure token, which the anchor check reads word for word.
+
+    Run 49: told to include the metric "exactly", the writer copied "traceable M&A technology-integration
+    synergy" into a bullet that both section judges and the whole-resume review marked as jargon.
+    """
+    if not METRIC_ANCHOR_TOKEN_RE.search(str(metric or "").lower()):
+        return "MANDATORY: include this exact quantified metric proof, word for word, in bullet_text within the single sentence"
+    return (
+        "MANDATORY: state this quantified metric proof in bullet_text within the single sentence, with its exact "
+        "figure and what that figure measures. The figure and the meaning are fixed; the wording is not: RESTATE "
+        "SOURCE WORDING PLAINLY applies to this line, so say in plain words what a coined label in it means"
     )
 
 

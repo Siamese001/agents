@@ -319,7 +319,8 @@ def test_a_non_cli_judge_transport_is_refused(saved_run: Path, tmp_path: Path, m
 
 def test_coherence_context_is_found_inside_the_moved_run(saved_run: Path) -> None:
     text, source = rh.coherence_context(rh.validate_run_dir(saved_run))
-    assert text == _targeting()["briefing"]
+    # Both whole, labeled as the assembler labels them (final_resume_assembler._resolve_full_resume_jd_context).
+    assert text == f"JOB_DESCRIPTION:\n{_targeting()['jd_text']}\n\nBRIEFING:\n{_targeting()['briefing']}"
     assert "research/delegated_briefing.txt" in source
 
 

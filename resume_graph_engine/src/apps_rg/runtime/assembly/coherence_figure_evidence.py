@@ -53,8 +53,13 @@ def section_figure_evidence(
     metric_index: Mapping[str, Mapping[str, Any]],
     *,
     find_bundle: Any = None,
+    allocated_texts: Iterable[tuple[str, str]] = (),
 ) -> tuple[list[dict[str, str]], list[str]]:
-    """(figure_evidence rows, figures no verified text states) for one section's stated claims."""
+    """(figure_evidence rows, figures no verified text states) for one section's stated claims.
+
+    ``allocated_texts`` are the section's verified texts from the sealed allocation plan, read after its
+    own plan: a narrative's assembled plan is the writer's own, which names no team fact.
+    """
     stated: list[str] = []
     for text in stated_texts:
         stated.extend(key for key in figure_keys(text) if key not in stated)
@@ -62,11 +67,14 @@ def section_figure_evidence(
         return [], []
     sentences = [
         (source_id, " ".join(part.split()))
-        for source_id, text in section_evidence_texts(
-            snapshot.get("selected_fact_plan"),
-            snapshot.get("claim_ledger"),
-            metric_index=metric_index,
-            find_bundle=find_bundle,
+        for source_id, text in (
+            *section_evidence_texts(
+                snapshot.get("selected_fact_plan"),
+                snapshot.get("claim_ledger"),
+                metric_index=metric_index,
+                find_bundle=find_bundle,
+            ),
+            *allocated_texts,
         )
         for part in _SENTENCE_BREAK_RE.split(text)
         if part.strip()

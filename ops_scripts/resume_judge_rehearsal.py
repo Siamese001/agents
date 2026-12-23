@@ -58,6 +58,7 @@ for _path in (REPO_ROOT, REPO_ROOT / "resume_graph_engine" / "src"):
 
 from apps_model_telemetry.token_counter import count_tokens  # noqa: E402
 from apps_rg.runtime.assembly import full_resume_llm_coherence as coherence  # noqa: E402
+from apps_rg.runtime.assembly.coherence_plan_evidence import bound_allocation_plan  # noqa: E402
 from apps_rg.runtime.assembly.full_resume_text import flatten_final_resume_to_text  # noqa: E402
 from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import role_scope_judge_evidence  # noqa: E402
 from apps_rg.runtime.judges import policy_backed_section_judges, x1d_ide_cli  # noqa: E402
@@ -140,8 +141,6 @@ FINAL_RESUME_CANDIDATES = (
     Path("modular_r4") / "final_resume_assembly" / "final_resume.json",
     Path("modular_r4") / "outputs" / "final_resume.json",
 )
-#: The assembler reads at most this many characters of JD or brief as coherence targeting context.
-COHERENCE_CONTEXT_CHARS = 4000
 
 
 class RehearsalBudgetExhausted(OpenAICliTransportError):
@@ -499,27 +498,25 @@ def _final_resume_path(run: SavedRun) -> Path:
 def coherence_context(run: SavedRun) -> tuple[str, str]:
     """The targeting text the assembler gives the coherence judge, and where it came from.
 
-    The assembler reads ``ingress_raw.json``: the manual brief file it names, else the JD file, truncated to
-    ``COHERENCE_CONTEXT_CHARS``. A saved run was moved after it ran, so a path inside the original run folder
-    is looked up at the same place inside the saved one; with neither, the saved JD is used.
+    The assembler (``_resolve_full_resume_jd_context``) joins the whole job description and the whole
+    briefing ``ingress_raw.json`` names. A saved run was moved after it ran, so a path inside the original
+    run folder is looked up at the same place inside the saved one.
     """
     ingress_path = run.run_dir / "ingress_raw.json"
     ingress = read_json(ingress_path) if ingress_path.is_file() else {}
-    for key in ("manual_brief", "jd", "job_description_path", "job_description_ref"):
-        recorded = str((ingress or {}).get(key) or "").strip()
-        if not recorded:
-            continue
-        marker = f"/{run.run_id}/"
-        candidates = [Path(recorded)]
-        if marker in recorded:
-            candidates.insert(0, run.run_dir / recorded.split(marker, 1)[1])
-        for path in candidates:
-            if path.is_file():
-                text = path.read_text(encoding="utf-8").strip()
-                if text:
-                    shown = path.relative_to(run.run_dir) if path.is_relative_to(run.run_dir) else path
-                    return text[:COHERENCE_CONTEXT_CHARS], f"ingress_raw.json {key} -> {shown}"
-    return run.jd_text[:COHERENCE_CONTEXT_CHARS], "saved JD (ingress names no readable brief or JD)"
+    recorded = str((ingress or {}).get("manual_brief") or "").strip()
+    briefing, sources = "", ["saved JD"] if run.jd_text.strip() else []
+    marker = f"/{run.run_id}/"
+    candidates = [Path(recorded)] if recorded else []
+    if marker in recorded:
+        candidates.insert(0, run.run_dir / recorded.split(marker, 1)[1])
+    for path in candidates:
+        if path.is_file() and (briefing := path.read_text(encoding="utf-8").strip()):
+            shown = path.relative_to(run.run_dir) if path.is_relative_to(run.run_dir) else path
+            sources.append(f"ingress_raw.json manual_brief -> {shown}")
+            break
+    blocks = [f"{label}:\n{text}" for label, text in (("JOB_DESCRIPTION", run.jd_text.strip()), ("BRIEFING", briefing)) if text]
+    return "\n\n".join(blocks), " + ".join(sources) or "none found"
 
 
 def build_coherence_job(run: SavedRun, out_dir: Path) -> JudgeJob:
@@ -528,7 +525,8 @@ def build_coherence_job(run: SavedRun, out_dir: Path) -> JudgeJob:
     context, context_source = coherence_context(run)
     target_company, target_role = run.target_company, run.target_role
     full_text = flatten_final_resume_to_text(final_resume)
-    evidence_packet = coherence.build_full_resume_evidence_packet(final_resume)
+    allocation_plan, _ = bound_allocation_plan(final_resume, path)  # the emitter blocks on a missing plan itself
+    evidence_packet = coherence.build_full_resume_evidence_packet(final_resume, allocation_plan)
     # The same builder run_full_resume_coherence_judges uses, so the token count is the real prompt's.
     user_prompt = coherence._build_prompt(  # noqa: SLF001 - the coherence runner's own prompt builder
         full_resume_text=full_text,

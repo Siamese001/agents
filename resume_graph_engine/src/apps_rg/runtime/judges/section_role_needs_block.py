@@ -217,6 +217,77 @@ def render_writer_role_needs_block(section_id: str, needs: Sequence[Mapping[str,
     )
 
 
+WHOLE_RESUME_OMISSION_CHECK = "unified_mandate_arc"
+
+
+def whole_resume_role_needs(plan: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """The asks the sealed plan assigned to any section, one entry per ask, with the work each section answers it with.
+
+    A section's nearest-ask work counts only when no section answers that ask outright, and a role that answers no
+    ask adds none: its section's own judges grade that. An ask no approved fact answers is on no section's list, so it is never
+    an omission here.
+    """
+    record = plan.get(SECTION_ROLE_NEEDS_KEY)
+    sections = record.get("sections") if isinstance(record, Mapping) else None
+    asks: dict[tuple[str, str], dict[str, Any]] = {}
+    for section_id, needs in (sections or {}).items():
+        for need in needs or ():
+            if need.get("match_tier") == OWN_WORK_TIER:
+                continue
+            key = (str(need.get("source") or ""), str(need.get("source_id") or need.get("ask") or ""))
+            entry = asks.setdefault(key, {"source": need.get("source"), "ask": need.get("ask"), "answers": []})
+            entry["answers"].append(
+                {
+                    "section_id": section_id,
+                    "answered_part": list(need.get("answered_part") or ()),
+                    "statement": need.get("statement"),
+                    "closest": need.get("match_tier") == CLOSEST_TIER,
+                }
+            )
+    for entry in asks.values():
+        outright = [answer for answer in entry["answers"] if not answer["closest"]]
+        # One line per piece of work, whichever sections were given it.
+        by_work: dict[str, dict[str, Any]] = {}
+        for answer in outright or entry["answers"]:
+            kept = by_work.setdefault(str(answer["statement"]), {"statement": answer["statement"], "closest": answer["closest"], "section_ids": [], "answered_part": []})
+            kept["section_ids"].append(answer["section_id"])
+            kept["answered_part"].extend(p for p in answer["answered_part"] if p not in kept["answered_part"])
+        entry["answers"] = list(by_work.values())
+    return list(asks.values())
+
+
+def render_whole_resume_role_needs_block(needs: Sequence[Mapping[str, Any]]) -> str:
+    """The whole-resume reviewer's reading of the same list ("" when the plan assigned none)."""
+    if not needs:
+        return ""
+    check = WHOLE_RESUME_OMISSION_CHECK
+    lines = [
+        f"{ROLE_NEEDS_HEADING} (set before this resume was written; its writers had the same list):",
+        f"For check {check}, the target-role proof this resume must give is exactly the numbered needs below.",
+        "- A need is shown when any section states work named under it, specifically enough to recognize it, as an "
+        "answer to a part named with that work. Other wording counts, and it need not be repeated in another "
+        "section. Its figures and the rest of the ask are not required.",
+        f"- Answer NO on {check} when any listed need is shown nowhere in the resume, and start the evidence span with "
+        "'OMISSION: need <number>'.",
+        f"- Also answer NO on {check} when the headline and summary do not lead with proof of listed needs, when a "
+        "section is off-role or so generic that it could describe any candidate, or when the roles do not read as an "
+        "accurate chronological progression; quote those words.",
+        "- No other ask adds a need: one that the job description, the briefing or any packet field mentions, and "
+        f"this list does not, is not an omission on {check}. An earlier role that answers no listed need is not "
+        "off-role when it states its own work plainly.",
+        "- The list is not proof of a claim. Every other check is graded as written.",
+    ]
+    if any(answer.get("closest") for need in needs for answer in need.get("answers") or ()):
+        lines.append(_CLOSEST_ASK_JUDGE_RULE.replace("the draft", "the resume"))
+    for number, need in enumerate(needs, start=1):
+        label = _SOURCE_LABEL.get(str(need.get("source") or ""), "job posting")
+        lines.append(f'{number}. Ask ({label}): "{need.get("ask")}"')
+        for answer in need.get("answers") or ():
+            part = "Closest part of the ask" if answer.get("closest") else "Part"
+            lines.append(f"   {part}: {'; '.join(answer.get('answered_part') or ())}. Verified work: {answer.get('statement')}")
+    return "\n".join(lines)
+
+
 def writer_role_needs_text(section_id: str, runtime_payload: Mapping[str, Any]) -> str:
     """The writer's block for a prompt that has no judge-evidence block to carry it, set off by blank
     lines. The list is the one of the plan the payload holds, wherever the lane keeps that plan."""
@@ -262,14 +333,17 @@ __all__ = [
     "OMISSION_CHECK_BY_SECTION",
     "ROLE_NEEDS_HEADING",
     "SectionRoleNeedsMissing",
+    "WHOLE_RESUME_OMISSION_CHECK",
     "headline_needs_by_segment",
     "headline_needs_not_shown",
     "omission_check_id",
     "render_judge_role_needs_block",
+    "render_whole_resume_role_needs_block",
     "render_writer_role_needs_block",
     "require_section_role_needs",
     "role_need_revision_text",
     "section_role_needs",
     "takes_role_needs",
+    "whole_resume_role_needs",
     "writer_role_needs_text",
 ]

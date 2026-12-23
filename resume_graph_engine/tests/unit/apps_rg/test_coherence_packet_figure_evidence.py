@@ -82,6 +82,7 @@ def test_the_completeness_check_names_a_figure_the_packet_never_states() -> None
     prompt = compact_evidence_packet_for_prompt(packet)
     for section in prompt["sections"]:
         section.pop("figure_evidence", None)
+        section.pop("verified_statements", None)
     gaps = coherence_packet_unbacked_figures(packet, prompt)
     assert "18" in gaps["unify_bullets"]
     assert {"239", "99.9%"} <= set(gaps["ibm_bullets"])
