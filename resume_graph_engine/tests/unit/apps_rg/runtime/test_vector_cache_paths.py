@@ -10,6 +10,7 @@ from apps_rg.repository_layout import repository_root
 from apps_rg.runtime import vector_cache_paths as paths
 from apps_rg.runtime.c0 import sparse_sidecar
 from infrastructure.runtime.vector_cache_isolation import (
+    BOUNDARY_MARKER_ENV,
     CHROMA_DIR_ENV,
     VECTOR_CACHE_ROOT_ENV,
     isolated_vector_cache,
@@ -45,9 +46,10 @@ def test_an_enforced_runtime_boundary_accepts_no_substitute(monkeypatch: pytest.
 
 
 def test_isolation_drops_an_inherited_store_path_and_restores_it(tmp_path: Path) -> None:
-    environ = {CHROMA_DIR_ENV: "/operator/store", "OTHER": "kept"}
+    inherited = {CHROMA_DIR_ENV: "/operator/store", BOUNDARY_MARKER_ENV: "1", "OTHER": "kept"}
+    environ = dict(inherited)
     with isolated_vector_cache(environ, tmp_path) as root:
-        assert CHROMA_DIR_ENV not in environ
+        assert CHROMA_DIR_ENV not in environ and BOUNDARY_MARKER_ENV not in environ
         assert environ[VECTOR_CACHE_ROOT_ENV] == str(root)
         environ[CHROMA_DIR_ENV] = str(root / "chromadb")  # what the embedding bootstrap does mid-run
-    assert environ == {CHROMA_DIR_ENV: "/operator/store", "OTHER": "kept"}
+    assert environ == inherited

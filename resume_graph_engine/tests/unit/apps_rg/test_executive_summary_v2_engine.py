@@ -9,6 +9,7 @@ from typing import Any
 
 import pytest
 
+from apps_rg.runtime.c0 import sparse_sidecar
 from apps_rg.runtime.judges.executive_summary_judge_packet import (
     build_executive_summary_judge_packet,
     render_judge_prompt_from_packet,
@@ -22,6 +23,7 @@ from apps_rg.runtime.sections.executive_summary_v2 import (
     run_bounded_v2_generation_and_judge_loop,
     run_executive_summary_v2,
 )
+from infrastructure.runtime.vector_cache_isolation import VECTOR_CACHE_ROOT_ENV
 from tests.helpers.frozen_allocation import bind_whole_resume_allocation, freeze_whole_resume_allocation
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
@@ -327,6 +329,12 @@ def test_contract_emitter_writes_all_15_required_lane_contract_artifacts(
         ),
     )
     monkeypatch.setenv("CHROMA_PERSIST_DIR", str(tmp_path / "chromadb"))
+    # The sparse lane is mandatory, so the test brings its own index instead of reading whichever one the host has.
+    monkeypatch.setenv(VECTOR_CACHE_ROOT_ENV, str(tmp_path / "vector_cache"))
+    sparse_sidecar.upsert_documents(
+        "fact_vectors",
+        [{"id": "fact_platform", "document": "Enterprise AI platform engineering and governed delivery", "metadata": {}}],
+    )
 
     def _stub_product_turn(**kwargs: Any) -> GenerationTurnOutput:
         att = int(kwargs["attempt"])
