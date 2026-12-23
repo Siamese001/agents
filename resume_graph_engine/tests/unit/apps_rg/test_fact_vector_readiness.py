@@ -13,7 +13,7 @@ def _write_manifest(root: Path, *, stale: bool = False) -> None:
     path = root / fvr.MANIFEST_REL
     path.parent.mkdir(parents=True, exist_ok=True)
     required_lanes = [] if stale else list(fvr.GENERATED_LANES)
-    locked_lanes = ["ey_bullets"] if stale else []
+    locked_lanes = ["ibm_bullets"] if stale else []
     path.write_text(
         json.dumps(
             {

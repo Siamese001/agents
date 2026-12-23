@@ -172,7 +172,7 @@ def test_semantic_overlap_gate_detects_retry15_quota_pipeline_duplicate() -> Non
     assert violations[0]["token_jaccard"] >= 0.60
 
 
-def test_frozen_allocation_materialization_preserves_evidence_density_for_every_bullet() -> None:
+def test_frozen_allocation_materialization_keeps_the_selected_outcome_and_invents_none() -> None:
     """A post-selection graph projection must not erase the selected outcome."""
     parsed = {
         "bullets": [
@@ -223,8 +223,11 @@ def test_frozen_allocation_materialization_preserves_evidence_density_for_every_
         parsed,
         selected_fact_plan={"allocation_assignments": assignments},
     )
-    failures = [
-        check_experience_bullet_evidence_density(row["bullet_id"], row["bullet_text"])
-        for row in parsed["bullets"]
-    ]
-    assert all(row.passed for row in failures), [row.failure_reason for row in failures]
+    by_id = {row["bullet_id"]: row["bullet_text"] for row in parsed["bullets"]}
+    assert "20% joint revenue growth" in by_id["bul_ibm_001"]
+    assert check_experience_bullet_evidence_density("bul_ibm_001", by_id["bul_ibm_001"]).passed
+    # The other rows select no outcome. The composer adds no stock ending, so the gate can say so.
+    for bullet_id, text in by_id.items():
+        assert text != "Provider draft."
+        assert "accelerating client adoption" not in text, bullet_id
+    assert not check_experience_bullet_evidence_density("bul_ibm_002", by_id["bul_ibm_002"]).passed
