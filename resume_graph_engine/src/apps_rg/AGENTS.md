@@ -26,3 +26,5 @@
 ## References
 
 - Root [`AGENTS.md`](../../../AGENTS.md)
+- [`LEAN_CORE.md`](LEAN_CORE.md): what `apps_rg` owns and what it binds to
+- [`AGENTIC_SPINE.md`](AGENTIC_SPINE.md): prompt assembly slots and their authority

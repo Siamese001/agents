@@ -58,20 +58,11 @@ def test_compatibility_brief_loader_never_uses_remote_url() -> None:
     assert _read_optional_brief("http://127.0.0.1/internal-metadata") == ""
 
 
-def test_pin_flag_is_rejected_before_section_execution(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
+@pytest.mark.parametrize("flag", ["--pin", "--assemble-from-pinned"])
+def test_pin_flags_are_unknown_to_the_public_command(flag: str, capsys: pytest.CaptureFixture[str]) -> None:
     from apps_rg import __main__ as cli
 
-    monkeypatch.setattr(cli, "_build_parser", lambda: _parser_with_pin())
-    assert cli.main(["--pin"]) == 2
-    assert "--pin is retired" in capsys.readouterr().err
-
-
-def _parser_with_pin():
-    import argparse
-
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--pin", action="store_true")
-    parser.add_argument("--assemble-from-pinned", action="store_true")
-    return parser
+    with pytest.raises(SystemExit) as excinfo:
+        cli.main(["run", flag])
+    assert excinfo.value.code == 2
+    assert flag in capsys.readouterr().err

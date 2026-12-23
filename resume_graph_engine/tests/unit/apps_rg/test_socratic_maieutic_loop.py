@@ -37,7 +37,7 @@ class TestSocraticMaieuticLoop(unittest.TestCase):
         self.assertEqual(receipt.schema_version, SOCRATIC_MAIEUTICS_SCHEMA)
         self.assertEqual(receipt.assertion_id, "ev_0042")
         self.assertEqual(receipt.reb_bundle_id, "reb_bundle_99")
-        self.assertTrue(receipt.synthesized_bullet.startswith("Under monolithic deployment contention"))
+        self.assertTrue(receipt.synthesized_bullet.startswith("Under high-load transaction tier"))
         self.assertEqual(receipt.x2_entailment_status, "PASS")
         self.assertTrue(receipt.deterministic_digest.startswith("sha256:"))
 

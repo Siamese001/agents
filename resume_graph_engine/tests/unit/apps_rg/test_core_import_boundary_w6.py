@@ -88,7 +88,8 @@ def test_violation_rows_preserve_the_source_location() -> None:
 
 
 def test_canonical_fresh_cli_requires_the_app_runtime_preflight() -> None:
-    tree = ast.parse((REPO_ROOT / "src/apps_rg/__main__.py").read_text(encoding="utf-8"))
+    # The public command hands every fresh run to product_entry, which gates it here.
+    tree = ast.parse((REPO_ROOT / "src/apps_rg/runtime/product_entry.py").read_text(encoding="utf-8"))
     fresh_preflight_calls = [
         node
         for node in ast.walk(tree)
@@ -99,10 +100,6 @@ def test_canonical_fresh_cli_requires_the_app_runtime_preflight() -> None:
 
     assert any(
         {keyword.arg for keyword in call.keywords}
-        >= {
-        "dependency_check",
-        "runtime_check",
-        "bootstrap",
-        }
+        >= {"artifact_dir", "repo_root", "baseline_ref", "runtime_check"}
         for call in fresh_preflight_calls
     )

@@ -181,9 +181,12 @@ def test_ac5_6_authoritative_store_and_legacy_loader_rejection() -> None:
     assert ACTIVATION_STATUS_BLOCKED == "BLOCKED_HUMAN_REVIEW_INPUTS"
 
     with pytest.raises(SemanticUnitActivationBlockedError, match="BLOCKED_HUMAN_REVIEW_INPUTS"):
-        assert_semantic_unit_activation_status(allow_unqualified=False)
+        assert_semantic_unit_activation_status(allow_unqualified=False, archive_verified=False)
 
-    unqualified = assert_semantic_unit_activation_status(allow_unqualified=True)
+    verified = assert_semantic_unit_activation_status(allow_unqualified=False)
+    assert verified["is_unqualified_override"] is False
+
+    unqualified = assert_semantic_unit_activation_status(allow_unqualified=True, archive_verified=False)
     assert unqualified["is_unqualified_override"] is True
 
     with pytest.raises(GraphSkillEmbeddingAllocationError, match="legacy one-vector-per-skill embedding lane is retired"):

@@ -5,7 +5,7 @@ from __future__ import annotations
 from apps_rg.runtime.sections.headline_lane import ensure_claim_ledger, normalize_parsed_output
 
 CANONICAL_HL = (
-    "SVP Engineering | Agentic AI Platforms | Distributed AI Infrastructure | Governed Enterprise Systems"
+    "Agentic AI Systems Leader | Agentic AI Platforms | Distributed AI Infrastructure | Governed Enterprise Systems"
 )
 
 
@@ -94,7 +94,7 @@ def test_ensure_claim_ledger_records_silent_row_drop() -> None:
 
 
 def test_normalize_does_not_expand_word_count_silently() -> None:
-    short_hl = "SVP Engineering | Agentic AI Platforms | Distributed AI Infrastructure"
+    short_hl = "Agentic AI Systems Leader | Agentic AI Platforms | Distributed AI Infrastructure"
     runtime_payload = {
         "selected_fact_plan": {"section_id": "headline", "facts": [], "required_fact_ids": []},
     }

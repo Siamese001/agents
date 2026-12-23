@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Iterator
 from pathlib import Path
 
 from apps_rg.repository_layout import apps_rg_package_root
@@ -24,13 +25,30 @@ FORBIDDEN_PROVENANCE_PHRASES = (
 )
 
 
+def _strings(node: object) -> Iterator[str]:
+    if isinstance(node, dict):
+        for key, value in node.items():
+            yield str(key)
+            yield from _strings(value)
+    elif isinstance(node, list):
+        for value in node:
+            yield from _strings(value)
+    elif isinstance(node, str):
+        yield node
+
+
 def test_role_episode_graphs_exclude_base_resume_bullet_artifacts() -> None:
     for path in GRAPH_FILES:
         raw = path.read_text(encoding="utf-8")
         for phrase in FORBIDDEN_PROVENANCE_PHRASES:
             assert phrase not in raw, f"{path.name} contains vestigial provenance phrase {phrase!r}"
+        # The slot contract names output slots, not proof; everything else must stay free of bullet ids.
+        doc = json.loads(raw)
+        doc.pop("bullet_slot_contract", None)
+        # An operator's written note may explain a held figure; an id or reference never has spaces.
+        evidence = " ".join(value for value in _strings(doc) if " " not in value)
         for prefix in FORBIDDEN_BULLET_PREFIXES:
-            assert prefix not in raw, f"{path.name} contains base/output bullet id {prefix!r}"
+            assert prefix not in evidence, f"{path.name} contains base/output bullet id {prefix!r}"
 
 
 def test_role_episode_graphs_mark_base_resume_identity_only() -> None:

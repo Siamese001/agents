@@ -44,13 +44,24 @@ def test_overlap_dispositioned_exact_duplicate_passes_product() -> None:
 
 def test_warn_policy_warn_is_visible_but_nonblocking() -> None:
     gates = [
+        CrossSectionGateResult("x2_cross_section_metric_collision", VERDICT_WARN, observed=1),
+    ]
+    wp = evaluate_warn_policy(cross_gates=gates)
+    assert wp["warn_gate_ids"] == ["x2_cross_section_metric_collision"]
+    assert wp["structural_cross_section_eligible"] is True
+    assert wp["product_allow_blocked_by_cross_section"] is False
+    assert cross_section_product_pass(gates) is True
+
+
+def test_warn_policy_overlap_warn_blocks_the_product() -> None:
+    gates = [
         CrossSectionGateResult("x2_cross_section_exact_duplicate", VERDICT_WARN, observed=1),
         CrossSectionGateResult("x2_cross_section_metric_collision", VERDICT_PASS),
     ]
     wp = evaluate_warn_policy(cross_gates=gates)
-    assert wp["structural_cross_section_eligible"] is True
-    assert wp["product_allow_blocked_by_cross_section"] is False
-    assert cross_section_product_pass(gates) is True
+    assert wp["fail_gate_ids"] == ["x2_cross_section_exact_duplicate"]
+    assert wp["product_allow_blocked_by_cross_section"] is True
+    assert cross_section_product_pass(gates) is False
 
 
 def test_review_lane_policy_mock_not_product_allow() -> None:

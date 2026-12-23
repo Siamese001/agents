@@ -15,19 +15,30 @@ JD = REPO / "src/apps_rg/config/targeting/brown_brown_svp_it_strategy_innovation
 BRIEF = REPO / "src/apps_rg/config/targeting/brown_brown_svp_it_strategy_innovation_briefing.md"
 
 
-@pytest.mark.skipif(not JD.is_file(), reason="Brown JD fixture missing")
-def test_brown_jd_maps_to_brokerage_or_insurer_it() -> None:
-    jd = JD.read_text(encoding="utf-8")
-    briefing = BRIEF.read_text(encoding="utf-8") if BRIEF.is_file() else ""
-    tax = load_master_role_family_taxonomy(repo_root=REPO)
-    key = infer_projection_role_family_key(
+def _brown_route_key(jd_text: str, briefing_text: str) -> str:
+    return infer_projection_role_family_key(
         target_role="Senior Vice President, IT Strategy & Innovation",
-        jd_text=jd,
-        briefing_text=briefing,
-        taxonomy=tax,
+        jd_text=jd_text,
+        briefing_text=briefing_text,
+        taxonomy=load_master_role_family_taxonomy(repo_root=REPO),
     )
-    assert key in ("INSURANCE_BROKERAGE_IT_INNOVATION", "INSURER_IT_AI_ENABLEMENT")
-    assert key != "SVP_ENGINEERING_AI_PLATFORM"
+
+
+@pytest.mark.skipif(not JD.is_file(), reason="Brown JD fixture missing")
+def test_brown_route_comes_from_the_job_and_not_the_briefing() -> None:
+    """The posting never says insurance, so the briefing alone may not make it an insurance role."""
+    jd = JD.read_text(encoding="utf-8")
+    briefing = BRIEF.read_text(encoding="utf-8")
+    assert "insurance" in briefing.lower()
+    key = _brown_route_key(jd, briefing)
+    assert key == _brown_route_key(jd, "") == "CHIEF_AI_OFFICER"
+
+
+@pytest.mark.skipif(not JD.is_file(), reason="Brown JD fixture missing")
+def test_brown_jd_that_names_insurance_brokerage_maps_to_brokerage_it() -> None:
+    jd = JD.read_text(encoding="utf-8")
+    jd += "\nYou will lead insurance brokerage platforms used by brokers, underwriting teams, and carriers.\n"
+    assert _brown_route_key(jd, "") == "INSURANCE_BROKERAGE_IT_INNOVATION"
 
 
 @pytest.mark.skipif(not JD.is_file(), reason="Brown JD fixture missing")

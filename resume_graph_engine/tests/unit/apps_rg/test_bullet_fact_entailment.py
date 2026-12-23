@@ -221,14 +221,14 @@ def test_metric_phrase_entailed_in_text_flexible_stems_and_numbers() -> None:
     ) is False
 
 
-def test_slalom_singular_partner_led_deployment_rewrite() -> None:
+def test_singular_partner_led_deployment_is_reported_and_never_rewritten() -> None:
+    """Generated prose is only checked after the model writes it; a hit sends the draft back."""
     from apps_rg.runtime.sections.role_episode_lane import _strip_targeting_only_experience_claims
 
-    cleaned, hits = _strip_targeting_only_experience_claims(
+    draft = (
         "Directed co-innovation and licensing partnerships with Google Cloud, Anthropic Claude, and OpenAI "
         "to build reusable enterprise AI accelerators that expanded partner-led deployment reach."
     )
-    assert hits == []
-    assert "expanded client deployment reach." in cleaned
-    assert "deployments reach" not in cleaned
-
+    text, hits = _strip_targeting_only_experience_claims(draft)
+    assert text == draft
+    assert hits == ["partner_led_deployment_as_experience"]

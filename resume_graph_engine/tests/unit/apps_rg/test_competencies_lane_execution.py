@@ -243,6 +243,17 @@ def test_executive_summary_prevents_duplicate_aws_migration_roots_and_unify_metr
                     "metric": "qualitative governance outcome without numbers",
                     "authority_pass": True,
                 },
+                # A role earns a bullet slot only when its root, a skill and a source fact all pass.
+                *(
+                    {
+                        "candidate_type": kind,
+                        "root_id": f"reb_unify_root_{i}",
+                        "candidate_id": f"{kind}_{i}",
+                        "authority_pass": True,
+                    }
+                    for i in range(1, 7)
+                    for kind in ("root", "leaf_skill", "source_fact")
+                ),
             ],
         }
     }

@@ -103,17 +103,15 @@ def test_insurtech_selected_skills_are_copied_from_graph_selector() -> None:
         row == source_by_root[str(row["role_episode_bundle_id"])]
         for row in bound["facts"]
     )
-    assert len(bound["facts"]) == 10
+    assert {str(row["role_episode_bundle_id"]) for row in bound["facts"]} == set(source_by_root)
     assert bound["selection_method"] == source_plan["selection_method"]
     assert bound["selected_skills"] == selector_plan["selected_skills"]
     authority = bound["selected_skills_authority"]
     assert authority["selector_plan_digest"] == selector_plan["plan_digest"]
     assert authority["skills_synthesized_from_facts"] is False
     assert authority["source_required_fact_ids"] == source_plan["required_fact_ids"]
-    assert authority["authority_narrowed_root_ids"] == [
-        "reb_insurtech_founder_led_gtm_revenue",
-        "reb_insurtech_insurance_regulatory_cloud_adoption_standards",
-    ]
+    # Every InsurTech role episode now holds its own authority, so binding drops none.
+    assert authority["authority_narrowed_root_ids"] == []
 
 
 def test_selector_skill_binding_fails_closed_without_exact_fact_roots(monkeypatch) -> None:

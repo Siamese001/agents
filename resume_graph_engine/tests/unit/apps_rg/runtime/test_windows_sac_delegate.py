@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from pathlib import Path
+from pathlib import PureWindowsPath
 
 from apps_rg.runtime import windows_sac_delegate as subject
 
@@ -37,6 +37,6 @@ def test_should_delegate_apps_rg_to_wsl_respects_disable_and_reentry_env(
 
 
 def test_wsl_repo_path_translates_windows_drive_path() -> None:
-    assert subject._wsl_repo_path(Path(r"C:\Git\Agentic-Workflow-FRESH")) == (
+    assert subject._wsl_repo_path(PureWindowsPath(r"C:\Git\Agentic-Workflow-FRESH")) == (
         "/mnt/c/Git/Agentic-Workflow-FRESH"
     )

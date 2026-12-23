@@ -145,8 +145,8 @@ def test_shared_section_plans_carry_the_same_matrix(section_id: str) -> None:
     assert ordered
     assert allowed
     assert policy["distribution_kind"] == "employer_lane"
-    assert policy["bucket_ids"] == ["unify", "ibm", "insurtech", "ey"]
-    assert len(policy["rows"]) == 4
+    assert policy["bucket_ids"] == ["slalom", "unify", "ibm", "insurtech", "ey", "early_career"]
+    assert len(policy["rows"]) == 6
     assert policy["policy_status"] == "ok"
     assert policy["current_share_pct_by_bucket"]["ey"] >= 0.0
     assert policy["rows"][0]["rank"] == 1

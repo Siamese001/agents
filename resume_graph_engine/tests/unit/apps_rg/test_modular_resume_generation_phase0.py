@@ -133,6 +133,4 @@ def test_role_episode_dispatch_module_fans_out_to_generated_role_lanes() -> None
     assert role_episode_lanes == {
         "insurtech_bullets",
         "insurtech_narrative",
-        "ey_bullets",
-        "ey_narrative",
     }

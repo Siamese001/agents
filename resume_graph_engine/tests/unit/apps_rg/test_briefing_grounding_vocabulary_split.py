@@ -116,7 +116,7 @@ def test_tailor_with_briefing_grounded_not_apps_research() -> None:
     assert plan.apps_research_call_required is False
     route = l0_route_apps_rg(plan)
     assert route.apps_research_call_required is False
-    assert route.route_profile_ref.endswith("full_resume_managed::v1")
+    assert route.route_profile_ref.endswith("multi_unit_hint_managed::v1")
 
 
 def test_apps_research_call_helper_matches_plan() -> None:

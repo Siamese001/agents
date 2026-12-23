@@ -94,24 +94,24 @@
       "metric_heterogeneity_policy_version": "c03_graph_metric_heterogeneity_policy_v2",
       "diversity_summary": {
         "policy_version": "c03_graph_metric_heterogeneity_policy_v2",
-        "row_count": 254,
+        "row_count": 246,
         "distinct_metric_buckets": 11,
         "metric_bucket_counts": {
-          "adoption_enablement": 12,
-          "cost_efficiency": 12,
+          "adoption_enablement": 8,
+          "cost_efficiency": 5,
           "delivery_velocity": 5,
-          "financial_services": 2,
-          "general_business_outcome": 82,
-          "insurance_risk": 9,
+          "financial_services": 6,
+          "general_business_outcome": 69,
+          "insurance_risk": 42,
           "model_quality": 2,
           "partner_gtm": 8,
-          "platform_scale": 10,
-          "revenue_growth": 38,
-          "risk_governance": 74
+          "platform_scale": 6,
+          "revenue_growth": 37,
+          "risk_governance": 58
         },
-        "max_same_metric_bucket_share": 0.3228,
-        "distinct_skill_ids": 254,
-        "distinct_fact_ids": 60
+        "max_same_metric_bucket_share": 0.2805,
+        "distinct_skill_ids": 246,
+        "distinct_fact_ids": 64
       }
     },
     "c03_graph_authority_reconciliation": {

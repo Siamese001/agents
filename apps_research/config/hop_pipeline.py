@@ -1,16 +1,15 @@
 """apps_research inner pipeline stage registry.
 
-Registers the 3 stages of the apps_research inner pipeline under the
+Registers the 2 stages of the apps_research inner pipeline under the
 canonical R3_SIMPLE_GROUNDED_READ route:
   1. research_retrieval  — retrieve prior research artifacts
   2. company_brief       — generate company brief (C0 grounded)
-  3. research_assembly   — assemble final research artifact
 
 This substrate adoption is **additive**: the existing imperative runtime
 (``BaseResearchEngine`` subclasses driven by
 ``apps_research/integrations/execution_adapter.py``) remains the primary
 path. The shared-substrate entry point documented here lets future
-callers drive the same 3 stages declaratively via the standard
+callers drive the same 2 stages declaratively via the standard
 ``HopPipelineExecutor`` surface — useful for replay, composability, and
 per-stage checkpointing.
 

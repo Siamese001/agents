@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from apps_rg.runtime.claim_ledger.headline_claim_ledger import build_headline_text_claim_coverage
 
-HL = "SVP Engineering | Governed Agentic Platforms | Runtime Infrastructure | Regulated Delivery"
+HL = "Agentic AI Systems Leader | Governed Agentic Platforms | Runtime Infrastructure | Regulated Delivery"
 
 
 def test_headline_text_claim_coverage_passes_with_segment_rows() -> None:
@@ -19,7 +19,8 @@ def test_headline_text_claim_coverage_passes_with_segment_rows() -> None:
     assert len(doc["segments"]) == 3
 
 
-def test_headline_text_claim_coverage_passes_with_senior_vice_president_prefix() -> None:
+def test_headline_text_claim_coverage_refuses_a_job_title_prefix() -> None:
+    """The first segment names what the candidate offers, never a corporate title."""
     hl_svp = "Senior Vice President | Regulated Risk Governance | Hyperscaler Alliance Ecosystem | Client Value Platform"
     ledger = [
         {"claim_text": "Regulated Risk Governance", "source_fact_ids": ["bul_1"]},
@@ -28,6 +29,7 @@ def test_headline_text_claim_coverage_passes_with_senior_vice_president_prefix()
     ]
     doc = build_headline_text_claim_coverage(hl_svp, ledger, {"bul_1"})
     assert doc["schema"] == "headline_text_claim_coverage_v1"
-    assert doc["overall_pass"] is True
-    assert len(doc["segments"]) == 3
+    assert doc["overall_pass"] is False
+    assert doc["segments"] == []
+    assert doc["failure_reason"] == "headline_line_not_four_segment_pipe_shape"
 

@@ -6,6 +6,7 @@ import subprocess
 import sys
 import threading
 import time
+from dataclasses import replace
 import urllib.request
 from pathlib import Path
 from typing import Any
@@ -130,6 +131,13 @@ def test_phase1_dispatcher_cuts_off_stalled_lane_and_blocks_post_timeout_writes(
         lane_provider="mock",
         lane_x1d_judges=(),
         lane_mock_judges=True,
+    )
+
+    # The first dispatch of a process loads modules for seconds; do that before the clock starts.
+    warm_ctx = replace(ctx, sections_root=str(tmp_path / "warm" / "sections"))
+    dispatch_phase1_lanes_managed(
+        ("competencies",), warm_ctx, dispatch_fn=lambda **_k: {"exit_status": "ok"}, parallel=True, max_parallel=1,
+        lane_timeout_s=60.0, run_timeout_s=60.0,
     )
 
     t0 = time.monotonic()

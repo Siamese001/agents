@@ -21,21 +21,32 @@ def test_get_model_pricing_from_registry():
     assert version == "2.0.0"
 
 
+_USAGE = {
+    "prompt_tokens": 1000,
+    "output_tokens": 500,
+    "thought_tokens": 0,
+    "cached_tokens": 200,
+    "cache_write_tokens": 0,
+}
+
+
 def test_price_usage_known_model():
-    role = resolve_model_role("generation.executive_summary")
-    usage = {
-        "prompt_tokens": 1000,
-        "output_tokens": 500,
-        "thought_tokens": 0,
-        "cached_tokens": 200,
-        "cache_write_tokens": 0,
-    }
-    cost, version, breakdown = price_usage(role.pinned_model_id, usage, provider=role.provider)
+    cost, version, breakdown = price_usage("claude-haiku-5-5", _USAGE)
     assert cost is not None
     assert cost > 0.0
     assert version == "2.0.0"
     assert breakdown["input_cost_usd"] > 0
     assert breakdown["output_cost_usd"] > 0
+
+
+def test_price_usage_subscription_writer_is_priced_at_zero():
+    """The writer runs on the CLI subscription: known to the registry, and free per token."""
+    role = resolve_model_role("generation.executive_summary")
+    pricing, _ = get_model_pricing(role.pinned_model_id)
+    assert pricing["source"] == "claude_cli_subscription_keyless"
+    cost, version, _ = price_usage(role.pinned_model_id, _USAGE, provider=role.provider)
+    assert cost == 0.0
+    assert version == "2.0.0"
 
 
 def test_price_usage_unpriced_model_returns_none():

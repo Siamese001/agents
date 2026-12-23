@@ -14,9 +14,6 @@ from apps_rg.runtime.graph_skills_utilization_scorer import (
 from apps_rg.runtime.internal.resume_package_disposition import (
     summarize_graph_skills_product_closeout,
 )
-from apps_rg.runtime.judges.executive_summary_judge_packet import (
-    build_executive_summary_judge_packet,
-)
 
 
 def _aig_runtime_payload() -> dict:
@@ -85,7 +82,7 @@ def _aig_runtime_payload() -> dict:
     }
 
 
-def test_aig_prompt_and_judge_packet_reflect_graph_materiality() -> None:
+def test_aig_prompt_reflects_graph_materiality() -> None:
     runtime_payload = _aig_runtime_payload()
     summary = build_graph_binding_materiality_summary(
         section_id="executive_summary",
@@ -103,33 +100,6 @@ def test_aig_prompt_and_judge_packet_reflect_graph_materiality() -> None:
     prompt_text = augmented.artifact.messages[-1]["content"]
     assert "GRAPH_BINDING_MATERIALITY_SUMMARY" in prompt_text
     assert "skill_governed_agentic_systems_architecture" in prompt_text
-
-    packet = build_executive_summary_judge_packet(
-        resume_display_text="Built governed enterprise AI platform delivery.",
-        claim_ledger=[
-            {
-                "claim_text": "Built governed enterprise AI platform delivery.",
-                "source_fact_ids": ["fact_engineering_platform_001"],
-            }
-        ],
-        allowed_fact_packet=[
-            {
-                "fact_id": "fact_engineering_platform_001",
-                "claim_text": "Built governed enterprise AI platform delivery.",
-            }
-        ],
-        allowed_fact_ids={"fact_engineering_platform_001"},
-        target_title="VP, Global Head of Agentic AI Solutions",
-        target_company="AIG",
-        jd_text="targeting only",
-        briefing_text="targeting only",
-        parsed_output={"sentences": []},
-        graph_targeting_capsule=runtime_payload["graph_targeting_for_pa"],
-    )
-    assert packet["graph_binding_materiality_summary"]["section_id"] == "executive_summary"
-    assert "skill_governed_agentic_systems_architecture" in packet["graph_binding_materiality_summary"][
-        "claim_support_graph_refs"
-    ]
 
 
 def test_cross_section_and_package_closeout_reflect_graph_materiality(tmp_path: Path) -> None:

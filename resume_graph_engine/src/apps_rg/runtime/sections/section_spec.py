@@ -23,6 +23,10 @@ CANONICAL_SECTION_IDS: tuple[str, ...] = (
     "unify_narrative",
     "ibm_bullets",
     "ibm_narrative",
+    "slalom_bullets",
+    "slalom_narrative",
+    "insurtech_bullets",
+    "insurtech_narrative",
 )
 
 SECTION_RETRIEVAL_PROFILE_RELPATH = Path(

@@ -75,6 +75,4 @@ def test_section_and_full_paths_share_core_contract_vocabulary() -> None:
     assert SectionRunContractBundle.__annotations__["evidence_contract"].startswith(
         "FinalEvidenceContract"
     )
-    assert spine_contracts.X3Disposition.__module__ == (
-        "apps_rg_runtime.runtime.contracts.x3_disposition"
-    )
+    assert spine_contracts.X3Disposition.__module__ == "apps_rg.runtime.spine_contracts"

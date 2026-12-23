@@ -5,9 +5,7 @@
   "pythonLauncher": "py",
   "pythonVersion": "3.12",
   "defaultTimeoutSeconds": 2700,
-  "lockFiles": [
-    "tools/apps_rg_standalone/gpu_embedding_environment_w1.lock.txt"
-  ],
+  "lockFiles": [],
   "allowedSecretEnvironment": [
     "ANTHROPIC_API_KEY",
     "OPENAI_API_KEY",

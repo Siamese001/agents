@@ -40,5 +40,5 @@ def test_orchestrate_module_has_no_cli_entry() -> None:
     ).read_text(encoding="utf-8")
     assert "not an operator CLI entrypoint" in src
     assert "def main(" not in src
-    assert "python -m apps_rg" in src
+    assert "python -m resume_engine run" in src
     assert "run_canonical_apps_rg_from_cli_primitives" not in src

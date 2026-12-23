@@ -47,6 +47,7 @@ def _brown_payload() -> dict:
     brief = _BROWN_BRIEFING.read_text(encoding="utf-8")
     return {
         "product_visible": False,
+        "evidence_capsule_active": True,
         "run_id": "targeting_cap_unit",
         "target_title": "Senior Vice President, IT Strategy & Innovation",
         "target_company": "Brown & Brown",

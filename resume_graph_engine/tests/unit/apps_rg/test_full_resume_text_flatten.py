@@ -100,7 +100,8 @@ def test_flatten_compacts_graph_competencies_into_executive_display_clusters() -
     assert "Governed AI Platforms & Reliability:" in text
     assert "Enterprise Architecture & Delivery:" in text
     assert "Cloud & Partner Ecosystems:" not in text
-    assert all(term in text for term in allocation_terms)
+    # The row starts each term in lower case; proper names keep their capitals.
+    assert all(term.lower() in text.lower() for term in allocation_terms)
 
 
 def test_flatten_omits_ey_not_completed_when_ey_empty_and_consolidated() -> None:

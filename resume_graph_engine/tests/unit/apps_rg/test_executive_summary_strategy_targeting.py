@@ -12,7 +12,7 @@ def test_is_strategy_title_brown_brown_svp() -> None:
     title = "SVP IT Strategy & Innovation"
     assert is_strategy_executive_target_title(title) is True
     appendix = format_strategy_executive_targeting_appendix(title)
-    assert "technology strategy" in appendix.lower()
+    assert f"Target role framing: {title}" in appendix
     assert "NOT PROOF" in appendix
 
 

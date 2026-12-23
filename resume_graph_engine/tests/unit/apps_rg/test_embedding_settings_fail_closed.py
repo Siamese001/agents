@@ -86,7 +86,14 @@ def test_embedding_settings_alias_model_catalog() -> None:
 
 
 def test_bootstrap_enables_bge_when_hf_snapshot_present(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    snap = tmp_path / "hub" / "models--BAAI--bge-m3" / "snapshots" / "abc123"
+    # Only the pinned revision counts, and only when no checkout already holds the model.
+    from apps_rg.runtime import embedding_settings
+    from apps_rg.runtime.model_registry import resolve
+
+    pinned = resolve("embedding.bge_m3")
+    revision = pinned.hf_revision or pinned.snapshot_id
+    monkeypatch.setattr(embedding_settings, "_bge_search_roots", lambda repo: [repo])
+    snap = tmp_path / "hub" / "models--BAAI--bge-m3" / "snapshots" / revision
     snap.mkdir(parents=True)
     (snap / "config.json").write_text("{}", encoding="utf-8")
     monkeypatch.setenv("HF_HOME", str(tmp_path))

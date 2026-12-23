@@ -84,10 +84,7 @@ def test_attach_hop_paths_updates_c03_bound_and_evidence(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setenv(
-        "APPS_RG_AUGMENTED_SKILLS_GRAPH_SQLITE_PATH",
-        str(tmp_path / "augmented_skills_graph.sqlite"),
-    )
+    # The real projection backs the section context; only the receipts go to the temporary folder.
     receipt_dir = tmp_path / "c03_context_receipts"
     monkeypatch.setenv(
         "APPS_RG_C03_GRAPH_SQLITE_CONTEXT_RECEIPT_DIR",
@@ -128,40 +125,25 @@ def test_incident_edge_when_no_track_hops() -> None:
     assert doc["graph_incident_edge_refs_count"] == 3
 
 
-def test_final_exec_plan_reconciles_c03_claimable_evidence() -> None:
-    from apps_rg.runtime.sections.executive_summary_lane import (
-        _reconcile_final_plan_c03_allowlist,
-    )
+def test_final_allowlist_strips_c03_evidence_outside_the_pool() -> None:
+    from apps_rg.runtime.c0.c03_allowlist_coherence import filter_c03_evidence_to_allowed_pool
 
-    metadata = {
-        "c03_graphrag_bound": {
-            "final_evidence_contract_snapshot": {
-                "evidence_items": [
-                    {"evidence_id": "evidence:graph:reb_selected"},
-                    {"evidence_id": "evidence:graph:reb_targeting_only"},
-                ]
-            }
-        },
-        "track_weighted_graph_expansion": {
-            "selected_facts": [
-                {"fact_id": "reb_selected"},
-                {"fact_id": "reb_targeting_only"},
+    bound = {
+        "final_evidence_contract_snapshot": {
+            "evidence_items": [
+                {"evidence_id": "evidence:graph:reb_selected"},
+                {"evidence_id": "evidence:graph:reb_targeting_only"},
             ]
-        },
+        }
     }
+    expansion = {"selected_facts": [{"fact_id": "reb_selected"}, {"fact_id": "reb_targeting_only"}]}
 
-    reconciled = _reconcile_final_plan_c03_allowlist(
-        metadata,
-        allowed_fact_ids={"reb_selected"},
-        proof_pool_digest="proof-digest",
-        jd_text="enterprise technology strategy",
+    filtered, receipt = filter_c03_evidence_to_allowed_pool(
+        bound, {"reb_selected"}, track_expansion=expansion
     )
 
-    items = reconciled["c03_graphrag_bound"]["final_evidence_contract_snapshot"][
-        "evidence_items"
-    ]
+    items = filtered["final_evidence_contract_snapshot"]["evidence_items"]
     assert [row["evidence_id"] for row in items] == ["evidence:graph:reb_selected"]
-    receipt = reconciled["exec_summary_allowlist_receipt"]
     assert receipt["c03_filtered_out_fact_ids"] == ["reb_targeting_only"]
 
 
