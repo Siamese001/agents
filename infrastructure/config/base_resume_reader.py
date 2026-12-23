@@ -120,12 +120,27 @@ def _in_words(number: int) -> str:
 def _plain_text(text: str) -> str:
     """Text with one kind of space, dash and percent sign, so one pattern matches every way of typing a figure."""
     plain = unicodedata.normalize("NFKC", str(text or ""))
+    # A long dash with spaces around it separates two statements: "As of June 30 \u2014 12% above plan".
+    plain = re.sub(r"\s+[\u2014\u2015]\s+", " ; ", plain)
     return re.sub(r"\s+", " ", re.sub(r"[\u2010-\u2015\u2212]", "-", plain))
 
 
+# "30+%", "30-plus percent"
+_AND_UP: Final[str] = r"(?:\+|[ -]plus)?"
+# The upper end of a range: "to 40", "-40", "or nearly 40", "to forty-five".
+_RANGE_END: Final[str] = (
+    r"(?:[ -](?P<joiner>to|and|or)[ -]| ?- ?)(?:(?:nearly|almost|over|about|around|roughly|up to|more than|as much as|even) )?"
+    rf"(?P<end_dollar>\$ ?)?(?:(?P<end>\d{{1,3}}(?:\.\d+)?)|(?P<end_words>(?:{'|'.join(_TENS[2:])})(?:[ -](?:{'|'.join(_ONES[1:10])}))?"
+    rf"|{'|'.join(sorted(_ONES[10:], key=len, reverse=True))}))"
+)
+_MONTH_BEFORE_RE: Final[re.Pattern[str]] = re.compile(
+    r"(?:\b(?:jan|feb|mar|apr|may|june?|july?|aug|sept?|oct|nov|dec)(?:[a-z]*)\.? |\d[/-])$", re.IGNORECASE
+)
+
+
 @lru_cache(maxsize=64)
-def _figure_pattern(figure: str) -> re.Pattern[str]:
-    """Match a held figure such as ``$15M`` or ``30%`` in digits or in words."""
+def _figure_patterns(figure: str) -> tuple[int, re.Pattern[str], re.Pattern[str]]:
+    """The number in a held figure such as ``$15M`` or ``30%``, and how it is written alone and as the low end of a range."""
     parts = _FIGURE_RE.fullmatch(figure)
     if parts is None:
         raise BaseResumeError(f"Held figure {figure!r} is not written as $<number>M or <number>%.")
@@ -133,16 +148,46 @@ def _figure_pattern(figure: str) -> re.Pattern[str]:
     digits = rf"(?<![\d.,]){number}(?:\.0+)?"
     words = rf"(?<!hundred )(?<!hundred and )(?<!hundred-)\b{_in_words(number)}"
     if parts.group(3) == "%":
-        # The low end of a range such as "30-40%" or "thirty to forty percent" states the figure too.
-        range_end = r"(?:[ -]*(?:%|percent)?(?: to | ?- ?)(?:\d{1,3}(?:\.\d+)?|[a-z]+ty(?:[ -](?:one|two|three|four|five|six|seven|eight|nine))?))?"
-        return re.compile(rf"(?:{digits}|{words}){range_end}[ -]*{_PERCENT_UNIT}", re.IGNORECASE)
-    return re.compile(
+        alone = rf"(?:{digits}|{words}){_AND_UP}[ -]*{_PERCENT_UNIT}"
+        in_range = rf"(?P<low>{digits}|{words}){_AND_UP}{_RANGE_END}{_AND_UP}[ -]*{_PERCENT_UNIT}"
+    else:
         # A dollar sign makes any spelling of million count; without one, a lone small "m" may be minutes or metres.
-        rf"(?:\$|\busd) ?{number}(?:\.0+)?[ -]?(?:mm?|mn|mil|mio|million)\b"
-        rf"|(?:\$ ?|(?<![\d.,])){number},000,000(?![\d,]){_NOT_MONEY}"
-        rf"|(?:{digits}(?:(?-i:[ -]?MM?)|[ -]?mn|[ -]?mil(?:lion)?)|{words}[ -]million)\b{_NOT_MONEY}",
-        re.IGNORECASE,
-    )
+        signed = r"[ -]?(?:mm?|mn|mil|mio|million)\b"
+        plain = r"(?:(?-i:[ -]?MM?)|[ -]?mn|[ -]?mil(?:lion)?)"
+        alone = (
+            rf"(?:\$|\busd) ?{number}(?:\.0+)?{_AND_UP}{signed}"
+            rf"|(?:\$ ?|(?<![\d.,])){number},000,000(?![\d,]){_NOT_MONEY}"
+            rf"|(?:{digits}{_AND_UP}{plain}|{words}{_AND_UP}[ -]million)\b{_NOT_MONEY}"
+        )
+        in_range = (
+            rf"(?P<dollar>\$ ?|\busd ?)?(?P<low>{digits}|{words}){_AND_UP}{_RANGE_END}{_AND_UP}"
+            rf"(?:(?(dollar){signed}|(?!))|{plain}\b{_NOT_MONEY})"
+        )
+    return number, re.compile(alone, re.IGNORECASE), re.compile(in_range, re.IGNORECASE)
+
+
+def _number_in_words(words: str) -> int:
+    tens, _, ones = words.lower().replace("-", " ").partition(" ")
+    return _ONES.index(tens) if tens in _ONES else _TENS.index(tens) * 10 + (_ONES.index(ones) if ones else 0)
+
+
+def _is_range(match: re.Match[str], number: int, text: str) -> bool:
+    """Whether the held number really opens a range: not a date, a count or a fall from one number to a smaller one."""
+    end = float(match.group("end")) if match.group("end") else _number_in_words(match.group("end_words"))
+    if end <= number or _MONTH_BEFORE_RE.search(text[: match.start()]):
+        return False
+    between = re.search(r"\bbetween $", text[: match.start()], re.IGNORECASE)
+    if "dollar" not in match.re.groupindex:
+        # "a team of 30 and 40% of them were new" counts people first.
+        counts = match.group("joiner") == "and" and re.search(r"\b(?:of|led|had|hired|managed|with) $", text[: match.start()])
+        return not match.group("end_dollar") and (bool(between) or not counts)
+    # "a team of 15 to $20M" and "a team of 15 and 20 million in savings" count people first.
+    return bool(match.group("dollar") or between or not (match.group("end_dollar") or match.group("joiner") == "and"))
+
+
+def _states_figure(figure: str, text: str) -> bool:
+    number, alone, in_range = _figure_patterns(figure)
+    return bool(alone.search(text)) or any(_is_range(m, number, text) for m in in_range.finditer(text))
 
 
 def held_figures_in(text: str, *, employer: str | None = None) -> tuple[str, ...]:
@@ -159,7 +204,7 @@ def held_figures_in(text: str, *, employer: str | None = None) -> tuple[str, ...
     found: list[str] = []
     for figure in figures:
         in_dollars = figure.startswith("$") and normalize_dollar_token(figure) in dollars
-        if figure not in found and (in_dollars or _figure_pattern(figure).search(raw)):
+        if figure not in found and (in_dollars or _states_figure(figure, raw)):
             found.append(figure)
     return tuple(found)
 

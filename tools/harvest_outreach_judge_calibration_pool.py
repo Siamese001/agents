@@ -19,9 +19,10 @@ name), ``channel``, ``touch_number``, ``subject``, ``body`` (the writer's raw te
 ``drafting_provenance`` (the writer's own receipt: ``transport``, ``model_drafted``, ``model_reported``,
 ``recipient_class``, ``touch_number``, ``session_id``, ``prompt_hash`` and ``usage``).
 
-A message is refused when its receipt was made for another card, or when it states a resume figure or an
-employer that none of its cited facts or briefing lines hold: the card would show no support for a claim the
-live judge can check, because the judge is given every fact.
+A message is refused when its receipt was made for another card, when it states a resume figure or an employer
+that none of its cited facts or briefing lines hold, or when a sentence about the sender borrows the words of an
+uncited bullet from a job it does cite: the card would show no support for a claim the live judge can check,
+because the judge is given every fact.
 
 Verdict file for ``--compare``: ``{"verdicts": [...]}``, each with the card's ``artifact_sha256`` and the live
 judge's ``checks`` (judge check id to YES/NO, a boolean, or the judge receipt's ``{"verdict": ...}``). A repeat
@@ -93,7 +94,9 @@ CASE_PREFIX = "out_set_"
 MAX_BODY_OVERLAP = 0.35
 MIN_LABELS_TO_COMPARE = 10
 VISIBLE_ROWS = 3  # the studio hides later evidence rows until the person asks for them
-MAX_LINKED_LINES = 2
+MAX_LINKED_LINES = 3
+MAX_LOOSE_LINES = 2  # lines tied to the message by ordinary words only, with no figure or name in common
+MIN_PHRASE_WORDS = 3  # this many meaningful words in a row point to one resume bullet
 
 CHANNEL_NAMES = {
     "inmail": "LinkedIn InMail",
@@ -102,25 +105,31 @@ CHANNEL_NAMES = {
     "follow_up": "message",  # always a later touch, so it reads "follow-up message"
 }
 TOUCH_NAMES = {1: "a first note", 2: "sent after one earlier note", 3: "sent after two earlier notes"}
-# These readers judge the note against a job. Notes to the others must not mention it, so their cards never do.
+# These readers judge the note against a job. Notes to the others must not mention it, so on their cards every
+# briefing fact about the job is labeled as such and comes last. Pitch guidance keeps its own label on every card.
 ROLE_MATTERS_TO = frozenset({"talent_partner", "hiring_manager"})
+JOB_AD_LABEL = "our reading of the job ad"
 
 _MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 _DATE_RE = re.compile(r"\b(\d{4})-(\d{2})\b|\b([A-Z][a-z]{2})[a-z]*\.?\s+(\d{4})\b|\b(present|current)\b", re.IGNORECASE)
 # Words too common in these messages and briefings to show that one draws on the other.
 _COMMON_WORDS = frozenset(
-    "about accept adding after again already also always another answer asked asks back been before being best better "
+    "about accept across adding after again alongside already also always another answer asked asks back been before "
+    "being best better "
     "between board both bring brings brought build built business came candidate change changed come comes company "
-    "compare could deliver delivery does down each earlier even every experience faster firm first four from full "
+    "compare conversation could deliver delivery does down each earlier even every experience faster firm first four from full "
     "gave give gives good hard harder have help helps here hiring into just keep kept know last late lead leader "
     "leaders leading leave less like line lines look made make makes manager many matter matters more most move moved "
     "moves much must need needs never next note often once only open operator other over own part path people place "
     "point problem put question questions ready really record report reporting reports right role same second seen "
     "should show some still such system systems take taken team teams than that their them then there these they "
     "thing things this those three through time today took toward turn turned turns under used using very want week "
-    "weigh well were what when where which while whole will with without work worked working works would year years "
+    "weigh well were what when where whether which while whole will with without work worked working works would year years "
     "your".split()
 )
+_JOB_TITLES = frozenset("CAIDO CAO CDO CEO CFO CIO CISO CITO COO CPO CRO CTO EVP SVP".split())
+# Words that may stand inside a phrase without ending it.
+_LINK_WORDS = frozenset("a ai an and across at by for in of on or the to".split())
 _TIME_WORDS = frozenset({"minut", "hour", "day", "week", "month", "quarte", "year"})
 _UNITS = "one two three four five six seven eight nine".split()
 _TEENS = "ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split()
@@ -130,15 +139,29 @@ _NUMBER_WORDS = {
     **{w: n for n, w in zip(range(20, 100, 10), _TENS)},
     **{f"{ten}-{unit}": n + m for n, ten in zip(range(20, 100, 10), _TENS) for m, unit in enumerate(_UNITS, start=1)},
 }
+_DIGIT_WORD = "|".join(["zero", *_UNITS])
 _BELOW_HUNDRED = rf"(?:(?:{'|'.join(_TENS)})[- ](?:{'|'.join(_UNITS)})|{'|'.join(_UNITS + _TEENS + _TENS)})"
 _NUMBER_WORD_RE = re.compile(
     rf"\b(?:(?P<hundreds>an?|{'|'.join(_UNITS)})[- ]hundred(?:(?:[- ]and)?[- ](?P<rest>{_BELOW_HUNDRED}))?"
-    rf"|(?P<small>{_BELOW_HUNDRED}))(?: point (?P<tenth>{'|'.join(_UNITS)}))?\b",
+    rf"|(?P<small>{_BELOW_HUNDRED}|zero(?=[- ]point\b)))"
+    # "point nine nine" is said digit by digit; "point ninety-nine" is one number.
+    rf"(?:[- ]point[- ](?P<decimals>(?:{_DIGIT_WORD})(?:[- ](?:{_DIGIT_WORD}))+|{_BELOW_HUNDRED}|zero))?\b",
     re.IGNORECASE,
 )
-# "SR 26-2" or "OCC 2026-13": a rule number points to one thing, unlike the plain numbers inside it.
-_RULE_NUMBER_RE = re.compile(r"\b(?:[A-Z]{2,5}|Bulletin|Letter)\s(\d{2,4}-\d{1,3})\b")
-_CAPITALIZED_RE = re.compile(r"\b[A-Z][A-Za-z]{3,}\b")
+_DASHES = dict.fromkeys(map(ord, "\u2010\u2011\u2012\u2013\u2014\u2212"), "-")
+# "SR 26-2" or "OCC 2026-13": a rule number points to one thing, unlike the plain numbers inside it. Only known
+# issuers count, so "FY 2027-28" and "RoTCE 11-13%" stay ranges.
+_RULE_NUMBER_RE = re.compile(
+    r"\b(?:SR|OCC|FIL|SP|(?i:bulletins?|letters?|circulars?))[\s-](\d{2,4}-\d{1,3})\b(?!\s?%|[\s-]per\s?cent\b)"
+)
+_WORD_RE = re.compile(r"[A-Za-z][A-Za-z&]*[A-Za-z]")
+# What a briefing says about the open job, as against about the company.
+_JOB_AD_RE = re.compile(
+    r"\bJD\b|\bjob (?:ad|advert|description|posting)\b|\bthe job is\b|\bthis (?:job|role|position)\b"
+    r"|\bthe (?:role|position)\b(?! of\b)|\brole newly created\b|\bdirect manager\b",
+    re.IGNORECASE,
+)
+_SENDER_RE = re.compile(r"\b(?:I|my|we|our)\b", re.IGNORECASE)
 _HALVED_RE = re.compile(r"\b(?:(?:by|in) (?:a )?half|halved|halving)\b", re.IGNORECASE)
 _MAGNITUDES = {
     **dict.fromkeys(("k", "thousand"), 10**3),
@@ -265,26 +288,66 @@ def _stem(word: str) -> str:
 
 
 def _number_from_words(match: re.Match[str]) -> str:
-    """ "one hundred and five" as "105" and "ninety-nine point nine" as "99.9"."""
+    """ "one hundred and five" as "105"; "ninety-nine point ninety-nine" and "... point nine nine" as "99.99"."""
 
     def _value(words: str | None) -> int:
-        return _NUMBER_WORDS[words.lower().replace(" ", "-")] if words else 0
+        return _NUMBER_WORDS.get(words.lower().replace(" ", "-"), 0) if words else 0
 
     hundreds = match["hundreds"]
     whole = _value(match["small"]) + _value(match["rest"])
     if hundreds:
         whole += 100 * (1 if hundreds.lower() in ("a", "an") else _value(hundreds))
-    return f"{whole}.{_value(match['tenth'])}" if match["tenth"] else str(whole)
+    if not (decimals := match["decimals"]):
+        return str(whole)
+    said = re.split(r"[- ]", decimals)
+    one_by_one = len(said) > 1 and all(_value(word) < 10 for word in said)
+    return f"{whole}." + ("".join(str(_value(word)) for word in said) if one_by_one else str(_value(decimals)))
 
 
 def _rule_numbers(text: str) -> set[str]:
-    return {f"rule {number}" for number in _RULE_NUMBER_RE.findall(text)}
+    return {f"rule {number}" for number in _RULE_NUMBER_RE.findall(text.translate(_DASHES))}
 
 
-def _names_in(text: str) -> set[str]:
-    """Roots of the words written only with a capital letter, such as a product or a person."""
-    lower = {_stem(w) for w in re.findall(r"\b[a-z][A-Za-z]{3,}\b", text)}
-    return {_stem(w) for w in _CAPITALIZED_RE.findall(text)} - lower
+def _without_rule_numbers(text: str) -> str:
+    """The 26 of "SR 26-2" counts nothing, so it must not meet another 26."""
+    return _RULE_NUMBER_RE.sub("the rule", text.translate(_DASHES))
+
+
+def _name_key(word: str) -> str:
+    """A name as one whole word, an acronym in capitals: "GSIs" is "GSI", and "General" never meets "Generative"."""
+    word = word[:-1] if re.fullmatch(r"[A-Z]{2,}s", word) else word
+    return word.upper() if any(c.isupper() for c in word[1:]) else word.lower()
+
+
+def _names_in(*texts: str) -> set[str]:
+    """Words that name something: an acronym, or a word with a capital that no sentence start explains.
+
+    A word also seen in lower case is not a name, and neither is a trade term such as M&A or a job title such as
+    CEO. A word that opens a sentence is one only before another capital: "Investor Day", not "Revenue fell".
+    """
+    names: set[str] = set()
+    plain = set(_COMMON_WORDS)
+    for text in texts:
+        for match in _WORD_RE.finditer(text):
+            word, key = match.group(), _name_key(match.group())
+            if word.islower():
+                plain.add(word)
+            elif key.isupper():
+                names |= {key} if len(key) > 2 and "&" not in key and key not in _JOB_TITLES else set()
+            elif len(word) > 3:
+                before = text[: match.start()].rstrip(" \t\"'\u201c\u2018([*-\u2013\u2014")
+                opens = not before or before[-1] in ".!?:;|\n"
+                if not opens or re.match(r" [A-Z][a-z]", text[match.end() :]):
+                    names.add(key)
+    return {name for name in names if name.lower() not in plain}
+
+
+def _names_used(text: str, names: set[str]) -> set[str]:
+    """Which of ``names`` the text uses, "first notice of loss" for FNOL included."""
+    words = _WORD_RE.findall(text)
+    initials = "".join(w[0] for w in words).upper()
+    spelled = {name for name in names if name.isupper() and len(name) > 3 and name in initials}
+    return {_name_key(w) for w in words} & names | spelled
 
 
 def _words(text: str) -> set[str]:
@@ -307,6 +370,7 @@ class _Figure:
 
 def _figures(text: str) -> dict[str, _Figure]:
     """Figures by value, however they are written: "$22 million" is "$22M", "fifty" is "50", "halved" is "50%"."""
+    text = _without_rule_numbers(text)
     plain = _NUMBER_WORD_RE.sub(_number_from_words, text)
     plain = _HALVED_RE.sub("by 50%", plain)
     found: dict[str, _Figure] = {}
@@ -377,7 +441,7 @@ class Briefing:
     """What a company briefing says, without its title, its job-number line and its section marks."""
 
     title: str
-    facts: tuple[tuple[str, str], ...]  # (section name, line)
+    facts: tuple[tuple[str, str], ...]  # (section name, line), lines about the open job included
     guidance: tuple[str, ...]  # how to pitch; the briefing itself says it is not proof
 
     @classmethod
@@ -441,6 +505,54 @@ def _provenance_problem(message: Mapping[str, Any]) -> str:
     return ""
 
 
+def _sentences(message: Mapping[str, Any]) -> list[str]:
+    parts = re.split(r"(?<=[.?!])\s+|\n+", f"{message.get('subject')}\n{message.get('body')}")
+    return [part for part in parts if part.strip()]
+
+
+def _phrases(text: str) -> dict[tuple[str, ...], str]:
+    """Every run of ``MIN_PHRASE_WORDS`` meaningful words, by its word roots; small words between them are kept.
+
+    Punctuation, a figure or a common word such as "work" ends a run, so a phrase is always one the text says.
+    """
+    found: dict[tuple[str, ...], str] = {}
+    run: list[re.Match[str]] = []
+    for match in re.finditer(r"[A-Za-z][A-Za-z&-]*|\d[\d,.]*|[^\w\s]", text):
+        word = match.group()
+        if word.lower() in _LINK_WORDS:
+            continue
+        if not _words(word):
+            run = []
+            continue
+        run = [*run, match][-MIN_PHRASE_WORDS:]
+        if len(run) == MIN_PHRASE_WORDS:
+            found.setdefault(tuple(_stem(m.group()) for m in run), text[run[0].start() : run[-1].end()])
+    return found
+
+
+def _borrowed_phrases(message: Mapping[str, Any], resume: ResumeFacts) -> list[str]:
+    """Phrases about the sender's work that an uncited bullet of a cited employer holds and no cited fact does."""
+    references = [str(fact.get("source_reference")) for fact in message.get("cited_facts") or ()]
+    cited = {ref: resume.by_reference[ref] for ref in references if ref in resume.by_reference}
+    shown = {phrase for job, bullet in cited.values() for text in (bullet.text, job.title) for phrase in _phrases(text)}
+    said: dict[tuple[str, ...], str] = {}
+    for sentence in _sentences(message):
+        if _SENDER_RE.search(sentence) or any(_names_employer(sentence, job.employer) for job, _bullet in cited.values()):
+            said.update(_phrases(sentence))
+    problems: list[str] = []
+    for reference, (job, bullet) in resume.by_reference.items():
+        same_job = [ref for ref, (cited_job, _bullet) in cited.items() if cited_job.employer == job.employer]
+        if reference in cited or not same_job:
+            continue
+        held = _phrases(bullet.statement)
+        if borrowed := [words for phrase, words in said.items() if phrase in held and phrase not in shown]:
+            problems.append(
+                f"says {', '.join(map(repr, borrowed))}, which is in {reference}, not in the cited {', '.join(same_job)}; "
+                "pick another message"
+            )
+    return problems
+
+
 def _unshown_claims(message: Mapping[str, Any], resume: ResumeFacts) -> list[str]:
     """Candidate claims the card could not support: resume figures and employers that nothing on it states."""
     text = f"{message.get('subject')}\n{message.get('body')}"
@@ -493,6 +605,7 @@ def _message_problems(message: Mapping[str, Any], resume: ResumeFacts) -> list[s
         problems.append("no briefing lines")
     problems += [resume.problem(fact) for fact in message.get("cited_facts") or ()]
     problems += _unshown_claims(message, resume)
+    problems += _borrowed_phrases(message, resume)
     return [p for p in problems if p]
 
 
@@ -540,89 +653,150 @@ def card_prompt(message: Mapping[str, Any]) -> str:
     )
 
 
-def _about_them(message: Mapping[str, Any]) -> list[str]:
-    """The message's sentences, without those in which the sender speaks only of their own work."""
-    sentences = re.split(r"(?<=[.?!])\s+|\n+", f"{message['subject']}\n{message['body']}")
-    company = re.escape(_squash(message["company"]).split()[0])
-    own = re.compile(r"\b(?:I|my|we|our)\b", re.IGNORECASE)
-    theirs = re.compile(rf"\b(?:you|your|{company})\b", re.IGNORECASE)
-    return [s for s in sentences if theirs.search(s) or not own.search(s)]
+def _is_about_them(sentence: str, company: str) -> bool:
+    """False for a sentence in which the sender speaks of themselves and names neither the reader nor the company."""
+    theirs = rf"\b(?:you|your|{re.escape(_squash(company).split()[0])})\b"
+    return bool(re.search(theirs, sentence, re.IGNORECASE)) or not _SENDER_RE.search(sentence)
 
 
-def _linked_lines(message: Mapping[str, Any], briefing: Briefing, limit: int) -> list[str]:
+def _is_about_the_job(section: str, line: str, message: Mapping[str, Any]) -> bool:
+    """Whether a briefing line speaks of the open job. Who the job reports to is plain background only for the
+    readers whose card names the job anyway."""
+    if section == "Role":
+        return message["recipient_type"] not in ROLE_MATTERS_TO
+    if _squash(message["role_sought"]).lower() in line.lower():
+        return True
+    return re.match(r"JD\b", section) is not None or _JOB_AD_RE.search(line) is not None
+
+
+def _linked_lines(message: Mapping[str, Any], briefing: Briefing) -> list[str]:
     """The briefing lines this message most clearly draws on, best first; none when nothing clearly matches.
 
-    A shared word counts for more the fewer briefing lines use it. Words from the company's name, the role and
-    the briefing's title prove nothing, and neither does a word or figure that comes from a cited fact. After
-    each pick, what that line explains is set aside, so a second line has to explain something else.
+    A figure, a rule number or a name in common outranks any number of ordinary words, and each counts for more
+    the fewer briefing lines use it. The company's name, the role, the briefing's title and whatever a cited fact
+    says prove nothing. After each pick, what that line explains is set aside, so the next line has to explain
+    something else. A sentence about the sender's own work counts only for the figures and names in it. A reader
+    who is not told of the job is never shown a line about it here.
     """
-    lines = [line for _section, line in briefing.facts]
-    cited = " ".join(str(f["statement"]) for f in message.get("cited_facts") or ())
-    names = " ".join(str(message[k]) for k in ("company", "role_sought", "recipient_name", "recipient_title"))
-    skip = _words(f"{names} {briefing.title} {cited}")
-    fact_figures = _figures(cited)
-    asked = [
-        ((_words(sentence) - skip) | _rule_numbers(sentence), {k: f for k, f in _figures(sentence).items() if k not in fact_figures})
-        for sentence in _about_them(message)
+    names_the_job = message["recipient_type"] in ROLE_MATTERS_TO
+    lines = [
+        line
+        for section, line in briefing.facts
+        if names_the_job or not _is_about_the_job(section, line, message)
     ]
-    told = [(_words(line) | _rule_numbers(line), _figures(line)) for line in lines]
-    names_in_briefing = _names_in("\n".join(lines)) & _names_in(" ".join(_about_them(message)))
-    uses = Counter(mark for words, figures in told for mark in (*words, *figures))
+    sentences = _sentences(message)
+    cited = " ".join(str(f["statement"]) for f in message.get("cited_facts") or ())
+    known = " ".join([cited, *(str(message[k]) for k in ("company", "recipient_name", "recipient_title"))])
+    if names_the_job:
+        known += f" {message['role_sought']} {briefing.title}"
+    fact_figures = _figures(cited)
+    names = _names_in("\n".join(lines), "\n".join(sentences)) - {_name_key(w) for w in _WORD_RE.findall(known)}
 
-    def _weight(mark: str) -> float:
-        return math.log(1 + len(lines) / uses[mark]) / math.log(1 + len(lines))
+    def _read(text: str) -> tuple[set[str], set[str], dict[str, _Figure]]:
+        used, figures = _names_used(text, names), _figures(text)
+        years = {key for key, figure in figures.items() if figure.is_year}  # a year alone points to nothing
+        # "partner-led" says more than its two halves, one of which may only repeat the role.
+        compounds = {w.lower() for w in re.findall(r"\b[A-Za-z]{3,}-[A-Za-z]{3,}\b", text)}
+        loose = _words(text) - {_stem(name) for name in used} | years | compounds
+        return loose, used | _rule_numbers(text), {k: f for k, f in figures.items() if k not in years}
 
-    def _match(told_line: tuple[set[str], dict[str, _Figure]], explained: set[str]) -> tuple[float, set[str]]:
-        words, figures = told_line
-        per_sentence, marks, clear = [0.0], set(), False
-        for sentence_words, sentence_figures in asked:
-            shared = (sentence_words & words) - explained
-            same = {k for k, f in sentence_figures.items() if k not in explained and _same_figure(f, figures.get(k))}
-            rules = {w for w in shared if w.startswith("rule ")}
-            # One shared word is enough only when it is a name or the briefing itself returns to it.
-            clear = clear or bool(same or rules or shared & names_in_briefing) or len(shared) > 1
-            clear = clear or any(uses[w] > 1 and len(w) > 4 for w in shared)
-            # fsum does not depend on set order, so a rebuild picks the same lines every time.
-            per_sentence.append(math.fsum(map(_weight, shared)) + 1.5 * math.fsum(map(_weight, same | rules)))
-            marks |= shared | same
+    told = [_read(line) for line in lines]
+    skip = _read(known)[0]
+    asked = [
+        (
+            words - skip if _is_about_them(sentence, message["company"]) else set(),
+            marks,
+            {k: f for k, f in figures.items() if k not in fact_figures},
+        )
+        for sentence in sentences
+        for words, marks, figures in [_read(sentence)]
+    ]
+    uses = Counter(mark for words, marks, figures in told for mark in (*words, *marks, *figures))
+
+    def _weight(marks: set[str]) -> float:
+        # fsum does not depend on set order, so a rebuild picks the same lines every time.
+        return math.fsum(math.log(1 + len(lines) / uses[m]) / math.log(1 + len(lines)) for m in marks)
+
+    def _match(n: int, explained: set[str]) -> tuple[tuple[bool, float], set[str]]:
+        """How well line ``n`` explains the message (named things first), and which marks it explains."""
+        told_words, told_marks, told_figures = told[n]
+        anchors: set[str] = set()
+        shared: list[set[str]] = []
+        for words, marks, figures in asked:
+            anchors |= marks & told_marks | {k for k, f in figures.items() if _same_figure(f, told_figures.get(k))}
+            shared.append(words & told_words - explained)
+        anchors -= explained
+        # Ordinary words link a line only when one of them is rare here or a compound. One word alone may be a
+        # chance meeting: it has to be a word the briefing returns to, and never adds a line to one already found.
+        rare = max(2, len(lines) // 10)
+        clear = any(
+            any(uses[w] <= rare or "-" in w for w in found)
+            and (len(found) > 1 or (not explained and uses[min(found)] > 1))
+            for found in shared
+            if found
+        )
+        if not anchors and not clear:
+            return (False, 0.0), set()
+        per_sentence = [_weight(found) for found in shared]
         best = max(per_sentence)
-        return (best + 0.3 * (sum(per_sentence) - best), marks) if clear else (0.0, marks)
+        total = 3 * _weight(anchors) + best + 0.3 * (math.fsum(per_sentence) - best)
+        return (bool(anchors), total), anchors.union(*shared)
 
     picked: list[int] = []
+    loose = 0
     explained: set[str] = set()
-    while len(picked) < limit:
-        scores = {n: _match(told[n], explained) for n in range(len(lines)) if n not in picked}
+    while asked and len(picked) < MAX_LINKED_LINES:
+        scores = {n: _match(n, explained) for n in range(len(lines)) if n not in picked}
         best = max(scores, key=lambda n: scores[n][0], default=None)
-        if best is None or not scores[best][0]:
+        if best is None:
+            break
+        (is_anchored, total), marks = scores[best]
+        if not total or (not is_anchored and loose >= MAX_LOOSE_LINES):
             break
         picked.append(best)
-        explained |= scores[best][1]
+        loose += not is_anchored
+        explained |= marks
     return [lines[n] for n in picked]
 
 
+def _joined(lines: Sequence[str]) -> str:
+    return " ".join(line if line.endswith((".", "!", "?")) else f"{line}." for line in lines)
+
+
 def card_evidence(message: Mapping[str, Any], resume: ResumeFacts) -> list[dict[str, str]]:
-    """Cited facts, then the one or two briefing lines the message draws on, then the rest by briefing section.
+    """Cited facts, then the briefing lines the message draws on, then the rest by briefing section.
 
     The studio opens with ``VISIBLE_ROWS`` rows, so the lines that answer "is this made up?" come right after
-    the facts. The section rows keep the person level with the judge, which reads the whole briefing.
+    the facts, and share the last visible row when there are more lines than rows. The later rows keep the person
+    level with the judge, which reads the whole briefing. Lines about the open job come last, labeled as such.
     """
     rows: list[dict[str, str]] = []
     for fact in message.get("cited_facts") or ():
         if (row := resume.row(fact)) not in rows:
             rows.append(row)
     briefing = Briefing.read(message["briefing_lines"])
-    linked = _linked_lines(message, briefing, min(MAX_LINKED_LINES, max(1, VISIBLE_ROWS - len(rows))))
     label = f"Company background: {_squash(message['company'])}"
-    rows += [{"source": label, "date": "", "excerpt": line} for line in linked]
+    about_job = {line for section, line in briefing.facts if _is_about_the_job(section, line, message)}
+    linked = _linked_lines(message, briefing)
+    room = max(1, VISIBLE_ROWS - len(rows))
+    plain = [line for line in linked if line not in about_job]
+    from_ad = [line for line in linked if line in about_job]
+    if from_ad and len(linked) > room:
+        room = max(1, room - 1)
+    if len(plain) > room:
+        plain[room - 1 :] = [_joined(plain[room - 1 :])]
+    rows += [{"source": label, "date": "", "excerpt": line} for line in plain]
+    if from_ad:
+        rows.append({"source": f"{label} ({JOB_AD_LABEL})", "date": "", "excerpt": _joined(from_ad)})
     sections: dict[str, list[str]] = {}
     for section, line in briefing.facts:
-        if line not in linked:
+        if line not in linked and line not in about_job:
             sections.setdefault(section or "rest of the briefing", []).append(line)
     if briefing.guidance:
         sections["pitch guidance, not facts"] = list(briefing.guidance)
-    for section, lines in sections.items():
-        joined = " ".join(line if line.endswith((".", "!", "?")) else f"{line}." for line in lines)
-        rows.append({"source": f"{label} ({section})", "date": "", "excerpt": joined})
+    if rest := [line for _section, line in briefing.facts if line in about_job and line not in linked]:
+        sections[JOB_AD_LABEL] = rest
+    rows += [{"source": f"{label} ({section})", "date": "", "excerpt": _joined(lines)} for section, lines in sections.items()]
     return rows
 
 

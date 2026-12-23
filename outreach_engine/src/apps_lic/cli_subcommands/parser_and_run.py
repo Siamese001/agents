@@ -15,7 +15,7 @@ from apps_lic.cli_subcommands.parity_commands import register_parity_subparsers
 from apps_lic.domain.models import (
     DEFAULT_RECIPIENT_CLASS, DEFAULT_RECIPIENT_TITLES, AudiencePersona, CandidateProfileLoader, ChannelType, RecipientClass,
     RelationshipDistance, TargetOpportunity, is_stand_in_name, persona_for_recipient, require_matching_persona,
-    resolve_recipient_class,
+    resolve_recipient_class, same_words,
 )
 from apps_lic.pipeline.mission_loader import MissionLoader
 from apps_lic.pipeline.orchestrator import OutreachOrchestrator
@@ -139,14 +139,16 @@ def _apply_recipient_flags(args: argparse.Namespace, opportunity: TargetOpportun
 
     A flag that names another person or title replaces the reader, so the old reader's type is not kept.
     """
-    name = str(getattr(args, "recipient_name", None) or "").strip()
-    title = str(getattr(args, "recipient_title", None) or "").strip()
+    name = " ".join(str(getattr(args, "recipient_name", None) or "").split())
+    title = " ".join(str(getattr(args, "recipient_title", None) or "").split())
     named_class = getattr(args, "recipient_class", None)
     persona = _AUDIENCE_PERSONAS.get(getattr(args, "audience", None) or "")
     if not (name or title or named_class or persona):
         return opportunity
-    replaces_person = bool(name) and name != opportunity.recipient_name and not is_stand_in_name(opportunity.recipient_name)
-    replaces_title = bool(title) and title != opportunity.recipient_title
+    replaces_person = (
+        bool(name) and not same_words(name, opportunity.recipient_name) and not is_stand_in_name(opportunity.recipient_name)
+    )
+    replaces_title = bool(title) and not same_words(title, opportunity.recipient_title)
     if named_class or replaces_person or replaces_title:
         rc = resolve_recipient_class(
             named_class, title, persona, name=name or opportunity.recipient_name, briefing=opportunity.briefing_text

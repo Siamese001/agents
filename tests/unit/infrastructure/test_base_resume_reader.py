@@ -96,6 +96,9 @@ def test_held_figures_belong_to_their_employer() -> None:
 @pytest.mark.parametrize("text", [
     "$15M", "$15MM", "$15 mm", "15M", "$15.0M", "$15,000,000", "15 million in revenue", "fifteen million dollars",
     "a fifteen-million-dollar deal", "$10M\u2013$15M", "$10-15m", "USD 15m",
+    "$15 to $20 million", "$15 to 20 million", "15 to 20 million dollars", "fifteen to twenty million dollars",
+    "between $15 and $20 million", "between 15 and 20 million dollars", "$15 to nearly $20 million", "$15+ million",
+    "$15-plus million", "a fifteen-to-twenty-million-dollar deal", "15 to 20 million in revenue",
 ])
 def test_every_way_of_writing_held_dollars_is_found(text: str) -> None:
     assert reader.held_figures_in(f"won {text}", employer="IBM") == ("$15M",)
@@ -104,6 +107,8 @@ def test_every_way_of_writing_held_dollars_is_found(text: str) -> None:
 @pytest.mark.parametrize("text", [
     "30%", "30 percent", "thirty percent", "Thirty-percent", "30 per cent", "30-percent", "30.0%", "25\u201330%", "30\u00a0%",
     "30\u201340%", "30 to 40 percent", "30% to 40%", "thirty to forty-five percent",
+    "between 30 and 40 percent", "30 or 40 percent", "thirty and forty percent", "30 to nearly 40 percent", "30+%",
+    "30-plus percent", "30 - 40%", "25 to 30%",
 ])
 def test_every_way_of_writing_a_held_percentage_is_found(text: str) -> None:
     assert reader.held_figures_in(f"cut cost by {text}", employer="IBM") == ("30%",)
@@ -112,7 +117,11 @@ def test_every_way_of_writing_a_held_percentage_is_found(text: str) -> None:
 @pytest.mark.parametrize("text", [
     "$115M", "$150M", "$1.15M", "$15K", "15M customers", "15 million active users", "in 15m", "fifteen people",
     "thirty-five percent", "one hundred thirty percent", "3.30%", "thirty days", "thirty million",
-    "30 to 40 people", "from 30 days to 40 percent", "30 teams, 40%",
+    "30 to 40 people", "I led a team of 30 and 40% of them were new", "from 30 days to 40 percent", "30 teams, 40%",
+    "As of June 30 \u2014 12% above plan", "By September 30 - 8% lower", "We cut the backlog of 30 to 5%",
+    "As of June 30 \u2014 42% above plan", "By September 30 - 42% lower", "By Sept. 30 and 40% of plan", "on 9/30 - 42% done",
+    "from a team of 15 to $20 million", "a team of 15 and 20 million in savings", "15 to 20 million users",
+    "$15 to $20 billion", "$15 to $20 a seat", "March 15 to 20 million",
 ])
 def test_other_figures_are_left_alone(text: str) -> None:
     assert reader.held_figures_in(text) == ()

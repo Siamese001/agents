@@ -274,8 +274,7 @@ class DeterministicDraftRepairer:
         repaired_body = str(body or "")
         repaired_subject = str(subject or "")
 
-        repaired_body = re.sub(r"^[ \t]*(?:--|\u2014)[ \t]*", "", repaired_body, flags=re.MULTILINE)
-        repaired_body = re.sub(r"\s*(?:--|\u2014)\s*", ", ", repaired_body)
+        repaired_body = cls._long_dashes_to_commas(repaired_body)
         repaired_subject = re.sub(r"\s*--\s*", " - ", repaired_subject.replace("—", "-").replace("\u2014", "-"))
         repaired_body = cls._MD_LINK_PAT.sub(r"\1 (\2)", repaired_body)
 
@@ -311,6 +310,16 @@ class DeterministicDraftRepairer:
                     repaired_body = repaired_body[: ceiling - len(short_ask) - 5].rstrip(".,;:\n ") + f"...\n\n{short_ask}"
 
         return repaired_body, repaired_subject
+
+    @staticmethod
+    def _long_dashes_to_commas(text: str) -> str:
+        """Turn each long dash into one comma, keeping line breaks and any punctuation already beside it."""
+        dash = r"[ \t]*(?:-{2,}|\u2014+)"
+        text = re.sub(rf"^{dash}[ \t]*", "", text, flags=re.MULTILINE)
+        text = re.sub(rf"(?<=[,.;:!?]){dash}", "", text)
+        text = re.sub(rf"{dash}(?=[ \t]*[,.;:!?])", "", text)
+        text = re.sub(rf"{dash}(?=[ \t]*$)", ",", text, flags=re.MULTILINE)
+        return re.sub(rf"{dash}[ \t]*", ", ", text)
 
     @classmethod
     def _ensure_question_ending(cls, body: str, channel: ChannelType, persona: Optional[AudiencePersona] = None) -> str:

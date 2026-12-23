@@ -205,8 +205,10 @@ def _real_briefing(company: str) -> list[str]:
     return path.read_text(encoding="utf-8").splitlines()
 
 
-def _evidence(company: str, body: str, *cited: str, subject: str = "") -> list[dict[str, str]]:
-    message = _messages()[0]
+def _evidence(
+    company: str, body: str, *cited: str, subject: str = "", reader: str = "talent_partner"
+) -> list[dict[str, str]]:
+    message = next(m for m in _messages() if m["recipient_type"] == reader)
     message.update(company=company, role_sought=BRIEFINGS[company][1], subject=subject, body=body)
     message.update(briefing_lines=_real_briefing(company), cited_facts=[_fact(bullet) for bullet in cited])
     return cards.card_evidence(message, _resume())
@@ -272,7 +274,7 @@ def _evidence(company: str, body: str, *cited: str, subject: str = "") -> list[d
             "Who writes the agent standard",
             "Hi Dana,\n\nSR 26-2 leaves agentic systems outside the model risk rules, so your team writes the standard before "
             "the examiners do.\n\nWhich part would you settle first?",
-            ["SR 26-2 / OCC Bulletin 2026-13", "AI agent governance the bank has to define itself"],
+            ["SR 26-2 / OCC Bulletin 2026-13"],
         ),
     ],
 )
@@ -285,6 +287,159 @@ def test_the_supporting_briefing_line_is_visible_before_a_click(
     assert len(background) == len(support), [row["excerpt"] for row in background]
     for line in support:
         assert any(row["excerpt"].startswith(line) for row in background), [row["excerpt"] for row in background]
+
+
+def _seen_first(rows: list[dict[str, str]]) -> str:
+    return " | ".join(row["excerpt"] for row in rows[: cards.VISIBLE_ROWS])
+
+
+def _with_lines(body: str, *lines: str) -> str:
+    """The linked rows of a card for a made-up company whose briefing holds these lines and six unrelated ones."""
+    others = ["Parking moved underground", "Lunch is served daily", "Offices stay open late", "Badges changed colour"]
+    message = _messages()[0]
+    message.update(company="Acme", recipient_title="Recruiter", body=body, subject="", cited_facts=[_fact("bul_ibm_004")])
+    message["briefing_lines"] = [*lines, *others, "Snow closed the garage", "Carpets were cleaned"]
+    return " | ".join(r["excerpt"] for r in cards.card_evidence(message, _resume()) if r["source"].endswith(": Acme"))
+
+
+def test_named_deals_and_figures_are_seen_before_lines_that_share_ordinary_words() -> None:
+    """The Brown & Brown board card: its opening rests on Accession, 20 to 30 deals a year and slower growth."""
+    body = (
+        "Hi Chris,\n\nWith Accession now being integrated and 20 to 30 acquisitions a year behind it, the oversight question "
+        "I would press is whether each deal makes the combined firm better at growing organically. The softening in organic "
+        "growth in Q1 2026 makes that distinction matter.\n\nSynergy capture can show that costs came out without showing "
+        "that clients stay.\n\nWhat would the board need to see?"
+    )
+    rows = _evidence("Brown & Brown", body, "bul_ibm_003", reader="board_member")
+    assert rows[0]["source"] == "IBM, Partner"
+    assert rows[1]["source"] == rows[2]["source"] == "Company background: Brown & Brown"
+    seen = _seen_first(rows)
+    for line in ("20-30 acquisitions/year creates", "$9.83B Accession deal", "Organic growth softening in Q1 2026"):
+        assert line in seen
+    assert "Post-deal integration pattern" not in seen
+
+
+def test_a_spelled_out_acronym_beats_a_line_that_shares_common_words() -> None:
+    """The AIG board card says "first notice of loss"; a hiring line also speaks of underwriting and claims."""
+    body = (
+        "Hi Sam,\n\nAIG's move from days to hours on first notice of loss is a real gain. It also changes the oversight "
+        "question: when work moves that quickly, a weak control can touch many files before a periodic review finds it.\n\n"
+        "AI in underwriting and claims raises a harder test, because the concern extends from where data sits to how "
+        "judgments are shaped.\n\nWhat would the board need to see?"
+    )
+    subject = "What evidence should follow AI into claims and underwriting?"
+    rows = _evidence("AIG", body, "bul_insurtech_002", subject=subject, reader="board_member")
+    assert "FNOL" in rows[1]["excerpt"] and rows[1]["source"] == "Company background: AIG"
+    linked = [row["excerpt"] for row in rows if row["source"] == "Company background: AIG"]
+    assert not any("Atlanta engineering hub" in line for line in linked), linked
+
+
+def test_every_cited_fact_comes_before_three_linked_lines() -> None:
+    body = (
+        "Hi Dana,\n\nPowell Brown wants clean data first. With 20 to 30 acquisitions a year and Accession still being "
+        "integrated, that is a moving target. Where do you start?"
+    )
+    facts = ("bul_ibm_003", "bul_ibm_004", "bul_unify_004", "bul_slalom_004")
+    for count in (1, 2, 3, 4):
+        rows = _evidence("Brown & Brown", body, *facts[:count])
+        assert [row["excerpt"] for row in rows[:count]] == [_fact(bullet)["statement"] for bullet in facts[:count]]
+        linked = [row for row in rows[count:] if row["source"] == "Company background: Brown & Brown"]
+        assert rows[count : count + len(linked)] == linked and len(linked) == max(1, cards.VISIBLE_ROWS - count)
+        told = " ".join(row["excerpt"] for row in linked)
+        assert all(line in told for line in ("20-30 acquisitions/year", "Accession deal", "CEO Powell Brown on record"))
+
+
+@pytest.mark.parametrize("reader", ["executive_peer", "board_member"])
+@pytest.mark.parametrize("company", list(BRIEFINGS))
+def test_senior_readers_cards_label_lines_about_the_job_and_show_them_last(company: str, reader: str) -> None:
+    body = (
+        "Hi Reese,\n\nThe partner-led motion raises a tension: model quality creates the pull, but adoption only compounds if "
+        "partners can put Claude into production. If each GSI engagement starts from scratch, demand stalls. Agentic systems "
+        "need audit telemetry, and process redesign needs an architecture.\n\nWhere would you draw that line?"
+    )
+    rows = _evidence(company, body, "bul_unify_006", reader=reader)
+    assert rows[-1]["source"] == f"Company background: {company} (our reading of the job ad)"
+    assert "Reports to" in rows[-1]["excerpt"]
+    about_job = re.compile(r"\bJD\b|\bthis role\b|\bThe job is\b|\bThe role\b")
+    for row in rows[:-1]:
+        assert "pitch guidance, not facts" in row["source"] or not about_job.search(row["excerpt"]), row
+        assert "JD" not in row["source"] and "(Role)" not in row["source"]
+    if company == "Anthropic":
+        assert "For this JD, the right working model is partner-led adoption" in rows[-1]["excerpt"]
+        assert rows[1]["source"] == "Company background: Anthropic" and "GSI enablement" in _seen_first(rows)
+
+
+def test_a_recruiter_may_see_a_line_about_the_job_first_but_labeled() -> None:
+    body = "Hi Dana,\n\nThe search asks for 20+ years in InfoSec and 12+ years in AI engineering. Which weighs more?"
+    rows = _evidence("Truist Financial", body, "bul_ibm_004")
+    assert rows[1]["excerpt"].startswith("JD paradox: 20+ years InfoSec")
+    assert rows[1]["source"] == "Company background: Truist Financial (our reading of the job ad)"
+
+
+def test_a_message_only_about_the_sender_still_becomes_a_card() -> None:
+    message = _messages()[0]
+    message.update(subject="", body="I built lineage at IBM. My work cut delays.", cited_facts=[_fact("bul_ibm_004")])
+    rows = cards.card_evidence(message, _resume())
+    assert rows[0]["source"] == "IBM, Partner"
+    assert "Its annual meeting is in May" in " ".join(row["excerpt"] for row in rows)
+
+
+@pytest.mark.parametrize(
+    ("body", "line", "is_linked"),
+    [
+        # A word that merely opens a sentence is no name, and two words are not one because they start alike.
+        ("Generative tools spread. What do you see?", "General counsel left", False),
+        ("Generally, costs rise. What do you see?", "General counsel left", False),
+        ("Revenue is hard to protect. What do you see?", "Revenue fell 4% in the first quarter", False),
+        ("Protecting revenue is hard. What do you see?", "Revenue fell 4% in the first quarter", False),
+        ("The Lexington launch went well. What do you see?", "Lexington opened a second office", True),
+        ("Lexington went well. What do you see?", "Growth at Lexington doubled", True),
+        # Rule numbers are read with any dash; ranges are not rule numbers.
+        ("SR 26-2 matters. What do you see?", "SR 26-2 covers model risk", True),
+        ("SR 26\u20132 matters. What do you see?", "SR 26-2 covers model risk", True),
+        ("SR 26-2 matters. What do you see?", "SR 26\u20112 covers model risk", True),
+        ("SR 26-2 matters. What do you see?", "Staff reached 26 floors", False),
+        ("A 2026 plan matters. What do you see?", "Kitchens reopened in 2026", False),
+    ],
+)
+def test_only_a_real_name_or_rule_number_links_a_line_by_itself(body: str, line: str, is_linked: bool) -> None:
+    assert _with_lines(f"Hi Dana, hello.\n\n{body}", line) == (line if is_linked else "")
+
+
+@pytest.mark.parametrize(
+    ("text", "rules"),
+    [
+        ("SR 26-2 and OCC Bulletin 2026-13", {"rule 26-2", "rule 2026-13"}),
+        ("SR 26\u20132, SR 11\u20117 and OCC 2026\u201413", {"rule 26-2", "rule 11-7", "rule 2026-13"}),
+        ("SR Letter 26-2", {"rule 26-2"}),
+        ("FY 2027-28 targets, EPS 10-12, NPS 40-45", set()),
+        ("RoTCE 11-13%, ROTCE 11-13 percent and OCC 10-15% lower", set()),
+    ],
+)
+def test_ranges_are_not_rule_numbers(text: str, rules: set[str]) -> None:
+    assert cards._rule_numbers(text) == rules
+
+
+def test_the_numbers_inside_a_rule_number_count_nothing() -> None:
+    assert cards._figures("SR 26-2 / OCC Bulletin 2026-13 covers 41 branches").keys() == {"41"}
+
+
+@pytest.mark.parametrize(
+    ("text", "figure"),
+    [
+        ("ninety-nine point ninety-nine percent uptime", "99.99%"),
+        ("ninety-nine point nine nine percent uptime", "99.99%"),
+        ("ninety-nine point nine percent uptime", "99.9%"),
+        ("ninety nine point nine-nine per cent uptime", "99.99%"),
+        ("twelve point twenty-five percent", "12.25%"),
+        ("four point zero five percent", "4.05%"),
+        ("zero point five percent", "0.5%"),
+        ("one hundred and five point two percent", "105.2%"),
+        ("ninety-nine percent", "99%"),
+    ],
+)
+def test_decimals_in_words_are_read_in_full(text: str, figure: str) -> None:
+    assert list(cards._figures(text)) == [figure]
 
 
 def test_words_from_the_role_and_figures_from_the_fact_link_no_briefing_line() -> None:
@@ -389,6 +544,8 @@ def _claim_problems(body: str, *cited: str, touch: int = 1) -> str:
         ("I moved three carriers to the cloud. Does that fit?", "3 carriers' from base_resume:bul_insurtech_001"),
         ("I lead one hundred and five engineers. Does that fit?", "105' from base_resume:bul_slalom_001"),
         ("My platforms held ninety-nine point nine percent uptime. Does that fit?", "base_resume:bul_ibm_001"),
+        ("I achieved ninety-nine point ninety-nine percent uptime. Does that fit?", "base_resume:bul_insurtech_003"),
+        ("I achieved ninety-nine point nine nine percent uptime. Does that fit?", "base_resume:bul_insurtech_003"),
         ("At IBM I ran platforms for banks. Does that fit?", "names IBM"),
         ("I did this at Unify for years. Does that fit?", "names Unify Consulting"),
         ("At EY I priced models. Does that fit?", "names Ernst & Young"),
@@ -416,6 +573,37 @@ def test_supported_and_harmless_figures_are_accepted(body: str, cited: str) -> N
     message["briefing_lines"].append("Its platform runs at 99.9% uptime")
     message.update(body=body, cited_facts=[_fact(cited)])
     assert cards._message_problems(message, _resume()) == []
+
+
+BORROWED = (
+    "At IBM, I engineered data tracking and monitoring for regulated financial environments that cut regulatory response "
+    "latency by 50% while making operations more transparent. What does the board need to see?"
+)
+
+
+def test_a_phrase_from_an_uncited_bullet_of_the_same_job_is_refused(tmp_path: Path) -> None:
+    """The card would show only the cited bullet, while the live judge reads both."""
+    problem = _claim_problems(BORROWED, "bul_ibm_004")
+    assert "'regulated financial environments'" in problem
+    assert "in base_resume:bul_ibm_001, not in the cited base_resume:bul_ibm_004; pick another message" in problem
+    messages = _messages()
+    messages[0].update(body=BORROWED, cited_facts=[_fact("bul_ibm_004")])
+    with pytest.raises(ValueError, match="talent_partner_0: says 'regulated financial environments'"):
+        cards.build(_paths(tmp_path, messages))
+
+
+@pytest.mark.parametrize(
+    ("body", "cited"),
+    [
+        (BORROWED, ("bul_ibm_004", "bul_ibm_001")),  # both bullets are on the card
+        ("Your regulated financial environments need this. Does that fit?", ("bul_ibm_004",)),  # not about the sender
+        ("At IBM I served regulated financial firms. Does that fit?", ("bul_ibm_004",)),  # two words are everyday language
+        ("At IBM I knew regulated work, financial teams, environments. Does that fit?", ("bul_ibm_004",)),  # no one phrase
+        ("As SVP Engineering, Agentic AI Platforms, I did this. Does that fit?", ("bul_unify_004",)),  # the title shown
+    ],
+)
+def test_a_phrase_the_card_shows_or_the_sender_does_not_claim_is_accepted(body: str, cited: tuple[str, ...]) -> None:
+    assert _claim_problems(body, *cited) == ""
 
 
 def test_only_a_third_note_without_claims_may_cite_nothing(tmp_path: Path) -> None:
@@ -692,6 +880,32 @@ def test_human_questions_match_the_live_judge() -> None:
         for c in human["checks"]
     }
     assert asked == judge
+
+
+def test_real_messages_build_with_everything_the_judge_reads_on_each_card(tmp_path: Path) -> None:
+    """Built in a temporary folder from the tracked messages, so a rewritten message is covered too."""
+    manifest = ROOT / cards.MANIFEST_REL
+    if not manifest.is_file():
+        pytest.skip(reason="evals/outreach_calibration_messages_v1.json has not been generated yet")
+    messages = json.loads(manifest.read_text(encoding="utf-8"))["messages"]
+    refused = {m["message_id"]: cards._borrowed_phrases(m, _resume()) for m in messages}
+    # The first version of this one message borrowed a phrase; no other message may be refused for that.
+    assert {message_id for message_id, problems in refused.items() if problems} <= {"anthropic_board_member_t1"}
+    for message in messages:
+        if refused[message["message_id"]]:
+            message["body"] = message["body"].replace("for regulated financial environments ", "")
+    paths = _paths(tmp_path, messages)
+    cards.build(paths)
+    assert cards.verify(paths) == []
+    first = paths.tracked_pool.read_bytes()
+    cards.build(paths)
+    assert paths.tracked_pool.read_bytes() == first
+    by_text = {it["core_answer_text"].split("\n\n", 1)[-1]: it for it in _pool(paths)["items"][:24]}
+    for message in messages:
+        rows = by_text[message["body"].split("\n\n", 1)[-1] if not message["subject"].strip() else message["body"]]
+        shown = " ".join(row["excerpt"] for row in rows["source_evidence_excerpts"])
+        briefing = cards.Briefing.read(message["briefing_lines"])
+        assert all(line in shown for line in [*(line for _section, line in briefing.facts), *briefing.guidance])
 
 
 def test_tracked_cards_are_current_once_real_messages_exist() -> None:

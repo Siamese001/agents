@@ -23,7 +23,6 @@ from __future__ import annotations
 
 import json
 import os
-import re
 import sys
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
@@ -49,9 +48,8 @@ from apps_lic.domain.models import (
     RecipientClass,
     TargetOpportunity,
     is_stand_in_name,
-    names_a_role,
     parse_recipient_class,
-    recipient_name_parts,
+    split_person_name,
 )
 from apps_lic.domain.validators import _CHANNEL_MAX_CHARS
 from apps_lic.prompt_assembly.compiler import OutreachPromptCompiler
@@ -337,17 +335,6 @@ def _persona_role(persona: AudiencePersona | None) -> str:
     return _RECRUITER_ROLE if persona == AudiencePersona.EXECUTIVE_RECRUITER else _EXECUTIVE_ROLE
 
 
-_HONORIFICS = frozenset({"dr", "mr", "mrs", "ms", "miss", "mx", "prof", "professor", "sir", "dame", "lord", "lady", "rev", "hon"})
-_CREDENTIALS = frozenset(
-    {"phd", "dphil", "md", "do", "dds", "jd", "esq", "mba", "ms", "msc", "ma", "ba", "bs", "bsc", "cpa", "cfa", "caia", "frm",
-     "pmp", "pe", "rn", "cissp", "cisa", "cism", "ccp", "fsa", "asa", "shrm", "sphr", "phr", "jr", "sr", "ii", "iii", "iv"}
-)
-
-
-def _bare(token: str) -> str:
-    return re.sub(r"[^\w]", "", token).lower()
-
-
 def salutation_for(recipient_name: str | None) -> str:
     """Return a peer greeting: first name only for a real person ("Hi Charles,"), else a plain "Hi,".
 
@@ -358,16 +345,7 @@ def salutation_for(recipient_name: str | None) -> str:
     """
     if is_stand_in_name(recipient_name):
         return "Hi,"
-    first, *rest = recipient_name_parts(recipient_name)
-    tokens = first.split()
-    if len([t for t in tokens if _bare(t) not in _HONORIFICS]) == 1:
-        # One word before the comma is a last name; the first name follows, unless that is a job or a credential.
-        given = [t for part in rest if not names_a_role(part) for t in part.split() if _bare(t) not in _CREDENTIALS]
-        tokens = [*given, *tokens]
-    honorific = next((t for t in tokens if _bare(t) in _HONORIFICS), "")
-    names = [t for t in tokens if _bare(t) not in _HONORIFICS]
-    while len(names) > 1 and _bare(names[-1]) in _CREDENTIALS:
-        names.pop()
+    honorific, names = split_person_name(recipient_name)
     if not names or not names[0][0].isalpha():
         return "Hi,"
     if len(names) == 1 and honorific:

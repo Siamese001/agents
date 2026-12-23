@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 import uuid
+from collections.abc import Callable
 from typing import Any, List, Optional, Sequence
 
 from apps_lic.domain.models import (
@@ -341,6 +342,72 @@ class TouchSequencePlanner:
         d.metadata["failure_reasons"] = list(verdict.failure_reasons)
         return verdict
 
+    def _touch_writer(
+        self,
+        touch_number: int,
+        candidate: CandidateProfile,
+        opportunity: TargetOpportunity,
+        channel: ChannelType,
+        persona: AudiencePersona,
+        day_offset: int,
+        sequence_id: str,
+        *,
+        opening: TouchPoint | None,
+    ) -> Callable[[int, Sequence[str]], TouchPoint]:
+        """How to write one touch, given the attempt number and the feedback; ``opening`` is the note 1 that is kept."""
+        subject = opening.draft.subject if opening else ""
+        facts = list(opening.draft.grounded_facts_used) if opening else []
+
+        def write(attempt: int, feedback: Sequence[str]) -> TouchPoint:
+            if touch_number == 1:
+                return self._generate_touch_1(
+                    candidate, opportunity, channel, persona, day_offset, sequence_id, attempt=attempt, feedback=feedback,
+                )
+            if touch_number == 2:
+                return self._generate_touch_2(
+                    candidate, opportunity, persona, day_offset, sequence_id, t1_subject=subject, attempt=attempt,
+                    feedback=feedback, t1_fact_ids=facts,
+                )
+            return self._generate_touch_3(
+                candidate, opportunity, persona, day_offset, sequence_id, attempt=attempt, feedback=feedback,
+                t1_subject=subject,
+            )
+
+        return write
+
+    def _redraft_until_passed(
+        self,
+        write: Callable[[int, Sequence[str]], TouchPoint],
+        first: TouchPoint,
+        verdict: AuthoritativeVerdict,
+        candidate: CandidateProfile,
+        opportunity: TargetOpportunity,
+        retries: int,
+    ) -> tuple[TouchPoint, AuthoritativeVerdict]:
+        """Redraft with the last verdict as feedback, at most ``retries`` times; the last draft is kept either way."""
+        touch = first
+        for attempt in range(1, retries + 1):
+            touch = write(attempt, _verdict_feedback(verdict))
+            self._keep_first_draft(first, touch)
+            verdict = self._evaluate_and_repair_touch(touch, candidate, opportunity)
+            if verdict.passed:
+                touch.draft.metadata["regenerated"] = True
+                touch.draft.metadata["retry_attempts"] = attempt
+                break
+        return touch, verdict
+
+    @staticmethod
+    def _blocked_record(touch: TouchPoint, verdict: AuthoritativeVerdict) -> dict[str, Any]:
+        return {
+            "touch_number": touch.touch_number,
+            "day_offset": touch.day_offset,
+            "channel": touch.channel.value,
+            "objective": touch.objective,
+            "status": "BLOCKED",
+            "failure_reasons": list(verdict.failure_reasons),
+            "violations": list(verdict.violations),
+        }
+
     def plan_sequence(
         self,
         candidate: CandidateProfile,
@@ -363,67 +430,26 @@ class TouchSequencePlanner:
         else:
             day_offsets = [0, 4, 10]
 
-        t1 = self._generate_touch_1(candidate, opportunity, effective_primary, persona, day_offsets[0], sequence_id, attempt=0)
-        v1 = self._evaluate_and_repair_touch(t1, candidate, opportunity)
-        t2 = self._generate_touch_2(
-            candidate, opportunity, persona, day_offsets[1], sequence_id, t1_subject=t1.draft.subject, attempt=0,
-            t1_fact_ids=t1.draft.grounded_facts_used,
-        )
-        v2 = self._evaluate_and_repair_touch(t2, candidate, opportunity)
-        t3 = self._generate_touch_3(
-            candidate, opportunity, persona, day_offsets[2], sequence_id, attempt=0, t1_subject=t1.draft.subject
-        )
-        v3 = self._evaluate_and_repair_touch(t3, candidate, opportunity)
-
+        # Each touch is settled, redrafts included, before the next is written: a follow-up replies to the note
+        # that is kept, so it needs that note's subject and facts, not those of a draft that was thrown away.
         final_touches: List[TouchPoint] = []
         blocked_summary: List[dict] = []
         regenerated_touch_numbers: List[int] = []
-
-        for idx, (touch, verdict) in enumerate(zip([t1, t2, t3], [v1, v2, v3])):
-            touch_num = idx + 1
-            if verdict.passed:
-                final_touches.append(touch)
-                continue
-
-            regenerated_touch_numbers.append(touch_num)
-            current_touch, current_verdict = touch, verdict
-
-            for attempt in range(1, self.MAX_TOUCH_RETRIES + 1):
-                feedback = _verdict_feedback(current_verdict)
-                if touch_num == 1:
-                    new_touch = self._generate_touch_1(
-                        candidate, opportunity, effective_primary, persona, day_offsets[0], sequence_id, attempt=attempt,
-                        feedback=feedback,
-                    )
-                elif touch_num == 2:
-                    new_touch = self._generate_touch_2(
-                        candidate, opportunity, persona, day_offsets[1], sequence_id, t1_subject=t1.draft.subject, attempt=attempt,
-                        feedback=feedback, t1_fact_ids=t1.draft.grounded_facts_used,
-                    )
-                else:
-                    new_touch = self._generate_touch_3(
-                        candidate, opportunity, persona, day_offsets[2], sequence_id, attempt=attempt, feedback=feedback,
-                        t1_subject=t1.draft.subject,
-                    )
-                self._keep_first_draft(touch, new_touch)
-                current_verdict = self._evaluate_and_repair_touch(new_touch, candidate, opportunity)
-                current_touch = new_touch
-                if current_verdict.passed:
-                    current_touch.draft.metadata["regenerated"] = True
-                    current_touch.draft.metadata["retry_attempts"] = attempt
-                    break
-
-            final_touches.append(current_touch)
-            if not current_verdict.passed:
-                blocked_summary.append({
-                    "touch_number": current_touch.touch_number,
-                    "day_offset": current_touch.day_offset,
-                    "channel": current_touch.channel.value,
-                    "objective": current_touch.objective,
-                    "status": "BLOCKED",
-                    "failure_reasons": list(current_verdict.failure_reasons),
-                    "violations": list(current_verdict.violations),
-                })
+        for touch_num in (1, 2, 3):
+            write = self._touch_writer(
+                touch_num, candidate, opportunity, effective_primary, persona, day_offsets[touch_num - 1], sequence_id,
+                opening=final_touches[0] if final_touches else None,
+            )
+            touch = write(0, ())
+            verdict = self._evaluate_and_repair_touch(touch, candidate, opportunity)
+            if not verdict.passed:
+                regenerated_touch_numbers.append(touch_num)
+                touch, verdict = self._redraft_until_passed(
+                    write, touch, verdict, candidate, opportunity, self.MAX_TOUCH_RETRIES
+                )
+            final_touches.append(touch)
+            if not verdict.passed:
+                blocked_summary.append(self._blocked_record(touch, verdict))
 
         seq_status = "PASSED" if not blocked_summary else "BLOCKED"
         all_passed = seq_status == "PASSED"
@@ -503,48 +529,16 @@ class TouchSequencePlanner:
                 updated_touches.append(touch)
                 continue
 
-            day_offset, channel = touch.day_offset, touch.channel
-            persona = touch.draft.audience_persona or AudiencePersona.EXECUTIVE_CONTACT
-            current_touch = touch
-            verdict = self._evaluate_and_repair_touch(current_touch, candidate, opportunity)
-
-            for attempt in range(1, retries + 1):
-                feedback = _verdict_feedback(verdict)
-                if touch_number == 1:
-                    new_touch = self._generate_touch_1(
-                        candidate, opportunity, channel, persona, day_offset, sequence.sequence_id, attempt=attempt,
-                        feedback=feedback,
-                    )
-                elif touch_number == 2:
-                    t1_subj = sequence.touches[0].draft.subject if sequence.touches else ""
-                    new_touch = self._generate_touch_2(
-                        candidate, opportunity, persona, day_offset, sequence.sequence_id, t1_subject=t1_subj, attempt=attempt,
-                        feedback=feedback,
-                    )
-                else:
-                    new_touch = self._generate_touch_3(
-                        candidate, opportunity, persona, day_offset, sequence.sequence_id, attempt=attempt, feedback=feedback,
-                        t1_subject=sequence.touches[0].draft.subject if sequence.touches else "",
-                    )
-                self._keep_first_draft(touch, new_touch)
-                verdict = self._evaluate_and_repair_touch(new_touch, candidate, opportunity)
-                current_touch = new_touch
-                if verdict.passed:
-                    current_touch.draft.metadata["regenerated"] = True
-                    current_touch.draft.metadata["retry_attempts"] = attempt
-                    break
-
+            write = self._touch_writer(
+                touch_number, candidate, opportunity, touch.channel,
+                touch.draft.audience_persona or AudiencePersona.EXECUTIVE_CONTACT, touch.day_offset, sequence.sequence_id,
+                opening=sequence.touches[0],
+            )
+            verdict = self._evaluate_and_repair_touch(touch, candidate, opportunity)
+            current_touch, verdict = self._redraft_until_passed(write, touch, verdict, candidate, opportunity, retries)
             updated_touches.append(current_touch)
             if not verdict.passed:
-                new_blocked.append({
-                    "touch_number": current_touch.touch_number,
-                    "day_offset": current_touch.day_offset,
-                    "channel": current_touch.channel.value,
-                    "objective": current_touch.objective,
-                    "status": "BLOCKED",
-                    "failure_reasons": list(verdict.failure_reasons),
-                    "violations": list(verdict.violations),
-                })
+                new_blocked.append(self._blocked_record(current_touch, verdict))
 
         for b in sequence.blocked_touches:
             if b.get("touch_number") != touch_number and b not in new_blocked:

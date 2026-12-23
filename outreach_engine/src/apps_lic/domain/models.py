@@ -79,6 +79,11 @@ def _plain_words(raw: Any) -> str:
     return re.sub(r"[\W_]+", " ", str(raw or "").lower()).strip()
 
 
+def same_words(left: Any, right: Any) -> bool:
+    """Whether two names or titles differ at most in capitals, spacing and punctuation."""
+    return _plain_words(left) == _plain_words(right)
+
+
 def _plain_title(title: Any) -> str:
     """A job title in plain words: jobs once held are left out and short forms of vice president are spelled out."""
     text = str(title or "").lower()
@@ -132,13 +137,63 @@ def parse_recipient_class(raw: Any) -> RecipientClass:
     raise ValueError(f"Unknown recipient class {raw!r}; use one of {[c.value for c in RecipientClass]}.")
 
 
+# The role's own reporting line: "This role reports to ...", or "Reports to ..." opening a line or a table cell.
+# Anywhere else, "reports to" has somebody else as its subject.
+_REPORTS_TO_RE = re.compile(
+    r"(?:^[\s>#*_\-\u2022]*(?:\d+[.)]\s*)?(?:reports|reporting)|^[\s>#*_\-\u2022]*(?:role|position)(?: reports)"
+    r"|\b(?:you|the (?:successful|selected) candidate) (?:reports?|will report)"
+    r"|\b(?:the|this) (?:role|position|job|post) (?:reports|reporting|will report))"
+    r" (?:directly )?(?:in)?to\b[\s:*_]*(?P<manager>.*)",
+    re.IGNORECASE,
+)
+# "Dr." and "M." do not end a sentence.
+_SHORT_FORM_STOP_RE = re.compile(r"\b(dr|mr|mrs|ms|prof|rev|hon|jr|sr|[a-z])\.", re.IGNORECASE)
+
+
+def _names_person(manager: str, given: str, surname: str) -> bool:
+    """Whether ``manager``, such as "CIO Ana M. Lopez", names this person and not only someone with the surname."""
+    words = [w for w in _plain_words(re.sub(r"['\u2019]s\b", " possessive", manager)).split() if w not in _HONORIFICS]
+    for at, word in enumerate(words):
+        if word != surname or words[at + 1 : at + 2] == ["possessive"]:
+            continue
+        before = [w for w in words[:at] if len(w) > 1]
+        initials = [w for w in words[:at] if len(w) == 1]
+        if given and given in before:
+            named_after = before[: before.index(given)]
+        elif not given or not before or before[-1] in _ROLE_WORDS:
+            if given and initials and initials[0] != given[0]:
+                continue
+            named_after = before
+        else:
+            continue
+        # "the deputy of Ana Lopez" is another person.
+        if named_after[-1:] not in (["of"], ["under"], ["for"], ["with"], ["by"], ["from"]):
+            return True
+    return False
+
+
 def _role_reports_to(name: Any, briefing: Any) -> bool:
     """Whether the briefing says the role itself reports to this person ("| Reports to CITO Ana Lopez |")."""
-    if not str(name or "").strip() or is_stand_in_name(str(name)):
+    if is_stand_in_name(name):
         return False
-    surname = re.escape(str(name).split(",")[0].split()[-1])
-    # With no subject before "Reports to", the line is about the role, not about somebody else's manager.
-    return re.search(rf"(?:^|[|;.(])[ \t>*-]*(?i:reports to)\b[^\n|;.]{{0,60}}\b{surname}\b", str(briefing or ""), re.MULTILINE) is not None
+    person = [w for part in split_person_name(name)[1] for w in _plain_words(part).split()]
+    if not person:
+        return False
+    given, surname = (person[0] if len(person) > 1 else ""), person[-1]
+    cells = [c for c in re.split(r"[\n|]", str(briefing or "")) if _plain_words(c)]
+    for at, cell in enumerate(cells):
+        match = _REPORTS_TO_RE.search(cell)
+        if match is None:
+            continue
+        # A heading or a table label holds only "Reports to"; the name is in the next line or cell.
+        manager = match.group("manager") if _plain_words(match.group("manager")) else " ".join(cells[at + 1 : at + 2])
+        parts = [p for p in re.split(r"[,;(]|\.(?=\s|$)", _SHORT_FORM_STOP_RE.sub(r"\1", manager)) if _plain_words(p)]
+        # "CIO, Ana Lopez" gives the title first; otherwise what follows the first comma is not the manager.
+        if len(parts) > 1 and _plain_words(parts[0]).split()[-1] in _ROLE_WORDS:
+            parts = parts[1:]
+        if parts and _names_person(parts[0], given, surname):
+            return True
+    return False
 
 
 def resolve_recipient_class(
@@ -178,6 +233,34 @@ def recipient_name_parts(name: Any) -> List[str]:
     """A recipient name split at commas and spaced dashes, without remarks in parentheses; the first part may be blank."""
     text = re.sub(r"\([^)]*\)", " ", str(name or ""))
     return [part.strip() for part in re.split(r",|\s[-\u2013\u2014|]\s", text)]
+
+
+_HONORIFICS = frozenset({"dr", "mr", "mrs", "ms", "miss", "mx", "prof", "professor", "sir", "dame", "lord", "lady", "rev", "hon"})
+_CREDENTIALS = frozenset(
+    {"phd", "dphil", "md", "do", "dds", "jd", "esq", "mba", "ms", "msc", "ma", "ba", "bs", "bsc", "cpa", "cfa", "caia", "frm",
+     "pmp", "pe", "rn", "cissp", "cisa", "cism", "ccp", "fsa", "asa", "shrm", "sphr", "phr", "jr", "sr", "ii", "iii", "iv"}
+)
+
+
+def split_person_name(name: Any) -> tuple[str, List[str]]:
+    """A person's honorific and names in speaking order, without remarks, credentials and suffixes.
+
+    "Morris, Charles" is read last name first.
+    """
+    def bare(token: str) -> str:
+        return re.sub(r"[^\w]", "", token).lower()
+
+    first, *rest = recipient_name_parts(name)
+    tokens = first.split()
+    if len([t for t in tokens if bare(t) not in _HONORIFICS]) == 1:
+        # One word before the comma is a last name; the first name follows, unless that is a job or a credential.
+        given = [t for part in rest if not names_a_role(part) for t in part.split() if bare(t) not in _CREDENTIALS]
+        tokens = [*given, *tokens]
+    honorific = next((t for t in tokens if bare(t) in _HONORIFICS), "")
+    names = [t for t in tokens if bare(t) not in _HONORIFICS]
+    while len(names) > 1 and bare(names[-1]) in _CREDENTIALS:
+        names.pop()
+    return honorific, names
 
 
 def is_stand_in_name(name: Any) -> bool:
