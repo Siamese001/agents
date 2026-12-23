@@ -178,6 +178,27 @@ def test_label_only_approval_passes(repo: Path, tmp_path: Path) -> None:
     assert ok is True, message
 
 
+def test_a_stored_response_without_an_answer_keeps_the_earlier_yes(repo: Path, tmp_path: Path) -> None:
+    _answers(tmp_path / "h.sqlite", repo, ("APPROVED", YES), ("APPROVED", "{'questions': [], 'answers': {}}"))
+    ok, message = _check(repo, tmp_path / "h.sqlite")
+    assert ok is True, message
+
+
+def test_a_yes_after_another_pick_approves_again(repo: Path, tmp_path: Path) -> None:
+    _answers(tmp_path / "h.sqlite", repo, ("APPROVED", YES), ("APPROVED", "Fix the tests first (Recommended)"), ("APPROVED", YES))
+    ok, message = _check(repo, tmp_path / "h.sqlite")
+    assert ok is True, message
+
+
+def test_another_pick_about_another_branch_changes_nothing(repo: Path, tmp_path: Path) -> None:
+    db = tmp_path / "h.sqlite"
+    _record(db, repo, ASK, YES)
+    _record(db, repo, f"Merge {BRANCH}-v2 into main?", "Fix the tests first (Recommended)", label_only=True,
+            recorded_at="2099-01-02T00:00:00Z")
+    ok, message = _check(repo, db)
+    assert ok is True, message
+
+
 def test_newest_of_approve_and_overridden_hold_wins(repo: Path, tmp_path: Path) -> None:
     held, approved = tmp_path / "held.sqlite", tmp_path / "approved.sqlite"
     _answers(held, repo, ("APPROVED", YES), ("OVERRIDDEN", NO))
@@ -257,6 +278,13 @@ def test_branch_named_only_in_the_picked_description_is_seen(repo: Path, tmp_pat
         ("ANSWERED", "hold off"),
         ("ANSWERED", "[No preference] hold"),
         ("APPROVED", "[User dismissed this question] don't merge yet"),
+        ("APPROVED", "{'questions': [{'question': 'Merg"),
+        ("APPROVED", "{'questions': [], 'answers': {}, 'response': 'merge it after lunch'}"),
+        ("APPROVED", "Fix the tests first (Recommended)"),
+        ("HUMAN_SELECTED", "(Recommended) Measure with a live run first. Confidence: HIGH (70%)"),
+        ("APPROVED", "[No preference, hold it]"),
+        ("ANSWERED", "[No preference, wait for Dana]"),
+        ("OVERRIDDEN", "Run the full tests first, then merge"),
     ],
 )
 def test_unreadable_or_declining_answer_after_an_approval_is_a_hold(
