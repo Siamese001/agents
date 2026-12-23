@@ -52,11 +52,11 @@ def test_template_v15_judge_aligned_markers():
     raw = TEMPLATE.read_text(encoding="utf-8")
     assert "EXEC_SUMMARY_PROMPT_JUDGE_ALIGNED_V10" in raw
     assert "display_metric_weave_contract" in raw
-    assert "leadership-first" in raw.lower()
+    assert "skeptical hiring committee reads the summary in six seconds" in raw
     assert "claude_synthesis_pass_contract" not in raw
     assert "connective_variety_contract" not in raw
     assert "<third_person_voice_contract>" in raw
-    assert "<six_sentence_period_contract>" in raw
+    assert "<visual_sentence_band_contract>" in raw
     assert "proof-safe narrative order" not in raw
     assert "executive_strategy_thesis" in raw
     assert "judge_alignment_contract" in raw

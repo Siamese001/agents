@@ -579,7 +579,18 @@ def test_bundle_graph_hydration_repairs_anthropic_default_fact_collapse():
         }
     }
 
-    assert all(cat.get("selection_score") is not None for cat in categories)
+    # This partnerships role's plan holds no platform-engineering evidence. Those categories keep the
+    # default fact and get no score; the repair never lends them another role's facts.
+    unsupported = [cat for cat in categories if cat.get("selection_score") is None]
+    assert {cat["competency_bundle_id"] for cat in unsupported} == {
+        "ccb_agentic_platforms",
+        "ccb_runtime_governance",
+        "ccb_retrieval_context_engineering",
+        "ccb_llmops_reliability",
+    }
+    assert all(cat["source_fact_ids"] == [fallback_fact] for cat in unsupported)
+    categories = [cat for cat in categories if cat.get("selection_score") is not None]
+    assert all(fallback_fact not in cat["source_fact_ids"] for cat in categories)
     assert len({cat["selection_score"] for cat in categories}) > 1
     assert q.check_source_fact_concentration_limit(categories).passed is True
     assert q.check_per_category_confidence_nonconstant(categories).passed is True

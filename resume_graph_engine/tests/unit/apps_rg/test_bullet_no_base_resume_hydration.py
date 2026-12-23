@@ -37,9 +37,9 @@ class TestNgramOverlapMath:
 
     def test_partial_overlap_detected(self) -> None:
         """Near-duplicate texts should produce non-zero overlap, though not necessarily > 0.2.
-        The 4-gram tokenizer splits hyphenated terms; overlap > 0 is sufficient to detect similarity.
+        A hyphenated term is one token; any shared run of four words is enough to detect similarity.
         """
-        gen = "Architected cloud-native AI analytics platforms for regulated financial institutions"
+        gen = "Architected cloud-native AI and analytics platforms for regulated financial institutions"
         ref = "AI and Data Platform: Architected cloud-native AI and analytics platforms that enabled governed enterprise decision systems"
         overlap = compute_max_ngram_overlap(gen, ref, n=4)
         assert overlap > 0.0, f"Expected non-zero overlap for similar texts, got {overlap}"

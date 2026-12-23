@@ -111,7 +111,8 @@ def _valid_causal_allocation() -> dict:
     }
 
 
-def test_section_failure_forensics_emits_independent_failure_rca(tmp_path: Path) -> None:
+def test_section_failure_forensics_emits_independent_failure_rca(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setenv("APPS_RG_E2E_BASELINE_REF", str(tmp_path / "no_such_baseline.json"))
     run = tmp_path / "headline_failed"
     run.mkdir()
     (run / "headline_output.txt").write_text("AWS Migration Modernization Execution\n", encoding="utf-8")

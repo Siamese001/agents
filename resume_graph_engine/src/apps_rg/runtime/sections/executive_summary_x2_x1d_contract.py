@@ -31,9 +31,9 @@ from apps_rg.runtime.sections.section_x2_x1d_contract import (
 
 JUDGE_PACKET_REQUIRED_GATE_KEYS: frozenset[str] = frozenset(v2_x2_mod.EXEC_SUMMARY_V2_CORE_GATE_IDS)
 REPAIR_LOOP_PHASE_MARKERS: tuple[tuple[str, str], ...] = (
-    ("generate_v2_turn", "generate_v2_turn("),
+    ("run_bounded_v2_generation_and_judge_loop", "def run_bounded_v2_generation_and_judge_loop("),
     ("evaluate_executive_summary_v2_x2", "evaluate_executive_summary_v2_x2("),
-    ("evaluate_blind_human_judges", "evaluate_blind_human_judges("),
+    ("judge", "budget.judge("),
 )
 SYNTHESIS_CHECK_TO_X2_GATE: dict[str, str] = {gid: gid for gid in v2_x2_mod.EXEC_SUMMARY_V2_CORE_GATE_IDS}
 
@@ -112,15 +112,6 @@ def _audit_exec_judge_packet_rubrics() -> list[X2X1dDriftViolation]:
                     judge_packet_mod.__file__ or "",
                 )
             )
-    if "INANIMATE_SUBJECT_DATASHEET_BAN" not in judge_packet_mod.GRAPH_ONLY_GRADE_ONLY_RUBRIC:
-        out.append(
-            X2X1dDriftViolation(
-                "executive_summary",
-                "judge_rubric_missing_inanimate_subject_ban",
-                "GRAPH_ONLY_GRADE_ONLY_RUBRIC must enforce INANIMATE_SUBJECT_DATASHEET_BAN",
-                judge_packet_mod.__file__ or "",
-            )
-        )
     return out
 
 

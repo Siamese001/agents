@@ -71,57 +71,31 @@ def test_format_selected_facts_for_c0_preferred_display_text_field_takes_priorit
 
 
 # ---------------------------------------------------------------------------
-# Test 2: composition plan emits s4_opener_directive for SVP lane ≥3 brushstrokes.
+# Test 2: every composition plan carries the spoken-voice opener rule.
 # ---------------------------------------------------------------------------
 
 def _make_brushstroke(bid: str) -> dict:
     return {"brushstroke_id": bid, "required_fact_ids": [], "image_goal": f"goal for {bid}"}
 
 
-def test_composition_plan_s4_opener_directive_svp_lane():
-    """format_composition_plan_for_pa must emit s4_opener_directive when SVP lane + ≥3 brushstrokes."""
+@pytest.mark.parametrize("brushstroke_count", [2, 4])
+def test_composition_plan_tells_the_writer_to_vary_openers(brushstroke_count: int) -> None:
+    """The rule covers all sentences, so it does not depend on how many brushstrokes the plan has."""
     from apps_rg.runtime.sections.executive_summary_composition import format_composition_plan_for_pa
 
-    plan = {
-        "schema": "executive_summary_composition_plan_v1",
-        "dominant_arc": "B2_governed_platform_system",
-        "target_picture": "SVP IT strategy arc",
-        "strategy_executive": True,
-        "brushstrokes": [
-            _make_brushstroke("B1_executive_identity"),
-            _make_brushstroke("B2_governed_platform_system"),
-            _make_brushstroke("B3_control_evidence_discipline"),
-            _make_brushstroke("B4_business_role_fit"),
-        ],
-        "s5_metric_binding": {
-            "metric_display_fact_id": "fact_quant_hpc_001",
-            "credential_fact_id": "fact_quant_hpc_003",
-            "display_metric_required": True,
-        },
-    }
-    block = format_composition_plan_for_pa(plan)
-    assert "s4_opener_directive" in block, (
-        f"s4_opener_directive must appear in composition block for SVP lane with ≥3 brushstrokes.\n{block}"
+    names = ["B1_executive_identity", "B2_governed_platform_system", "B3_control_evidence_discipline", "B4_business_role_fit"]
+    block = format_composition_plan_for_pa(
+        {
+            "schema": "executive_summary_composition_plan_v1",
+            "dominant_arc": "B2_governed_platform_system",
+            "target_picture": "SVP IT strategy arc",
+            "strategy_executive": True,
+            "brushstrokes": [_make_brushstroke(name) for name in names[:brushstroke_count]],
+        }
     )
-    assert "non-stock opener" in block
-
-
-def test_composition_plan_no_s4_directive_when_fewer_than_3_brushstrokes():
-    """s4_opener_directive must NOT fire for plans with < 3 brushstrokes (no triple-stack risk)."""
-    from apps_rg.runtime.sections.executive_summary_composition import format_composition_plan_for_pa
-
-    plan = {
-        "schema": "executive_summary_composition_plan_v1",
-        "dominant_arc": "B2_governed_platform_system",
-        "target_picture": "short arc",
-        "strategy_executive": True,
-        "brushstrokes": [
-            _make_brushstroke("B1_executive_identity"),
-            _make_brushstroke("B2_governed_platform_system"),
-        ],
-    }
-    block = format_composition_plan_for_pa(plan)
-    assert "s4_opener_directive" not in block
+    assert block.count("spoken_voice_directive:") == 1
+    assert "Open every sentence with a distinct concrete subject or role hook" in block
+    assert "NEVER use AI bridge crutches" in block
 
 
 # ---------------------------------------------------------------------------

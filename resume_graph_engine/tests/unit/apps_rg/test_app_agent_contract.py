@@ -18,7 +18,8 @@ def test_apps_rg_agent_contract_is_openai_cli_owned() -> None:
     legacy_agent_file = APPS_RG_ROOT / ("CLAUDE" + ".md")
 
     assert agents.is_file(), "apps_rg/AGENTS.md must exist"
-    assert not legacy_agent_file.exists(), "legacy app-agent guidance should be removed"
+    # The CLI coding agent reads its own file name; that file may only point at AGENTS.md.
+    assert legacy_agent_file.read_text(encoding="utf-8").strip() == "@AGENTS.md"
 
     agents_text = agents.read_text(encoding="utf-8")
 

@@ -96,19 +96,19 @@ def test_paragraph_max_words_fails_when_over_cap() -> None:
     assert reason is not None and "exceeds maximum" in reason
 
 
-def test_paragraph_max_words_uses_150_word_ssot_boundary() -> None:
-    assert EXEC_SUMMARY_MAX_WORDS == 110
-    for count in (85, 100, 110):
+def test_paragraph_max_words_uses_ssot_boundary() -> None:
+    assert EXEC_SUMMARY_MAX_WORDS == 145
+    for count in (85, 110, 145):
         ok, reason = check_exec_summary_paragraph_max_words(
             " ".join(["word"] * count), parsed_output={}
         )
         assert ok is True, reason
 
     ok, reason = check_exec_summary_paragraph_max_words(
-        " ".join(["word"] * 111), parsed_output={}
+        " ".join(["word"] * 146), parsed_output={}
     )
     assert ok is False
-    assert reason == "executive summary word count 111 exceeds maximum 110"
+    assert reason == "executive summary word count 146 exceeds maximum 145"
 
 
 def test_paragraph_max_words_passes_for_short_four_sentence_paragraph() -> None:

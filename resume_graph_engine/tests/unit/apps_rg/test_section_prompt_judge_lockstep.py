@@ -27,28 +27,8 @@ from apps_rg.runtime.sections.section_prompt_judge_alignment import (
 )
 from apps_rg.runtime.sections.section_product_shape_ssot import section_product_shape
 
-_DECISIVE = "markers absent in judge: ['group_{}:decisive_failure']"
 # (section, violation kind, detail) -> why it is pinned. Owners fix the prompt or rubric, then delete the entry.
 KNOWN_DRIFT: dict[tuple[str, str, str], str] = {
-    **{
-        (section, "family_marker_missing_judge", f"{family} " + _DECISIVE.format(group)): (
-            "Judge v3 rubrics dropped the decisive-failure wording FAMILY_MARKER_GROUPS still requires "
-            "(graph_skills_x1d_rubric_contract; test_graph_skills_x1d_rubric_w4 fails the same way)"
-        )
-        for section, family, group in (
-            ("competencies", "competencies", 5),
-            ("slalom_bullets", "role_episode", 4),
-            ("unify_bullets", "bullets", 5),
-            ("ibm_bullets", "bullets", 5),
-            ("insurtech_bullets", "role_episode", 4),
-            ("slalom_narrative", "role_episode", 4),
-            ("unify_narrative", "narrative", 4),
-            ("ibm_narrative", "narrative", 4),
-            ("insurtech_narrative", "role_episode", 4),
-            ("executive_summary", "executive_summary", 5),
-            ("headline", "headline", 5),
-        )
-    },
     # No proof-boundary field drift is accepted: every boundary a writer is told (JD, briefing and
     # companion sections are not proof; targeting context is targeting only) is stated to its judge, so a
     # judge-side boundary that drifts away fails test_audit_reports_exactly_the_known_drift.

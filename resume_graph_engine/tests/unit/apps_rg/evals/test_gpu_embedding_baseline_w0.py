@@ -16,6 +16,7 @@ from apps_rg.evals.gpu_embedding_baseline_w0 import (
     resolve_output_path,
     validate_receipt,
 )
+from apps_rg.runtime.sections.section_spec import CANONICAL_SECTION_IDS
 
 ROOT = Path(__file__).resolve().parents[4]
 CLI = ROOT / "tools/apps_rg_standalone/gpu_embedding_baseline_w0.py"
@@ -30,7 +31,7 @@ def test_workloads_bind_current_production_shapes_and_tracked_inputs() -> None:
         "c02_section_retrieval_representative",
         "r1b_projection_representative",
     ]
-    assert [len(workload.texts) for workload in workloads] == [6, 11, 7, 8]
+    assert [len(workload.texts) for workload in workloads] == [6, 11, len(CANONICAL_SECTION_IDS), 8]
     assert [workload.batch_size for workload in workloads] == [6, 11, 1, 64]
     assert workloads[0].source_bindings["query_manifest_sha256"] == (
         "4d8ce879651426c6d6103a72b3dda0354cca8de4aaffdec4f06c1fd6e6edd2c6"

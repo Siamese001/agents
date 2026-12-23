@@ -65,12 +65,9 @@ def test_briefing_ranked_selection_uses_dedicated_cap() -> None:
 
 
 def test_claude_era_token_defaults() -> None:
-    """Post-RetiredProvider-removal Claude-era defaults (2026-06-13)."""
-    assert DEFAULT_SCRATCH_MAX_OUTPUT_TOKENS == 4096
-    assert DEFAULT_REGEN_MAX_OUTPUT_TOKENS == 4096
-    assert HARD_CAP_SCRATCH_MAX_OUTPUT_TOKENS == 8192
-    assert RESERVED_SYSTEM_SCHEMA_TOKENS == 512
-    assert DEFAULT_FIRST_PASS_INPUT_UTILIZATION_MAX == 0.95
+    """Thinking tokens count against the output cap, so 4096 truncated drafts; both caps share the hard cap."""
+    assert DEFAULT_SCRATCH_MAX_OUTPUT_TOKENS == HARD_CAP_SCRATCH_MAX_OUTPUT_TOKENS == 16384
+    assert DEFAULT_REGEN_MAX_OUTPUT_TOKENS == HARD_CAP_SCRATCH_MAX_OUTPUT_TOKENS
 
 
 def test_available_input_tokens_formula() -> None:

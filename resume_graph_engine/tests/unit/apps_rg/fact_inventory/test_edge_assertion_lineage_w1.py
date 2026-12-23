@@ -48,6 +48,8 @@ def test_ac1_1_all_edges_have_typed_assertion_contract(db_conn: sqlite3.Connecti
         "METRIC_BINDING",
         "TEMPORAL_SEQUENCE",
         "ASSOCIATIVE_BRIDGE",
+        "CROSS_ARC_CONTINUITY",
+        "CREDENTIAL_VALIDATION",
     }
     allowed_bases = {
         "evidence_reference",
@@ -201,11 +203,19 @@ def test_ac1_5_neighborhoods_parallel_edges_and_sibling_lineage(db_conn: sqlite3
         "SELECT count(*) FROM graph_edges WHERE COALESCE(traversable, 1) = 1"
     ).fetchone()[0]
     total_neigh_edges = db_conn.execute(
-        "SELECT sum(json_array_length(edge_ids_json)) FROM graph_neighborhoods"
+        "SELECT sum(json_array_length(edge_ids_json)) FROM graph_neighborhoods WHERE distance = 1"
     ).fetchone()[0]
     # In an undirected or bidirectional neighborhood expansion, each directed traversable edge appears twice
     assert total_neigh_edges == 2 * traversable_edge_count, (
         f"Expected total neighbor edge IDs {2 * traversable_edge_count}, found {total_neigh_edges}"
+    )
+
+    # Farther neighborhoods carry one edge per hop.
+    assert (
+        db_conn.execute(
+            "SELECT count(*) FROM graph_neighborhoods WHERE distance > 1 AND json_array_length(edge_ids_json) <> distance"
+        ).fetchone()[0]
+        == 0
     )
 
     # No empty edge_ids_json

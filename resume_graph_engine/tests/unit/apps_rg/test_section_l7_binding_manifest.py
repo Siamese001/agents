@@ -56,7 +56,7 @@ def test_manifest_modular_lane_missing_l7(tmp_path: Path) -> None:
     assert doc["artifact_classifications"]["section_runtime_proof_bundle.json"] == CLASS_APPS_RG_SHIM
     assert doc["artifact_classifications"]["runtime_gate_verdict_bundle.json"] == CLASS_NOT_APPLICABLE
     assert doc["design_law_owner_classifications"]["x2_gate_outputs.json"] == "APP_DOMAIN_EVIDENCE"
-    assert "section_l7_binding_manifest is not apps_rg_runtime_how_trace" in doc["explicit_non_claims"]
+    assert "section_l7_binding_manifest is not apps_rg_how_trace" in doc["explicit_non_claims"]
 
 
 def test_x2_not_classified_as_gate_verdict(tmp_path: Path) -> None:
@@ -214,7 +214,7 @@ def test_trusted_spine_proof_from_certification_fixture(tmp_path: Path) -> None:
 def test_trusted_how_trace_shape() -> None:
     doc = {
         "schema_version": "1.0",
-        "runtime_subject": "apps_rg_runtime",
+        "runtime_subject": "apps_rg",
         "evidence_plane": "L7_AUDITABILITY",
         "stages": [],
     }

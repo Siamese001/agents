@@ -502,7 +502,9 @@ def test_section_c0_room_enabled_for_competencies() -> None:
     from apps_rg.runtime.c0.evidence_room import section_c0_evidence_room_enabled
     from apps_rg.runtime.internal.generated_lane_rollup import GENERATED_LANES
 
-    assert C0_SECTIONS_ENABLED == frozenset(GENERATED_LANES)
+    # EY and Early Career are not drafted, but their allocated evidence still goes through the room.
+    consolidated = {f"{lane}_{kind}" for lane in ("ey", "early_career") for kind in ("bullets", "narrative")}
+    assert C0_SECTIONS_ENABLED == frozenset(GENERATED_LANES) | consolidated
     for lane in GENERATED_LANES:
         assert section_c0_evidence_room_enabled(lane)
     assert not section_c0_evidence_room_enabled("not_a_lane")

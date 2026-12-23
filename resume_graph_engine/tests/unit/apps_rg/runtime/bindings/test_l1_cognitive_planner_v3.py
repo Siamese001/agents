@@ -917,7 +917,7 @@ def test_v2_control_omits_v3_cognitive_plan_from_l1_contract(
     )
 
 
-def test_unassigned_legacy_binding_stays_on_v2_control(
+def test_unassigned_binding_gets_the_v3_plan_and_explicit_v2_does_not(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     payload = _payload("Requirements\n- Must lead platform engineering.")
@@ -941,11 +941,18 @@ def test_unassigned_legacy_binding_stays_on_v2_control(
     plan = l1_plan_apps_rg(validated)
 
     assert plan.task_spec["l1_cognitive_treatment"] == build_l1_cognitive_treatment(
-        L1_COGNITIVE_V2_CONTROL_ARM,
+        L1_COGNITIVE_V3_CANDIDATE_ARM,
         assignment_origin="LEGACY_L1_DEFAULT",
     )
-    assert "apps_rg_cognitive_v3_plan" not in plan.task_spec
-    assert "apps_rg_cognitive_v3_critique_ref" not in plan.output_expectation
+    assert "apps_rg_cognitive_v3_plan" in plan.task_spec
+
+    payload["task_spec"]["l1_cognitive_treatment"] = build_l1_cognitive_treatment(
+        L1_COGNITIVE_V2_CONTROL_ARM,
+        assignment_origin="U0_VALIDATED_INGRESS",
+    )
+    control = l1_plan_apps_rg(validated)
+    assert "apps_rg_cognitive_v3_plan" not in control.task_spec
+    assert "apps_rg_cognitive_v3_critique_ref" not in control.output_expectation
 
 
 def test_v3_candidate_keeps_v3_cognitive_plan_when_explicitly_assigned(

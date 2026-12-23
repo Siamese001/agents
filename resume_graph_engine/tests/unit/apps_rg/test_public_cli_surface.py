@@ -19,6 +19,10 @@ PUBLIC_DOCUMENTS = (
 )
 
 
+# Copied into each reviewer's packet and run there with the standard library only; it starts no résumé run.
+STANDALONE_REVIEWER_SCRIPT = REPO_ROOT / "src" / "apps_rg" / "evals" / "c03_human_eval" / "seal_records.py"
+
+
 def test_public_cli_exposes_only_run_eval_and_show_actions() -> None:
     parser = _build_parser()
     subparsers = next(action for action in parser._actions if action.dest == "action")
@@ -47,6 +51,8 @@ def test_apps_rg_has_one_executable_module_cli() -> None:
             continue
         if path == REPO_ROOT / "src" / "apps_rg" / "fact_inventory" / "run_materialize_augmented_skills_graph_sqlite.py":
             continue
+        if path == STANDALONE_REVIEWER_SCRIPT:
+            continue
         executable_modules.append(path)
 
     assert executable_modules == [PUBLIC_CLI_MODULE]
@@ -59,6 +65,8 @@ def test_apps_rg_all_non_public_main_guards_fail_closed() -> None:
         if path == PUBLIC_CLI_MODULE:
             continue
         if path == REPO_ROOT / "src" / "apps_rg" / "fact_inventory" / "run_materialize_augmented_skills_graph_sqlite.py":
+            continue
+        if path == STANDALONE_REVIEWER_SCRIPT:
             continue
         text = path.read_text(encoding="utf-8")
         if 'if __name__ == "__main__":' in text and "raise ImportError(" not in text:

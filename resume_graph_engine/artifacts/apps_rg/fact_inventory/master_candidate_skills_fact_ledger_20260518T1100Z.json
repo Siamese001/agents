@@ -45,7 +45,15 @@
         "AI_GOVERNANCE_RISK"
       ],
       "proof_text": "Designed and operationalized governed agentic AI platform capabilities for regulated enterprise workflows, including deterministic routing, multi-agent orchestration, GraphRAG retrieval, sandboxed execution, policy gating, validation controls, and replayable execution traces.",
-      "claim_proof_split_version": "master_skills_arsenal_claim_proof_v2"
+      "claim_proof_split_version": "master_skills_arsenal_claim_proof_v2",
+      "human_confirmed_archive_promotion": {
+        "human_confirmed_by": "Amit Ayer",
+        "human_confirmed_at": "2026-12-22T00:00:00Z",
+        "source_fact_ids": [
+          "fact_engineering_platform_001"
+        ],
+        "override_reason": "claim_text_confirmed_as_written_by_operator"
+      }
     },
     {
       "candidate_fact_id": "fact_engineering_platform_002",
@@ -123,7 +131,15 @@
         "ENGINEERING_PLATFORM",
         "PRODUCT_TECHNICAL_STRATEGY",
         "AI_SOLUTIONS_ARCHITECTURE"
-      ]
+      ],
+      "human_confirmed_archive_promotion": {
+        "human_confirmed_by": "Amit Ayer",
+        "human_confirmed_at": "2026-12-22T00:00:00Z",
+        "source_fact_ids": [
+          "fact_engineering_platform_004"
+        ],
+        "override_reason": "claim_text_confirmed_as_written_by_operator"
+      }
     },
     {
       "candidate_fact_id": "fact_engineering_platform_005",

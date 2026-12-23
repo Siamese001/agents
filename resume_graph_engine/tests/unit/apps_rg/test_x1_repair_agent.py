@@ -8,6 +8,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from apps_rg.runtime.validators.headline_x2 import has_valid_headline_prefix
 from apps_rg.runtime.judges.x1d_panel_harness import (
     PanelJudgeOutcome,
     PanelRunResult,
@@ -149,7 +150,7 @@ class TestX1RepairAgent(unittest.TestCase):
             self.assertTrue(receipt.repair_succeeded)
             hl = repaired["headline_line"]
             self.assertNotIn("Opaque Noun Stack", hl)
-            self.assertTrue(hl.startswith("SVP Engineering | "))
+            self.assertTrue(has_valid_headline_prefix(hl))
             parts = hl.split(" | ")
             self.assertEqual(len(parts), 4)
 

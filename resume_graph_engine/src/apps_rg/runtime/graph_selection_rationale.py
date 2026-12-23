@@ -158,7 +158,9 @@ def jd_track_weight_delta(
     deltas: dict[str, float] = {}
     for track in without:
         deltas[track] = round(with_jd.get(track, 0.0) - without.get(track, 0.0), 6)
-    bumped_monotonic = all(deltas.get(t, 0.0) >= -1e-9 for t in boosted_tracks)
+    # Weights are renormalized to 1, so two boosted tracks can trade share with each other. What the
+    # job text may never do is move share away from the tracks it names, as a group.
+    bumped_monotonic = sum(deltas.get(t, 0.0) for t in boosted_tracks) >= -1e-6
     return {
         "weights_without_jd": without,
         "weights_with_jd": with_jd,

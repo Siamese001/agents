@@ -9,6 +9,7 @@ from unittest.mock import patch
 
 import pytest
 
+from tests.helpers.research_brief import USABLE_RESEARCH_BRIEF
 from apps_rg.l2_recipe.modular_resume_generation import (
     ModularResumeInputPackage,
     ModularResumeProfile,
@@ -174,7 +175,7 @@ def test_phase1_attempts_executive_summary_under_modular_sections_root() -> None
     repo = find_repo_root()
     art = repo / ".runtime" / "tests" / f"w8c_phase1_{uuid.uuid4().hex[:10]}"
     art.mkdir(parents=True, exist_ok=True)
-    inline_brief = "Brown & Brown / SVP IT Strategy / innovation path with / slashes / enterprise platform operating model"
+    inline_brief = USABLE_RESEARCH_BRIEF
     targeting = ModularLaneTargeting(
         target_company="Brown & Brown",
         target_title="SVP Agentic Engineering and Platform",

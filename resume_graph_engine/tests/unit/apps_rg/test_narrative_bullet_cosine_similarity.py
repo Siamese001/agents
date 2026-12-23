@@ -18,7 +18,7 @@ def test_compute_text_cosine_similarity_measures_content_and_raw_overlap() -> No
     assert compute_text_cosine_similarity(a, a, content_only=False) == 1.0
 
 
-def test_slalom_narrative_bullet_cosine_similarity_rejects_bullet_recap_and_synthesizes() -> None:
+def test_slalom_narrative_bullet_overlap_rejects_a_bullet_echo_and_never_rewrites_it() -> None:
     companion_bullets = "\n".join(
         [
             "- bul_slalom_001: Led a 105-person organization of software engineers and data leaders for a major energy and utility enterprise, owning the full executive client relationship, delivery execution, and sales pipeline across the account.",
@@ -41,9 +41,7 @@ def test_slalom_narrative_bullet_cosine_similarity_rejects_bullet_recap_and_synt
         forbid_repeated_metrics=True,
     )
     assert echo_gate.passed is False
-    assert echo_gate.observed_value["max_pairwise_content_cosine"] > 0.28
-    assert echo_gate.observed_value["opener_collisions"] == ["bullet_1:led"]
-    assert echo_gate.observed_value["metric_collisions"] == ["bullet_1:105"]
+    assert echo_gate.observed_value["failing_channels"] == ["shared_opener"]
 
     facts = [
         {
@@ -94,23 +92,18 @@ def test_slalom_narrative_bullet_cosine_similarity_rejects_bullet_recap_and_synt
         companion_bullet_texts=companion_bullets,
     )
     assert model_used is True
-    assert set(bound_ids) == set(allowed)
-    assert not synthesized.lower().startswith("led ")
-    assert "105" not in synthesized
+    assert set(bound_ids) <= set(allowed) and bound_ids
+    # The lane keeps the model's sentence; the gate above is what sends an echo back for a new draft.
+    assert synthesized == echo_narrative
 
-    synth_gate = check_narrative_bullet_cosine_similarity(
-        synthesized,
+    distinct_gate = check_narrative_bullet_cosine_similarity(
+        "Turned a consulting practice into a product-minded engineering group whose releases regulated clients "
+        "could audit, adopt, and extend on their own.",
         companion_bullets,
         max_pairwise_cosine=0.28,
-        max_pool_cosine=0.38,
-        forbid_shared_opener=True,
-        forbid_repeated_metrics=True,
     )
-    assert synth_gate.passed is True
-    assert synth_gate.observed_value["max_pairwise_content_cosine"] <= 0.28
-    assert synth_gate.observed_value["pool_content_cosine"] <= 0.38
-    assert synth_gate.observed_value["opener_collisions"] == []
-    assert synth_gate.observed_value["metric_collisions"] == []
+    assert distinct_gate.passed is True
+    assert distinct_gate.observed_value["max_pairwise_content_cosine"] <= 0.28
 
 
 def test_all_role_narratives_within_bullets_and_exec_summary_cosine_similarity() -> None:

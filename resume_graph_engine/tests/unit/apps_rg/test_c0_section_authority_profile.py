@@ -16,7 +16,7 @@ def test_bullet_and_competency_sections_use_direct_vector_proof() -> None:
         "unify_bullets",
         "ibm_bullets",
         "insurtech_bullets",
-        "ey_bullets",
+        "slalom_bullets",
     ):
         profile = c0_section_authority_profile(section_id)
         assert profile.authority_mode == AUTHORITY_DIRECT_VECTOR_PROOF
@@ -30,7 +30,7 @@ def test_narrative_sections_inherit_finalized_bullet_proof() -> None:
         "unify_narrative": "unify_bullets",
         "ibm_narrative": "ibm_bullets",
         "insurtech_narrative": "insurtech_bullets",
-        "ey_narrative": "ey_bullets",
+        "slalom_narrative": "slalom_bullets",
     }
     for section_id, upstream in expected.items():
         profile = c0_section_authority_profile(section_id)

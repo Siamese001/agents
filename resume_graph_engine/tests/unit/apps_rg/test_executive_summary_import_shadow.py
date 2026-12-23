@@ -1,26 +1,25 @@
 """W3 regression: resolve_scratch_max_output_tokens must not be function-local.
 
 E2E-06: a function-local ``from ... import resolve_scratch_max_output_tokens`` made the
-name local to ``run_executive_summary_execution`` for the whole scope, so the earlier
-use (lane.py:1730) raised ``UnboundLocalError`` before generation. The import is now
-hoisted to module scope. This guard is provider-independent and fast.
+name local to the whole function, so an earlier use raised ``UnboundLocalError`` before
+generation. The v2 engine imports it at module scope. This guard is provider-independent.
 """
 from __future__ import annotations
 
+import types
 
-def test_resolve_scratch_max_output_tokens_is_module_global():
-    from apps_rg.runtime.sections.executive_summary_lane import run_executive_summary_execution
+import pytest
 
-    code = run_executive_summary_execution.__code__
-    # Must be a module global (hoisted import), NOT a function-local that shadows the
-    # earlier use and raises UnboundLocalError.
-    assert "resolve_scratch_max_output_tokens" not in code.co_varnames
-    # ... and it must still be referenced (as a global name).
-    assert "resolve_scratch_max_output_tokens" in code.co_names
+from apps_rg.runtime.sections.executive_summary_v2 import contract_emitter, prompt_and_generate
 
 
-def test_symbol_imported_at_module_scope():
-    import apps_rg.runtime.sections.executive_summary_lane as lane
-
-    # The hoisted import binds the name at module scope and it is callable.
-    assert callable(lane.resolve_scratch_max_output_tokens)
+@pytest.mark.parametrize("module", [prompt_and_generate, contract_emitter])
+def test_scratch_token_cap_is_a_module_global_in_the_v2_engine(module: types.ModuleType) -> None:
+    assert callable(module.resolve_scratch_max_output_tokens)
+    functions = [
+        value
+        for value in vars(module).values()
+        if isinstance(value, types.FunctionType) and value.__module__ == module.__name__
+    ]
+    assert not [fn.__name__ for fn in functions if "resolve_scratch_max_output_tokens" in fn.__code__.co_varnames]
+    assert [fn.__name__ for fn in functions if "resolve_scratch_max_output_tokens" in fn.__code__.co_names]

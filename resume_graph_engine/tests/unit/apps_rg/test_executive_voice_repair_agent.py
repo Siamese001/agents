@@ -8,6 +8,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from apps_rg.runtime.validators.headline_x2 import has_valid_headline_prefix
 from apps_rg.runtime.judges.x1d_panel_harness import (
     PanelJudgeOutcome,
     PanelRunResult,
@@ -138,8 +139,8 @@ class TestExecutiveVoiceRepairAgent(unittest.TestCase):
         candidate = {"headline_line": bad_headline}
         diagnostic = {
             "repair_needed": True,
-            "findings": ["Clunky noun stacks; missing SVP Engineering prefix"],
-            "remediation_suggestions": ["Standardize to SVP Engineering 4-segment format"],
+            "findings": ["Clunky noun stacks; the first segment is a job title"],
+            "remediation_suggestions": ["Lead with a capability anchor in the 4-segment format"],
         }
 
         updated, receipt = repair_section_with_executive_voice_agent(
@@ -151,7 +152,8 @@ class TestExecutiveVoiceRepairAgent(unittest.TestCase):
 
         self.assertTrue(receipt.repair_succeeded)
         hl = updated["headline_line"]
-        self.assertTrue(hl.startswith("SVP Engineering |"))
+        self.assertTrue(has_valid_headline_prefix(hl))
+        self.assertFalse(has_valid_headline_prefix(bad_headline))
         parts = [p.strip() for p in hl.split("|")]
         self.assertEqual(len(parts), 4)
         words = [w for w in hl.split() if w != "|"]

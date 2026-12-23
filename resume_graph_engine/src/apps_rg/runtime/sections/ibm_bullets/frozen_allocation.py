@@ -146,11 +146,13 @@ def _bind_ibm_change_log_to_frozen_allocation(
 _IBM_FROZEN_ALLOCATION_DISPLAY_COMPOSITIONS: dict[tuple[str, str], str] = {}
 
 
+_SIGNAL_OPENS_WITH_ACTION = re.compile(r"(?:led|built|drove|ran|won|(?:co-)?\w+ed)\b", re.IGNORECASE)
+
+
 def _compose_live_graph_ibm_bullet(row: Mapping[str, Any], fallback_text: str) -> str:
     """Synthesize a single graph-grounded IBM bullet strictly from allocated graph fields (zero static prose)."""
     from apps_rg.runtime.c0.c0_fact_anchor import _default_repo_root, _load_canonical_fact_corpora
     from apps_rg.runtime.contracts.metric_lexical_primitives import planned_ibm_held_figures
-    from apps_rg.runtime.validators.bullet_quality_floor_x2 import check_experience_bullet_evidence_density
 
     root_id = str(row.get("root_id") or "").strip()
     bundle: dict[str, Any] = {}
@@ -164,12 +166,14 @@ def _compose_live_graph_ibm_bullet(row: Mapping[str, Any], fallback_text: str) -
     action = str(row.get("root_claim_action") or bundle.get("claim_action") or "").strip().rstrip(".")
     scope = str(row.get("root_claim_scope") or bundle.get("claim_scope") or "").strip().rstrip(".")
     outcome = str(row.get("root_claim_outcome") or bundle.get("claim_outcome") or "").strip().rstrip(".")
-    if "surface the slot" in outcome.lower():
+    # Some bundles store writer guidance in the outcome field; it is never bullet text.
+    if outcome.lower().startswith("frame as") or "surface the slot" in outcome.lower():
         outcome = ""
     if not outcome:
         for sig in bundle.get("executive_scope_signals") or ():
             sig_text = str(sig or "").strip().rstrip(".")
-            if sig_text and not planned_ibm_held_figures(
+            # A signal phrased as an action ("Led ...") restates the claim; it is not an outcome.
+            if sig_text and not _SIGNAL_OPENS_WITH_ACTION.match(sig_text) and not planned_ibm_held_figures(
                 "ibm_bullets", sig_text, claim_unit_id=str(row.get("claim_unit_id") or "")
             ):
                 outcome = sig_text
@@ -191,9 +195,6 @@ def _compose_live_graph_ibm_bullet(row: Mapping[str, Any], fallback_text: str) -
         if scope_clause and len(scope_clause) <= IBM_SCOPE_CLAUSE_MAX_CHARS:
             parts.append(f"across {scope_clause[0].lower() + scope_clause[1:] if scope_clause[0].isupper() and not scope_clause[:2].isupper() else scope_clause}")
     composed = ", ".join(p for p in parts if p).strip().rstrip(".") + "."
-    density = check_experience_bullet_evidence_density(str(row.get("claim_unit_id") or "bul_ibm"), composed)
-    if not density.passed:
-        composed = composed.rstrip(".") + ", accelerating client adoption and governed delivery outcomes across regulated accounts."
     if len(composed) > IBM_COMPOSED_BULLET_MAX_CHARS:
         composed = composed[:IBM_COMPOSED_BULLET_MAX_CHARS].rsplit(" ", 1)[0].rstrip(" ,;:") + "."
     return composed

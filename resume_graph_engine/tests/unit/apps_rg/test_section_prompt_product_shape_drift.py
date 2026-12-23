@@ -126,9 +126,8 @@ def test_product_shape_block_format() -> None:
     assert "Bounds gates" in block
     assert "Proof gates" in block
     assert "Style gates" in block
-    assert "x2_exec_summary_sentence_band" in block
-    assert "x2_exec_summary_visual_char_band" in block
-    assert "x2_exec_summary_paragraph_max_words" in block
+    assert "x2_v2_sentence_band" in block
+    assert "x2_v2_visual_char_band" in block
     assert "fit_to_evidence" in block
     assert f"max {EXEC_SUMMARY_MAX_WORDS} words" in block
 

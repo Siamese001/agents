@@ -70,16 +70,6 @@ def enrich_allowed_fact_packet_for_judges(
     return allowed_fact_packet
 
 
-def build_deterministic_gate_summary(**gates: Any) -> dict[str, Any]:
-    return {str(k): v for k, v in gates.items()}
-
-
-def build_deterministic_gate_summary_from_x2_gates(x2_gates: Mapping[str, Any] | None) -> dict[str, Any]:
-    if not isinstance(x2_gates, Mapping):
-        return {}
-    return {str(k): v for k, v in x2_gates.items()}
-
-
 def packet_forbids_generator_prompt_reuse(packet: Mapping[str, Any], compiled_prompt: str | None = None) -> bool:
     if not compiled_prompt:
         return True

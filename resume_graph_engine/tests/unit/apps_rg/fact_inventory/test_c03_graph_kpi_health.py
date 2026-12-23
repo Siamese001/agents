@@ -1411,10 +1411,12 @@ def test_current_canonical_reconciled_graph_data_is_ready() -> None:
     metric = _metric(receipt, "graph_node_source_ref_completeness")
     skill_node_metric = _metric(receipt, "skill_row_node_coverage")
 
-    assert metric["numerator"] == metric["denominator"] == 198
+    rows = json.loads(canonical_path.read_text(encoding="utf-8"))["skill_rows"]
+    eligible = sum(row["retrieval_eligible"] is True for row in rows)
+    assert metric["numerator"] == metric["denominator"] == eligible
     assert metric["failure_count"] == 0
     assert metric["status"] == "PASS"
-    assert (skill_node_metric["numerator"], skill_node_metric["denominator"]) == (254, 254)
+    assert (skill_node_metric["numerator"], skill_node_metric["denominator"]) == (len(rows), len(rows))
     assert skill_node_metric["sample_failure_locators"] == []
     assert skill_node_metric["status"] == "PASS"
     assert _metric(receipt, "claim_evidence_completeness")["rate"] == 1.0

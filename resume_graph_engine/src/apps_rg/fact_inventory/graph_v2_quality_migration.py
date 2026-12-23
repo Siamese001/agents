@@ -15,11 +15,13 @@ from apps_rg.fact_inventory.master_skills_arsenal_ledger import (
     skill_row_eligible_for_external_claim,
     validate_arsenal_ledger_shape,
 )
-from apps_rg.runtime.internal.generated_lane_rollup import GENERATED_LANES
+from apps_rg.runtime.sections.section_product_shape_ssot import SECTION_CONSTRAINTS
 
 PLAN_ID = "graph-skills-quality-enhancement-c4e8a1"
 ACTIVE_PREFIXES = ("ACTIVE", "ACTIVE_CONFIRMED")
-VALID_SECTIONS = frozenset(GENERATED_LANES)
+# Every section the résumé renders, early career included, not only the generated lanes: the
+# migration drops any section missing here from a skill's allowed_sections.
+VALID_SECTIONS = frozenset(SECTION_CONSTRAINTS)
 INVALID_LEGACY_SECTIONS = frozenset({"early_career"})
 
 

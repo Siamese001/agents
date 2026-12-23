@@ -51,6 +51,7 @@ from apps_rg.evals.resume_graph_evaluation import (
     evaluate_file,
 )
 from apps_rg.evals.receipt_validation import validate_artifact
+from apps_rg.runtime.c0.resume_graph_allocation import DEFAULT_MAX_CANDIDATES_PER_SLOT
 
 REPO = Path(__file__).resolve().parents[4]
 SECTION_COUNTS = {
@@ -160,7 +161,7 @@ def _source_bundle(*, include_w9: bool = True) -> dict[str, Any]:
                         "candidate_frontier": candidates,
                         "candidate_frontier_metadata": {
                             "raw_eligible_candidate_count": 10,
-                            "allocator_candidate_budget": 64,
+                            "allocator_candidate_budget": DEFAULT_MAX_CANDIDATES_PER_SLOT,
                             "allocator_budget_truncated": False,
                             "candidate_universe_size": 10,
                             "frontier_k": 10,
@@ -897,7 +898,7 @@ def test_retrieval_packet_conserves_full_universe_and_selected_rank(tmp_path: Pa
         )
     source["cases"][0]["claims"][0]["candidate_frontier_metadata"] = {
         "raw_eligible_candidate_count": 17,
-        "allocator_candidate_budget": 64,
+        "allocator_candidate_budget": DEFAULT_MAX_CANDIDATES_PER_SLOT,
         "allocator_budget_truncated": False,
         "candidate_universe_size": 17,
         "frontier_k": 10,

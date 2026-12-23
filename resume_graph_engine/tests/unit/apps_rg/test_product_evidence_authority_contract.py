@@ -158,17 +158,24 @@ def test_resolve_product_pool_has_evidence_authority(repo_root: Path | None = No
     root = repo_root or REPO
     from apps_rg.runtime.proof_pool_resolver import resolve_section_proof_pool
 
-    pool = resolve_section_proof_pool(
-        section="headline",
-        target_company="Acme",
+    # A lane pool binds only to a frozen whole-resume allocation; freeze and bind one as Phase 1 does.
+    with bound_whole_resume_graph_allocation(
+        repo_root=root,
         target_role="VP Engineering",
         jd_text="lead platform teams",
         briefing_text="brief",
-        repo_root=root,
-        product_visible=True,
-        fixture_dev_only_bypass=True,
-        non_product_certified=True,
-    )
+    ):
+        pool = resolve_section_proof_pool(
+            section="headline",
+            target_company="Acme",
+            target_role="VP Engineering",
+            jd_text="lead platform teams",
+            briefing_text="brief",
+            repo_root=root,
+            product_visible=True,
+            fixture_dev_only_bypass=True,
+            non_product_certified=True,
+        )
     ea = pool.proof_pool_metadata.get("evidence_authority") or {}
     assert ea.get("authority") == EVIDENCE_AUTHORITY_AUGMENTED_SKILLS_GRAPH
     assert ea.get("graph_ref")
@@ -343,112 +350,6 @@ def test_blocked_graph_raises_product_error(monkeypatch: pytest.MonkeyPatch) -> 
             non_product_certified=True,
             repo_root=REPO,
         )
-
-
-@pytest.mark.parametrize(
-    ("preflight_fields", "expected_health", "expected_ready"),
-    (
-        (
-            {"provider_health_status": "PASS", "provider_model_ready_status": "PASS"},
-            "PASS",
-            "PASS",
-        ),
-        (
-            {
-                "retired_provider_health_status": "LEGACY_PASS",
-                "retired_provider_model_ready_status": "LEGACY_READY",
-            },
-            "LEGACY_PASS",
-            "LEGACY_READY",
-        ),
-        (
-            {
-                "provider_health_status": "CURRENT_PASS",
-                "provider_model_ready_status": "CURRENT_READY",
-                "retired_provider_health_status": "LEGACY_PASS",
-                "retired_provider_model_ready_status": "LEGACY_READY",
-            },
-            "CURRENT_PASS",
-            "CURRENT_READY",
-        ),
-    ),
-)
-def test_main_returns_2_when_proof_pool_law_violated(
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
-    preflight_fields: dict[str, str],
-    expected_health: str,
-    expected_ready: str,
-) -> None:
-    """Canonical CLI path maps ProductEvidenceAuthorityError to exit 2."""
-    monkeypatch.setattr(
-        "apps_rg.runtime.live_judge_only_guard.assert_production_runtime",
-        lambda **_kw: None,
-    )
-    monkeypatch.setattr(
-        "apps_rg.runtime.embedding_settings.bootstrap_apps_rg_embedding_env",
-        lambda **_kw: {},
-    )
-    monkeypatch.setattr(
-        "apps_rg.runtime.embedding_settings.apply_apps_rg_embedding_env_guards",
-        lambda **_kw: SimpleNamespace(
-            embeddings_enabled=False,
-            embedding_required=False,
-            route_result="test_not_required",
-            semantic_cache_ineligible=True,
-            chroma_default_ef_used=False,
-        ),
-    )
-    monkeypatch.setattr(
-        "apps_rg.runtime.embedding_settings.write_embedding_settings_receipt",
-        lambda *_args, **_kw: None,
-    )
-
-    def _boom(**_kw: object) -> dict:
-        raise ProductEvidenceAuthorityError("headline: forbidden evidence_authority 'srfs'")
-
-    monkeypatch.setattr(
-        "apps_rg.runtime.orchestration.canonical_dispatch.run_canonical_apps_rg_from_cli_primitives",
-        _boom,
-    )
-    monkeypatch.setattr(
-        "apps_rg.runtime.pre_dispatch_preflight.enforce_pre_dispatch_preflight",
-        lambda **_kw: SimpleNamespace(
-            dispatch_started=True,
-            jd_status="PASS",
-            manual_brief_status="PASS",
-            **preflight_fields,
-        ),
-    )
-    monkeypatch.setattr(
-        "apps_rg.runtime.pre_dispatch_preflight.evaluate_jd_cli_input",
-        lambda _jd: ("PASS", REPO / "tests" / "_fixtures" / "ci-probe-jd.txt"),
-    )
-    monkeypatch.setattr(
-        "apps_rg.runtime.pre_dispatch_preflight.evaluate_manual_brief_cli_input",
-        lambda _b: ("PASS", REPO / "tests" / "_fixtures" / "ci-probe-briefing.txt"),
-    )
-
-    from apps_rg.__main__ import main
-
-    rc = main(
-        [
-            "--section",
-            "headline",
-            "--target-company",
-            "CI-Co",
-            "--target-role",
-            "Engineer",
-            "--jd",
-            str(REPO / "tests" / "_fixtures" / "ci-probe-jd.txt"),
-            "--manual-brief",
-            str(REPO / "tests" / "_fixtures" / "ci-probe-briefing.txt"),
-        ]
-    )
-    assert rc == 2
-    stdout = capsys.readouterr().out
-    assert f"provider_health={expected_health}" in stdout
-    assert f"provider_model_ready={expected_ready}" in stdout
 
 
 def test_product_evidence_error_is_section_cli_config_error() -> None:

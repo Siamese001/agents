@@ -55,12 +55,14 @@ def test_w3_canonical_graph_is_fully_authority_reconciled() -> None:
     assert collect_graph_edge_semantic_issues(graph) == []
     assert collect_graph_node_semantic_issues(graph) == []
     assert collect_canonical_graph_issues(graph) == []
-    assert profile["node_count"] == 375
-    assert profile["edge_count"] == 2315
-    assert profile["skill_row_count"] == 254
-    assert profile["retrieval_eligible_skill_count"] == 198
+    assert profile["node_count"] == len(graph["graph_nodes"]) == graph["graph_metadata"]["node_count"]
+    assert profile["edge_count"] == len(graph["graph_edges"]) == graph["graph_metadata"]["edge_count"]
+    assert profile["skill_row_count"] == len(graph["skill_rows"])
+    assert profile["retrieval_eligible_skill_count"] == sum(
+        row["retrieval_eligible"] is True for row in graph["skill_rows"]
+    )
     assert profile["retired_node_count"] == 5
-    assert profile["semantic_status_counts"] == {"HARDENED": 2315}
+    assert profile["semantic_status_counts"] == {"HARDENED": profile["edge_count"]}
     assert profile["authority_issue_count"] == 0
 
 
@@ -68,39 +70,33 @@ def test_w3_closes_exact_section_and_policy_partitions() -> None:
     graph = _load(GRAPH_PATH)
     counts = authority_reconciliation_profile(graph)["edge_type_counts"]
 
-    assert counts["section_can_select_skill"] == 32
-    assert counts["skill_allowed_in_section"] == 709
-    assert counts["skill_external_claim_eligible"] == 198
-    assert counts["skill_projection_only_internal"] == 56
-    assert counts["skill_requires_human_confirmation"] == 33
-    assert counts["projection_excludes_blocked_skill"] == 40
+    rows = graph["skill_rows"]
+    eligible = sum(row["retrieval_eligible"] is True for row in rows)
+    allowed_pairs = {
+        (edge["source_node_id"], edge["target_node_id"])
+        for edge in graph["graph_edges"]
+        if edge["edge_type"] == "skill_allowed_in_section"
+    }
+
+    assert counts["skill_allowed_in_section"] == len(allowed_pairs)
+    assert counts["skill_external_claim_eligible"] == eligible
+    assert counts["skill_projection_only_internal"] == len(rows) - eligible
 
 
 def test_w3_marker_records_exact_retirements_and_additions() -> None:
     graph = _load(GRAPH_PATH)
     marker = graph["graph_metadata"]["authority_reconciliation"]
 
-    assert marker["source_edge_count"] == 2114
-    assert marker["current_edge_count"] == 2315
-    assert marker["retired_edge_count"] == 122
-    assert marker["retired_edge_reason_counts"] == {
-        "EXTERNAL_ELIGIBLE_EDGE_CONFLICTS_WITH_INELIGIBLE_ROW": 24,
-        "SECTION_EDGE_NOT_IN_SKILL_ROW_ALLOWLIST": 13,
-        "W2_INTEGRITY_GAP:INTERNAL_ONLY_EDGE_CONFLICTS_WITH_RETRIEVAL_ELIGIBLE_ROW": 26,
-        "W2_INTEGRITY_GAP:SECTION_NOT_IN_SKILL_ROW_ALLOWLIST": 32,
-        "W2_INTEGRITY_GAP:SOURCE_FIELD_CONFLICT:domain_id": 9,
-        "W2_INTEGRITY_GAP:SOURCE_FIELD_CONFLICT:pillar": 18,
-    }
-    assert marker["added_edge_count"] == 323
-    assert marker["added_edge_type_counts"] == {
-        "projection_excludes_blocked_skill": 30,
-        "skill_allowed_in_section": 153,
-        "skill_external_claim_eligible": 62,
-        "skill_projection_only_internal": 54,
-        "skill_requires_human_confirmation": 24,
-    }
-    assert marker["changed_hop_row_count"] == 237
-    assert marker["retired_orphan_node_count"] == 5
+    # Every approved ledger edit reseals the marker, so check that it describes this ledger.
+    assert marker["current_edge_count"] == len(graph["graph_edges"])
+    assert marker["current_edge_count"] == (
+        marker["source_edge_count"] - marker["retired_edge_count"] + marker["added_edge_count"]
+    )
+    assert sum(marker["retired_edge_reason_counts"].values()) == marker["retired_edge_count"]
+    assert sum(marker["added_edge_type_counts"].values()) == marker["added_edge_count"]
+    assert marker["current_graph_edges_sha256"] == canonical_sha256(graph["graph_edges"])
+    assert marker["current_graph_nodes_sha256"] == canonical_sha256(graph["graph_nodes"])
+    assert marker["current_skill_rows_sha256"] == canonical_sha256(graph["skill_rows"])
     assert marker["production_promotion_authorized"] is False
 
 

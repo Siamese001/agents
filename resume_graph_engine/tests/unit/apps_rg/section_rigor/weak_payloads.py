@@ -315,83 +315,36 @@ def _exec_summary_jd_alignment() -> dict:
     }
 
 
-def _executive_summary_weak_legacy_two_sentences():
-    from apps_rg.runtime.validators.executive_summary_x2 import run_x2_gates
+_EXEC_SUMMARY_TWO_SENTENCES = "Engineering executive leads platform delivery. Outcomes stay grounded in facts."
+_EXEC_SUMMARY_REPEATED_OPENERS = (
+    "Leads governed AI platform delivery for regulated enterprises. "
+    "Leads engineering teams that ship audited agent workflows. "
+    "Leads commercial adoption of reusable platform services. "
+    "Leads operating discipline from intake to production release."
+)
+_EXEC_SUMMARY_WEAK_JD = "The leader will own the enterprise data platform roadmap and vendor strategy."
+_EXEC_SUMMARY_JD_COPY = (
+    "Technology executive ready to own the enterprise data platform roadmap and vendor strategy. "
+    "Built governed agent platforms. Scaled engineering teams. Directed production release discipline."
+)
 
-    text = "Engineering executive leads platform delivery. Outcomes stay grounded in facts."
-    return run_x2_gates(
+
+def _executive_summary_weak(text: str, *, empty_claim_text: bool = False):
+    from apps_rg.runtime.sections.executive_summary_v2 import evaluate_executive_summary_v2_x2
+    from apps_rg.runtime.sections.executive_summary_v2.x2_invariants import split_sentences
+
+    return evaluate_executive_summary_v2_x2(
         resume_display_text=text,
-        parsed_output={
-            "resume_display_text": text,
-            "jd_alignment": _exec_summary_jd_alignment(),
-        },
-        claim_ledger=[{"claim_text": "platform delivery", "source_fact_ids": ["bul_unify_001"]}],
-        text_claim_coverage={"sentences": [], "overall_pass": False},
+        claim_ledger=[
+            {"claim_text": "" if empty_claim_text else sentence, "source_fact_ids": ["bul_unify_001"]}
+            for sentence in split_sentences(text)
+        ],
+        parsed_output={"resume_display_text": text, "jd_alignment": _exec_summary_jd_alignment()},
         allowed_fact_ids={"bul_unify_001"},
+        verified_numbers=frozenset(),
+        verified_corpus_lower="governed agent platforms",
         target_company="Synthetic Enterprise Corp.",
-        jd_text="enterprise AI",
-        temperature=0.45,
-        runtime_generation_status="MOCKED",
-        monolithic_prompt_invoked=False,
-        strategic_tailor_v1_invoked=False,
-        x1d_judges=_fake_judges(),
-    )
-
-
-def _executive_summary_weak_credential_dump():
-    from apps_rg.runtime.validators.executive_summary_x2 import run_x2_gates
-
-    text = (
-        "Engineering executive builds governed agentic AI platforms for enterprise delivery. "
-        "The leader scales platform lifecycle and commercial adoption across programs. "
-        "Delivery outcomes remain grounded in selected executive facts. "
-        "AWS Certified Machine Learning Engineer, AWS Certified Solutions Architect, Databricks Lakehouse "
-        "Fundamentals, and Fellow of the Society of Actuaries credentials reinforce leadership."
-    )
-    return run_x2_gates(
-        resume_display_text=text,
-        parsed_output={
-            "resume_display_text": text,
-            "jd_alignment": _exec_summary_jd_alignment(),
-        },
-        claim_ledger=[{"claim_text": "platform delivery", "source_fact_ids": ["bul_unify_001"]}],
-        text_claim_coverage={"sentences": [], "overall_pass": False},
-        allowed_fact_ids={"bul_unify_001"},
-        target_company="Synthetic Enterprise Corp.",
-        jd_text="enterprise AI",
-        temperature=0.45,
-        runtime_generation_status="MOCKED",
-        monolithic_prompt_invoked=False,
-        strategic_tailor_v1_invoked=False,
-        x1d_judges=_fake_judges(),
-    )
-
-
-def _executive_summary_weak_empty_claim_text():
-    from apps_rg.runtime.validators.executive_summary_x2 import run_x2_gates
-
-    text = (
-        "Engineering executive builds governed agentic AI platforms for enterprise delivery. "
-        "The leader scales platform lifecycle and commercial adoption across programs. "
-        "Delivery outcomes remain grounded in selected executive facts. "
-        "Prior roles show measurable outcomes grounded in selected executive facts."
-    )
-    return run_x2_gates(
-        resume_display_text=text,
-        parsed_output={
-            "resume_display_text": text,
-            "jd_alignment": _exec_summary_jd_alignment(),
-        },
-        claim_ledger=[{"claim_text": "", "source_fact_ids": ["bul_unify_001"]}],
-        text_claim_coverage={"sentences": [], "overall_pass": False},
-        allowed_fact_ids={"bul_unify_001"},
-        target_company="Synthetic Enterprise Corp.",
-        jd_text="enterprise AI",
-        temperature=0.45,
-        runtime_generation_status="MOCKED",
-        monolithic_prompt_invoked=False,
-        strategic_tailor_v1_invoked=False,
-        x1d_judges=_fake_judges(),
+        jd_text=_EXEC_SUMMARY_WEAK_JD,
     )
 
 
@@ -903,17 +856,12 @@ def _insurtech_bullets_weak_count():
             "bullet_text": "First regulated outcome.",
             "source_fact_ids": ["bul_insurtech_001"],
         },
-        {
-            "bullet_id": "bul_insurtech_002",
-            "bullet_text": "Second regulated outcome.",
-            "source_fact_ids": ["bul_insurtech_002"],
-        },
     ]
     l2 = _role_bullet_l2(prefix="bul_insurtech", bullets=bullets)
     l2["role_episode_bundle_consumed"] = True
     return run_insurtech_bullets_x2_gates(
         l2=l2,
-        allowed=["bul_insurtech_001", "bul_insurtech_002", "bul_insurtech_003"],
+        allowed=["bul_insurtech_001", "bul_insurtech_002"],
         runtime_generation_status="REAL_LLM",
     )
 
@@ -948,36 +896,27 @@ def _insurtech_narrative_weak_empty_sentence():
     )
 
 
-def _ey_bullets_weak_unsupported_source_fact():
-    from apps_rg.runtime.sections.role_episode_lane import run_ey_bullets_x2_gates
+def _slalom_bullets_weak_count():
+    from apps_rg.runtime.sections.role_episode_lane import run_slalom_bullets_x2_gates
 
+    allowed = [f"bul_slalom_{i:03d}" for i in range(1, 5)]
     bullets = [
-        {
-            "bullet_id": f"bul_ey_{i:03d}",
-            "bullet_text": f"Audit outcome {i}.",
-            "source_fact_ids": [f"bul_ey_{i:03d}"],
-        }
-        for i in range(1, 4)
+        {"bullet_id": bullet_id, "bullet_text": f"Regulated outcome {i}.", "source_fact_ids": [bullet_id]}
+        for i, bullet_id in enumerate(allowed[:2], start=1)
     ]
-    bullets[0]["source_fact_ids"] = ["bul_insurtech_001"]
-    ledger = [
-        {"claim_text": b["bullet_text"], "source_fact_ids": b["source_fact_ids"]} for b in bullets
-    ]
-    return run_ey_bullets_x2_gates(
-        l2={"bullets": bullets, "claim_ledger": ledger, "role_episode_bundle_consumed": True},
-        allowed=[f"bul_ey_{i:03d}" for i in range(1, 4)],
+    return run_slalom_bullets_x2_gates(
+        l2=_role_bullet_l2(prefix="bul_slalom", bullets=bullets),
+        allowed=allowed,
         runtime_generation_status="REAL_LLM",
     )
 
 
-def _ey_narrative_weak_word_budget():
-    from apps_rg.runtime.sections.role_episode_lane import run_ey_narrative_x2_gates
+def _slalom_narrative_weak_empty_sentence():
+    from apps_rg.runtime.sections.role_episode_lane import run_slalom_narrative_x2_gates
 
-    narrative = " ".join(["enterprise"] * 60) + "."
-    ledger = [{"claim_text": narrative, "source_fact_ids": ["bul_ey_001"]}]
-    return run_ey_narrative_x2_gates(
-        l2={"narrative_sentence": narrative, "claim_ledger": ledger},
-        allowed=["bul_ey_001"],
+    return run_slalom_narrative_x2_gates(
+        l2={"narrative_sentence": "", "claim_ledger": []},
+        allowed=["bul_slalom_001"],
         runtime_generation_status="REAL_LLM",
     )
 
@@ -1019,18 +958,33 @@ def all_weak_fail_cases() -> tuple[WeakFailCase, ...]:
         ),
         WeakFailCase(
             "executive_summary",
-            "x2_exec_summary_sentence_band",
-            _executive_summary_weak_legacy_two_sentences,
+            "x2_v2_sentence_band",
+            lambda: _executive_summary_weak(_EXEC_SUMMARY_TWO_SENTENCES),
         ),
         WeakFailCase(
             "executive_summary",
-            "x2_exec_summary_no_credential_dump",
-            _executive_summary_weak_credential_dump,
+            "x2_v2_visual_char_band",
+            lambda: _executive_summary_weak(_EXEC_SUMMARY_TWO_SENTENCES),
         ),
         WeakFailCase(
             "executive_summary",
-            "x2_claim_ledger_claim_text_non_empty",
-            _executive_summary_weak_empty_claim_text,
+            "x2_v2_non_empty_display_text",
+            lambda: _executive_summary_weak(""),
+        ),
+        WeakFailCase(
+            "executive_summary",
+            "x2_v2_cadence_and_opener_variety",
+            lambda: _executive_summary_weak(_EXEC_SUMMARY_REPEATED_OPENERS),
+        ),
+        WeakFailCase(
+            "executive_summary",
+            "x2_v2_no_jd_phrase_copy",
+            lambda: _executive_summary_weak(_EXEC_SUMMARY_JD_COPY),
+        ),
+        WeakFailCase(
+            "executive_summary",
+            "x2_v2_claim_ledger_parity",
+            lambda: _executive_summary_weak(_EXEC_SUMMARY_REPEATED_OPENERS, empty_claim_text=True),
         ),
         WeakFailCase(
             "unify_narrative",
@@ -1125,7 +1079,7 @@ def all_weak_fail_cases() -> tuple[WeakFailCase, ...]:
         ),
         WeakFailCase(
             "insurtech_bullets",
-            "x2_insurtech_bullets_bullet_count_3",
+            "x2_insurtech_bullets_bullet_count_2",
             _insurtech_bullets_weak_count,
         ),
         WeakFailCase(
@@ -1133,20 +1087,16 @@ def all_weak_fail_cases() -> tuple[WeakFailCase, ...]:
             "x2_insurtech_bullets_graph_role_episode_bundle_consumed",
             _insurtech_bullets_weak_bundle_not_consumed,
         ),
+        WeakFailCase("slalom_bullets", "x2_slalom_bullets_bullet_count_4", _slalom_bullets_weak_count),
+        WeakFailCase(
+            "slalom_narrative",
+            "x2_slalom_narrative_exactly_one_sentence",
+            _slalom_narrative_weak_empty_sentence,
+        ),
         WeakFailCase(
             "insurtech_narrative",
             "x2_insurtech_narrative_exactly_one_sentence",
             _insurtech_narrative_weak_empty_sentence,
-        ),
-        WeakFailCase(
-            "ey_bullets",
-            "x2_ey_bullets_source_fact_ids_supported",
-            _ey_bullets_weak_unsupported_source_fact,
-        ),
-        WeakFailCase(
-            "ey_narrative",
-            "x2_ey_narrative_word_budget",
-            _ey_narrative_weak_word_budget,
         ),
     )
 

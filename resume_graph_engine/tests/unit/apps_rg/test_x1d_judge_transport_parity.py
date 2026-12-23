@@ -1,7 +1,6 @@
 """X1D judge transport parity — inputs, formats, token budgets, objectives, pass math.
 
-Fails on current wiring until exec-summary-x1d-transport-parity-d8f2a1 ships.
-Sanity tests (pass today) prove divergence is transport/packet, not _make_model_backed_output.
+Both slots run the keyless OpenAI CLI judge and answer the Judge v3 YES/NO checks.
 """
 
 from __future__ import annotations
@@ -18,7 +17,6 @@ from apps_rg.runtime.judges.executive_summary_judge_packet import (
     render_judge_prompt_from_packet,
 )
 from apps_rg.runtime.judges.executive_summary_x1d import (
-    JUDGE_COMPACT_OUTPUT,
     JUDGE_COMPACT_SYSTEM,
     JUDGE_GRADE_ONLY_AUTHORITY,
     JUDGE_REQUIRED_FIELDS,
@@ -45,7 +43,6 @@ from apps_rg.runtime.judges.x1d_judge_transport_contract import (
     audit_policy_sections_proof_judge_roster,
     audit_providers_registry_complete,
     audit_rendered_user_prompt_objectives_and_schema,
-    audit_run_llm_judges_single_prompt_assignment,
     audit_score_normalization_provider_neutral,
     audit_system_prompt_anchor_parity,
     audit_truncation_guard_all_providers,
@@ -65,6 +62,17 @@ _REPO = Path(__file__).resolve().parents[3]
 
 def _codes(violations: list) -> list[str]:
     return [getattr(v, "code", "") for v in violations]
+
+
+def _live_packet() -> dict:
+    """The synthetic packet plus the fixed role needs a live judge call refuses to run without."""
+    need = {
+        "source": "job_posting",
+        "ask": "Lead the enterprise innovation roadmap.",
+        "answered_part": ["Lead the enterprise innovation roadmap"],
+        "statement": "Scaled the governed AI platform.",
+    }
+    return {**build_brown_brown_six_sentence_packet(), "section_role_needs": [need]}
 
 
 # --- Token budget -------------------------------------------------------------
@@ -132,8 +140,6 @@ def test_rendered_prompt_includes_schema_and_gate_authority() -> None:
     violations = audit_rendered_user_prompt_objectives_and_schema(packet, prompt)
     assert violations == [], _codes(violations)
     assert "DETERMINISTIC_GATE_SUMMARY" not in prompt
-    assert "0_to_5" in prompt or "score_scale" in prompt.lower()
-    assert REQUIRED_JUDGE_OUTPUT_SCHEMA.split("0_to_5")[0][:20] in prompt or "0_to_5" in prompt
 
 
 def test_generic_section_packet_grade_only_objectives() -> None:
@@ -148,15 +154,10 @@ def test_generic_section_packet_grade_only_objectives() -> None:
     violations = audit_packet_grade_only_objectives(packet)
     assert violations == [], _codes(violations)
     prompt = render_generic_packet_prompt(packet)
-    assert "GRADE_ONLY" in prompt.upper() or "grade_only" in prompt.lower()
+    assert audit_rendered_user_prompt_objectives_and_schema(packet, prompt) == []
 
 
 # --- Pipeline: single user prompt for all providers -----------------------------
-
-
-def test_run_llm_judges_assigns_one_rendered_prompt() -> None:
-    violations = audit_run_llm_judges_single_prompt_assignment()
-    assert violations == [], _codes(violations)
 
 
 def test_run_llm_judges_passes_identical_user_prompt_to_each_provider(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -164,7 +165,7 @@ def test_run_llm_judges_passes_identical_user_prompt_to_each_provider(monkeypatc
     from apps_rg.runtime.judges.section_judge_profile import SectionJudgeModelResolution
 
     captured: dict[str, str] = {}
-    packet = build_brown_brown_six_sentence_packet()
+    packet = _live_packet()
     expected_prompt = render_judge_prompt_from_packet(packet)
 
     def _capture(key: str):
@@ -200,9 +201,10 @@ def test_run_llm_judges_passes_identical_user_prompt_to_each_provider(monkeypatc
             proof_eligible_judge=True,
         )
 
-    monkeypatch.setenv("GOOGLE_API_KEY", "test-google")
-    monkeypatch.setenv("OPENAI_API_KEY", "test-openai")
-    monkeypatch.setenv("APPS_RG_ENABLE_NETWORK_TESTS", "1")
+    monkeypatch.setattr(
+        "apps_rg.runtime.judges.x1d_panel_bridge.resolve_x1d_provider_credentials",
+        lambda *_a, **_k: ("test-session", []),
+    )
     monkeypatch.setattr(
         "apps_rg.runtime.judges.section_judge_profile.resolve_section_proof_judge_model",
         _fake_resolve,
@@ -215,7 +217,7 @@ def test_run_llm_judges_passes_identical_user_prompt_to_each_provider(monkeypatc
 
     outputs = run_llm_judges(
         resume_display_text=packet["candidate_output"]["resume_display_text"],
-        claim_ledger=packet["candidate_output"]["claim_ledger"],
+        claim_ledger=packet["claim_ledger"],
         judge_keys=list(PROOF_JUDGE_PROVIDER_KEYS),
         judge_packet=packet,
         section_id="executive_summary",
@@ -230,7 +232,7 @@ def test_run_llm_judges_same_input_hash_all_providers(monkeypatch: pytest.Monkey
     """All panel judges must grade the same hashed packet (not per-provider inputs)."""
     from apps_rg.runtime.judges.section_judge_profile import SectionJudgeModelResolution
 
-    packet = build_brown_brown_six_sentence_packet()
+    packet = _live_packet()
     expected_hash = judge_packet_hash(packet)
 
     def _fake_resolve(section_id: str, provider_key: str, environ=None):
@@ -264,9 +266,10 @@ def test_run_llm_judges_same_input_hash_all_providers(monkeypatch: pytest.Monkey
             },
         )
 
-    monkeypatch.setenv("GOOGLE_API_KEY", "test-google")
-    monkeypatch.setenv("OPENAI_API_KEY", "test-openai")
-    monkeypatch.setenv("APPS_RG_ENABLE_NETWORK_TESTS", "1")
+    monkeypatch.setattr(
+        "apps_rg.runtime.judges.x1d_panel_bridge.resolve_x1d_provider_credentials",
+        lambda *_a, **_k: ("test-session", []),
+    )
     monkeypatch.setattr(
         "apps_rg.runtime.judges.section_judge_profile.resolve_section_proof_judge_model",
         _fake_resolve,
@@ -275,7 +278,7 @@ def test_run_llm_judges_same_input_hash_all_providers(monkeypatch: pytest.Monkey
 
     outputs = run_llm_judges(
         resume_display_text=packet["candidate_output"]["resume_display_text"],
-        claim_ledger=packet["candidate_output"]["claim_ledger"],
+        claim_ledger=packet["claim_ledger"],
         judge_keys=list(PROOF_JUDGE_PROVIDER_KEYS),
         judge_packet=packet,
         section_id="executive_summary",
@@ -441,15 +444,14 @@ def test_frozen_001344_transport_parity() -> None:
 
 
 def test_shared_judge_contract_strings_defined() -> None:
-    assert "0_to_5" in JUDGE_COMPACT_OUTPUT
-    assert "score_scale" in JUDGE_SCORE_SCHEMA.lower()
-    assert "0_to_5" in GENERIC_REQUIRED_SCHEMA
-    assert JUDGE_COMPACT_SYSTEM
-    assert "retired" in JUDGE_GRADE_ONLY_AUTHORITY.lower()
-    system_other = build_x1d_judge_system_prompt(compact=True, section_id="headline")
-    assert JUDGE_GRADE_ONLY_AUTHORITY in system_other
-    system_exec = build_x1d_judge_system_prompt(compact=True, section_id="executive_summary")
-    assert "deterministic_gate_summary" not in system_exec.lower()
+    for schema in (REQUIRED_JUDGE_OUTPUT_SCHEMA, GENERIC_REQUIRED_SCHEMA):
+        assert all(field in schema for field in JUDGE_REQUIRED_FIELDS)
+    assert "score_scale" not in JUDGE_SCORE_SCHEMA
+    assert JUDGE_GRADE_ONLY_AUTHORITY.startswith("GRADE_ONLY")
+    for section_id in ("headline", "executive_summary"):
+        system = build_x1d_judge_system_prompt(compact=True, section_id=section_id)
+        assert system == JUDGE_COMPACT_SYSTEM
+        assert "deterministic_gate_summary" not in system.lower()
 
 
 def test_slot1_retry_attempt_token_budget_matches_slot2() -> None:

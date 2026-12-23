@@ -288,6 +288,8 @@ def _exec_summary_shape() -> SectionProductShape:
         required_any_text_patterns=(
             r"4\s*(?:to|-|–)\s*5\s+(?:crisp\s+|period-delimited\s+)?sentences",
             r"520\s*(?:to|-|–)\s*980\s+char",
+            # The writer template takes its band from this module when it is rendered.
+            r"\{length_rule\}",
         ),
         required_all_text_patterns=(
             "fit_to_evidence",
@@ -520,7 +522,7 @@ def _unify_narrative_shape() -> SectionProductShape:
         required_any_text_patterns=(
             r"Exactly\s+one\s+sentence",
             r"exactly one sentence",
-            r"exactly\s+one\s+(?:complete[,\s]+inspiring\s+executive\s+)?sentence",
+            r"exactly\s+one\s+(?:[a-z,]+\s+){0,6}sentence",
         ),
         required_all_text_patterns=(
             narrative_max_words_pattern(),
@@ -617,7 +619,7 @@ def _ibm_narrative_shape() -> SectionProductShape:
         required_any_text_patterns=(
             r"Exactly\s+one\s+sentence",
             r"exactly one sentence",
-            r"exactly\s+one\s+(?:complete[,\s]+inspiring\s+executive\s+)?sentence",
+            r"exactly\s+one\s+(?:[a-z,]+\s+){0,6}sentence",
         ),
         required_all_text_patterns=(narrative_max_words_pattern(), narrative_max_chars_pattern(), "bul_ibm_"),
         forbidden_text_patterns=FORBIDDEN_LEGACY_NARRATIVE + (r"bul_unify_", r"bul_insurtech_", r"bul_ey_"),
@@ -700,7 +702,7 @@ def _role_narrative_shape(section_id: str, *, employer_label: str, bullet_prefix
         required_any_text_patterns=(
             r"Exactly\s+one\s+sentence",
             r"exactly one sentence",
-            r"exactly\s+one\s+(?:complete[,\s]+inspiring\s+executive\s+)?sentence",
+            r"exactly\s+one\s+(?:[a-z,]+\s+){0,6}sentence",
         ),
         required_all_text_patterns=(bullet_prefix, "targeting_only"),
         forbidden_text_patterns=FORBIDDEN_LEGACY_NARRATIVE,

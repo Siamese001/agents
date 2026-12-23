@@ -87,18 +87,12 @@ class TestS3BrushstrokeGuidance:
             f"S3 guidance must not contain 'commercialization'; got: {guidance!r}"
         )
 
-    def test_s3_guidance_has_revenue_outcomes(self):
-        guidance = SENTENCE_ARC_SVP_STRATEGY[2]["guidance"]
-        assert "revenue" in guidance.lower(), (
-            f"S3 guidance must contain 'revenue' (platform revenue outcomes); got: {guidance!r}"
-        )
-
-    def test_s3_guidance_arc_role_unchanged(self):
-        """arc_role should still be 'scale_operating_model'."""
-        row = SENTENCE_ARC_SVP_STRATEGY[2]
-        assert row["arc_role"] == "scale_operating_model", (
-            f"S3 arc_role must be 'scale_operating_model'; got: {row['arc_role']!r}"
-        )
+    def test_platform_sentence_carries_the_revenue_outcomes(self):
+        """The four-row arc puts scale and revenue in S2; S3 is governance and quantitative proof."""
+        platform, governance = SENTENCE_ARC_SVP_STRATEGY[1], SENTENCE_ARC_SVP_STRATEGY[2]
+        assert platform["arc_role"] == "platform_and_scale_proof"
+        assert "revenue" in platform["guidance"].lower()
+        assert governance["arc_role"] == "governance_and_quant_proof"
 
     def test_all_arc_guidances_no_commercialization(self):
         """No arc in SENTENCE_ARC_SVP_STRATEGY should mention 'commercialization'."""

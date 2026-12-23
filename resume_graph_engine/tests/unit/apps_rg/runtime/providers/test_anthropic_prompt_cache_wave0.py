@@ -7,7 +7,10 @@ import apps_rg.runtime.providers.section_provider_call as section_provider_call
 from apps_rg.runtime.providers import anthropic_prompt_cache as subject
 from apps_rg.runtime.providers.provider_contract import ProviderResult
 from apps_rg.runtime.providers.provider_gateway import ProviderProfile
-from apps_rg.runtime.sections.section_generation import build_section_request
+from apps_rg.runtime.sections.section_generation import (
+    DEFAULT_SECTION_TIMEOUT_SECONDS,
+    build_section_request,
+)
 
 
 class _CapturingGateway:
@@ -106,7 +109,7 @@ def test_cache_flag_off_preserves_section_payload_shape() -> None:
         "messages": [{"role": "user", "content": "Write JSON."}],
         "temperature": 0.45,
         "max_tokens": 700,
-        "timeout_seconds": 90,
+        "timeout_seconds": DEFAULT_SECTION_TIMEOUT_SECONDS,
         "response_format": {"type": "json_object"},
         "_provider_profile": "external_claude",
     }

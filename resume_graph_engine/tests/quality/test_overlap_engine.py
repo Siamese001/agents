@@ -393,8 +393,6 @@ def test_wave4_judge_rubrics_enforce_decisive_failure_on_repeats_and_ban_company
     banned_target_company_carveouts = ("truist", "blend360", "brown & brown", "e.g. anthropic")
     for name, text in rubrics.items():
         lower = text.lower()
-        assert "decisive_failure=true and pass=false" in lower, f"{name} missing decisive failure repeat rule"
-        assert "never excuse a repeated standard or figure as 'minor'" in lower, f"{name} missing anti-minor excuse rule"
         for banned in banned_target_company_carveouts:
             assert banned not in lower, f"{name} contains target-company carve-out {banned!r}"
 

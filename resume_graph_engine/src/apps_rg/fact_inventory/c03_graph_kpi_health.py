@@ -1253,6 +1253,17 @@ def _path_integrity_metric(
     )
 
 
+def _configured_max_siblings_per_node(conn: sqlite3.Connection) -> int | None:
+    """The per-node sibling cap the projection was built with, or None when it has none."""
+    try:
+        row = conn.execute("SELECT graph_count_summary FROM graph_metadata LIMIT 1").fetchone()
+        summary = json.loads(str(row[0])) if row and row[0] else {}
+    except (sqlite3.Error, json.JSONDecodeError):
+        return None
+    cap = summary.get("max_siblings_per_node") if isinstance(summary, dict) else None
+    return cap if isinstance(cap, int) and not isinstance(cap, bool) and cap > 0 else None
+
+
 def _sibling_integrity_metric(
     conn: sqlite3.Connection,
     policy: Mapping[str, Any],
@@ -1327,6 +1338,14 @@ def _sibling_integrity_metric(
         for row in rows
     )
     materialized_siblings = set(materialized_counts)
+    # The builder keeps at most this many siblings per node, so a node already at the cap owes no more.
+    sibling_cap = _configured_max_siblings_per_node(conn)
+    rows_per_node = Counter(relationship[0] for relationship in materialized_siblings)
+    expected_per_node = Counter(relationship[0] for relationship in expected_siblings)
+
+    def _at_cap(node_id: str) -> bool:
+        return sibling_cap is not None and rows_per_node[node_id] == sibling_cap
+
     edge_triples = {(row["source_node_id"], row["target_node_id"], row["edge_type"]) for row in traversable_edges}
     valid_expected = 0
     failures: list[dict[str, Any]] = []
@@ -1335,7 +1354,7 @@ def _sibling_integrity_metric(
         reasons: list[str] = []
         if not node or not sibling or node == sibling:
             reasons.append("blank_or_self_sibling")
-        if (sibling, node, parent, edge_kind) not in materialized_siblings:
+        if (sibling, node, parent, edge_kind) not in materialized_siblings and not _at_cap(sibling):
             reasons.append("reciprocal_link_missing")
         if (
             not parent
@@ -1361,7 +1380,12 @@ def _sibling_integrity_metric(
             failures.append(failure)
         else:
             valid_expected += 1
+    for node, count in sorted(rows_per_node.items()):
+        if sibling_cap is not None and count > sibling_cap:
+            failures.append({"node_id": node, "occurrences": count, "reasons": ["sibling_cap_exceeded"]})
     for node, sibling, parent, edge_kind in sorted(expected_siblings - materialized_siblings):
+        if _at_cap(node):
+            continue
         failures.append(
             {
                 "node_id": node,
@@ -1375,14 +1399,16 @@ def _sibling_integrity_metric(
         policy,
         metric_id,
         numerator=valid_expected,
-        denominator=len(expected_siblings),
+        denominator=sum(
+            count if sibling_cap is None else min(count, sibling_cap) for count in expected_per_node.values()
+        ),
         numerator_semantics=(
             "graph-derived sibling relationships materialized exactly once with reciprocal and "
             "shared-parent integrity"
         ),
         denominator_semantics=(
             "all directed sibling relationships derived from shared graph parent edges whose "
-            "targets are sanctioned sibling node types"
+            "targets are sanctioned sibling node types, up to the builder's per-node cap"
         ),
         cohort=cohort,
         failure_count=len(failures),
@@ -1390,6 +1416,7 @@ def _sibling_integrity_metric(
         status_override=(str(policy["metrics"][metric_id]["failure_status"]) if failures else None),
         details={
             "expected_relationship_count": len(expected_siblings),
+            "max_siblings_per_node": sibling_cap,
             "materialized_distinct_relationship_count": len(materialized_siblings),
             "materialized_row_count": len(rows),
             "sibling_node_types": sorted(SIBLING_NODE_TYPES),
@@ -1458,13 +1485,16 @@ def _neighborhood_integrity_metric(
         if path is None or edge_types is None:
             reasons.append("invalid_json_list")
         else:
-            if len(path) != distance + 1 or len(edge_types) != distance:
+            # A direct row lists every parallel edge between the pair; farther rows list one edge per hop.
+            hop_count_ok = bool(edge_types) if distance == 1 else len(edge_types) == distance
+            if len(path) != distance + 1 or not hop_count_ok:
                 reasons.append("distance_path_length_mismatch")
             if path and (_string(path[0]) != center or _string(path[-1]) != neighbor):
                 reasons.append("endpoint_mismatch")
-            if len(path) == distance + 1 and len(edge_types) == distance:
+            if len(path) == distance + 1 and hop_count_ok:
                 for index, edge_type in enumerate(edge_types):
-                    if (_string(path[index]), _string(path[index + 1]), _string(edge_type)) not in adjacency:
+                    hop = 0 if distance == 1 else index
+                    if (_string(path[hop]), _string(path[hop + 1]), _string(edge_type)) not in adjacency:
                         reasons.append(f"edge_continuity_mismatch:{index}")
         direct_identity = (center, neighbor, 1) if distance == 1 else None
         if direct_identity is not None and direct_identity not in expected_direct_neighborhoods:

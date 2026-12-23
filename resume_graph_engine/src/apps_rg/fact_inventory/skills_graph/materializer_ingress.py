@@ -21,6 +21,10 @@ from apps_rg.fact_inventory.master_skills_arsenal_ledger import (
 from apps_rg.fact_inventory.metric_outcome_materializer import (
     metric_outcome_node_and_edge_rows,
 )
+from apps_rg.fact_inventory.track_weighted_graph_expansion import (
+    ROLE_FAMILY_TRACK_WEIGHTS,
+    SENIOR_ROLE_TAXONOMY_IDS,
+)
 from .schema import (
     CANONICAL_NODE_TYPES,
     EMPLOYMENT_PHASES,
@@ -216,7 +220,14 @@ def run_materializer_ingress(
 
     _ensure_policy_nodes(node_rows, payload, ts=ts)
 
-    for profile_key in payload.get("role_family_projection_profiles") or {}:
+    # The indexing stage also synthesizes profiles for senior role families the ledger does not list;
+    # their skill weights need an anchor node too (topology invariant I11b).
+    for profile_key in dict.fromkeys(
+        [
+            *(payload.get("role_family_projection_profiles") or {}),
+            *(key for key in ROLE_FAMILY_TRACK_WEIGHTS if key in SENIOR_ROLE_TAXONOMY_IDS),
+        ]
+    ):
         if profile_key in node_rows:
             continue
         node_rows[profile_key] = {

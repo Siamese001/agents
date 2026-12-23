@@ -218,6 +218,10 @@ def expand_semantic_unit_subgraph(
             step_type = m_types[0] if m_types else "metric_outcome_bound_to_employer"
             paths = traverse(conn, seeds=[root_node_id], allowed_steps=(step_type,), max_depth=1)
 
+    elif unit_type == "career_epoch_summary":
+        # Journey: epoch -> skill (an epoch scopes chronology; its skills carry the evidence)
+        paths = traverse(conn, seeds=[root_node_id], allowed_steps=("epoch_contains_skill",), max_depth=1)
+
     return {
         "unit_id": unit_id,
         "unit_type": unit_type,

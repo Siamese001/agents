@@ -37,8 +37,10 @@ def test_rebind_aligns_alliance_slot_claim_text_to_bundle() -> None:
     # Rebound to the IBM-AWS alliance bundle narrative + its approved metric.
     assert "alliance" in ct.lower()
     assert "20%" in ct
-    # Held/unapproved candidate-fact figures must NOT leak into the grounding evidence.
-    assert "$10M" not in ct and "10M" not in ct
+    # The unrelated candidate fact's own prose must not leak into the grounding evidence. The $10M
+    # figure is no longer the tell: the alliance bundle's approved metric now carries it as well.
+    assert "Designed analytics in Salesforce" not in ct
+    assert "refining GTM strategies" not in ct
     # candidate_fact_id lineage preserved; bundle provenance recorded.
     assert fact["candidate_fact_id"] == "fact_revenue_ops_001"
     assert fact["role_episode_bundle_id"] == "reb_ibm_aws_alliance_partner_cosell_gtm"

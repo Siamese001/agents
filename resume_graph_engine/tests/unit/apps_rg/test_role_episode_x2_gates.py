@@ -365,8 +365,11 @@ def test_role_episode_deterministic_graph_render_excludes_out_of_packet_facts() 
 def test_role_episode_bullet_path_has_no_fallback_bullet_symbol() -> None:
     source = Path(role_episode_lane.__file__).read_text(encoding="utf-8")
 
-    assert "_fallback_bullets_from_facts" not in source
-    assert "deterministic_graph_render" in source
+    package = Path(role_episode_lane.__file__).with_name("role_episode")
+    package_source = "\n".join(p.read_text(encoding="utf-8") for p in sorted(package.glob("*.py")))
+
+    assert "_fallback_bullets_from_facts" not in source + package_source
+    assert "deterministic_graph_render" in package_source
 
 
 def test_role_episode_display_file_is_written_before_x2_and_x3_binding() -> None:
@@ -780,7 +783,12 @@ def test_strip_targeting_only_experience_claims_sanitizes_buzzwords() -> None:
         "Built and scaled a next-generation AI practice, architecting commercialization paths "
         "that translated frontier AI capabilities into deployable, revenue-generating client solutions."
     )
-    cleaned, hits = role_episode_lane._strip_targeting_only_experience_claims(text)
+    # Model prose is only checked: the buzzword is reported and the sentence is left as written.
+    untouched, detected = role_episode_lane._strip_targeting_only_experience_claims(text)
+    assert untouched == text
+    assert "frontier_ai_as_experience" in detected
+
+    cleaned, hits = role_episode_lane._strip_targeting_only_experience_claims(text, allow_prose_mutation=True)
     assert "frontier AI" not in cleaned
     assert "enterprise AI" in cleaned
     assert hits == []

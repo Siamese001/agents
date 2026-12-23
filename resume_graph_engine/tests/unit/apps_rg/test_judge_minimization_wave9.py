@@ -99,7 +99,9 @@ def test_grade_only_packet_keeps_judges_compact_and_non_repairing() -> None:
     assert boundary["briefing_is_targeting_context_only"] is True
     assert packet["judge_task"] == "GRADE_ONLY"
     assert "Do NOT write replacement" in packet["grading_only_instructions"]
-    assert packet["deterministic_gate_summary"] == {"x2_no_repair": True}
+    # Gate results ride along for the receipt but the judge never sees them.
+    assert packet["deterministic_gate_summary"]["x2_no_repair"] is True
+    assert "x2_" not in render_judge_prompt_from_packet(packet)
 
 
 def test_grade_only_packet_projects_large_selected_fact_plan_to_proof_fields() -> None:

@@ -8,7 +8,7 @@ from apps_rg.runtime.sections.unify_narrative_lane import (
 )
 
 
-def test_unify_narrative_normalizer_rewrites_consulting_delivery():
+def test_unify_narrative_normalizer_reports_consulting_delivery_without_rewriting():
     raw_sentence = (
         "Owned Unify Consulting's mandate to industrialize agentic AI through a governed runtime "
         "and distributed data foundation, aligning architecture, lifecycle discipline, and alliance "
@@ -30,5 +30,7 @@ def test_unify_narrative_normalizer_rewrites_consulting_delivery():
         runtime_payload={"selected_fact_plan": {}, "allowed_fact_ids": ["bul_unify_001"]},
     )
     assert norm is not None
-    assert not detect_generic_consulting_phrases(norm["narrative_sentence"])
+    # The model's own sentence is never rewritten after the fact; the check only reports the phrase.
+    assert norm["narrative_sentence"] == raw_sentence
+    assert detect_generic_consulting_phrases(norm["narrative_sentence"]) == ["consulting delivery"]
     assert norm["narrative_sentence"] == norm["claim_ledger"][0]["claim_text"]

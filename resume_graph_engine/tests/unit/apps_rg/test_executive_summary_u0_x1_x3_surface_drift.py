@@ -4,7 +4,6 @@ Locks the RCA in docs/reports/apps_rg/exec_summary_l2_x1d_input_parity_rca_20260
 - U0/product_patch and full I0/E0/SRFS live on L2 compiled prompt only.
 - X1D judges use GRADE_ONLY packet (not compiled_prompt reuse).
 - Token trim on E0/Y0/JD must block unfair judge regen when targeting parity still matches.
-- Post-X2 gate snapshot must feed dimension_gate_map for judge alignment.
 """
 
 from __future__ import annotations
@@ -12,8 +11,6 @@ from __future__ import annotations
 import json
 
 from apps_rg.runtime.judges.executive_summary_judge_packet import (
-    build_deterministic_gate_summary,
-    build_deterministic_gate_summary_from_x2_gates,
     build_executive_summary_judge_packet,
     packet_forbids_generator_prompt_reuse,
     render_judge_prompt_from_packet,
@@ -21,7 +18,6 @@ from apps_rg.runtime.judges.executive_summary_judge_packet import (
 from apps_rg.runtime.sections.executive_summary_generation_grade_contract import (
     JUDGE_EXCLUDED_BY_DESIGN,
     build_generation_grade_contract_manifest,
-    dimension_gate_map,
 )
 from apps_rg.runtime.sections.executive_summary_pa import compile_executive_summary_prompt
 from apps_rg.runtime.sections.executive_summary_targeting_publish import (
@@ -83,14 +79,6 @@ def test_compiled_prompt_carries_l2_only_markers_absent_from_judge_packet() -> N
     out = compile_executive_summary_prompt(payload, run_id=payload["run_id"])
     compiled = out.artifact.messages[0]["content"]
     text = _six_sentence_resume()
-    summary = build_deterministic_gate_summary(
-        resume_display_text=text,
-        parsed_output={"resume_display_text": text},
-        claim_ledger=[
-            {"claim_text": "Governed platform.", "source_fact_ids": ["fact_platform_001"]}
-        ],
-        allowed_fact_ids={"fact_platform_001"},
-    )
     packet = build_executive_summary_judge_packet(
         resume_display_text=text,
         claim_ledger=[
@@ -103,15 +91,13 @@ def test_compiled_prompt_carries_l2_only_markers_absent_from_judge_packet() -> N
         jd_text=payload["jd_text"],
         briefing_text=payload["briefing"],
         parsed_output={"resume_display_text": text},
-        deterministic_gate_summary=summary,
     )
     judge_prompt = render_judge_prompt_from_packet(packet)
 
     assert "GRADE_ONLY" in judge_prompt
-    assert packet_forbids_generator_prompt_reuse(compiled, judge_prompt)
+    assert packet_forbids_generator_prompt_reuse(packet, compiled)
     assert "<many_shot_examples>" in compiled
     assert "<many_shot_examples>" not in judge_prompt
-    assert "GENERATION_LAW_DIGEST" in judge_prompt
     assert "proof_law_v1" in compiled or "EXEC_SUMMARY_PROMPT_CORE_LAW" in compiled
 
 
@@ -172,21 +158,6 @@ def test_manifest_records_instructional_drift_and_regen_block() -> None:
     assert body["targeting"]["judge_regen_allowed"] is True
 
 
-def test_post_x2_gate_summary_covers_dimension_gate_map_x2_ids() -> None:
-    x2_gates = [
-        {"gate_id": gid, "pass": True, "failure_reason": None}
-        for gid in sorted(
-            {v for v in dimension_gate_map().values() if str(v).startswith("x2_")}
-        )
-    ]
-    summary = build_deterministic_gate_summary_from_x2_gates(x2_gates)
-    for gate_id in dimension_gate_map().values():
-        if gate_id == "x2_gate_snapshot_authoritative":
-            continue
-        assert gate_id in summary, gate_id
-        assert summary[gate_id]["pass"] is True
-
-
 def test_judge_excluded_surfaces_documented_in_manifest() -> None:
     assert "full_E0_many_shot_examples" in JUDGE_EXCLUDED_BY_DESIGN
     assert "full_I0_proof_law_and_composition_heuristics" in JUDGE_EXCLUDED_BY_DESIGN
@@ -205,28 +176,6 @@ def test_judge_excluded_surfaces_documented_in_manifest() -> None:
     assert body["judge_excluded_by_design"] == list(JUDGE_EXCLUDED_BY_DESIGN)
 
 
-def test_pre_x2_subset_is_strict_subset_of_post_x2_authoritative_snapshot() -> None:
-    text = _six_sentence_resume()
-    pre = build_deterministic_gate_summary(
-        resume_display_text=text,
-        parsed_output={"resume_display_text": text},
-        claim_ledger=[],
-        allowed_fact_ids=set(),
-    )
-    post = build_deterministic_gate_summary_from_x2_gates(
-        [
-            {"gate_id": k, "pass": v["pass"], "failure_reason": v.get("detail")}
-            for k, v in pre.items()
-            if k.startswith("x2_")
-        ]
-        + [{"gate_id": "x2_jd_phrase_copy_violation_zero", "pass": True}]
-    )
-    assert len(post) >= len(pre)
-    for key in pre:
-        if key.startswith("x2_"):
-            assert key in post
-
-
 def test_judge_packet_json_excludes_compiled_prompt_shape() -> None:
     text = _six_sentence_resume()
     packet = build_executive_summary_judge_packet(
@@ -239,12 +188,6 @@ def test_judge_packet_json_excludes_compiled_prompt_shape() -> None:
         jd_text="jd-only",
         briefing_text="brief-only",
         parsed_output={"resume_display_text": text},
-        deterministic_gate_summary=build_deterministic_gate_summary(
-            resume_display_text=text,
-            parsed_output={"resume_display_text": text},
-            claim_ledger=[],
-            allowed_fact_ids=set(),
-        ),
     )
     blob = json.dumps(packet)
     assert "strategic_tailor_v1" not in blob

@@ -75,8 +75,13 @@ def test_hydration_env_preparation_is_import_light(
         "APPS_RG_EMBEDDING_MODEL_PATH",
         "APPS_RG_EMBEDDING_MODEL_NAME",
         "EMBEDDING_MODEL_ID",
+        "APPS_RG_HYDRATION_DEVICE",
+        "EMBEDDING_DEVICE",
+        "VECTOR_DB_DEVICE",
     ):
         monkeypatch.delenv(name, raising=False)
+
+    monkeypatch.setattr(fvhr, "resolve_optimal_device", lambda requested=None: "mps")
 
     receipt = fvhr.prepare_fact_vector_hydration_env(repo_root=tmp_path)
 
@@ -84,7 +89,7 @@ def test_hydration_env_preparation_is_import_light(
     assert receipt["embedding_enabled"] is True
     assert receipt["embedding_model_path"] == str(model_dir.resolve())
     assert receipt["embedding_model_source"] == "pre_provisioned"
-    assert receipt["device"] == "cuda"
+    assert receipt["device"] == "mps"
 
 
 def test_hydration_runtime_requires_cuda_and_local_model(
@@ -116,13 +121,23 @@ def test_hydration_runtime_blocks_cpu_fallback(
     monkeypatch.setattr(fvhr.importlib, "import_module", _fake_imports(cuda_available=False))
     monkeypatch.setenv("APPS_RG_HYDRATION_DEVICE", "cuda")
 
+    # The CUDA rule holds off the Mac; on the Mac the MPS probe is the one that blocks.
     receipt = fvhr.validate_fact_vector_hydration_runtime(
         embedding_model_path=str(model_dir),
+        require_cuda=True,
         raise_on_block=False,
     )
 
     assert receipt["status"] == "BLOCKED"
     assert "torch_cuda_unavailable" in receipt["reasons"]
+
+    monkeypatch.setenv("APPS_RG_HYDRATION_DEVICE", "mps")
+    mps_receipt = fvhr.validate_fact_vector_hydration_runtime(
+        embedding_model_path=str(model_dir),
+        raise_on_block=False,
+    )
+    assert mps_receipt["status"] == "BLOCKED"
+    assert "torch_mps_unavailable" in mps_receipt["reasons"]
 
 
 def test_hydration_lock_blocks_concurrent_writer(tmp_path: Path) -> None:

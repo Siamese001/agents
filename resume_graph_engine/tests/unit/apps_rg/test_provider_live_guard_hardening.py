@@ -111,6 +111,7 @@ def test_companion_accepted_retries_on_transient_missing_file(tmp_path: Path) ->
     sections_root = tmp_path / "sections"
     upstream_dir = sections_root / "ibm_bullets"
     upstream_dir.mkdir(parents=True)
+    (upstream_dir / "run_001").mkdir()
 
     read_calls = 0
 

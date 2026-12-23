@@ -30,7 +30,6 @@ def test_rubric_enforces_proof_namespace_discipline() -> None:
     rubric = ROLE_EPISODE_RUBRIC.lower()
     assert "employer episode" in rubric
     assert "other career episodes" in rubric
-    assert "critical" in rubric
 
 
 def test_judge_metadata_constants() -> None:

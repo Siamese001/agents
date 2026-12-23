@@ -15,6 +15,7 @@ from apps_rg.runtime.assembly.full_resume_text import (
     format_cert,
     format_edu,
 )
+from apps_rg.runtime.c0.resume_graph_allocation import build_whole_resume_graph_allocation
 from apps_rg.runtime.final_resume_outputs import emit_final_resume_product_outputs
 from apps_rg.runtime.reasoning.employment_bullet_pool import (
     CORE_EXPERIENCE_2017_PLUS_EMPLOYERS,
@@ -79,8 +80,9 @@ def test_canonical_base_fact_store_and_consolidated_role_contract() -> None:
     ]
     assert FINAL_BULLET_COUNT["insurtech_bullets"] == 2
     assert REQUIRED_BULLET_IDS["insurtech_bullets"] == ("bul_insurtech_001", "bul_insurtech_002")
-    assert FINAL_BULLET_COUNT["ey_bullets"] == 0
-    assert REQUIRED_BULLET_IDS["ey_bullets"] == ()
+    # Ernst & Young prints verified base-resume copy; these are the allocation's own evidence slots.
+    assert FINAL_BULLET_COUNT["ey_bullets"] == 2
+    assert REQUIRED_BULLET_IDS["ey_bullets"] == ("bul_ey_001", "bul_ey_002")
 
     comp_bundles = json.loads(COMP_BUNDLES_PATH.read_text(encoding="utf-8"))
     bundle_ids = {b["competency_bundle_id"] for b in comp_bundles["bundles"]}
@@ -179,17 +181,31 @@ def test_canonical_pipeline_e2e_across_three_jds(
     gp = contract["graph_evidence_plan"]
     assert len(str(gp.get("plan_digest") or "")) == 64
     assert len(str(gp.get("allocation_plan_digest") or "")) == 64
-    assert gp["assignment_count"] == 48
+    # The slot count follows the job's mandate, so compare it with the allocation's own requirement.
+    allocation = build_whole_resume_graph_allocation(
+        repo_root=RG_SRC_ROOT,
+        target_role=role,
+        jd_text=jd_path.read_text(encoding="utf-8"),
+        briefing_text=briefing_path.read_text(encoding="utf-8"),
+    )["allocation_plan"]
+    budget = allocation["budget_receipt"]
+    required = budget["required_assignment_count_by_section"]
+    assert gp["assignment_count"] == sum(required.values())
+    assert budget["actual_assignment_count_by_section"] == required
+    for lane in ("competencies", "slalom_bullets", "unify_bullets", "ibm_bullets", "insurtech_bullets",
+                 "executive_summary", "headline"):
+        assert required.get(lane, 0) > 0, lane
     assert gp["selected_skill_ids"]
+    # Routing reads the job description only; Brown & Brown's never states an insurance duty.
     if slug == "brown_brown":
-        assert gp["target_role_profile"] == "insurance_it_strategy"
-        assert "insurance_domain_modernization" in gp["selected_competency_families"]
+        assert gp["target_role_profile"] == "balanced_enterprise_ai"
+        assert {"platform_productization", "engineering_leadership"} <= set(gp["selected_competency_families"])
     elif slug == "aig":
         assert gp["target_role_profile"] == "insurance_agentic_ai"
         assert "insurance_domain_modernization" in gp["selected_competency_families"]
         assert "agentic_platforms" in gp["selected_competency_families"]
     elif slug == "citi":
-        assert gp["target_role_profile"] == "balanced_enterprise_ai"
+        assert gp["target_role_profile"] == "banking_model_risk_ai"
         assert "data_governance_security" in gp["selected_competency_families"]
 
     spine_file = run_dir / FINAL_RESUME_ASSEMBLY_JSON_RELPATH
@@ -200,15 +216,14 @@ def test_canonical_pipeline_e2e_across_three_jds(
     assert docx_file.is_file() and docx_file.stat().st_size > 2000
 
     rendered_txt = txt_file.read_text(encoding="utf-8")
-    assert company in rendered_txt
+    assert company not in rendered_txt, "a resume names the role it targets, never the employer"
     assert role in rendered_txt
     assert "https://github.com/Siamese001/" in rendered_txt.splitlines()[1]
     assert "Boca Raton, FL" not in rendered_txt.splitlines()[1]
 
 
-def test_canonical_exec_summary_synthesis_calibration_and_anti_past_title_gate(tmp_path: Path) -> None:
-    """Verify canonical executive summary matches the 6-sentence calibration contract and rejects past-title lists."""
-    import yaml
+def test_canonical_exec_summary_passes_the_summary_gates(tmp_path: Path) -> None:
+    """Verify canonical executive summary passes the writer's own summary gates."""
     from apps_rg.runtime.validators.executive_summary_x2 import (
         check_exec_summary_meta_filler_patterns,
         check_exec_summary_no_credential_dump,
@@ -246,19 +261,9 @@ def test_canonical_exec_summary_synthesis_calibration_and_anti_past_title_gate(t
         ok, reason = fn(thesis)
         assert ok is True, f"{fn.__name__} failed: {reason}"
 
-    for bad_phrase in ("former CTO", "Big-4 Principal", "past principal", "past CTO"):
-        ok_bad, _ = check_exec_summary_meta_filler_patterns(f"Enterprise executive and {bad_phrase} scaling AI.")
-        assert ok_bad is False
 
-    root_prof = yaml.safe_load((REPO_ROOT / "config" / "provider_profiles.yaml").read_text(encoding="utf-8"))
-    rg_prof = yaml.safe_load((RG_SRC_ROOT / "apps_rg" / "config" / "provider_profiles.yaml").read_text(encoding="utf-8"))
-    cal_root = root_prof["cli_routing_policy"]["executive_summary_synthesis_calibration"]
-    cal_rg = rg_prof["cli_routing_policy"]["executive_summary_synthesis_calibration"]
-    assert cal_root == cal_rg
-    assert cal_root["sentence_count_exact"] == 6
-    assert cal_root["thesis_first_generation"] is True
-    assert cal_root["forbid_past_title_stacking"] is True
 
+def test_brown_brown_resume_keeps_its_insurance_rows_and_contact_line(tmp_path: Path) -> None:
     bb_dir = tmp_path / "bb"
     emit_final_resume_product_outputs(
         bb_dir,
@@ -272,7 +277,26 @@ def test_canonical_exec_summary_synthesis_calibration_and_anti_past_title_gate(t
     bb_rendered = (bb_dir / FINAL_RESUME_OUTPUT_TXT).read_text(encoding="utf-8")
     assert "https://github.com/Siamese001/" in bb_rendered.splitlines()[1]
     assert "Boca Raton, FL" not in bb_rendered.splitlines()[1]
-    assert "Insurance Domain, Actuarial Risk & Carrier Operations" in bb_rendered
+    for label, _summary in csuite_capability_display_rows(_load_base_resume()):
+        assert label in bb_rendered
     assert "Solvency II and AG43" in bb_rendered
     assert "Ernst & Young / Early Career Roles" in bb_rendered
-    assert "\nHEADLINE\n" not in f"\n{rendered}\n"
+    assert "\nHEADLINE\n" not in f"\n{bb_rendered}\n"
+
+
+def test_exec_summary_calibration_is_mirrored_and_rejects_past_titles() -> None:
+    import yaml
+    from apps_rg.runtime.validators.executive_summary_x2 import check_exec_summary_meta_filler_patterns
+
+    for bad_phrase in ("former CTO", "Big-4 Principal", "past principal", "past CTO"):
+        ok_bad, _ = check_exec_summary_meta_filler_patterns(f"Enterprise executive and {bad_phrase} scaling AI.")
+        assert ok_bad is False
+
+    root_prof = yaml.safe_load((REPO_ROOT / "config" / "provider_profiles.yaml").read_text(encoding="utf-8"))
+    rg_prof = yaml.safe_load((RG_SRC_ROOT / "apps_rg" / "config" / "provider_profiles.yaml").read_text(encoding="utf-8"))
+    cal_root = root_prof["cli_routing_policy"]["executive_summary_synthesis_calibration"]
+    cal_rg = rg_prof["cli_routing_policy"]["executive_summary_synthesis_calibration"]
+    assert cal_root == cal_rg
+    assert cal_root["sentence_count_band"] == [4, 5]
+    assert cal_root["thesis_first_generation"] is True
+    assert cal_root["forbid_past_title_stacking"] is True

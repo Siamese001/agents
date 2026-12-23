@@ -21,6 +21,16 @@ from apps_rg.runtime.section_cli_defaults import resolve_phase1_lane_allow_non_a
 from tests.helpers.research_brief import USABLE_RESEARCH_BRIEF as _RESEARCH_BRIEF
 
 
+@pytest.fixture(autouse=True)
+def _standalone_view_projection_reads_current(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The standalone view carries no skills graph projection and prewarm (its builder) is skipped
+    under pytest; these tests are about lane dispatch, so the pre-drafting projection check reads
+    the projection as current. ``test_pre_drafting_plan_check`` covers the check itself."""
+    from apps_rg.runtime.model_free_preflight import graph_projection
+
+    monkeypatch.setattr(graph_projection, "graph_projection_fault", lambda *_a, **_k: None)
+
+
 def test_phase1_allow_flag_from_recipe_context_keys_and_env(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

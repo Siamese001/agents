@@ -51,25 +51,23 @@ def test_all_canonical_nodes_pass_w1_semantic_hardening() -> None:
 
     assert collect_graph_node_semantic_issues(graph) == []
     assert collect_canonical_graph_issues(graph) == []
-    assert profile["node_count"] == 375
-    assert profile["edge_count"] == 2315
-    assert profile["skill_row_count"] == 254
+    assert profile["node_count"] == len(graph["graph_nodes"]) == graph["graph_metadata"]["node_count"]
+    assert profile["edge_count"] == len(graph["graph_edges"])
+    assert profile["skill_row_count"] == len(graph["skill_rows"])
     assert profile["sentinel_description_count"] == 0
     assert profile["generic_description_count"] == 0
     assert profile["fact_missing_graph_hop_count"] == 0
     assert profile["semantic_issue_count"] == 0
-    assert profile["held_internal_only_node_count"] == 34
+    held = graph["graph_metadata"]["node_semantic_hardening"]["held_internal_only_node_count"]
+    assert profile["held_internal_only_node_count"] == held
 
 
 def test_w1_preserves_identity_and_edges_while_recording_legacy_staleness() -> None:
     graph = _load(GRAPH_PATH)
     marker = graph["graph_metadata"]["node_semantic_hardening"]
 
-    assert marker["node_count"] == 375
-    assert marker["hardened_node_count"] == 341
-    assert marker["held_internal_only_node_count"] == 34
-    assert marker["description_change_count"] == 293
-    assert marker["fact_missing_removed_count"] == 5
+    assert marker["node_count"] == len(graph["graph_nodes"])
+    assert marker["hardened_node_count"] + marker["held_internal_only_node_count"] == marker["node_count"]
     assert marker["graph_edges_sha256_before"] == marker["graph_edges_sha256_after"]
     assert graph["graph_metadata"]["legacy_skill_embedding_status"] == (
         "STALE_FAIL_CLOSED_AFTER_W1_NODE_SEMANTIC_HARDENING"

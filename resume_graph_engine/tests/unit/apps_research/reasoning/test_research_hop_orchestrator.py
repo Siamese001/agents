@@ -13,11 +13,11 @@ from apps_research.reasoning.ResearchHopOrchestrator import ResearchHopOrchestra
 from apps_research.orchestration import HopRunRecord, StageStatus
 
 
-def test_registry_has_three_stages() -> None:
+def test_registry_has_two_stages() -> None:
     stages = REGISTRY.ordered()
-    assert len(stages) == 3
+    assert len(stages) == 2
     names = [s.stage_name for s in stages]
-    assert names == ["research_retrieval", "company_brief", "research_assembly"]
+    assert names == ["research_retrieval", "company_brief"]
 
 
 def test_registry_validates() -> None:
@@ -31,7 +31,7 @@ def test_orchestrator_instantiable() -> None:
 
 
 def test_orchestrator_run_returns_hop_run_record() -> None:
-    """With empty context, orchestrator walks all 3 stages and returns a record.
+    """With empty context, orchestrator walks both stages and returns a record.
 
     Concrete engines may fail to produce useful output with empty context,
     but adapters use method-discovery fallback so the executor records a
@@ -43,7 +43,7 @@ def test_orchestrator_run_returns_hop_run_record() -> None:
 
     assert isinstance(record, HopRunRecord)
     assert record.run_id == "test-run"
-    # All 3 stages either completed or failed — none should be absent.
+    # Both stages either completed or failed — none should be absent.
     assert len(record.checkpoints) >= 1  # at minimum HOP1 runs
     # Every checkpoint must have a defined terminal status.
     for cp in record.checkpoints:

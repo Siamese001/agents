@@ -4,11 +4,13 @@ from __future__ import annotations
 
 import json
 import os
+from collections.abc import Iterator
 from pathlib import Path
 from unittest.mock import patch
 
 import pytest
 
+from apps_rg.runtime.runtime_boundary import configure_apps_rg_runtime_boundary
 from apps_rg.runtime.bindings.u0_binding import (
     AppsRgU0RejectedError,
     u0_validate_apps_rg,
@@ -24,6 +26,15 @@ from apps_rg.runtime.fact_vectors_bootstrap import prepare_fact_vector_hydration
 from apps_rg.runtime.orchestration.canonical_dispatch import _read_optional_file
 from apps_rg.runtime.runtime_proof_layout import find_repo_root
 from apps_rg.runtime.spine_contracts import AppsRgIngressPayload, RequestEnvelope
+
+
+@pytest.fixture(autouse=True)
+def _restore_process_env() -> Iterator[None]:
+    """The bootstrap writes os.environ itself, so one test's paths must not reach the next."""
+    saved = dict(os.environ)
+    yield
+    os.environ.clear()
+    os.environ.update(saved)
 
 
 def _build_u0_envelope(
@@ -155,6 +166,10 @@ def test_bootstrap_embedding_env_under_boundary_enforcement(
 ) -> None:
     """When APPS_RG_RUNTIME_BOUNDARY_ENFORCED=1, bootstrap sets AGENTIC_REPO_ROOT and validates boundary."""
     repo = find_repo_root()
+    # An enforced run starts with the launcher's paths already set to this checkout.
+    for name in ("AGENTIC_REPO_ROOT", "APPS_RG_REPO_ROOT", "CHROMA_PERSIST_DIR", "APPS_RG_EMBEDDING_MODEL_PATH"):
+        monkeypatch.delenv(name, raising=False)
+    configure_apps_rg_runtime_boundary(repo_root=repo)
     monkeypatch.setenv("APPS_RG_RUNTIME_BOUNDARY_ENFORCED", "1")
     monkeypatch.setenv("EMBEDDING_ENABLED", "0")
 

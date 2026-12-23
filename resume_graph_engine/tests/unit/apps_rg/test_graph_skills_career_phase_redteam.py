@@ -24,11 +24,6 @@ from apps_rg.fact_inventory.augmented_skills_graph_sqlite import (
     get_skills_by_career_phase,
     materialize_augmented_skills_graph_sqlite,
 )
-from apps_rg.fact_inventory.c03_graph_evidence_cluster_registry import (
-    GRAPH_PATH,
-    REGISTRY_PATH,
-    get_clusters_by_career_phase,
-)
 from apps_rg.runtime.c0.c02_evidence_fetch import (
     _atom_from_ledger_row,
     _atom_from_manifest_row,
@@ -37,8 +32,7 @@ from apps_rg.runtime.fact_vectors_bootstrap import build_base_resume_employment_
 
 ROOT = Path(__file__).resolve().parents[4]
 ENGINE_ROOT = Path(__file__).resolve().parents[3]
-LEDGER_PATH = ENGINE_ROOT / GRAPH_PATH
-REGISTRY_FILE = ENGINE_ROOT / REGISTRY_PATH
+LEDGER_PATH = ENGINE_ROOT / "src/apps_rg/fact_inventory/master_skills_arsenal_ledger.json"
 SQLITE_PATH = (
     ENGINE_ROOT
     / "artifacts/apps_rg/fact_inventory/augmented_skills_graph.sqlite"
@@ -48,11 +42,6 @@ SQLITE_PATH = (
 @pytest.fixture(scope="module")
 def graph_data() -> dict:
     return json.loads(LEDGER_PATH.read_text(encoding="utf-8"))
-
-
-@pytest.fixture(scope="module")
-def cluster_registry() -> dict:
-    return json.loads(REGISTRY_FILE.read_text(encoding="utf-8"))
 
 
 @pytest.fixture(scope="module")
@@ -139,8 +128,9 @@ def test_skills_by_career_phase_retrieval_and_assertion_support(sqlite_conn: sql
         for s in skills:
             assert s["phase_ordinal"] == phase
             assert s["career_epoch"] == ORDINAL_TO_EPOCH[phase]
-            assert s["skill_id"].startswith("skill_")
-            assert s["confidence_numeric"] > 0.0
+            assert s["skill_id"].startswith(("skill_", "skill:c03:"))
+            # A blocked or retired skill keeps its row but carries no confidence.
+            assert (s["confidence_numeric"] > 0.0) == (s["activation_status"] not in {"BLOCKED", "RETIRED"})
 
         # 3. Supporting assertions
         assertions = result["supporting_assertions"]
@@ -165,37 +155,6 @@ def test_skills_by_career_phase_retrieval_and_assertion_support(sqlite_conn: sql
             + conf_summary["medium_confidence_count"]
             + conf_summary["low_confidence_count"]
         ) == len(skills)
-
-
-def test_document_unit_embedding_architecture_and_singleton_prohibition(cluster_registry: dict, graph_data: dict) -> None:
-    """Test 3: Document units strictly forbid singleton/per-node embeddings; clusters cover all phases."""
-    policy = cluster_registry.get("materialization_policy", {})
-    assert policy.get("logical_retrieval_unit") == "graph_evidence_cluster"
-    assert policy.get("per_node_vector_default_forbidden") is True
-    assert policy.get("one_future_vector_per_cluster") is True
-
-    # Check all active clusters are multi-node (>= 2 members)
-    for c in cluster_registry["clusters"]:
-        assert len(c["member_node_ids"]) >= 2, f"Cluster {c['cluster_id']} must have >= 2 members"
-        assert c["future_vector_count"] == 1
-
-    # Check that singletons are strictly held and non-embeddable
-    singletons = [
-        h for h in cluster_registry["held_candidates"]
-        if "SINGLETON_NOT_EMBEDDABLE" in (h.get("hold_reasons") or [])
-    ]
-    assert len(singletons) > 0
-    assert all("canonical_embedding_text" not in h for h in singletons)
-
-    # Check get_clusters_by_career_phase coverage across phases 1..6
-    for phase in range(1, 7):
-        clusters = get_clusters_by_career_phase(cluster_registry, phase_ordinal=phase, graph=graph_data)
-        assert len(clusters) > 0, f"Phase {phase} must have document unit clusters"
-        for c in clusters:
-            assert c["logical_retrieval_unit"] == "graph_evidence_cluster"
-            assert c["singleton_embedding_forbidden"] is True
-            assert c["per_node_vectors_forbidden"] is True
-            assert phase in c["phase_ordinals"]
 
 
 def test_fact_vector_bootstrap_career_phase_lineage() -> None:

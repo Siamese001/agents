@@ -100,7 +100,12 @@ def test_graph_edges_counts(ledger: dict) -> None:
     assert "capability_domain_contains_skill" in types
     assert "skill_supported_by_source_concept" in types
     assert "skill_supported_by_fact" in types
-    assert "projection_excludes_blocked_skill" in types
+    projection_only = {
+        e["source_node_id"] for e in edges if e["edge_type"] == "skill_projection_only_internal"
+    }
+    assert projection_only == {
+        r["skill_id"] for r in ledger["skill_rows"] if r["retrieval_eligible"] is not True
+    }
     assert "jd_briefing_targeting_only" in types
     assert "srfs_requires_fact_id_only" in types
     domain_skill = sum(1 for e in edges if e["edge_type"] == "capability_domain_contains_skill")
@@ -139,8 +144,13 @@ def test_actuarial_graph_chain(ledger: dict) -> None:
 
 
 def test_partner_pending_and_repo_portfolio(ledger: dict) -> None:
-    pe = [r for r in ledger["skill_rows"] if r["skill_id"] == "skill_partner_partner_engineering"]
-    assert pe and not skill_row_eligible_for_external_claim(pe[0])
+    # Partner engineering is claimable since its archive facts were confirmed (2026-11-26); a skill
+    # still waiting for a source never is.
+    pe = next(r for r in ledger["skill_rows"] if r["skill_id"] == "skill_partner_partner_engineering")
+    assert pe["support_level"] == "DIRECT_FROM_RESUME_ARCHIVE" and pe["fact_id_links"]
+    assert skill_row_eligible_for_external_claim(pe)
+    pending = {**pe, "support_level": "USER_CONFIRMED_PENDING_SOURCE", "human_confirmation_required": True}
+    assert not skill_row_eligible_for_external_claim(pending)
     # REPO_EVIDENCE_PORTFOLIO support level retired by the operator-authorized 2026-06-11 removal
     # of the 16 internal-agentic-runtime skills (they WERE exactly the repo-evidence-portfolio
     # rows). The invariant — repo-evidence rows must never be externally claimable — still holds

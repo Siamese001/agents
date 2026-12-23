@@ -11,20 +11,12 @@ from apps_rg.prompt_assembly.e0_examples import (
     _EXEC_SUMMARY_POSITIVE_COMPILE_IDS,
     build_executive_summary_e0,
 )
-from apps_rg.runtime.judges.executive_summary_judge_packet import (
-    build_deterministic_gate_summary,
-    build_deterministic_gate_summary_from_x2_gates,
-    build_executive_summary_judge_packet,
-    render_judge_prompt_from_packet,
-)
 from apps_rg.runtime.validators.executive_summary_x2 import (
-    POST_X2_X1D_WIRING_GATE_IDS,
     check_x1d_judge_packet_hash_uniform,
 )
 from apps_rg.runtime.sections.executive_summary_generation_grade_contract import (
     MANIFEST_SCHEMA_PATH,
     build_generation_grade_contract_manifest,
-    generation_law_digest_text,
 )
 from apps_rg.runtime.sections.executive_summary_targeting_cap import (
     extract_frozen_targeting_from_compiled_content,
@@ -108,62 +100,9 @@ def test_credential_gate_fails_two_markers_in_closing_band() -> None:
     assert reason is not None
 
 
-def test_judge_packet_includes_synthesis_gates_and_generation_law_digest() -> None:
-    text = (
-        "Technology strategy executive building governed platforms for regulated enterprise delivery. "
-        "The platform generated proof-backed revenue outcomes while scaling engineering delivery. "
-        "Implementation of Basel III frameworks reduced regulatory reporting errors for stakeholders. "
-        "Re-architected analytics achieved faster calculations and reliable decision support. "
-        "Quantitative depth informs governance and delivery trade-offs across complex programs. "
-        "Governed runtime delivery stays audit-ready without weakening commercial velocity."
-    )
-    summary = build_deterministic_gate_summary(
-        resume_display_text=text,
-        parsed_output={"resume_display_text": text},
-        claim_ledger=[
-            {"claim_text": "Governed platform delivery.", "source_fact_ids": ["fact_engineering_platform_001"]}
-        ],
-        allowed_fact_ids={"fact_engineering_platform_001"},
-    )
-    assert "x2_executive_summary_synthesis_quality" in summary
-    assert "x2_exec_summary_mechanical_opener_stack_zero" in summary
-    packet = build_executive_summary_judge_packet(
-        resume_display_text=text,
-        claim_ledger=[
-            {"claim_text": "Governed platform delivery.", "source_fact_ids": ["fact_engineering_platform_001"]}
-        ],
-        allowed_fact_packet=[],
-        allowed_fact_ids={"fact_engineering_platform_001"},
-        target_title="SVP IT Strategy",
-        target_company="Example Co",
-        jd_text="jd",
-        briefing_text="brief",
-        parsed_output={"resume_display_text": text},
-        deterministic_gate_summary=summary,
-    )
-    assert packet.get("generation_law_digest")
-    assert packet.get("dimension_gate_map")
-    prompt = render_judge_prompt_from_packet(packet)
-    assert "GENERATION_LAW_DIGEST" in prompt
-    assert generation_law_digest_text() in prompt
-
-
 def test_manifest_schema_loads() -> None:
     raw = json.loads(MANIFEST_SCHEMA_PATH.read_text(encoding="utf-8"))
     assert raw["properties"]["schema"]["const"] == "generation_grade_contract_manifest_v1"
-
-
-def test_judge_snapshot_excludes_x1d_wiring_gates() -> None:
-    content_gates = [
-        {"gate_id": "x2_exec_summary_sentence_count_6", "pass": True, "observed_value": "ok"},
-    ]
-    wiring = [
-        {"gate_id": gid, "pass": True, "observed_value": "ok"} for gid in POST_X2_X1D_WIRING_GATE_IDS
-    ]
-    before = build_deterministic_gate_summary_from_x2_gates(content_gates)
-    after = build_deterministic_gate_summary_from_x2_gates(content_gates + wiring)
-    assert before == after
-    assert "x2_x1d_required_judges_present" not in after
 
 
 def test_structural_compiled_prompt_extract_matches_frozen_bundle_digest(

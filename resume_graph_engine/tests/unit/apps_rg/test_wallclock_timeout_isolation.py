@@ -6,6 +6,7 @@ import subprocess
 import sys
 import threading
 import time
+from dataclasses import replace
 import urllib.request
 from pathlib import Path
 from typing import Any
@@ -100,12 +101,13 @@ def test_phase1_dispatcher_cuts_off_stalled_lane_and_blocks_post_timeout_writes(
     sections_root = tmp_path / "modular_r4" / "sections"
     late_write_attempted = threading.Event()
     late_write_finished = threading.Event()
+    release_stalled_lane = threading.Event()
 
     def _dispatch_fn(**kwargs: Any) -> dict[str, Any]:
         lane = str(kwargs.get("section") or "")
         lane_dir = Path(str(kwargs.get("artifact_dir") or (sections_root / lane)))
         if lane == "unify_bullets":
-            time.sleep(0.70)
+            release_stalled_lane.wait(timeout=20.0)
             late_write_attempted.set()
             _write_artifact(lane_dir / "orphaned_judge.json", {"late": True})
             _write_selector_timing_receipt(lane_dir, {"phase": "orphaned_late"})
@@ -132,6 +134,13 @@ def test_phase1_dispatcher_cuts_off_stalled_lane_and_blocks_post_timeout_writes(
         lane_mock_judges=True,
     )
 
+    # The first dispatch of a process loads modules for seconds; do that before the clock starts.
+    warm_ctx = replace(ctx, sections_root=str(tmp_path / "warm" / "sections"))
+    dispatch_phase1_lanes_managed(
+        ("unify_bullets", "ibm_bullets"), warm_ctx, dispatch_fn=lambda **_k: {"exit_status": "ok"}, parallel=True, max_parallel=1,
+        lane_timeout_s=60.0, run_timeout_s=60.0,
+    )
+
     t0 = time.monotonic()
     outcomes = dispatch_phase1_lanes_managed(
         ("unify_bullets", "ibm_bullets", "unify_narrative", "ibm_narrative"),
@@ -139,19 +148,22 @@ def test_phase1_dispatcher_cuts_off_stalled_lane_and_blocks_post_timeout_writes(
         dispatch_fn=_dispatch_fn,
         parallel=True,
         max_parallel=4,
-        lane_timeout_s=0.35,
-        run_timeout_s=5.0,
+        lane_timeout_s=2.5,
+        run_timeout_s=30.0,
     )
     elapsed = time.monotonic() - t0
-    assert elapsed < 1.2, f"Dispatcher did not return promptly on lane timeout: {elapsed:.3f}s"
+    # The lane is still held here, so returning at all proves the dispatcher did not wait for it.
+    assert not late_write_attempted.is_set()
+    assert elapsed < 15.0, f"Dispatcher did not return promptly on lane timeout: {elapsed:.3f}s"
     assert outcomes["unify_bullets"].exec_status == "error:LANE_TIMEOUT"
     assert outcomes["unify_bullets"].dispatch_result["fault"] == "timeout"
     assert outcomes["unify_narrative"].exec_status == "pre_run_blocked:UPSTREAM_DEPENDENCY_FAILED"
     assert outcomes["ibm_bullets"].exec_status == "ok"
     assert outcomes["ibm_narrative"].exec_status == "ok"
 
-    # Wait for the abandoned worker thread to wake up and attempt late writes.
-    assert late_write_finished.wait(timeout=1.5)
+    # Let the abandoned worker thread wake up and attempt late writes.
+    release_stalled_lane.set()
+    assert late_write_finished.wait(timeout=20.0)
     unify_dir = sections_root / "unify_bullets"
     assert is_lane_or_dir_cancelled(unify_dir)
     assert not (unify_dir / "orphaned_judge.json").exists()
@@ -222,7 +234,7 @@ def test_judge_bounded_retries_respect_total_wallclock_budget(monkeypatch: pytes
 
 
 def test_stalled_daemon_workers_do_not_block_process_exit(tmp_path: Path) -> None:
-    """Subprocess running stalled phase1 and patch-run workers exits cleanly in <2.0s."""
+    """Subprocess running stalled phase1 and patch-run workers exits long before the 30s stalls end."""
     repo_root = Path(__file__).resolve().parents[4]
     script = """
 import pathlib, tempfile, time
@@ -278,8 +290,9 @@ dispatch_patch_lanes_wave_parallel(
         env=env,
         capture_output=True,
         text=True,
-        timeout=10,
+        timeout=28,
     )
     elapsed = time.monotonic() - t0
     assert proc.returncode == 0, f"Subprocess failed: stderr={proc.stderr}"
-    assert elapsed < 2.0, f"Process shutdown hung waiting for stalled worker threads ({elapsed:.2f}s >= 2.0s)"
+    # Start-up imports count here too, so the bound is the 30s stall, not the machine's load.
+    assert elapsed < 25.0, f"Process shutdown hung waiting for stalled worker threads ({elapsed:.2f}s >= 25.0s)"

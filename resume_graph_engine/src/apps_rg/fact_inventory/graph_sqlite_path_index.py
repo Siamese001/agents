@@ -2293,10 +2293,16 @@ def materialize_graphdb_capability_indexes(conn: sqlite3.Connection) -> dict[str
     except (sqlite3.Error, json.JSONDecodeError, TypeError, ValueError):
         max_siblings = None
 
+    # Same inputs as a fresh build: without the allowed sections a rebuilt index loses each path's
+    # sections and the proof strength they carry.
+    section_rows = [
+        {"node_id": row[0], "section_id": row[1], "allowed": row[2]}
+        for row in conn.execute("SELECT node_id, section_id, allowed FROM section_eligibility")
+    ]
     rows = build_graph_index_rows(
         node_rows=node_rows,
         edge_rows=edge_rows,
-        section_rows=(),
+        section_rows=section_rows,
         role_family_projection_rows=(),
         created_at=_utc_now(),
         max_siblings_per_node=max_siblings,

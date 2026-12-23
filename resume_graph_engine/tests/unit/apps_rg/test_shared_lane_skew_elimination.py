@@ -69,7 +69,9 @@ def test_agentic_shared_lane_selection_does_not_reserve_a_weak_ey_slot() -> None
 
     diag = plan["skew_diagnostics"]
     assert plan["target_role_profile"] == "svp_agentic_engineering"
-    assert diag["raw_skill_counts_by_employer"]["insurtech"] > diag["raw_skill_counts_by_employer"]["unify"]
+    # InsurTech and EY hold dozens of skills each; a big node pool alone earns no slot.
+    assert min(diag["raw_skill_counts_by_employer"][root] for root in ("insurtech", "ey")) >= 30
+    assert diag["selected_skill_counts_by_employer"]["ey"] == 0
     assert diag["max_raw_skill_count_employer"] in {"insurtech", "slalom"}
     assert diag["max_selected_skill_count_employer"] in {"unify", "slalom"}
     assert diag["selected_skill_counts_by_employer"]["unify"] > diag["selected_skill_counts_by_employer"]["insurtech"]
@@ -89,11 +91,12 @@ def test_agentic_shared_lane_selection_does_not_reserve_a_weak_ey_slot() -> None
         assert len(fact["metric_outcome_ids"]) <= plan["metric_caps_by_root"][bundle_id]
 
 
-def test_competencies_shared_lane_depth_floor_eliminates_thin_ey_node_for_anthropic_jd() -> None:
+@pytest.mark.parametrize("section_id", ("competencies", "executive_summary"))
+def test_shared_lane_evidence_has_no_thin_ey_node_for_anthropic_jd(section_id: str) -> None:
     jd_text = ANTHROPIC_JD.read_text(encoding="utf-8")
     brief_text = ANTHROPIC_BRIEF.read_text(encoding="utf-8")
     plan = _build_plan(
-        "competencies",
+        section_id,
         target_role=jd_text.split("\n", 1)[0],
         jd_text=jd_text,
         briefing_text=brief_text,
@@ -102,43 +105,18 @@ def test_competencies_shared_lane_depth_floor_eliminates_thin_ey_node_for_anthro
     pre = plan["graph_evidence_depth_pre_report"]
     post = plan["graph_evidence_depth_report"]
     comparison = plan["graph_evidence_depth_comparison_report"]
-    ey_fact = next(fact for fact in plan["facts"] if fact["fact_id"] == "reb_ey_insurance_core_modernization")
 
     assert plan["target_role_profile"] == "ai_partnerships_gtm"
-    assert pre["status"] == "insufficient_depth"
-    assert pre["thin_item_ids"] == ["reb_ey_insurance_core_modernization"]
-    assert post["status"] == "judge_grade"
-    assert post["thin_item_ids"] == []
-    assert post["item_rich_ratio"] == 1.0
+    # Selection no longer spends a slot on the thin EY node, so no item needs rescuing.
+    assert "reb_ey_insurance_core_modernization" not in {fact["fact_id"] for fact in plan["facts"]}
+    for report in (pre, post):
+        assert report["status"] == "judge_grade"
+        assert report["thin_item_ids"] == []
+        assert report["item_rich_ratio"] == 1.0
     assert post["unique_detail_count"] > pre["unique_detail_count"]
-    assert len(ey_fact["metric_outcome_ids"]) >= 2
-    assert comparison["status_transition"] == "insufficient_depth->judge_grade"
-    assert comparison["delta"]["thin_item_count"] == -1
-    assert comparison["delta"]["semantic_coverage_pp"] > 0.0
+    assert comparison["status_transition"] == "judge_grade->judge_grade"
+    assert comparison["delta"]["detail_reuse_count"] == 0
 
-
-def test_executive_summary_depth_floor_eliminates_thin_ey_node_for_anthropic_jd() -> None:
-    jd_text = ANTHROPIC_JD.read_text(encoding="utf-8")
-    brief_text = ANTHROPIC_BRIEF.read_text(encoding="utf-8")
-    plan = _build_plan(
-        "executive_summary",
-        target_role=jd_text.split("\n", 1)[0],
-        jd_text=jd_text,
-        briefing_text=brief_text,
-    )
-
-    pre = plan["graph_evidence_depth_pre_report"]
-    post = plan["graph_evidence_depth_report"]
-    ey_fact = next(
-        fact
-        for fact in plan["facts"]
-        if fact["fact_id"] == "reb_ey_insurance_core_modernization"
-    )
-
-    assert pre["thin_item_ids"] == ["reb_ey_insurance_core_modernization"]
-    assert post["status"] == "judge_grade"
-    assert post["thin_item_ids"] == []
-    assert len(ey_fact["metric_outcome_ids"]) >= 2
 
 
 def test_ey_bullet_plan_keeps_a_graph_bound_outcome_for_every_visible_bullet() -> None:
@@ -214,20 +192,17 @@ def test_global_slots_do_not_reserve_a_place_for_lower_fit_employer() -> None:
 def test_competencies_proof_pool_exposes_pre_and_post_depth_reports() -> None:
     jd_text = ANTHROPIC_JD.read_text(encoding="utf-8")
     brief_text = ANTHROPIC_BRIEF.read_text(encoding="utf-8")
-    pool = resolve_section_proof_pool(
-        section="competencies",
-        repo_root=REPO_ROOT,
-        target_role=jd_text.split("\n", 1)[0],
-        jd_text=jd_text,
-        briefing_text=brief_text,
-        product_visible=False,
-    )
+    targeting = {"target_role": jd_text.split("\n", 1)[0], "jd_text": jd_text, "briefing_text": brief_text}
+    with bound_whole_resume_graph_allocation(repo_root=REPO_ROOT, **targeting):
+        pool = resolve_section_proof_pool(
+            section="competencies", repo_root=REPO_ROOT, product_visible=False, **targeting
+        )
 
     meta = pool.proof_pool_metadata
-    assert meta["graph_evidence_depth_pre_report"]["status"] == "insufficient_depth"
+    assert meta["graph_evidence_depth_pre_report"]["status"] == "judge_grade"
     assert meta["graph_evidence_depth_report"]["status"] == "judge_grade"
     assert meta["graph_evidence_depth_post_report"]["status"] == "judge_grade"
-    assert meta["graph_evidence_depth_comparison_report"]["delta"]["thin_item_count"] == -1
+    assert meta["graph_evidence_depth_comparison_report"]["delta"]["thin_item_count"] == 0
 
 
 def test_competencies_proof_pool_binds_to_single_canonical_graph_plan() -> None:
@@ -450,17 +425,18 @@ def test_shared_lane_plan_exposes_briefing_signal_packet() -> None:
 
 
 def test_headline_resolver_exposes_selected_graph_plan_before_bundle_attach() -> None:
-    pool = resolve_section_proof_pool(
-        section="headline",
-        repo_root=REPO_ROOT,
-        target_role="SVP Agentic Engineering",
-        jd_text=(
+    targeting = {
+        "target_role": "SVP Agentic Engineering",
+        "jd_text": (
             "agentic multi-agent GraphRAG runtime platform control plane "
             "enterprise deployment partner enablement technical close ecosystem revenue"
         ),
-        briefing_text=ANTHROPIC_BRIEF.read_text(encoding="utf-8"),
-        product_visible=False,
-    )
+        "briefing_text": ANTHROPIC_BRIEF.read_text(encoding="utf-8"),
+    }
+    with bound_whole_resume_graph_allocation(repo_root=REPO_ROOT, **targeting):
+        pool = resolve_section_proof_pool(
+            section="headline", repo_root=REPO_ROOT, product_visible=False, **targeting
+        )
 
     meta = pool.proof_pool_metadata
     plan = meta.get("selected_graph_evidence_plan")
@@ -469,9 +445,15 @@ def test_headline_resolver_exposes_selected_graph_plan_before_bundle_attach() ->
     assert isinstance(policy, dict)
     assert plan["section_id"] == "headline"
     assert policy["distribution_kind"] == "employer_lane"
-    assert len(policy["rows"]) == 5
+    assert {row["bucket_id"] for row in policy["rows"]} == {
+        "slalom", "unify", "ibm", "insurtech", "ey", "early_career"
+    }
     assert meta["selected_role_fact_set_used"] is False
     assert meta["graph_evidence_plan_used"] is True
-    assert len(meta["headline_positioning_bundle_ids"]) == 4
-    assert all(str(bundle_id).startswith("hpb_") for bundle_id in meta["headline_positioning_bundle_ids"])
-    assert "hpb_partner_applied_ai_architecture" in meta["headline_positioning_bundle_ids"]
+    # An engineering title takes the engineering families, even against a partnerships briefing.
+    assert plan["target_role_profile"] == "svp_agentic_engineering"
+    assert set(meta["headline_positioning_bundle_ids"]) == {
+        f"hpb_{family}" for family in plan["selected_headline_positioning_families"]
+    }
+    assert "hpb_agentic_ai_platforms" in meta["headline_positioning_bundle_ids"]
+    assert "hpb_partner_applied_ai_architecture" not in meta["headline_positioning_bundle_ids"]

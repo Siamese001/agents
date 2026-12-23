@@ -8,6 +8,32 @@ from apps_rg.runtime.sections import role_episode_lane
 
 
 ROLE_EPISODE_CRITICAL_GATES: dict[str, tuple[str, ...]] = {
+    "slalom_bullets": (
+        "x2_slalom_bullets_allowed_fact_ids_non_empty",
+        "x2_slalom_bullets_source_fact_ids_supported",
+        "x2_slalom_bullets_display_text_proof_authorized",
+        "x2_slalom_bullets_graph_role_episode_bundle_consumed",
+        "x2_claim_ledger_claim_text_non_empty",
+        "x2_slalom_bullets_runtime_real_llm",
+        "x2_no_first_person",
+        "x2_no_em_dash",
+        "x2_slalom_bullets_bullet_count_4",
+        "x2_slalom_bullets_bullet_single_thought",
+        "x2_slalom_bullets_bullet_no_embedded_newline",
+        "x2_slalom_bullets_bullet_evidence_density_required",
+    ),
+    "slalom_narrative": (
+        "x2_slalom_narrative_allowed_fact_ids_non_empty",
+        "x2_slalom_narrative_source_fact_ids_supported",
+        "x2_slalom_narrative_display_text_proof_authorized",
+        "x2_claim_ledger_claim_text_non_empty",
+        "x2_slalom_narrative_runtime_real_llm",
+        "x2_no_first_person",
+        "x2_no_em_dash",
+        "x2_slalom_narrative_exactly_one_sentence",
+        "x2_slalom_narrative_word_budget",
+        "x2_slalom_narrative_char_budget",
+    ),
     "insurtech_bullets": (
         "x2_insurtech_bullets_allowed_fact_ids_non_empty",
         "x2_insurtech_bullets_source_fact_ids_supported",
@@ -64,6 +90,8 @@ ROLE_EPISODE_PROOF_POOL_GATES: dict[str, tuple[str, ...]] = {
 
 
 _RUNNERS: dict[str, Callable[..., list[dict[str, Any]]]] = {
+    "slalom_bullets": role_episode_lane.run_slalom_bullets_x2_gates,
+    "slalom_narrative": role_episode_lane.run_slalom_narrative_x2_gates,
     "insurtech_bullets": role_episode_lane.run_insurtech_bullets_x2_gates,
     "ey_bullets": role_episode_lane.run_ey_bullets_x2_gates,
     "insurtech_narrative": role_episode_lane.run_insurtech_narrative_x2_gates,
@@ -76,14 +104,18 @@ def _fact_id(section_id: str) -> str:
 
 
 def _bullet_prefix(section_id: str) -> str:
-    return "bul_insurtech" if section_id.startswith("insurtech") else "bul_ey"
+    return "bul_" + section_id.split("_")[0]
+
+
+# Ernst & Young prints from the base resume, so its allocation hands the lane no bullet slots.
+_BULLET_COUNT = {"slalom_bullets": 4, "insurtech_bullets": 2, "ey_bullets": 0}
 
 
 def _passing_l2(section_id: str) -> dict[str, Any]:
     fact_id = _fact_id(section_id)
     if section_id.endswith("_bullets"):
         prefix = _bullet_prefix(section_id)
-        count = 2 if section_id.startswith("insurtech") else 0
+        count = _BULLET_COUNT[section_id]
         bullets = [
             {
                 "bullet_id": f"{prefix}_{idx:03d}",
@@ -100,8 +132,12 @@ def _passing_l2(section_id: str) -> dict[str, Any]:
                 for b in bullets
             ],
             "role_episode_bundle_consumed": True,
+            **({} if count else {"selected_fact_plan": {"allocation_assignments": []}}),
         }
-    text = "" if section_id == "ey_narrative" else "Delivered governed platform controls with audited adoption across regulated operations."
+    text = "" if section_id == "ey_narrative" else (
+        "Delivered governed platform controls with audited adoption across regulated insurance operations, "
+        "giving underwriting and finance teams one traceable release process."
+    )
     return {
         "section_id": section_id,
         "narrative_sentence": text,

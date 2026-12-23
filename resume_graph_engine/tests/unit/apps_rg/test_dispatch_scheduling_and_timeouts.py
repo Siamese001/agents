@@ -218,7 +218,7 @@ def _run_loop_with_failing_x2(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, *
         )
 
     monkeypatch.setattr(loop, "evaluate_executive_summary_v2_x2", lambda **_k: [{"gate_id": "g", "pass": False}])
-    monkeypatch.setattr(loop, "format_x2_failure_feedback", lambda _gates: "fix g")
+    monkeypatch.setattr(loop, "format_x2_failure_feedback", lambda _gates, **_k: "fix g")
     from apps_rg.runtime.providers.wallclock_http_guard import LaneRegenBudget
 
     def _allows(self: LaneRegenBudget) -> bool:

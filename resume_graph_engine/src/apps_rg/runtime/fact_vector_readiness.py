@@ -28,6 +28,7 @@ from apps_rg.runtime.c0.section_authority_profile import (
     c0_section_authority_profile,
     direct_vector_section_ids,
 )
+from apps_rg.runtime.section_execution_plan import BULLET_LANES, NARRATIVE_LANES
 
 EXPECTED_BGE_DIMENSION = BGE_M3_EMBEDDING_DIMENSION
 COLLECTION_NAME = "fact_vectors"
@@ -36,14 +37,8 @@ SPARSE_SIDE_CAR_REL = "data/cache/sparse/fact_vectors.db"
 
 GENERATED_LANES: tuple[str, ...] = (
     "competencies",
-    "unify_bullets",
-    "ibm_bullets",
-    "insurtech_bullets",
-    "ey_bullets",
-    "unify_narrative",
-    "ibm_narrative",
-    "insurtech_narrative",
-    "ey_narrative",
+    *BULLET_LANES,
+    *NARRATIVE_LANES,
     "executive_summary",
     "headline",
 )
@@ -56,8 +51,6 @@ SECTION_SOURCE_SLOT_MIN_COUNTS: dict[str, tuple[str, int]] = {
     "ibm_narrative": ("bul_ibm_", 5),
     "insurtech_bullets": ("bul_insurtech_", 3),
     "insurtech_narrative": ("bul_insurtech_", 3),
-    "ey_bullets": ("bul_ey_", 3),
-    "ey_narrative": ("bul_ey_", 3),
 }
 
 SOURCE_CLASS_ALLOWLIST = frozenset({"candidate_profile", "project_evidence"})

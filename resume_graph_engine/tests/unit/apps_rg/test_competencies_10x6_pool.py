@@ -711,7 +711,7 @@ def test_governed_baseline_completes_a_missing_required_bundle() -> None:
     assert additions[0]["score_source"] == "deterministic_graph_fact_support_ratio"
 
 
-def test_claude_competencies_selector_request_reserves_output_room(
+def test_competencies_selector_request_reserves_output_room(
     tmp_path,
 ) -> None:
     judge_output, selection = _call_anthropic_pool_selector(
@@ -733,12 +733,10 @@ def test_claude_competencies_selector_request_reserves_output_room(
     assert len(request_paths) == 1
     payload = json.loads(request_paths[0].read_text(encoding="utf-8"))["payload"]
     assert payload["model"] == pins.COMPETENCIES_SELECTOR_MODEL
-    assert payload["output_config"]["effort"] == (
-        pins.COMPETENCIES_SELECTOR_REASONING_EFFORT
-    ) == "low"
-    assert payload["thinking"] == {"type": "adaptive", "display": "omitted"}
+    # The selector runs on the OpenAI CLI, so the request carries no Anthropic thinking settings.
+    assert "output_config" not in payload
+    assert "thinking" not in payload
     assert payload["max_tokens"] > 0
-    assert "temperature" not in payload
     assert "max_completion_tokens" not in payload
 
 

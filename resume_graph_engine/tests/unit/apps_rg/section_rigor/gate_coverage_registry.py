@@ -1,6 +1,6 @@
 """SSOT: where each lane-critical X2 gate is proven (weak payload vs dedicated test module).
 
-Weak-fail cases live in ``weak_payloads.py`` and run via ``test_section_rigor_weak_gates.py``.
+Weak-fail cases live in ``weak_payloads.py`` and run via ``test_section_gate_coverage.py``.
 Dedicated modules hold section-specific nuance tests under ``section_rigor/lanes/`` plus
 historical validators/contract tests referenced by path fragment.
 """
@@ -22,10 +22,8 @@ SECTION_DEDICATED_TEST_FRAGMENTS: dict[str, tuple[str, ...]] = {
     ),
     "executive_summary": (
         "tests/unit/apps_rg/section_rigor/lanes/test_executive_summary_section.py",
-        "tests/unit/apps_rg/test_executive_summary_product_shape_x2.py",
-        "tests/unit/apps_rg/test_executive_summary_x2_x1d_adversarial.py",
+        "tests/unit/apps_rg/test_executive_summary_v2_engine.py",
         "tests/unit/apps_rg/test_executive_summary_evidence_utilization.py",
-        "tests/unit/apps_rg/test_executive_summary_voice_repair_synthesis.py",
         "tests/unit/apps_rg/test_executive_summary_prompt_ssot.py",
         "tests/unit/apps_rg/runtime/sections/test_executive_summary_token_budget.py",
     ),
@@ -56,25 +54,21 @@ SECTION_DEDICATED_TEST_FRAGMENTS: dict[str, tuple[str, ...]] = {
         "tests/unit/apps_rg/test_section_prompt_product_shape_drift.py",
         "tests/unit/apps_rg/test_section_prompt_judge_lockstep.py",
     ),
+    "slalom_bullets": (
+        "tests/unit/apps_rg/section_rigor/lanes/test_role_episode_sections.py",
+        "tests/unit/apps_rg/test_role_episode_x2_gates.py",
+    ),
+    "slalom_narrative": (
+        "tests/unit/apps_rg/section_rigor/lanes/test_role_episode_sections.py",
+        "tests/unit/apps_rg/test_role_episode_x2_gates.py",
+    ),
     "insurtech_bullets": (
         "tests/unit/apps_rg/section_rigor/lanes/test_role_episode_sections.py",
         "tests/unit/apps_rg/test_role_episode_x2_gates.py",
         "tests/unit/apps_rg/test_insurtech_ey_role_episode_wiring.py",
         "tests/unit/apps_rg/test_role_episode_x2_bundle_consumed_w2.py",
     ),
-    "ey_bullets": (
-        "tests/unit/apps_rg/section_rigor/lanes/test_role_episode_sections.py",
-        "tests/unit/apps_rg/test_role_episode_x2_gates.py",
-        "tests/unit/apps_rg/test_insurtech_ey_role_episode_wiring.py",
-        "tests/unit/apps_rg/test_role_episode_x2_bundle_consumed_w2.py",
-    ),
     "insurtech_narrative": (
-        "tests/unit/apps_rg/section_rigor/lanes/test_role_episode_sections.py",
-        "tests/unit/apps_rg/test_role_episode_x2_gates.py",
-        "tests/unit/apps_rg/test_insurtech_ey_role_episode_wiring.py",
-        "tests/unit/apps_rg/test_role_episode_x2_bundle_consumed_w2.py",
-    ),
-    "ey_narrative": (
         "tests/unit/apps_rg/section_rigor/lanes/test_role_episode_sections.py",
         "tests/unit/apps_rg/test_role_episode_x2_gates.py",
         "tests/unit/apps_rg/test_insurtech_ey_role_episode_wiring.py",

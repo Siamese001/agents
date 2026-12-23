@@ -61,17 +61,26 @@ def test_ibm_qualitative_slot_never_advertises_unassigned_numeric_metrics() -> N
 
 @pytest.mark.unit
 def test_ibm_frozen_allocation_covers_all_bundle_skill_leaves() -> None:
-    """Wave 1: every (reb_ibm_*, skill_*) leaf in ibm_role_episode_bundles.json has a fallback composition."""
-    from apps_rg.runtime.sections.ibm_bullets.frozen_allocation import _IBM_FROZEN_ALLOCATION_DISPLAY_COMPOSITIONS
+    """Every (reb_ibm_*, skill_*) leaf composes from graph fields; no leaf needs canned prose."""
+    from apps_rg.runtime.sections.ibm_bullets.frozen_allocation import (
+        _IBM_FROZEN_ALLOCATION_DISPLAY_COMPOSITIONS,
+        _compose_live_graph_ibm_bullet,
+    )
 
+    assert _IBM_FROZEN_ALLOCATION_DISPLAY_COMPOSITIONS == {}
     doc = json.loads((RGE_ROOT / "src/apps_rg/fact_inventory/ibm_role_episode_bundles.json").read_text(encoding="utf-8"))
-    missing = [
+    leaves = [
         (b["role_episode_bundle_id"], sid)
         for b in doc["bundles"]
         for sid in (b.get("graph_skill_node_ids") or [])
-        if (b["role_episode_bundle_id"], sid) not in _IBM_FROZEN_ALLOCATION_DISPLAY_COMPOSITIONS
     ]
-    assert missing == [], f"Missing IBM frozen-allocation display compositions: {missing}"
+    assert leaves
+    empty = [
+        leaf
+        for leaf in leaves
+        if len(_compose_live_graph_ibm_bullet({"root_id": leaf[0], "skill_id": leaf[1]}, "").split()) < 5
+    ]
+    assert empty == [], f"IBM graph leaves that compose no bullet: {empty}"
 
 
 @pytest.mark.unit

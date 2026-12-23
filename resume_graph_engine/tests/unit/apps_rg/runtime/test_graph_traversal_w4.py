@@ -38,7 +38,8 @@ def db_conn() -> sqlite3.Connection:
 def test_ac4_1_canonical_journeys_all_employers(db_conn: sqlite3.Connection) -> None:
     """AC4.1: All 4 canonical journeys return >= 1 path for each employer with metrics."""
     cur = db_conn.cursor()
-    employers = ["EY", "IBM", "InsurTech", "Slalom", "Unify"]
+    # EY is part of the Early Career employment in the graph.
+    employers = ["early_career", "IBM", "InsurTech", "Slalom", "Unify"]
 
     for emp in employers:
         # Journey 1: skill -> fact -> metric_outcome -> employment -> career_epoch
@@ -49,7 +50,9 @@ def test_ac4_1_canonical_journeys_all_employers(db_conn: sqlite3.Connection) -> 
             JOIN graph_edges e2 ON e1.target_node_id = e2.source_node_id AND e2.edge_type = 'fact_has_metric_outcome'
             JOIN graph_edges e3 ON e2.target_node_id = e3.source_node_id AND e3.edge_type = 'metric_outcome_bound_to_employer'
             JOIN graph_nodes n ON n.node_id = e3.target_node_id
-            WHERE n.employer LIKE ? OR n.label LIKE ? OR n.node_id LIKE ?
+            WHERE e1.edge_type = 'skill_supported_by_fact'
+              AND e1.confidence_score > 0  -- an unsupported skill link scores 0, and so does its path
+              AND (n.employer LIKE ? OR n.label LIKE ? OR n.node_id LIKE ?)
             LIMIT 5
             """,
             (f"%{emp}%", f"%{emp}%", f"%{emp.lower()}%"),
@@ -69,7 +72,8 @@ def test_ac4_1_canonical_journeys_all_employers(db_conn: sqlite3.Connection) -> 
             FROM graph_edges e1
             JOIN graph_edges e2 ON e1.source_node_id = e2.source_node_id AND e2.edge_type = 'engagement_at_employment'
             JOIN graph_nodes n ON n.node_id = e2.target_node_id
-            WHERE n.employer LIKE ? OR n.label LIKE ? OR n.node_id LIKE ?
+            WHERE e1.edge_type = 'engagement_exercises_skill'
+              AND (n.employer LIKE ? OR n.label LIKE ? OR n.node_id LIKE ?)
             LIMIT 5
             """,
             (f"%{emp}%", f"%{emp}%", f"%{emp.lower()}%"),
