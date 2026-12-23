@@ -22,7 +22,7 @@
     "identity_source": "employment identity spine exp_early_career_001 (the base resume's one combined Ernst & Young / Early Career Roles entry) supplies company/title/location/dates only; role_episode_bundle_id supplies graph claim authority.",
     "metric_approval_model": "presence_in_metric_outcome_nodes_is_approval",
     "no_separate_approved_fact_distinction": true,
-    "metric_density_rule": "approved EY roots carry differentiated linked metric_outcome_ids; held numeric claims remain excluded",
+    "metric_density_rule": "approved Ernst & Young roots carry differentiated linked metric_outcome_ids; held numeric claims remain excluded",
     "chronology_policy": "employer_scope_only; graph evidence nodes do not carry time_window as claim authority"
   },
   "excluded_metrics_by_policy": [
@@ -252,8 +252,8 @@
       "employer_node_id": "employment_exp_early_career_001",
       "root_capability_node_id": "insurance_core_modernization",
       "bundle_theme": "Insurance Core Modernization: Policy, Claims, Billing, and Data Workflows",
-      "claim_text": "Led insurance core modernization by decomposing legacy policy and claims operations into configurable policy administration, product/rate rule templates, claims workflow requirements, billing/rating/underwriting handoffs, conversion mappings, and BI-ready data outputs; Guidewire was an implementation example, not the claim boundary.",
-      "claim_action": "Led insurance core modernization by decomposing legacy policy and claims operations into configurable policy administration, product/rate rule templates, claims workflow requirements, billing/rating/underwriting handoffs, conversion mappings, and BI-ready data outputs; Guidewire was an implementation example, not the claim boundary.",
+      "claim_text": "Led insurance core modernization by decomposing legacy policy and claims operations into configurable policy administration, product/rate rule templates, claims workflow requirements, billing/rating/underwriting handoffs, conversion mappings, and BI-ready data outputs.",
+      "claim_action": "Led insurance core modernization by decomposing legacy policy and claims operations into configurable policy administration, product/rate rule templates, claims workflow requirements, billing/rating/underwriting handoffs, conversion mappings, and BI-ready data outputs.",
       "claim_scope": "Insurance core modernization in the 2009-2014 period emphasized replacing hard-coded legacy policy, billing, and claims systems with configurable, rules-based platforms; mapping requirements, integrations, source-target data dictionaries, conversion controls, policy lifecycle workflows, claims workflow requirements, and reporting/BI handoffs.",
       "claim_outcome": "Use only role_episode_bundle_id-bound graph evidence; metric_outcome_nodes are the approved metric surface.",
       "support_level": "verified_base_resume",
@@ -326,7 +326,7 @@
       "claim_outcome": "Use only role_episode_bundle_id-bound graph evidence; metric_outcome_nodes are the approved metric surface.",
       "support_level": "verified_base_resume",
       "executive_scope_signals": [
-        "Enterprise risk management was a major EY focus area during 2009-2014",
+        "Enterprise risk management was a major Ernst & Young focus area during 2009-2014",
         "Architected three-lines-of-defense operating models for global financial institutions",
         "Implemented BCBS 239-aligned risk-data aggregation with centralized lineage and metadata"
       ],
@@ -389,7 +389,7 @@
       "bundle_bindings": [
         "reb_ey_regulatory_analytics_modernization"
       ],
-      "claim_text": "EY graph evidence supports audit-control workflows automated with lineage-backed reconciliation controls.",
+      "claim_text": "Audit-control workflows automated with lineage-backed reconciliation controls.",
       "surface_tokens": [
         "audit-control automation",
         "lineage-backed reconciliation"
@@ -426,7 +426,7 @@
       "bundle_bindings": [
         "reb_ey_erm_risk_governance"
       ],
-      "claim_text": "EY graph evidence supports BCBS 239 risk-data domains with lineage, metadata, and aggregation controls.",
+      "claim_text": "BCBS 239 risk-data domains with lineage, metadata, and aggregation controls.",
       "surface_tokens": [
         "BCBS 239 domains",
         "lineage metadata aggregation controls"
@@ -462,7 +462,7 @@
       "bundle_bindings": [
         "reb_ey_ccar_capital_liquidity_stress_testing"
       ],
-      "claim_text": "EY graph evidence supports capital and liquidity assumption sets reconciled across finance, risk, and model validation.",
+      "claim_text": "Capital and liquidity assumption sets reconciled across finance, risk, and model validation.",
       "surface_tokens": [
         "capital liquidity assumptions",
         "finance risk model validation"
@@ -496,7 +496,7 @@
       "bundle_bindings": [
         "reb_ey_ccar_capital_liquidity_stress_testing"
       ],
-      "claim_text": "EY graph evidence supports CCAR-era capital, liquidity, and balance-sheet stress scenario libraries structured with traceable assumptions.",
+      "claim_text": "CCAR-era capital, liquidity, and balance-sheet stress scenario libraries structured with traceable assumptions.",
       "surface_tokens": [
         "CCAR stress scenarios",
         "traceable assumptions"
@@ -530,7 +530,7 @@
       "bundle_bindings": [
         "reb_ey_insurance_core_modernization"
       ],
-      "claim_text": "EY graph evidence supports integration, data-conversion, and analytics handoff maps across insurance core systems and downstream platforms.",
+      "claim_text": "Integration, data-conversion, and analytics handoff maps across insurance core systems and downstream platforms.",
       "surface_tokens": [
         "integration analysis",
         "data conversion mapping",
@@ -561,7 +561,7 @@
       "bundle_bindings": [
         "reb_ey_insurance_core_modernization"
       ],
-      "claim_text": "EY graph evidence supports policy, claims, billing, rating, and underwriting workflow maps for insurance core modernization.",
+      "claim_text": "Policy, claims, billing, rating, and underwriting workflow maps for insurance core modernization.",
       "surface_tokens": [
         "policy lifecycle workflows",
         "claims workflow requirements",
@@ -592,7 +592,7 @@
       "bundle_bindings": [
         "reb_ey_capital_optimization_solvency"
       ],
-      "claim_text": "EY graph evidence supports derivative pricing model families reviewed across exotics, structured derivatives, and liability guarantees.",
+      "claim_text": "Derivative pricing model families reviewed across exotics, structured derivatives, and liability guarantees.",
       "surface_tokens": [
         "derivative pricing model families",
         "liability guarantees"
@@ -622,7 +622,7 @@
       "bundle_bindings": [
         "reb_ey_capital_optimization_solvency"
       ],
-      "claim_text": "EY graph evidence supports Greek, higher-order Greek, and cross-Greek stress scenarios run for hedge design.",
+      "claim_text": "Greek, higher-order Greek, and cross-Greek stress scenarios run for hedge design.",
       "surface_tokens": [
         "Greek stress scenarios",
         "cross-Greek scenarios",
@@ -653,7 +653,7 @@
       "bundle_bindings": [
         "reb_ey_ccar_capital_liquidity_stress_testing"
       ],
-      "claim_text": "EY graph evidence supports model-risk and audit findings remediated through validation evidence and control redesign.",
+      "claim_text": "Model-risk and audit findings remediated through validation evidence and control redesign.",
       "surface_tokens": [
         "model-risk findings",
         "validation evidence",
@@ -688,7 +688,7 @@
       "bundle_bindings": [
         "reb_ey_ccar_capital_liquidity_stress_testing"
       ],
-      "claim_text": "EY graph evidence supports challenger and model variants validated across regulatory, capital, and remediation workflows.",
+      "claim_text": "Challenger and model variants validated across regulatory, capital, and remediation workflows.",
       "surface_tokens": [
         "challenger model validation",
         "capital remediation workflows"
@@ -722,7 +722,7 @@
       "bundle_bindings": [
         "reb_ey_insurance_core_modernization"
       ],
-      "claim_text": "EY graph evidence supports rules-based policy administration configuration templates and interface handoffs for product, rate, or regulatory change.",
+      "claim_text": "Rules-based policy administration configuration templates and interface handoffs for product, rate, or regulatory change.",
       "surface_tokens": [
         "rules-based policy administration",
         "configuration templates",
@@ -753,7 +753,7 @@
       "bundle_bindings": [
         "reb_ey_regulatory_analytics_modernization"
       ],
-      "claim_text": "EY graph evidence supports predictive risk analytics use cases implemented across audit and regulatory workflows.",
+      "claim_text": "Predictive risk analytics use cases implemented across audit and regulatory workflows.",
       "surface_tokens": [
         "predictive risk analytics",
         "audit regulatory workflows"
@@ -790,7 +790,7 @@
       "bundle_bindings": [
         "reb_ey_ccar_capital_liquidity_stress_testing"
       ],
-      "claim_text": "EY graph evidence supports regulatory-capital model inventory reviewed for stress testing, adequacy, and reserve governance.",
+      "claim_text": "Regulatory-capital model inventory reviewed for stress testing, adequacy, and reserve governance.",
       "surface_tokens": [
         "regulatory-capital models",
         "stress testing reserve governance"
@@ -824,7 +824,7 @@
       "bundle_bindings": [
         "reb_ey_regulatory_analytics_modernization"
       ],
-      "claim_text": "EY graph evidence supports regulatory analytics data domains mapped through lineage, control ownership, and audit traceability.",
+      "claim_text": "Regulatory analytics data domains mapped through lineage, control ownership, and audit traceability.",
       "surface_tokens": [
         "regulatory analytics domains",
         "lineage ownership",
@@ -837,7 +837,7 @@
         "ey_narrative",
         "headline"
       ],
-      "proof_shape": "Source artifact naming the regulatory analytics domains, lineage/control ownership scope, and EY delivery role.",
+      "proof_shape": "Source artifact naming the regulatory analytics domains, lineage/control ownership scope, and Ernst & Young delivery role.",
       "provenance_source_refs": [
         "exp_early_career_001",
         "fact_bcbs239_001",
@@ -862,7 +862,7 @@
       "bundle_bindings": [
         "reb_ey_erm_risk_governance"
       ],
-      "claim_text": "EY graph evidence supports risk metric definitions standardized across business units, control owners, and reporting stakeholders.",
+      "claim_text": "Risk metric definitions standardized across business units, control owners, and reporting stakeholders.",
       "surface_tokens": [
         "risk metric definitions",
         "control owners reporting stakeholders"
@@ -898,7 +898,7 @@
       "bundle_bindings": [
         "reb_ey_erm_risk_governance"
       ],
-      "claim_text": "EY graph evidence supports control-owner handoffs defined across first, second, and third lines of defense.",
+      "claim_text": "Control-owner handoffs defined across first, second, and third lines of defense.",
       "surface_tokens": [
         "three lines of defense",
         "control-owner handoffs"
@@ -934,7 +934,7 @@
       "bundle_bindings": [
         "reb_ey_capital_optimization_solvency"
       ],
-      "claim_text": "EY graph evidence supports variable-annuity and liability hedge design programs led using liability Greeks and capital stress testing.",
+      "claim_text": "Variable-annuity and liability hedge design programs led using liability Greeks and capital stress testing.",
       "surface_tokens": [
         "variable-annuity hedge design",
         "liability Greeks",
@@ -965,7 +965,7 @@
       "bundle_bindings": [
         "reb_ey_ccar_capital_liquidity_stress_testing"
       ],
-      "claim_text": "EY graph evidence supports validation-control evidence packages produced for model governance and regulatory review.",
+      "claim_text": "Validation-control evidence packages produced for model governance and regulatory review.",
       "surface_tokens": [
         "validation-control packages",
         "model governance",
@@ -1000,7 +1000,7 @@
       "bundle_bindings": [
         "reb_ey_insurance_core_modernization"
       ],
-      "claim_text": "EY graph evidence supports source-target conversion mapping and reconciliation controls across policy, claims, billing, and customer data domains.",
+      "claim_text": "Source-target conversion mapping and reconciliation controls across policy, claims, billing, and customer data domains.",
       "surface_tokens": [
         "source-target data dictionary",
         "legacy-to-core conversion rules",

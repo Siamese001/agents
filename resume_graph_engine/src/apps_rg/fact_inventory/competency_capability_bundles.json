@@ -388,7 +388,7 @@
         "reb_ey_data_governance",
         "reb_slalom_agentic_client_delivery"
       ],
-      "root_binding_policy": "Partner architecture wording may bind only to Unify, IBM, and Slalom partner ecosystem source facts or role episodes (reb_unify_partner_channel_cosell, reb_ibm_aws_alliance_partner_cosell_gtm, reb_slalom_ecosystem_accelerators). InsurTech, EY, and non-partner Slalom delivery roots are forbidden for partner-scaling claims.",
+      "root_binding_policy": "Partner architecture wording may bind only to Unify, IBM, and Slalom partner ecosystem source facts or role episodes (reb_unify_partner_channel_cosell, reb_ibm_aws_alliance_partner_cosell_gtm, reb_slalom_ecosystem_accelerators). InsurTech, Ernst & Young, and non-partner Slalom delivery roots are forbidden for partner-scaling claims.",
       "vocabulary_anchors": [
         "partner-ready applied AI reference architectures",
         "co-developed AI solution patterns for partners",
@@ -453,7 +453,7 @@
         "employment_exp_insurtech_001",
         "employment_exp_early_career_001"
       ],
-      "root_binding_policy": "Partnership ecosystem execution binds to IBM alliance GTM and Slalom partner ecosystem evidence. Do not bind it to InsurTech or EY roots.",
+      "root_binding_policy": "Partnership ecosystem execution binds to IBM alliance GTM and Slalom partner ecosystem evidence. Do not bind it to InsurTech or Ernst & Young roots.",
       "vocabulary_anchors": [
         "IBM-AWS alliance commercialization with partners",
         "hyperscaler co-sell operating cadences for modernization",
@@ -630,8 +630,8 @@
       "base_rigor_family_match": "governance_risk_compliance",
       "seniority_signal": "FSA-chartered actuarial foundation; enterprise risk and regulatory capital leadership across insurer engagements",
       "technical_density_signal": "capital modeling, Solvency II/AG43 reserving, derivatives pricing, regulated-insurer platform controls",
-      "commercial_or_operating_scope_signal": "insurance carrier modernization and ERM advisory across EY and InsurTech tenure",
-      "target_relevance_rationale": "Insurance-domain + ERM expertise (actuarial career through EY, InsurTech) is a first-class differentiator for insurer targets (e.g. AIG); fills the sanctioned-but-unused insurance_domain_modernization family.",
+      "commercial_or_operating_scope_signal": "insurance carrier modernization and ERM advisory across Ernst & Young and InsurTech tenure",
+      "target_relevance_rationale": "Insurance-domain + ERM expertise (actuarial career through Ernst & Young, InsurTech) is a first-class differentiator for insurer targets (e.g. AIG); fills the sanctioned-but-unused insurance_domain_modernization family.",
       "vocabulary_anchors": [
         "enterprise risk management",
         "regulatory capital",

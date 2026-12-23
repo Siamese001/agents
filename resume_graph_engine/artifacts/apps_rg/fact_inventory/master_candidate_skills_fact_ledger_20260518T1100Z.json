@@ -709,7 +709,7 @@
       ],
       "claim_text": "Developed industry-specific AI, analytics, and cloud modernization solutions across financial-services risk, compliance, fraud, and regulatory use cases.",
       "metric_values": [],
-      "company": "IBM / EY / Unify Consulting",
+      "company": "IBM / Ernst & Young / Unify Consulting",
       "source_resume_variants": [
         "Industry Solutions - Amit Ayer.txt",
         "AI and Data Governance - Amit Ayer.txt",
@@ -741,7 +741,7 @@
         "renewal",
         "stakeholder_alignment"
       ],
-      "claim_text": "Positioned technical delivery and stakeholder alignment as adoption levers for AI/cloud programs, with resume variants emphasizing customer success, renewal, and measurable business outcomes.",
+      "claim_text": "Positioned technical delivery and stakeholder alignment as adoption levers for AI/cloud programs.",
       "metric_values": [],
       "company": null,
       "source_resume_variants": [
@@ -834,7 +834,7 @@
       "metric_values": [
         "40% reporting error reduction"
       ],
-      "company": "EY / IBM",
+      "company": "Ernst & Young / IBM",
       "source_resume_variants": [
         "AI and Data Governance - Amit Ayer.txt",
         "Amit Ayer Resume - AI Financial Services.txt",
@@ -861,7 +861,7 @@
       "metric_values": [
         "20% faster audits / filing"
       ],
-      "company": "EY",
+      "company": "Ernst & Young",
       "source_resume_variants": [
         "AI and Data Governance - Amit Ayer.txt",
         "Amit Ayer Resume - AI Financial Services.txt"
@@ -1109,7 +1109,7 @@
       "metric_values": [
         "20% false-positive reduction"
       ],
-      "company": "EY / Unify Consulting",
+      "company": "Ernst & Young / Unify Consulting",
       "source_resume_variants": [
         "Amit Ayer Resume - AI Financial Services.txt",
         "Sales - Amit Ayer.txt",
@@ -1200,7 +1200,7 @@
       ],
       "claim_text": "Directed large-scale regulatory IT transformations and legacy-modernization programs for major financial institutions across risk, compliance, data, cloud, and architecture domains.",
       "metric_values": [],
-      "company": "EY / IBM",
+      "company": "Ernst & Young / IBM",
       "source_resume_variants": [
         "AI and Data Governance - Amit Ayer.txt",
         "Amit Ayer Resume - AI Financial Services.txt",
@@ -1227,7 +1227,7 @@
       "metric_values": [
         "$1B asset portfolio"
       ],
-      "company": "EY",
+      "company": "Ernst & Young",
       "source_resume_variants": [
         "AI and Data Governance - Amit Ayer.txt",
         "Amit Ayer Resume - AI Financial Services.txt"
@@ -1417,7 +1417,7 @@
         "DATA_ANALYTICS_LEADERSHIP",
         "ENGINEERING_PLATFORM"
       ],
-      "proof_text": "EY Principal (2009-2014): Guidewire ClaimCenter/PolicyCenter implementations for insurance carriers; claims automation and policy administration modernization.",
+      "proof_text": "Ernst & Young Principal (2009-2014): Guidewire ClaimCenter/PolicyCenter implementations for insurance carriers; claims automation and policy administration modernization.",
       "claim_proof_split_version": "master_skills_arsenal_claim_proof_v2"
     },
     {
@@ -1497,13 +1497,13 @@
       ],
       "confidence": "HIGH",
       "allowed_resume_use": "allowed_after_human_confirm",
-      "risk_notes": "Banking credit-risk fact; EY-attributed per operator 2026-06-11.",
+      "risk_notes": "Banking credit-risk fact; Ernst & Young-attributed per operator 2026-06-11.",
       "role_families_supported": [
         "AI_GOVERNANCE_RISK",
         "DATA_ANALYTICS_LEADERSHIP",
         "AI_SOLUTIONS_ARCHITECTURE"
       ],
-      "proof_text": "EY engagement: AI-driven credit adjudication for a banking client; dynamic risk profiling cut default exposure 15% (operator re-attribution 2026-06-11: credit/risk domain is EY, not IBM).",
+      "proof_text": "Ernst & Young engagement: AI-driven credit adjudication for a banking client; dynamic risk profiling cut default exposure 15% (operator re-attribution 2026-06-11: credit/risk domain is Ernst & Young, not IBM).",
       "claim_proof_split_version": "master_skills_arsenal_claim_proof_v2"
     },
     {
@@ -1559,7 +1559,7 @@
         "CONSULTING_DELIVERY_LEADERSHIP",
         "STRATEGIC_FINANCE"
       ],
-      "proof_text": "EY Principal: insurance regulatory IT modernization for Solvency II / AG43 across P&C and life insurers (user-confirmed).",
+      "proof_text": "Ernst & Young Principal: insurance regulatory IT modernization for Solvency II / AG43 across P&C and life insurers (user-confirmed).",
       "claim_proof_split_version": "master_skills_arsenal_claim_proof_v2"
     },
     {
@@ -1615,7 +1615,7 @@
         "CONSULTING_DELIVERY_LEADERSHIP",
         "EXECUTIVE_LEADERSHIP"
       ],
-      "proof_text": "EY: three-lines-of-defense risk-governance operating models across global financial institutions (user-confirmed).",
+      "proof_text": "Ernst & Young: three-lines-of-defense risk-governance operating models across global financial institutions (user-confirmed).",
       "claim_proof_split_version": "master_skills_arsenal_claim_proof_v2"
     },
     {

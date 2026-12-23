@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any, Mapping
 
 from apps_rg.repository_layout import repository_root
+from infrastructure.config.base_resume_reader import BaseResumeError, load_base_resume
 from .topology_normalization import (
     CANONICAL_EMPLOYMENT_EPOCHS,
     FACT_TO_EMPLOYMENT_MAP,
@@ -372,6 +373,16 @@ def build_pillar_containment_edges(
     return edges
 
 
+def _locked_bullet_description(bullet_id: str, clean: str) -> str:
+    """Quote the base resume bullet; a held or unknown id keeps the internal pointer that no passage prints."""
+    resume = load_base_resume()
+    try:
+        job, bullet = resume.find_bullet(bullet_id)
+    except BaseResumeError:  # HeldFigureError included: a held figure must not reach a passage
+        return f"Locked resume achievement bullet evidence: {clean}."
+    return f"[{job.employer}] {bullet.statement}"
+
+
 def populate_stub_descriptions(
     node_rows: dict[str, dict[str, Any]],
     candidate_ledger_path: Path | None = None,
@@ -453,7 +464,7 @@ def populate_stub_descriptions(
                     node["label"] = clean
             elif ntype == "locked_bullet":
                 clean = nid.removeprefix("bul_").replace("_", " ").title()
-                node["description"] = f"Locked resume achievement bullet evidence: {clean}."
+                node["description"] = _locked_bullet_description(nid, clean)
                 if not label or label == nid:
                     node["label"] = clean
             elif ntype in ("policy", "policy_rule"):

@@ -3,10 +3,11 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+import re
 import sqlite3
 import pytest
 
-from apps_rg.fact_inventory.semantic_units import ALLOWED_UNIT_TYPES
+from apps_rg.fact_inventory.semantic_units import ALLOWED_UNIT_TYPES, _capabilities, plain_claim
 from apps_rg.runtime.c0.graph_skill_embedding_allocation import (
     GraphSkillEmbeddingAllocationError,
     assert_legacy_graph_skill_embedding_lane_not_retired,
@@ -21,6 +22,7 @@ from apps_rg.runtime.semantic_unit_retrieval import (
     expand_semantic_unit_subgraph,
     retrieve_semantic_units,
 )
+from infrastructure.config.base_resume_reader import HeldFigureError, load_base_resume
 
 ROOT = Path(__file__).resolve().parents[4]
 DB_PATH = ROOT / "artifacts/apps_rg/fact_inventory/augmented_skills_graph.sqlite"
@@ -194,3 +196,107 @@ def test_ac5_6_authoritative_store_and_legacy_loader_rejection() -> None:
 
     legacy_dir = ROOT.parent / "artifacts/apps_rg/c03/graph_skill_embeddings"
     assert not legacy_dir.exists(), "Legacy directory must not exist on disk"
+
+
+def test_passages_name_ernst_and_young_in_full_and_carry_no_epoch_rule(graph_conn: sqlite3.Connection) -> None:
+    texts = [row[0] for row in graph_conn.execute("SELECT text FROM semantic_unit")]
+    assert texts
+    assert [t for t in texts if re.search(r"\bEY\b", t)] == []
+    assert [t for t in texts if "epoch scopes chronology" in t] == []
+
+
+def test_fact_sources_name_ernst_and_young_in_full() -> None:
+    sources = [
+        *sorted((ROOT / "src/apps_rg/fact_inventory").glob("*_role_episode_bundles.json")),
+        ROOT / "src/apps_rg/fact_inventory/competency_capability_bundles.json",
+        ROOT / "src/apps_rg/fact_inventory/master_skills_arsenal_ledger.json",
+        ROOT / "artifacts/apps_rg/fact_inventory/master_candidate_skills_fact_ledger_20260518T1100Z.json",
+    ]
+    assert [p.name for p in sources if re.search(r"\bEY\b", p.read_text(encoding="utf-8"))] == []
+
+
+# Record-keeping wording that belongs on graph records, not in a passage a reader sees. The Slalom terms the
+# operator chose to keep (config/governance/held_career_wording.json) are deliberately not listed.
+_INTERNAL_LANGUAGE = re.compile(
+    r"graph evidence supports|role episode skill|Core Modernization skill:|employer-bound|Archive-verified|archive wave"
+    r"|Locked resume achievement|Domain architecture concept|Production implementation evidence|user-confirmed"
+    r"|claim boundary|\bepoch_|\(phase \d|\bfact_\w+_\d|\bskill_(?!evidence_cluster)\w+|career phase around|Career epoch representing"
+    r"|\band \d+ more\b|\bVerified Fellow|GateMesh|RUN_BUNDLE_INDEX|FinalEvidenceContract|SRFS|\bADG\b|\bX[123]D?\b"
+    r"|route-policy dispatch|context-pack|proof-bundle lineage|gate verdict contract surface|resume variants|replay-key and audit|semantic-edge",
+    re.IGNORECASE,
+)
+
+# Codes and title-cased acronyms from the graph's own labels. Claims and capabilities print the real spelling.
+_MANGLED_NAME = re.compile(
+    r"\bC03\b|\bL0\b|\bInternal\b|\b23Nycrr500\b|\b(?:Aws|Az|Billingcenter|Capex|Claimcenter|Cloudwatch|Datahub|Devops|Dms|Iam"
+    r"|Infocenter|Insurancesuite|Insurtech|Kms|Mvp|Naic|Nydfs|Opex|Pii|Policycenter|Raci|Rbac|Rpo|Rto|Sct|Soc2|Sow|Tco)\b"
+)
+
+
+def _reader_fields(text: str) -> list[str]:
+    parts = re.split(r" \| (?=\[[A-Z][a-z]+\] )", text)
+    return [p for p in parts if p.startswith(("[Unit]", "[Claim]", "[Outcomes]", "[Evidence]"))]
+
+
+def test_passages_carry_no_internal_language(graph_conn: sqlite3.Connection) -> None:
+    rows = graph_conn.execute("SELECT root_node_id, text FROM semantic_unit ORDER BY root_node_id").fetchall()
+    assert rows
+    assert [(root, field) for root, text in rows for field in _reader_fields(text) if _INTERNAL_LANGUAGE.search(field)] == []
+
+
+def test_claims_and_capabilities_spell_names_properly(graph_conn: sqlite3.Connection) -> None:
+    rows = graph_conn.execute("SELECT root_node_id, text FROM semantic_unit ORDER BY root_node_id").fetchall()
+    fields = [(root, f) for root, text in rows for f in re.split(r" \| (?=\[[A-Z][a-z]+\] )", text)]
+    shown = [(root, f) for root, f in fields if f.startswith(("[Claim]", "[Capabilities]"))]
+    assert shown
+    assert [(root, f) for root, f in shown if _MANGLED_NAME.search(f)] == []
+
+
+def test_capabilities_keep_the_graph_order_and_read_plainly() -> None:
+    record = "InsurTech 2014-2017 role episode skill: AWS TCO modeling for insurers."
+    assert _capabilities([("Aws Tco Modeling For Insurers", record)]) == ["AWS TCO modeling for insurers"]
+    # A record that says more than the label is a claim, not the skill's name.
+    longer = "Ernst & Young Insurance Core Modernization skill: Claims process modernization at the core platform level."
+    assert _capabilities([("Claims Process Modernization", longer)]) == ["Claims Process Modernization"]
+    rows = [(label, None) for label in ("Zeta", "C03 Model Risk Control Design", "Insurance Systems Resilience Internal", "A", "B", "D", "E")]
+    assert _capabilities(rows) == ["A", "B", "Model Risk Control Design", "D", "E", "Insurance Systems Resilience"]
+
+
+def test_locked_bullet_evidence_is_the_base_resume_bullet(graph_conn: sqlite3.Connection) -> None:
+    """Each pointer resolves to its base resume text under its employer; a held bullet is never printed."""
+    resume = load_base_resume()
+    bullets = dict(graph_conn.execute("SELECT node_id, description FROM graph_nodes WHERE node_type = 'locked_bullet'"))
+    printed = {}
+    for bullet_id, description in bullets.items():
+        passages = [
+            row[0]
+            for row in graph_conn.execute(
+                "SELECT u.text FROM semantic_unit u JOIN semantic_unit_member m ON m.unit_id = u.unit_id"
+                " WHERE m.member_id = ? AND m.role = 'evidence'",
+                (bullet_id,),
+            )
+        ]
+        assert passages, bullet_id
+        try:
+            job, bullet = resume.find_bullet(bullet_id)
+        except HeldFigureError:
+            assert not [p for p in passages if description in p]
+            continue
+        assert description == f"[{job.employer}] {bullet.statement}"
+        printed[bullet_id] = sum(description in p for p in passages)
+    assert printed and all(printed.values()), printed
+
+
+@pytest.mark.parametrize(
+    ("record", "claim"),
+    (
+        ("InsurTech 2014-2017 role episode skill: AWS TCO modeling for insurers.", "AWS TCO modeling for insurers."),
+        ("InsurTech 2014-2017 role episode skill: RTO, RPO, and DR planning.", "RTO, RPO, and DR planning."),
+        ("Ernst & Young Insurance Core Modernization skill: Core to BI reporting handoff.", "Core to BI reporting handoff."),
+        ("Unify graph evidence supports a 62% conversion rate.", "62% conversion rate."),
+        ("Career graph evidence supports a move.", "Career graph evidence supports a move."),
+        ("multi-Greek hedges for exotic options", "multi-Greek hedges for exotic options"),
+    ),
+)
+def test_plain_claim_drops_only_record_wording(record: str, claim: str) -> None:
+    assert plain_claim(record) == claim

@@ -546,8 +546,8 @@
       "source_w2_marker_sha256": "b62f8e1d579f0eb6bf25771bed78458f9df772a9700be29c2d2e10b2fe046b21",
       "current_edge_count": 2748,
       "current_graph_edges_sha256": "9647fab1aba2d43f4b53629873e7ea13832e7b0b908e5780d553ce2fab1df981",
-      "current_graph_nodes_sha256": "4adf2d98d82e3fa0dd98802b57517af18a6951ed9e42e2ad3ce854cc7a6a1efa",
-      "current_skill_rows_sha256": "a8b4048f9c063062fd50a2366aaa26eb7a3dc1e18e96b0b98a0858f0c75df35b",
+      "current_graph_nodes_sha256": "2a31cef03d146bef94f5f290381f244ddc0da833539757be7ba9b015136bb5df",
+      "current_skill_rows_sha256": "7c00089b599226b2484b6becc0716fa0c3edc7ba4fa31e05bb4ab990aeaa80e2",
       "retired_edge_count": 0,
       "retired_edge_reason_counts": {},
       "retired_edge_inventory_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
@@ -1426,7 +1426,7 @@
       "node_id": "pillar_enterprise_portfolio_governance",
       "node_type": "domain_pillar",
       "label": "Enterprise Portfolio & Data Governance",
-      "description": "Enterprise portfolio governance, data catalogs, and executive alignment — EY/regulatory program and governance facts. This pillar is a taxonomy boundary; external claims still require linked evidence authority. This pillar is a taxonomy boundary; external claims still require linked evidence authority. This pillar is a taxonomy boundary; external claims still require linked evidence authority. This pillar is a taxonomy boundary; external claims still require linked evidence authority. This pillar is a taxonomy boundary; external claims still require linked evidence authority. This pillar is a taxonomy boundary; external claims still require linked evidence authority.",
+      "description": "Enterprise portfolio governance, data catalogs, and executive alignment — Ernst & Young/regulatory program and governance facts. This pillar is a taxonomy boundary; external claims still require linked evidence authority. This pillar is a taxonomy boundary; external claims still require linked evidence authority. This pillar is a taxonomy boundary; external claims still require linked evidence authority. This pillar is a taxonomy boundary; external claims still require linked evidence authority. This pillar is a taxonomy boundary; external claims still require linked evidence authority. This pillar is a taxonomy boundary; external claims still require linked evidence authority.",
       "support_level": "DERIVED_SUPPORTED",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE",
@@ -1439,7 +1439,7 @@
       "external_claim_policy": "skill_projection_not_proof",
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "structural_definition",
-      "canonical_assertion_text": "Enterprise portfolio governance, data catalogs, and executive alignment — EY/regulatory program and governance facts. This pillar is a taxonomy boundary; external claims still require linked evidence authority. This pillar is a taxonomy boundary; external claims still require linked evidence authority. This pillar is a taxonomy boundary; external claims still require linked evidence authority. This pillar is a taxonomy boundary; external claims still require linked evidence authority. This pillar is a taxonomy boundary; external claims still require linked evidence authority. This pillar is a taxonomy boundary; external claims still require linked evidence authority.",
+      "canonical_assertion_text": "Enterprise portfolio governance, data catalogs, and executive alignment — Ernst & Young/regulatory program and governance facts. This pillar is a taxonomy boundary; external claims still require linked evidence authority. This pillar is a taxonomy boundary; external claims still require linked evidence authority. This pillar is a taxonomy boundary; external claims still require linked evidence authority. This pillar is a taxonomy boundary; external claims still require linked evidence authority. This pillar is a taxonomy boundary; external claims still require linked evidence authority. This pillar is a taxonomy boundary; external claims still require linked evidence authority.",
       "authority_refs": [
         "fact_engineering_platform_004",
         "fact_governance_004",
@@ -2364,7 +2364,7 @@
       "node_id": "skill_capital_reserving",
       "node_type": "skill_row",
       "label": "reserving",
-      "description": "Archive-verified capability backed by fact_insurance_liabilities_001, fact_quant_act_002, fact_quant_act_003.",
+      "description": "Actuarial reserving within capital modeling.",
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE_CONFIRMED",
@@ -2385,7 +2385,7 @@
       "retrieval_ineligibility_reason": "LIFECYCLE_NOT_ACTIVE",
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "Archive-verified capability backed by fact_insurance_liabilities_001, fact_quant_act_002, fact_quant_act_003.",
+      "canonical_assertion_text": "Actuarial reserving within capital modeling.",
       "authority_refs": [
         "CTO Resume - Amit Ayer.docx",
         "Chief AI Officer - Amit Ayer.docx",
@@ -2503,7 +2503,7 @@
       "node_id": "skill_risk_enterprise_risk_controls",
       "node_type": "skill_row",
       "label": "Enterprise Risk Management (ERM) Controls",
-      "description": "data usage controls and compliance checkpoints",
+      "description": "Established data usage controls and compliance checkpoints for a major banking client's enterprise AI rollout.",
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE_CONFIRMED",
@@ -2519,7 +2519,7 @@
       "retrieval_eligible": true,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "data usage controls and compliance checkpoints",
+      "canonical_assertion_text": "Established data usage controls and compliance checkpoints for a major banking client's enterprise AI rollout.",
       "authority_refs": [
         "AI and Data Governance - Amit Ayer.docx",
         "fact_bcbs239_001",
@@ -2538,7 +2538,7 @@
       "node_id": "skill_risk_model_risk",
       "node_type": "skill_row",
       "label": "Model Risk",
-      "description": "model explainability and data security frameworks",
+      "description": "Established model-explainability and data-security standards.",
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE_CONFIRMED",
@@ -2554,7 +2554,7 @@
       "retrieval_eligible": true,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "model explainability and data security frameworks",
+      "canonical_assertion_text": "Established model-explainability and data-security standards.",
       "authority_refs": [
         "Strategic Finance - Amit Ayer.docx",
         "fact_governance_005"
@@ -2692,7 +2692,7 @@
       "node_id": "skill_partner_cloud_partner_ecosystem",
       "node_type": "skill_row",
       "label": "Cloud Partner Ecosystem",
-      "description": "IBM–AWS alliance for financial services",
+      "description": "Held executive responsibility for expanding AI and cloud-focused revenue streams within the IBM-AWS alliance for financial services.",
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE_CONFIRMED",
@@ -2762,7 +2762,7 @@
       "retrieval_eligible": true,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "IBM–AWS alliance for financial services",
+      "canonical_assertion_text": "Held executive responsibility for expanding AI and cloud-focused revenue streams within the IBM-AWS alliance for financial services.",
       "authority_refs": [
         "Partnerships & Alliances - Amit Ayer.docx",
         "fact_partnerships_gtm_002",
@@ -2893,7 +2893,7 @@
       "node_id": "skill_partner_partner_engineering",
       "node_type": "skill_row",
       "label": "Partner Engineering",
-      "description": "Archive-verified capability backed by fact_partnerships_gtm_001, fact_partnerships_gtm_002.",
+      "description": "Partner engineering at Unify Consulting and IBM.",
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE_CONFIRMED",
@@ -2911,7 +2911,7 @@
       "retrieval_ineligibility_reason": "LIFECYCLE_NOT_ACTIVE",
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "Archive-verified capability backed by fact_partnerships_gtm_001, fact_partnerships_gtm_002.",
+      "canonical_assertion_text": "Partner engineering at Unify Consulting and IBM.",
       "authority_refs": [
         "amit_ayer_base_resume_v1.json",
         "fact_partnerships_gtm_001",
@@ -2928,7 +2928,7 @@
       "node_id": "skill_partner_pre_sales",
       "node_type": "skill_row",
       "label": "Pre Sales",
-      "description": "executive workshops, leading to faster adoption",
+      "description": "Executive workshops led to faster adoption.",
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE_CONFIRMED",
@@ -2997,7 +2997,7 @@
       "retrieval_eligible": true,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "executive workshops, leading to faster adoption",
+      "canonical_assertion_text": "Executive workshops led to faster adoption.",
       "authority_refs": [
         "Partnerships & Alliances - Amit Ayer.docx",
         "fact_solutions_001"
@@ -3366,7 +3366,7 @@
       "node_id": "skill_partner_partner_led_ai_solutions",
       "node_type": "skill_row",
       "label": "Partner Led AI Solutions",
-      "description": "co-developing advanced analytics frameworks with strategic partners",
+      "description": "Co-developed advanced analytics frameworks with strategic partners.",
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE_CONFIRMED",
@@ -3382,7 +3382,7 @@
       "retrieval_eligible": true,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "co-developing advanced analytics frameworks with strategic partners",
+      "canonical_assertion_text": "Co-developed advanced analytics frameworks with strategic partners.",
       "authority_refs": [
         "Partnerships & Alliances - Amit Ayer.docx",
         "fact_partnerships_gtm_001"
@@ -3398,7 +3398,7 @@
       "node_id": "skill_partner_product_feedback_loops",
       "node_type": "skill_row",
       "label": "Product Feedback Loops",
-      "description": "Archive-verified capability backed by fact_partnerships_gtm_001, fact_solutions_001.",
+      "description": "Partner product feedback loops.",
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE_CONFIRMED",
@@ -3416,7 +3416,7 @@
       "retrieval_ineligibility_reason": "LIFECYCLE_NOT_ACTIVE",
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "Archive-verified capability backed by fact_partnerships_gtm_001, fact_solutions_001.",
+      "canonical_assertion_text": "Partner product feedback loops.",
       "authority_refs": [
         "amit_ayer_base_resume_v1.json",
         "fact_partnerships_gtm_001",
@@ -3516,7 +3516,7 @@
       "node_id": "skill_partner_partner_revenue_3m",
       "node_type": "skill_row",
       "label": "Partner Revenue 3m",
-      "description": "3 million dollars in partner-derived revenue",
+      "description": "Generated $3M in partner-derived revenue through a global AI channel program.",
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE_CONFIRMED",
@@ -3532,7 +3532,7 @@
       "retrieval_eligible": true,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "3 million dollars in partner-derived revenue",
+      "canonical_assertion_text": "Generated $3M in partner-derived revenue through a global AI channel program.",
       "authority_refs": [
         "Partnerships & Alliances - Amit Ayer.docx",
         "fact_partnerships_gtm_001"
@@ -3580,7 +3580,7 @@
       "node_id": "skill_revops_salesforce_forecast_pipeline",
       "node_type": "skill_row",
       "label": "Salesforce Forecast Pipeline",
-      "description": "maintaining a forecast pipeline in Salesforce that drove $10M in net-new revenue",
+      "description": "Maintained a Salesforce forecast pipeline that drove $10M in net-new revenue.",
       "support_level": "DERIVED_SUPPORTED",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE",
@@ -3596,7 +3596,7 @@
       "retrieval_eligible": true,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "maintaining a forecast pipeline in Salesforce that drove $10M in net-new revenue",
+      "canonical_assertion_text": "Maintained a Salesforce forecast pipeline that drove $10M in net-new revenue.",
       "authority_refs": [
         "Amit_Ayer_Resume_-_VP_Finance_Sales_Marketing.txt",
         "fact_revenue_ops_002"
@@ -4581,7 +4581,7 @@
       "node_id": "skill_p2_gtm_commercial_validation_pilots",
       "node_type": "skill_row",
       "label": "Commercial Validation Pilots",
-      "description": "validating measurable ROI for clients through pilot engagements",
+      "description": "Validated measurable ROI for clients through pilot engagements.",
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE_CONFIRMED",
@@ -4650,7 +4650,7 @@
       "retrieval_eligible": true,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "validating measurable ROI for clients through pilot engagements",
+      "canonical_assertion_text": "Validated measurable ROI for clients through pilot engagements.",
       "authority_refs": [
         "Partnerships & Alliances - Amit Ayer.docx",
         "fact_consulting_001"
@@ -4665,7 +4665,7 @@
       "node_id": "skill_p2_gtm_presales_delivery_handoff",
       "node_type": "skill_row",
       "label": "Presales to Delivery Handoff",
-      "description": "converting bespoke client delivery into reusable IP deployed across enterprise lines of business",
+      "description": "Converted bespoke client delivery into reusable IP deployed across enterprise lines of business.",
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE_CONFIRMED",
@@ -4735,7 +4735,7 @@
       "retrieval_eligible": true,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "converting bespoke client delivery into reusable IP deployed across enterprise lines of business",
+      "canonical_assertion_text": "Converted bespoke client delivery into reusable IP deployed across enterprise lines of business.",
       "authority_refs": [
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
         "fact_consulting_002"
@@ -4814,7 +4814,7 @@
       "node_id": "skill_p2_tech_demoable_accelerator",
       "node_type": "skill_row",
       "label": "Demoable Solution Accelerator",
-      "description": "commercialization of a production-grade generative AI Solution Accelerator within a consulting firm",
+      "description": "Led commercialization of a production-grade generative AI Solution Accelerator within a consulting firm.",
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE_CONFIRMED",
@@ -4883,7 +4883,7 @@
       "retrieval_eligible": true,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "commercialization of a production-grade generative AI Solution Accelerator within a consulting firm",
+      "canonical_assertion_text": "Led commercialization of a production-grade generative AI Solution Accelerator within a consulting firm.",
       "authority_refs": [
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
         "fact_engineering_platform_006"
@@ -4932,7 +4932,7 @@
       "node_id": "skill_p2_tech_adoption_derisking",
       "node_type": "skill_row",
       "label": "Adoption Derisking Pilots",
-      "description": "executive workshops, leading to faster adoption across major financial accounts",
+      "description": "Executive workshops led to faster adoption across major financial accounts.",
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE_CONFIRMED",
@@ -5001,7 +5001,7 @@
       "retrieval_eligible": true,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "executive workshops, leading to faster adoption across major financial accounts",
+      "canonical_assertion_text": "Executive workshops led to faster adoption across major financial accounts.",
       "authority_refs": [
         "Partnerships & Alliances - Amit Ayer.docx",
         "fact_solutions_001"
@@ -5548,7 +5548,7 @@
       "node_id": "skill_sr_w12_industry_reference_architecture",
       "node_type": "skill_row",
       "label": "Industry Reference Architecture Partner",
-      "description": "Industry Solutions archive: reference architectures and regulated modernization patterns (complements skill_p2_tech_reference_architecture).",
+      "description": "Reference architectures and regulated modernization patterns for industry solutions.",
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE_CONFIRMED",
@@ -5564,7 +5564,7 @@
       "retrieval_eligible": true,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "Industry Solutions archive: reference architectures and regulated modernization patterns (complements skill_p2_tech_reference_architecture).",
+      "canonical_assertion_text": "Reference architectures and regulated modernization patterns for industry solutions.",
       "authority_refs": [
         "Industry Solutions - Amit Ayer.docx",
         "fact_solutions_002"
@@ -5689,7 +5689,7 @@
       "node_id": "skill_layered_runtime_spine_design",
       "node_type": "skill_row",
       "label": "Layered runtime spine design",
-      "description": "Layered L0–L6 spine: L2 proposes, Exit clears, UWG commits, L4 stores, L6 learns after run boundary.",
+      "description": "Layered runtime in which separate layers propose work, clear it, commit it, store it, and learn from it after the run.",
       "support_level": "DERIVED_SUPPORTED",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE",
@@ -5709,7 +5709,7 @@
       "retrieval_eligible": true,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "Layered L0–L6 spine: L2 proposes, Exit clears, UWG commits, L4 stores, L6 learns after run boundary.",
+      "canonical_assertion_text": "Layered runtime in which separate layers propose work, clear it, commit it, store it, and learn from it after the run.",
       "authority_refs": [
         ".codex/rules/000-apps-rg-operating-contract.mdc",
         "fact_engineering_platform_001",
@@ -5727,7 +5727,7 @@
       "node_id": "skill_agentic_control_plane_design",
       "node_type": "skill_row",
       "label": "Agentic control plane design",
-      "description": "Control-plane routing, GateMesh enforcement, and Exit profile enforcer for generic runtime infrastructure.",
+      "description": "Control-plane design for agentic AI: policy-based routing, validation gates, and controlled exit decisions.",
       "support_level": "DERIVED_SUPPORTED",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE",
@@ -5748,7 +5748,7 @@
       "retrieval_eligible": true,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "Control-plane routing, GateMesh enforcement, and Exit profile enforcer for generic runtime infrastructure.",
+      "canonical_assertion_text": "Control-plane design for agentic AI: policy-based routing, validation gates, and controlled exit decisions.",
       "authority_refs": [
         "apps_rg/AGENTS.md",
         "fact_engineering_platform_001",
@@ -5767,7 +5767,7 @@
       "node_id": "skill_app_overlay_runtime_binding",
       "node_type": "skill_row",
       "label": "App overlay runtime binding",
-      "description": "App-specific behavior in apps_* overlays via U0 runtime_customization_package; core stays generic.",
+      "description": "App-specific behavior kept in separate overlays so the core runtime stays generic.",
       "support_level": "DERIVED_SUPPORTED",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE",
@@ -5784,7 +5784,7 @@
       "retrieval_eligible": true,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "App-specific behavior in apps_* overlays via U0 runtime_customization_package; core stays generic.",
+      "canonical_assertion_text": "App-specific behavior kept in separate overlays so the core runtime stays generic.",
       "authority_refs": [
         "apps_rg/AGENTS.md",
         "fact_engineering_platform_001"
@@ -5899,7 +5899,7 @@
       "node_id": "skill_deterministic_route_selection",
       "node_type": "skill_row",
       "label": "Deterministic route selection",
-      "description": "Deterministic route selection via L0 route contract; no JD/briefing as proof.",
+      "description": "Deterministic route selection through an explicit routing contract.",
       "support_level": "DERIVED_SUPPORTED",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE",
@@ -5919,7 +5919,7 @@
       "retrieval_eligible": true,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "Deterministic route selection via L0 route contract; no JD/briefing as proof.",
+      "canonical_assertion_text": "Deterministic route selection through an explicit routing contract.",
       "authority_refs": [
         "apps_rg/runtime/orchestration/",
         "fact_engineering_platform_001",
@@ -5938,7 +5938,7 @@
       "node_id": "skill_route_contract_design",
       "node_type": "skill_row",
       "label": "Route contract design",
-      "description": "Route contract design for canonical dispatch and profile-resolved lanes.",
+      "description": "Routing contracts that send each request through a standard dispatch path chosen by its profile.",
       "support_level": "DERIVED_SUPPORTED",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE",
@@ -5957,7 +5957,7 @@
       "retrieval_eligible": true,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "Route contract design for canonical dispatch and profile-resolved lanes.",
+      "canonical_assertion_text": "Routing contracts that send each request through a standard dispatch path chosen by its profile.",
       "authority_refs": [
         "apps_rg/runtime/orchestration/canonical_dispatch.py",
         "fact_engineering_platform_001",
@@ -5975,7 +5975,7 @@
       "node_id": "skill_cache_fallback_grounded_action_routing",
       "node_type": "skill_row",
       "label": "Cache fallback grounded action routing",
-      "description": "Cache-aware fallback routing grounded in approved facts, not free-text targeting.",
+      "description": "Cache-aware fallback routing grounded in approved facts.",
       "support_level": "DERIVED_SUPPORTED",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE",
@@ -5994,7 +5994,7 @@
       "retrieval_eligible": true,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "Cache-aware fallback routing grounded in approved facts, not free-text targeting.",
+      "canonical_assertion_text": "Cache-aware fallback routing grounded in approved facts.",
       "authority_refs": [
         "apps_rg/runtime/",
         "fact_engineering_platform_003",
@@ -6121,7 +6121,7 @@
       "node_id": "skill_dependency_and_join_control",
       "node_type": "skill_row",
       "label": "Dependency and join control",
-      "description": "Dependency join control using software dependency graph intelligence.",
+      "description": "Controls dependencies and joins using software dependency graph intelligence.",
       "support_level": "DERIVED_SUPPORTED",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE",
@@ -6141,7 +6141,7 @@
       "retrieval_eligible": true,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "Dependency join control using software dependency graph intelligence.",
+      "canonical_assertion_text": "Controls dependencies and joins using software dependency graph intelligence.",
       "authority_refs": [
         "artifacts/adg/",
         "fact_engineering_platform_002",
@@ -6199,7 +6199,7 @@
       "node_id": "skill_multi_step_quality_loop_design",
       "node_type": "skill_row",
       "label": "Multi-step quality loop design",
-      "description": "Multi-step quality loops: L2 propose → X2 gates → X1D judges → X3 disposition.",
+      "description": "Multi-step quality loops that propose output, run validation gates, apply judge review, and record a final decision.",
       "support_level": "DERIVED_SUPPORTED",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE",
@@ -6218,7 +6218,7 @@
       "retrieval_eligible": true,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "Multi-step quality loops: L2 propose → X2 gates → X1D judges → X3 disposition.",
+      "canonical_assertion_text": "Multi-step quality loops that propose output, run validation gates, apply judge review, and record a final decision.",
       "authority_refs": [
         "apps_rg/runtime/validators/",
         "fact_engineering_platform_003",
@@ -6236,7 +6236,7 @@
       "node_id": "skill_context_engineering",
       "node_type": "skill_row",
       "label": "Context engineering",
-      "description": "Context engineering with FinalEvidenceContract and dense/sparse retrieval boundaries.",
+      "description": "Context engineering with an explicit evidence contract and dense/sparse retrieval boundaries.",
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE_CONFIRMED",
@@ -6320,7 +6320,7 @@
       "retrieval_eligible": true,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "Context engineering with FinalEvidenceContract and dense/sparse retrieval boundaries.",
+      "canonical_assertion_text": "Context engineering with an explicit evidence contract and dense/sparse retrieval boundaries.",
       "authority_refs": [
         "apps_rg/runtime/dispatch/input_authority_prompt_block.py",
         "fact_engineering_platform_003",
@@ -6445,7 +6445,7 @@
       "node_id": "skill_metadata_acl_freshness_filtering",
       "node_type": "skill_row",
       "label": "Metadata ACL freshness filtering",
-      "description": "Metadata ACL and freshness filtering before context assembly.",
+      "description": "Metadata, access-control, and freshness filtering before context assembly.",
       "support_level": "DERIVED_SUPPORTED",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE",
@@ -6464,7 +6464,7 @@
       "retrieval_eligible": true,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "Metadata ACL and freshness filtering before context assembly.",
+      "canonical_assertion_text": "Metadata, access-control, and freshness filtering before context assembly.",
       "authority_refs": [
         "apps_rg/runtime/",
         "fact_governance_003",
@@ -6519,7 +6519,7 @@
       "node_id": "skill_graph_aware_relationship_grounding",
       "node_type": "skill_row",
       "label": "Graph aware relationship grounding",
-      "description": "Graph-aware grounding via ADG structural queries for blast radius and deps.",
+      "description": "Graph-aware grounding that uses dependency queries to show change impact and dependencies.",
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE_CONFIRMED",
@@ -6604,7 +6604,7 @@
       "retrieval_eligible": true,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "Graph-aware grounding via ADG structural queries for blast radius and deps.",
+      "canonical_assertion_text": "Graph-aware grounding that uses dependency queries to show change impact and dependencies.",
       "authority_refs": [
         "artifacts/adg/",
         "fact_engineering_platform_001",
@@ -6622,7 +6622,7 @@
       "node_id": "skill_contradiction_and_lineage_handling",
       "node_type": "skill_row",
       "label": "Contradiction and lineage handling",
-      "description": "Contradiction and lineage handling across archive variants and ledger rows.",
+      "description": "Contradiction and lineage handling across multiple versions of source records.",
       "support_level": "DERIVED_SUPPORTED",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE",
@@ -6641,7 +6641,7 @@
       "retrieval_eligible": true,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "Contradiction and lineage handling across archive variants and ledger rows.",
+      "canonical_assertion_text": "Contradiction and lineage handling across multiple versions of source records.",
       "authority_refs": [
         "apps_rg/fact_inventory/",
         "fact_governance_002",
@@ -6761,7 +6761,7 @@
       "node_id": "skill_instruction_data_boundary_design",
       "node_type": "skill_row",
       "label": "Instruction data boundary design",
-      "description": "Strict instruction vs data boundaries; JD/briefing targeting-only.",
+      "description": "Strict separation of instructions from data.",
       "support_level": "DERIVED_SUPPORTED",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE",
@@ -6778,7 +6778,7 @@
       "retrieval_eligible": true,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "Strict instruction vs data boundaries; JD/briefing targeting-only.",
+      "canonical_assertion_text": "Strict separation of instructions from data.",
       "authority_refs": [
         "apps_rg/runtime/dispatch/input_authority_prompt_block.py",
         "fact_governance_003"
@@ -6794,7 +6794,7 @@
       "node_id": "skill_authority_ordered_prompt_packaging",
       "node_type": "skill_row",
       "label": "Authority ordered prompt packaging",
-      "description": "Authority-ordered prompt packaging with SRFS appendix and allowed_source_fact_ids.",
+      "description": "Prompt packaging that orders sources by authority and limits claims to approved source facts.",
       "support_level": "DERIVED_SUPPORTED",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE",
@@ -6813,7 +6813,7 @@
       "retrieval_eligible": true,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "Authority-ordered prompt packaging with SRFS appendix and allowed_source_fact_ids.",
+      "canonical_assertion_text": "Prompt packaging that orders sources by authority and limits claims to approved source facts.",
       "authority_refs": [
         "apps_rg/runtime/dispatch/executive_summary_pa.py",
         "fact_engineering_platform_001",
@@ -6868,7 +6868,7 @@
       "node_id": "skill_prompt_injection_airlock_design",
       "node_type": "skill_row",
       "label": "Prompt injection airlock design",
-      "description": "Airlock design separating untrusted targeting text from proof-bearing data blocks.",
+      "description": "Prompt-injection protection that separates untrusted text from verified evidence.",
       "support_level": "DERIVED_SUPPORTED",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE",
@@ -6887,7 +6887,7 @@
       "retrieval_eligible": true,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "Airlock design separating untrusted targeting text from proof-bearing data blocks.",
+      "canonical_assertion_text": "Prompt-injection protection that separates untrusted text from verified evidence.",
       "authority_refs": [
         "apps_rg/runtime/dispatch/",
         "fact_governance_001",
@@ -6905,7 +6905,7 @@
       "node_id": "skill_bounded_agent_execution",
       "node_type": "skill_row",
       "label": "Bounded agent execution",
-      "description": "Bounded L2 execution without direct durable writes from tools or Exit.",
+      "description": "Bounded agent execution in which tools and exit steps cannot write directly to durable storage.",
       "support_level": "DERIVED_SUPPORTED",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE",
@@ -6925,7 +6925,7 @@
       "retrieval_eligible": true,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "Bounded L2 execution without direct durable writes from tools or Exit.",
+      "canonical_assertion_text": "Bounded agent execution in which tools and exit steps cannot write directly to durable storage.",
       "authority_refs": [
         "AGENTS.md",
         "fact_engineering_platform_001",
@@ -6983,7 +6983,7 @@
       "node_id": "skill_external_egress_control",
       "node_type": "skill_row",
       "label": "External egress control",
-      "description": "External egress control for provider calls and artifact writes.",
+      "description": "Control of outbound calls to external providers and of artifact writes.",
       "support_level": "DERIVED_SUPPORTED",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE",
@@ -7002,7 +7002,7 @@
       "retrieval_eligible": true,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "External egress control for provider calls and artifact writes.",
+      "canonical_assertion_text": "Control of outbound calls to external providers and of artifact writes.",
       "authority_refs": [
         "apps_rg/runtime/",
         "fact_governance_004",
@@ -7020,7 +7020,7 @@
       "node_id": "skill_side_effect_bounded_action_design",
       "node_type": "skill_row",
       "label": "Side effect bounded action design",
-      "description": "Side-effect-bounded actions; no direct UWG/L4 write path from L2/L3/tools.",
+      "description": "Side-effect-bounded actions with no direct write path to stored data from agents or tools.",
       "support_level": "DERIVED_SUPPORTED",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE",
@@ -7039,7 +7039,7 @@
       "retrieval_eligible": true,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "Side-effect-bounded actions; no direct UWG/L4 write path from L2/L3/tools.",
+      "canonical_assertion_text": "Side-effect-bounded actions with no direct write path to stored data from agents or tools.",
       "authority_refs": [
         ".codex/rules/000-apps-rg-operating-contract.mdc",
         "fact_engineering_platform_001",
@@ -7057,7 +7057,7 @@
       "node_id": "skill_no_direct_write_runtime_design",
       "node_type": "skill_row",
       "label": "No direct write runtime design",
-      "description": "UWG/L4 write sovereignty: L2 proposes; Exit clears; no bypass durable writes.",
+      "description": "Write governance in which components propose changes and a single gateway commits them, with no direct durable writes that bypass it.",
       "support_level": "DERIVED_SUPPORTED",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE",
@@ -7076,7 +7076,7 @@
       "retrieval_eligible": true,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "UWG/L4 write sovereignty: L2 proposes; Exit clears; no bypass durable writes.",
+      "canonical_assertion_text": "Write governance in which components propose changes and a single gateway commits them, with no direct durable writes that bypass it.",
       "authority_refs": [
         "AGENTS.md",
         "fact_governance_003",
@@ -7173,7 +7173,7 @@
       "node_id": "skill_runtime_gate_mesh_design",
       "node_type": "skill_row",
       "label": "Runtime gate mesh design",
-      "description": "Runtime GateMesh with 00C gate semantics and GateVerdict contracts.",
+      "description": "Runtime validation gates with explicit rules and recorded verdicts.",
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE_CONFIRMED",
@@ -7264,7 +7264,7 @@
       "retrieval_eligible": true,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "Runtime GateMesh with 00C gate semantics and GateVerdict contracts.",
+      "canonical_assertion_text": "Runtime validation gates with explicit rules and recorded verdicts.",
       "authority_refs": [
         "apps_rg/runtime/validators/",
         "fact_engineering_platform_001",
@@ -7282,7 +7282,7 @@
       "node_id": "skill_fail_closed_gate_semantics",
       "node_type": "skill_row",
       "label": "Fail closed gate semantics",
-      "description": "Fail-closed gate semantics: UNKNOWN is never PASS.",
+      "description": "Fail-closed gates that never treat an unknown result as a pass.",
       "support_level": "DERIVED_SUPPORTED",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE",
@@ -7301,7 +7301,7 @@
       "retrieval_eligible": true,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "Fail-closed gate semantics: UNKNOWN is never PASS.",
+      "canonical_assertion_text": "Fail-closed gates that never treat an unknown result as a pass.",
       "authority_refs": [
         "AGENTS.md",
         "fact_governance_003",
@@ -7428,7 +7428,7 @@
       "node_id": "skill_exit_disposition_governance",
       "node_type": "skill_row",
       "label": "Exit disposition governance",
-      "description": "Exit disposition governance with single authoritative X3 outcome.",
+      "description": "Exit governance in which each run ends with a single authoritative outcome.",
       "support_level": "DERIVED_SUPPORTED",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE",
@@ -7447,7 +7447,7 @@
       "retrieval_eligible": true,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "Exit disposition governance with single authoritative X3 outcome.",
+      "canonical_assertion_text": "Exit governance in which each run ends with a single authoritative outcome.",
       "authority_refs": [
         "apps_rg/runtime/exit/",
         "fact_governance_003",
@@ -7465,7 +7465,7 @@
       "node_id": "skill_ai_governance_certification",
       "node_type": "skill_row",
       "label": "AI governance certification",
-      "description": "L5 governance certification packets and Fort Knox evidence discipline.",
+      "description": "AI governance certification packets backed by strict evidence standards.",
       "support_level": "DERIVED_SUPPORTED",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE",
@@ -7482,7 +7482,7 @@
       "retrieval_eligible": true,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "L5 governance certification packets and Fort Knox evidence discipline.",
+      "canonical_assertion_text": "AI governance certification packets backed by strict evidence standards.",
       "authority_refs": [
         "artifacts/certification/",
         "fact_governance_001"
@@ -7531,7 +7531,7 @@
       "node_id": "skill_policy_bound_runtime_design",
       "node_type": "skill_row",
       "label": "Policy bound runtime design",
-      "description": "Policy-bound runtime aligned with constitutional rules and apps overlays.",
+      "description": "Runtime bound to core governance rules and app-specific configuration.",
       "support_level": "DERIVED_SUPPORTED",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE",
@@ -7552,7 +7552,7 @@
       "retrieval_eligible": true,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "Policy-bound runtime aligned with constitutional rules and apps overlays.",
+      "canonical_assertion_text": "Runtime bound to core governance rules and app-specific configuration.",
       "authority_refs": [
         ".codex/rules/constitutional.mdc",
         "fact_governance_003",
@@ -7572,7 +7572,7 @@
       "node_id": "skill_origin_trust_and_content_boundary",
       "node_type": "skill_row",
       "label": "Origin trust and content boundary",
-      "description": "Origin trust boundaries between base resume, ledger facts, and targeting text.",
+      "description": "Trust boundaries that separate source records, verified facts, and untrusted text.",
       "support_level": "DERIVED_SUPPORTED",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE",
@@ -7589,7 +7589,7 @@
       "retrieval_eligible": true,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "Origin trust boundaries between base resume, ledger facts, and targeting text.",
+      "canonical_assertion_text": "Trust boundaries that separate source records, verified facts, and untrusted text.",
       "authority_refs": [
         "apps_rg/fact_inventory/",
         "fact_governance_001"
@@ -7605,7 +7605,7 @@
       "node_id": "skill_provider_and_egress_governance",
       "node_type": "skill_row",
       "label": "Provider and egress governance",
-      "description": "Provider and egress governance for live vs mock generation paths.",
+      "description": "Governance of provider use and outbound calls across live and mock generation.",
       "support_level": "DERIVED_SUPPORTED",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE",
@@ -7622,7 +7622,7 @@
       "retrieval_eligible": true,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "Provider and egress governance for live vs mock generation paths.",
+      "canonical_assertion_text": "Governance of provider use and outbound calls across live and mock generation.",
       "authority_refs": [
         "apps_rg/runtime/",
         "fact_governance_004"
@@ -7675,7 +7675,7 @@
       "node_id": "skill_static_governance_drift_detection",
       "node_type": "skill_row",
       "label": "Static governance drift detection",
-      "description": "Static governance drift detection via ADG violations and CI gates.",
+      "description": "Governance drift detection through dependency-graph violations and CI gates.",
       "support_level": "DERIVED_SUPPORTED",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE",
@@ -7695,7 +7695,7 @@
       "retrieval_eligible": true,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "Static governance drift detection via ADG violations and CI gates.",
+      "canonical_assertion_text": "Governance drift detection through dependency-graph violations and CI gates.",
       "authority_refs": [
         "artifacts/adg/",
         "fact_governance_003",
@@ -7714,7 +7714,7 @@
       "node_id": "skill_replayable_runtime_design",
       "node_type": "skill_row",
       "label": "Replayable runtime design",
-      "description": "Replayable runtime design with replay_key and RuntimeProofBundle artifacts.",
+      "description": "Replayable runtime design with replay keys and recorded proof of each run.",
       "support_level": "DERIVED_SUPPORTED",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE",
@@ -7735,7 +7735,7 @@
       "retrieval_eligible": true,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "Replayable runtime design with replay_key and RuntimeProofBundle artifacts.",
+      "canonical_assertion_text": "Replayable runtime design with replay keys and recorded proof of each run.",
       "authority_refs": [
         "artifacts/apps_rg/runtime_proofs/",
         "fact_engineering_platform_001",
@@ -7754,7 +7754,7 @@
       "node_id": "skill_audit_grade_observability",
       "node_type": "skill_row",
       "label": "Audit grade observability",
-      "description": "Audit-grade observability with OTel traces and runtime ADG ingest.",
+      "description": "Audit-grade observability with OpenTelemetry traces and runtime dependency-graph capture.",
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE_CONFIRMED",
@@ -7842,7 +7842,7 @@
       "retrieval_eligible": true,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "Audit-grade observability with OTel traces and runtime ADG ingest.",
+      "canonical_assertion_text": "Audit-grade observability with OpenTelemetry traces and runtime dependency-graph capture.",
       "authority_refs": [
         "fact_engineering_platform_003",
         "fact_engineering_platform_004",
@@ -7862,7 +7862,7 @@
       "node_id": "skill_receipt_and_artifact_chain_design",
       "node_type": "skill_row",
       "label": "Receipt and artifact chain design",
-      "description": "Receipt and artifact chain design with provenance discipline.",
+      "description": "Linked receipts and artifacts that preserve provenance.",
       "support_level": "DERIVED_SUPPORTED",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE",
@@ -7881,7 +7881,7 @@
       "retrieval_eligible": true,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "Receipt and artifact chain design with provenance discipline.",
+      "canonical_assertion_text": "Linked receipts and artifacts that preserve provenance.",
       "authority_refs": [
         ".codex/rules/artifact-provenance-discipline.mdc",
         "fact_governance_001",
@@ -7936,7 +7936,7 @@
       "node_id": "skill_runtime_proof_bundle_design",
       "node_type": "skill_row",
       "label": "Runtime proof bundle design",
-      "description": "Runtime proof bundle design with RUN_BUNDLE_INDEX and gate receipts.",
+      "description": "Bundled proof of each run, with an index and validation gate receipts.",
       "support_level": "DERIVED_SUPPORTED",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE",
@@ -7956,7 +7956,7 @@
       "retrieval_eligible": true,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "Runtime proof bundle design with RUN_BUNDLE_INDEX and gate receipts.",
+      "canonical_assertion_text": "Bundled proof of each run, with an index and validation gate receipts.",
       "authority_refs": [
         "artifacts/apps_rg/runtime_proofs/",
         "fact_engineering_platform_004",
@@ -7975,7 +7975,7 @@
       "node_id": "skill_learning_firewall_controls",
       "node_type": "skill_row",
       "label": "Learning firewall controls",
-      "description": "Learning firewall: promotion gates block weakening X2/X3/judges.",
+      "description": "Learning controls whose promotion gates block changes that would weaken validation checks or judges.",
       "support_level": "DERIVED_SUPPORTED",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE",
@@ -7995,7 +7995,7 @@
       "retrieval_eligible": true,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "Learning firewall: promotion gates block weakening X2/X3/judges.",
+      "canonical_assertion_text": "Learning controls whose promotion gates block changes that would weaken validation checks or judges.",
       "authority_refs": [
         ".codex/rules/evaluation-promotion-gate.mdc",
         "fact_governance_003",
@@ -8014,7 +8014,7 @@
       "node_id": "skill_hitl_escalation_architecture",
       "node_type": "skill_row",
       "label": "HITL escalation architecture",
-      "description": "HITL escalation via Author-Gate packets and ask_user_question discipline.",
+      "description": "Human-in-the-loop (HITL) escalation through structured approval requests and direct questions to the user.",
       "support_level": "DERIVED_SUPPORTED",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE",
@@ -8033,7 +8033,7 @@
       "retrieval_eligible": true,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "HITL escalation via Author-Gate packets and ask_user_question discipline.",
+      "canonical_assertion_text": "Human-in-the-loop (HITL) escalation through structured approval requests and direct questions to the user.",
       "authority_refs": [
         ".codex/rules/003-cursor-author-gate-hitl.mdc",
         "fact_governance_002",
@@ -8051,7 +8051,7 @@
       "node_id": "skill_approval_gated_workflow_design",
       "node_type": "skill_row",
       "label": "Approval gated workflow design",
-      "description": "Approval-gated workflows with wave lifecycle markers and human confirmation.",
+      "description": "Approval-gated workflows with lifecycle checkpoints and human confirmation.",
       "support_level": "DERIVED_SUPPORTED",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE",
@@ -8070,7 +8070,7 @@
       "retrieval_eligible": true,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "Approval-gated workflows with wave lifecycle markers and human confirmation.",
+      "canonical_assertion_text": "Approval-gated workflows with lifecycle checkpoints and human confirmation.",
       "authority_refs": [
         ".codex/rules/wave-completion-discipline.mdc",
         "fact_governance_003",
@@ -8088,7 +8088,7 @@
       "node_id": "skill_human_review_freeze_and_resume",
       "node_type": "skill_row",
       "label": "Human review freeze and resume",
-      "description": "Human review freeze/resume for MEDIUM facts before external use.",
+      "description": "Human review that freezes medium-confidence facts and resumes only after confirmation, before external use.",
       "support_level": "DERIVED_SUPPORTED",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE",
@@ -8107,7 +8107,7 @@
       "retrieval_eligible": true,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "Human review freeze/resume for MEDIUM facts before external use.",
+      "canonical_assertion_text": "Human review that freezes medium-confidence facts and resumes only after confirmation, before external use.",
       "authority_refs": [
         "apps_rg/fact_inventory/",
         "fact_governance_002",
@@ -8162,7 +8162,7 @@
       "node_id": "skill_confidence_based_escalation",
       "node_type": "skill_row",
       "label": "Confidence based escalation",
-      "description": "Confidence-based escalation for NEEDS_VERIFICATION and MEDIUM rows.",
+      "description": "Confidence-based escalation of medium-confidence and unverified items.",
       "support_level": "DERIVED_SUPPORTED",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE",
@@ -8181,7 +8181,7 @@
       "retrieval_eligible": true,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "Confidence-based escalation for NEEDS_VERIFICATION and MEDIUM rows.",
+      "canonical_assertion_text": "Confidence-based escalation of medium-confidence and unverified items.",
       "authority_refs": [
         "apps_rg/fact_inventory/candidate_fact_ledger.py",
         "fact_governance_002",
@@ -8303,7 +8303,7 @@
       "node_id": "skill_reusable_ai_ip_design",
       "node_type": "skill_row",
       "label": "Reusable AI IP design",
-      "description": "Reusable AI IP via app overlays and generic core engines.",
+      "description": "Reusable AI IP built from generic core engines and app-specific overlays.",
       "support_level": "DERIVED_SUPPORTED",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE",
@@ -8323,7 +8323,7 @@
       "retrieval_eligible": true,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "Reusable AI IP via app overlays and generic core engines.",
+      "canonical_assertion_text": "Reusable AI IP built from generic core engines and app-specific overlays.",
       "authority_refs": [
         "apps_rg/AGENTS.md",
         "fact_engineering_platform_001",
@@ -9024,7 +9024,7 @@
       "node_id": "skill_ibm_automated_release_pipelines",
       "node_type": "skill_row",
       "label": "Automated Release Pipelines",
-      "description": "IBM-employer-bound skill: automated_release_pipelines. Employer: IBM | Time window: 2017-04 to 2022-10 | Source: archive wave ibm_graph_promotion_wave_2026-05-28.",
+      "description": "Automated release pipelines at IBM.",
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE",
@@ -9043,7 +9043,7 @@
       "retrieval_eligible": true,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "IBM-employer-bound skill: automated_release_pipelines. Employer: IBM | Time window: 2017-04 to 2022-10 | Source: archive wave ibm_graph_promotion_wave_2026-05-28.",
+      "canonical_assertion_text": "Automated release pipelines at IBM.",
       "authority_refs": [
         "AI and Data Governance - Amit Ayer.docx",
         "Amit Ayer Resume - AI Financial Services.docx",
@@ -9062,7 +9062,7 @@
       "node_id": "skill_ibm_devsecops_pipeline_security",
       "node_type": "skill_row",
       "label": "DevSecOps Pipeline Security",
-      "description": "IBM-employer-bound skill: devsecops_pipeline_security. Employer: IBM | Time window: 2017-04 to 2022-10 | Source: archive wave ibm_graph_promotion_wave_2026-05-28.",
+      "description": "DevSecOps pipeline security at IBM.",
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE",
@@ -9081,7 +9081,7 @@
       "retrieval_eligible": true,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "IBM-employer-bound skill: devsecops_pipeline_security. Employer: IBM | Time window: 2017-04 to 2022-10 | Source: archive wave ibm_graph_promotion_wave_2026-05-28.",
+      "canonical_assertion_text": "DevSecOps pipeline security at IBM.",
       "authority_refs": [
         "Amit Ayer Resume - AI Financial Services.docx",
         "Chief AI Officer - Amit Ayer.docx",
@@ -9100,7 +9100,7 @@
       "node_id": "skill_ibm_metadata_audit_rbac",
       "node_type": "skill_row",
       "label": "Metadata Audit Rbac Governance",
-      "description": "IBM-employer-bound skill: metadata_audit_rbac_governance. Employer: IBM | Time window: 2017-04 to 2022-10 | Source: archive wave ibm_graph_promotion_wave_2026-05-28.",
+      "description": "Metadata, audit, and role-based access governance at IBM.",
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE_CONFIRMED",
@@ -9120,7 +9120,7 @@
       "retrieval_eligible": true,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "IBM-employer-bound skill: metadata_audit_rbac_governance. Employer: IBM | Time window: 2017-04 to 2022-10 | Source: archive wave ibm_graph_promotion_wave_2026-05-28.",
+      "canonical_assertion_text": "Metadata, audit, and role-based access governance at IBM.",
       "authority_refs": [
         "Amit Ayer Resume - Partner Development Manager.docx",
         "Amit Ayer Resume - Strategic Account Executive.docx",
@@ -9140,7 +9140,7 @@
       "node_id": "skill_ibm_watson_studio_analytics",
       "node_type": "skill_row",
       "label": "Watson Studio Analytics",
-      "description": "IBM-employer-bound skill: watson_studio_analytics. Employer: IBM | Time window: 2017-04 to 2022-10 | Source: archive wave ibm_graph_promotion_wave_2026-05-28.",
+      "description": "At IBM, used Watson Studio for fraud detection and money-laundering analytics, supporting regulatory compliance and operational security.",
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE",
@@ -9156,7 +9156,7 @@
       "retrieval_eligible": true,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "IBM-employer-bound skill: watson_studio_analytics. Employer: IBM | Time window: 2017-04 to 2022-10 | Source: archive wave ibm_graph_promotion_wave_2026-05-28.",
+      "canonical_assertion_text": "At IBM, used Watson Studio for fraud detection and money-laundering analytics, supporting regulatory compliance and operational security.",
       "authority_refs": [
         "Head of Customer Success - Amit Ayer.docx",
         "fact_engineering_platform_004"
@@ -9236,7 +9236,7 @@
       "node_id": "skill_insurance_guidewire",
       "node_type": "skill_row",
       "label": "Insurance Core Platform Tooling",
-      "description": "EY Insurance Core Modernization skill: insurance core platform tooling.",
+      "description": "Ernst & Young Insurance Core Modernization skill: Insurance core platform tooling.",
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE_CONFIRMED",
@@ -9252,7 +9252,7 @@
       "retrieval_eligible": true,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "EY Insurance Core Modernization skill: insurance core platform tooling.",
+      "canonical_assertion_text": "Ernst & Young Insurance Core Modernization skill: Insurance core platform tooling.",
       "authority_refs": [
         "Chief AI Officer - Amit Ayer.docx",
         "fact_ey_guidewire_001"
@@ -9268,7 +9268,7 @@
       "node_id": "skill_insurance_claims_automation",
       "node_type": "skill_row",
       "label": "Claims Process Modernization",
-      "description": "EY Insurance Core Modernization skill: claims process modernization at the core platform requirements level.",
+      "description": "Ernst & Young Insurance Core Modernization skill: Claims process modernization at the core platform requirements level.",
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE_CONFIRMED",
@@ -9284,7 +9284,7 @@
       "retrieval_eligible": true,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "EY Insurance Core Modernization skill: claims process modernization at the core platform requirements level.",
+      "canonical_assertion_text": "Ernst & Young Insurance Core Modernization skill: Claims process modernization at the core platform requirements level.",
       "authority_refs": [
         "Chief AI Officer - Amit Ayer.docx",
         "fact_ey_guidewire_001"
@@ -9300,7 +9300,7 @@
       "node_id": "skill_insurance_policy_administration",
       "node_type": "skill_row",
       "label": "Policy Lifecycle Rules Configuration",
-      "description": "EY Insurance Core Modernization skill: policy lifecycle rules configuration.",
+      "description": "Ernst & Young Insurance Core Modernization skill: Policy lifecycle rules configuration.",
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE_CONFIRMED",
@@ -9316,7 +9316,7 @@
       "retrieval_eligible": true,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "EY Insurance Core Modernization skill: policy lifecycle rules configuration.",
+      "canonical_assertion_text": "Ernst & Young Insurance Core Modernization skill: Policy lifecycle rules configuration.",
       "authority_refs": [
         "Chief AI Officer - Amit Ayer.docx",
         "fact_ey_guidewire_001"
@@ -9364,7 +9364,7 @@
       "node_id": "skill_insurance_solvency_regimes",
       "node_type": "skill_row",
       "label": "Insurance Solvency Regimes",
-      "description": "EY Principal: insurance regulatory IT modernization for Solvency II / AG43 across P&C and life insurers (user-confirmed).",
+      "description": "As a Principal at Ernst & Young, led insurance regulatory IT modernization for Solvency II and AG43 across P&C and life insurers.",
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE_CONFIRMED",
@@ -9380,7 +9380,7 @@
       "retrieval_eligible": true,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "EY Principal: insurance regulatory IT modernization for Solvency II / AG43 across P&C and life insurers (user-confirmed).",
+      "canonical_assertion_text": "As a Principal at Ernst & Young, led insurance regulatory IT modernization for Solvency II and AG43 across P&C and life insurers.",
       "authority_refs": [
         "Strategic Finance - Amit Ayer.docx",
         "fact_solvency_001"
@@ -9396,7 +9396,7 @@
       "node_id": "skill_risk_three_lines_of_defense",
       "node_type": "skill_row",
       "label": "Three Lines of Defense Risk Governance",
-      "description": "EY: three-lines-of-defense risk-governance operating models across global financial institutions (user-confirmed).",
+      "description": "Ernst & Young: three-lines-of-defense risk-governance operating models across global financial institutions.",
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE_CONFIRMED",
@@ -9412,7 +9412,7 @@
       "retrieval_eligible": true,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "EY: three-lines-of-defense risk-governance operating models across global financial institutions (user-confirmed).",
+      "canonical_assertion_text": "Ernst & Young: three-lines-of-defense risk-governance operating models across global financial institutions.",
       "authority_refs": [
         "Strategic Finance - Amit Ayer.docx",
         "fact_three_lines_001"
@@ -9428,7 +9428,7 @@
       "node_id": "skill_risk_data_aggregation_bcbs239",
       "node_type": "skill_row",
       "label": "Risk Data Aggregation (BCBS 239)",
-      "description": "BCBS 239-aligned risk-data aggregation: centralized lineage, cataloging, and metadata for consistent, auditable risk metrics (user-confirmed).",
+      "description": "BCBS 239-aligned risk-data aggregation: centralized lineage, cataloging, and metadata for consistent, auditable risk metrics.",
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE_CONFIRMED",
@@ -9444,7 +9444,7 @@
       "retrieval_eligible": true,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "BCBS 239-aligned risk-data aggregation: centralized lineage, cataloging, and metadata for consistent, auditable risk metrics (user-confirmed).",
+      "canonical_assertion_text": "BCBS 239-aligned risk-data aggregation: centralized lineage, cataloging, and metadata for consistent, auditable risk metrics.",
       "authority_refs": [
         "Strategic Finance - Amit Ayer.docx",
         "fact_bcbs239_001"
@@ -9662,7 +9662,7 @@
       "node_id": "skill_agile_delivery_for_regulated_insurers",
       "node_type": "skill_row",
       "label": "Agile Delivery For Regulated Insurers",
-      "description": "InsurTech 2014-2017 role episode skill: Agile Delivery For Regulated Insurers.",
+      "description": "InsurTech 2014-2017 role episode skill: Agile delivery for regulated insurers.",
       "support_level": "DERIVED_SUPPORTED",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE",
@@ -9678,7 +9678,7 @@
       "retrieval_eligible": true,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: Agile Delivery For Regulated Insurers.",
+      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: Agile delivery for regulated insurers.",
       "authority_refs": [
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
         "bul_insurtech_001"
@@ -9694,7 +9694,7 @@
       "node_id": "skill_application_dependency_mapping",
       "node_type": "skill_row",
       "label": "Application Dependency Mapping",
-      "description": "InsurTech 2014-2017 role episode skill: Application Dependency Mapping.",
+      "description": "InsurTech 2014-2017 role episode skill: Application dependency mapping.",
       "support_level": "DERIVED_SUPPORTED",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE",
@@ -9710,7 +9710,7 @@
       "retrieval_eligible": true,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: Application Dependency Mapping.",
+      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: Application dependency mapping.",
       "authority_refs": [
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
         "bul_insurtech_001"
@@ -9726,7 +9726,7 @@
       "node_id": "skill_aws_config_change_auditability",
       "node_type": "skill_row",
       "label": "Aws Config Change Auditability",
-      "description": "InsurTech 2014-2017 role episode skill: Aws Config Change Auditability.",
+      "description": "InsurTech 2014-2017 role episode skill: AWS Config change auditability.",
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE_CONFIRMED",
@@ -9743,7 +9743,7 @@
       "retrieval_ineligibility_reason": "LIFECYCLE_NOT_ACTIVE",
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: Aws Config Change Auditability.",
+      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: AWS Config change auditability.",
       "authority_refs": [
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
         "bul_insurtech_002"
@@ -9759,7 +9759,7 @@
       "node_id": "skill_aws_iam_kms_cloudtrail_controls",
       "node_type": "skill_row",
       "label": "Aws Iam Kms Cloudtrail Controls",
-      "description": "InsurTech 2014-2017 role episode skill: Aws Iam Kms Cloudtrail Controls.",
+      "description": "InsurTech 2014-2017 role episode skill: AWS IAM, KMS, and CloudTrail controls.",
       "support_level": "DERIVED_SUPPORTED",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE",
@@ -9775,7 +9775,7 @@
       "retrieval_eligible": true,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: Aws Iam Kms Cloudtrail Controls.",
+      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: AWS IAM, KMS, and CloudTrail controls.",
       "authority_refs": [
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
         "bul_insurtech_002"
@@ -9791,7 +9791,7 @@
       "node_id": "skill_aws_migration_readiness_assessment",
       "node_type": "skill_row",
       "label": "Aws Migration Readiness Assessment",
-      "description": "InsurTech 2014-2017 role episode skill: Aws Migration Readiness Assessment.",
+      "description": "InsurTech 2014-2017 role episode skill: AWS migration readiness assessment.",
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE_CONFIRMED",
@@ -9807,7 +9807,7 @@
       "retrieval_eligible": true,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: Aws Migration Readiness Assessment.",
+      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: AWS migration readiness assessment.",
       "authority_refs": [
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
         "bul_insurtech_001"
@@ -9823,7 +9823,7 @@
       "node_id": "skill_aws_modernization_pipeline_generation",
       "node_type": "skill_row",
       "label": "Aws Modernization Pipeline Generation",
-      "description": "InsurTech 2014-2017 role episode skill: Aws Modernization Pipeline Generation.",
+      "description": "InsurTech 2014-2017 role episode skill: AWS modernization pipeline generation.",
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE_CONFIRMED",
@@ -9840,7 +9840,7 @@
       "retrieval_ineligibility_reason": "LIFECYCLE_NOT_ACTIVE",
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: Aws Modernization Pipeline Generation.",
+      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: AWS modernization pipeline generation.",
       "authority_refs": [
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
         "exp_insurtech_001"
@@ -9856,7 +9856,7 @@
       "node_id": "skill_aws_shared_responsibility_model_framing",
       "node_type": "skill_row",
       "label": "Aws Shared Responsibility Model Framing",
-      "description": "InsurTech 2014-2017 role episode skill: Aws Shared Responsibility Model Framing.",
+      "description": "InsurTech 2014-2017 role episode skill: AWS shared responsibility model framing.",
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE_CONFIRMED",
@@ -9873,7 +9873,7 @@
       "retrieval_ineligibility_reason": "LIFECYCLE_NOT_ACTIVE",
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: Aws Shared Responsibility Model Framing.",
+      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: AWS shared responsibility model framing.",
       "authority_refs": [
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
         "bul_insurtech_002"
@@ -9889,7 +9889,7 @@
       "node_id": "skill_aws_tco_modeling_for_insurers",
       "node_type": "skill_row",
       "label": "Aws Tco Modeling For Insurers",
-      "description": "InsurTech 2014-2017 role episode skill: Aws Tco Modeling For Insurers.",
+      "description": "InsurTech 2014-2017 role episode skill: AWS TCO modeling for insurers.",
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE_CONFIRMED",
@@ -9905,7 +9905,7 @@
       "retrieval_eligible": true,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: Aws Tco Modeling For Insurers.",
+      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: AWS TCO modeling for insurers.",
       "authority_refs": [
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
         "bul_insurtech_001"
@@ -9921,7 +9921,7 @@
       "node_id": "skill_capex_to_opex_cloud_business_case",
       "node_type": "skill_row",
       "label": "Capex To Opex Cloud Business Case",
-      "description": "InsurTech 2014-2017 role episode skill: Capex To Opex Cloud Business Case.",
+      "description": "InsurTech 2014-2017 role episode skill: CapEx to OpEx cloud business case.",
       "support_level": "DERIVED_SUPPORTED",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE",
@@ -9937,7 +9937,7 @@
       "retrieval_eligible": true,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: Capex To Opex Cloud Business Case.",
+      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: CapEx to OpEx cloud business case.",
       "authority_refs": [
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
         "bul_insurtech_001"
@@ -9953,7 +9953,7 @@
       "node_id": "skill_claimcenter_billingcenter_integration",
       "node_type": "skill_row",
       "label": "Claimcenter Billingcenter Integration",
-      "description": "InsurTech 2014-2017 role episode skill: Claimcenter Billingcenter Integration.",
+      "description": "InsurTech 2014-2017 role episode skill: ClaimCenter and BillingCenter integration.",
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE_CONFIRMED",
@@ -9970,7 +9970,7 @@
       "retrieval_ineligibility_reason": "LIFECYCLE_NOT_ACTIVE",
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: Claimcenter Billingcenter Integration.",
+      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: ClaimCenter and BillingCenter integration.",
       "authority_refs": [
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
         "bul_insurtech_001"
@@ -9986,7 +9986,7 @@
       "node_id": "skill_cloud_control_ownership_mapping",
       "node_type": "skill_row",
       "label": "Cloud Control Ownership Mapping",
-      "description": "InsurTech 2014-2017 role episode skill: Cloud Control Ownership Mapping.",
+      "description": "InsurTech 2014-2017 role episode skill: Cloud control ownership mapping.",
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE_CONFIRMED",
@@ -10002,7 +10002,7 @@
       "retrieval_eligible": true,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: Cloud Control Ownership Mapping.",
+      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: Cloud control ownership mapping.",
       "authority_refs": [
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
         "bul_insurtech_002"
@@ -10018,7 +10018,7 @@
       "node_id": "skill_cloudwatch_operational_monitoring",
       "node_type": "skill_row",
       "label": "Cloudwatch Operational Monitoring",
-      "description": "InsurTech 2014-2017 role episode skill: Cloudwatch Operational Monitoring.",
+      "description": "InsurTech 2014-2017 role episode skill: CloudWatch operational monitoring.",
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE_CONFIRMED",
@@ -10035,7 +10035,7 @@
       "retrieval_ineligibility_reason": "LIFECYCLE_NOT_ACTIVE",
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: Cloudwatch Operational Monitoring.",
+      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: CloudWatch operational monitoring.",
       "authority_refs": [
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
         "bul_insurtech_003"
@@ -10051,7 +10051,7 @@
       "node_id": "skill_cost_explorer_budget_forecasting",
       "node_type": "skill_row",
       "label": "Cost Explorer Budget Forecasting",
-      "description": "InsurTech 2014-2017 role episode skill: Cost Explorer Budget Forecasting.",
+      "description": "InsurTech 2014-2017 role episode skill: Cost Explorer budget forecasting.",
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE_CONFIRMED",
@@ -10068,7 +10068,7 @@
       "retrieval_ineligibility_reason": "LIFECYCLE_NOT_ACTIVE",
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: Cost Explorer Budget Forecasting.",
+      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: Cost Explorer budget forecasting.",
       "authority_refs": [
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
         "bul_insurtech_001"
@@ -10084,7 +10084,7 @@
       "node_id": "skill_customer_vs_aws_security_raci",
       "node_type": "skill_row",
       "label": "Customer Vs Aws Security Raci",
-      "description": "InsurTech 2014-2017 role episode skill: Customer Vs Aws Security Raci.",
+      "description": "InsurTech 2014-2017 role episode skill: Customer vs AWS security RACI.",
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE_CONFIRMED",
@@ -10101,7 +10101,7 @@
       "retrieval_ineligibility_reason": "LIFECYCLE_NOT_ACTIVE",
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: Customer Vs Aws Security Raci.",
+      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: Customer vs AWS security RACI.",
       "authority_refs": [
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
         "bul_insurtech_002"
@@ -10117,7 +10117,7 @@
       "node_id": "skill_database_migration_dms_sct",
       "node_type": "skill_row",
       "label": "Database Migration Dms Sct",
-      "description": "InsurTech 2014-2017 role episode skill: Database Migration Dms Sct.",
+      "description": "InsurTech 2014-2017 role episode skill: Database migration (DMS and SCT).",
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE_CONFIRMED",
@@ -10134,7 +10134,7 @@
       "retrieval_ineligibility_reason": "LIFECYCLE_NOT_ACTIVE",
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: Database Migration Dms Sct.",
+      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: Database migration (DMS and SCT).",
       "authority_refs": [
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
         "bul_insurtech_001"
@@ -10150,7 +10150,7 @@
       "node_id": "skill_early_adopter_insurer_customer_development",
       "node_type": "skill_row",
       "label": "Early Adopter Insurer Customer Development",
-      "description": "InsurTech 2014-2017 role episode skill: Early Adopter Insurer Customer Development.",
+      "description": "InsurTech 2014-2017 role episode skill: Early adopter insurer customer development.",
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE_CONFIRMED",
@@ -10167,7 +10167,7 @@
       "retrieval_ineligibility_reason": "LIFECYCLE_NOT_ACTIVE",
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: Early Adopter Insurer Customer Development.",
+      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: Early adopter insurer customer development.",
       "authority_refs": [
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
         "exp_insurtech_001"
@@ -10183,7 +10183,7 @@
       "node_id": "skill_founder_led_insurtech_sales",
       "node_type": "skill_row",
       "label": "Founder Led Insurtech Sales",
-      "description": "InsurTech 2014-2017 role episode skill: Founder Led Insurtech Sales.",
+      "description": "InsurTech 2014-2017 role episode skill: Founder-led InsurTech sales.",
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE_CONFIRMED",
@@ -10200,7 +10200,7 @@
       "retrieval_ineligibility_reason": "LIFECYCLE_NOT_ACTIVE",
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: Founder Led Insurtech Sales.",
+      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: Founder-led InsurTech sales.",
       "authority_refs": [
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
         "exp_insurtech_001"
@@ -10216,7 +10216,7 @@
       "node_id": "skill_founder_market_thesis_development",
       "node_type": "skill_row",
       "label": "Founder Market Thesis Development",
-      "description": "InsurTech 2014-2017 role episode skill: Founder Market Thesis Development.",
+      "description": "InsurTech 2014-2017 role episode skill: Founder market thesis development.",
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE_CONFIRMED",
@@ -10233,7 +10233,7 @@
       "retrieval_ineligibility_reason": "LIFECYCLE_NOT_ACTIVE",
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: Founder Market Thesis Development.",
+      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: Founder market thesis development.",
       "authority_refs": [
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
         "exp_insurtech_001"
@@ -10249,7 +10249,7 @@
       "node_id": "skill_founder_resource_constraint_tradeoffs",
       "node_type": "skill_row",
       "label": "Founder Resource Constraint Tradeoffs",
-      "description": "InsurTech 2014-2017 role episode skill: Founder Resource Constraint Tradeoffs.",
+      "description": "InsurTech 2014-2017 role episode skill: Founder resource constraint tradeoffs.",
       "support_level": "DERIVED_SUPPORTED",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE",
@@ -10265,7 +10265,7 @@
       "retrieval_eligible": true,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: Founder Resource Constraint Tradeoffs.",
+      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: Founder resource constraint tradeoffs.",
       "authority_refs": [
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
         "bul_insurtech_001"
@@ -10281,7 +10281,7 @@
       "node_id": "skill_guidewire_datahub_infocenter_bi",
       "node_type": "skill_row",
       "label": "Guidewire Datahub Infocenter Bi",
-      "description": "InsurTech 2014-2017 role episode skill: Guidewire Datahub Infocenter Bi.",
+      "description": "InsurTech 2014-2017 role episode skill: Guidewire DataHub, InfoCenter, and BI.",
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE_CONFIRMED",
@@ -10298,7 +10298,7 @@
       "retrieval_ineligibility_reason": "LIFECYCLE_NOT_ACTIVE",
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: Guidewire Datahub Infocenter Bi.",
+      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: Guidewire DataHub, InfoCenter, and BI.",
       "authority_refs": [
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
         "bul_insurtech_003"
@@ -10314,7 +10314,7 @@
       "node_id": "skill_guidewire_insurancesuite_modernization",
       "node_type": "skill_row",
       "label": "Guidewire Insurancesuite Modernization",
-      "description": "InsurTech 2014-2017 role episode skill: Guidewire Insurancesuite Modernization.",
+      "description": "InsurTech 2014-2017 role episode skill: Guidewire InsuranceSuite modernization.",
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE_CONFIRMED",
@@ -10331,7 +10331,7 @@
       "retrieval_ineligibility_reason": "LIFECYCLE_NOT_ACTIVE",
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: Guidewire Insurancesuite Modernization.",
+      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: Guidewire InsuranceSuite modernization.",
       "authority_refs": [
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
         "bul_insurtech_001"
@@ -10347,7 +10347,7 @@
       "node_id": "skill_high_availability_underwriting_workflows",
       "node_type": "skill_row",
       "label": "High Availability Underwriting Workflows",
-      "description": "InsurTech 2014-2017 role episode skill: High Availability Underwriting Workflows.",
+      "description": "InsurTech 2014-2017 role episode skill: High-availability underwriting workflows.",
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE_CONFIRMED",
@@ -10363,7 +10363,7 @@
       "retrieval_eligible": true,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: High Availability Underwriting Workflows.",
+      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: High-availability underwriting workflows.",
       "authority_refs": [
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
         "bul_insurtech_003"
@@ -10379,7 +10379,7 @@
       "node_id": "skill_hybrid_cloud_transition_architecture",
       "node_type": "skill_row",
       "label": "Hybrid Cloud Transition Architecture",
-      "description": "InsurTech 2014-2017 role episode skill: Hybrid Cloud Transition Architecture.",
+      "description": "InsurTech 2014-2017 role episode skill: Hybrid cloud transition architecture.",
       "support_level": "DERIVED_SUPPORTED",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE",
@@ -10395,7 +10395,7 @@
       "retrieval_eligible": true,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: Hybrid Cloud Transition Architecture.",
+      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: Hybrid cloud transition architecture.",
       "authority_refs": [
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
         "bul_insurtech_001"
@@ -10411,7 +10411,7 @@
       "node_id": "skill_insurance_commissioner_exam_readiness",
       "node_type": "skill_row",
       "label": "Insurance Commissioner Exam Readiness",
-      "description": "InsurTech 2014-2017 role episode skill: Insurance Commissioner Exam Readiness.",
+      "description": "InsurTech 2014-2017 role episode skill: Insurance commissioner exam readiness.",
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE_CONFIRMED",
@@ -10428,7 +10428,7 @@
       "retrieval_ineligibility_reason": "LIFECYCLE_NOT_ACTIVE",
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: Insurance Commissioner Exam Readiness.",
+      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: Insurance commissioner exam readiness.",
       "authority_refs": [
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
         "bul_insurtech_002"
@@ -10444,7 +10444,7 @@
       "node_id": "skill_insurance_core_data_model_mapping",
       "node_type": "skill_row",
       "label": "Insurance Core Data Model Mapping",
-      "description": "InsurTech 2014-2017 role episode skill: Insurance Core Data Model Mapping.",
+      "description": "InsurTech 2014-2017 role episode skill: Insurance core data model mapping.",
       "support_level": "DERIVED_SUPPORTED",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE",
@@ -10460,7 +10460,7 @@
       "retrieval_eligible": true,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: Insurance Core Data Model Mapping.",
+      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: Insurance core data model mapping.",
       "authority_refs": [
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
         "bul_insurtech_001"
@@ -10476,7 +10476,7 @@
       "node_id": "skill_insurance_regulator_cloud_adoption_engagement",
       "node_type": "skill_row",
       "label": "Insurance Regulator Cloud Adoption Engagement",
-      "description": "InsurTech 2014-2017 role episode skill: Insurance Regulator Cloud Adoption Engagement.",
+      "description": "InsurTech 2014-2017 role episode skill: Insurance regulator cloud adoption engagement.",
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE_CONFIRMED",
@@ -10493,7 +10493,7 @@
       "retrieval_ineligibility_reason": "LIFECYCLE_NOT_ACTIVE",
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: Insurance Regulator Cloud Adoption Engagement.",
+      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: Insurance regulator cloud adoption engagement.",
       "authority_refs": [
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
         "bul_insurtech_002"
@@ -10509,7 +10509,7 @@
       "node_id": "skill_insurer_executive_buyer_discovery",
       "node_type": "skill_row",
       "label": "Insurer Executive Buyer Discovery",
-      "description": "InsurTech 2014-2017 role episode skill: Insurer Executive Buyer Discovery.",
+      "description": "InsurTech 2014-2017 role episode skill: Insurer executive buyer discovery.",
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE_CONFIRMED",
@@ -10526,7 +10526,7 @@
       "retrieval_ineligibility_reason": "LIFECYCLE_NOT_ACTIVE",
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: Insurer Executive Buyer Discovery.",
+      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: Insurer executive buyer discovery.",
       "authority_refs": [
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
         "exp_insurtech_001"
@@ -10542,7 +10542,7 @@
       "node_id": "skill_lean_insurtech_mvp_to_production",
       "node_type": "skill_row",
       "label": "Lean Insurtech Mvp To Production",
-      "description": "InsurTech 2014-2017 role episode skill: Lean Insurtech Mvp To Production.",
+      "description": "InsurTech 2014-2017 role episode skill: Lean InsurTech MVP to production.",
       "support_level": "DERIVED_SUPPORTED",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE",
@@ -10558,7 +10558,7 @@
       "retrieval_eligible": true,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: Lean Insurtech Mvp To Production.",
+      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: Lean InsurTech MVP to production.",
       "authority_refs": [
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
         "bul_insurtech_001"
@@ -10574,7 +10574,7 @@
       "node_id": "skill_migration_wave_cutover_planning",
       "node_type": "skill_row",
       "label": "Migration Wave Cutover Planning",
-      "description": "InsurTech 2014-2017 role episode skill: Migration Wave Cutover Planning.",
+      "description": "InsurTech 2014-2017 role episode skill: Migration wave cutover planning.",
       "support_level": "DERIVED_SUPPORTED",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE",
@@ -10590,7 +10590,7 @@
       "retrieval_eligible": true,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: Migration Wave Cutover Planning.",
+      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: Migration wave cutover planning.",
       "authority_refs": [
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
         "bul_insurtech_001"
@@ -10606,7 +10606,7 @@
       "node_id": "skill_multi_az_insurance_workload_design",
       "node_type": "skill_row",
       "label": "Multi Az Insurance Workload Design",
-      "description": "InsurTech 2014-2017 role episode skill: Multi Az Insurance Workload Design.",
+      "description": "InsurTech 2014-2017 role episode skill: Multi-AZ insurance workload design.",
       "support_level": "DERIVED_SUPPORTED",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE",
@@ -10622,7 +10622,7 @@
       "retrieval_eligible": true,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: Multi Az Insurance Workload Design.",
+      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: Multi-AZ insurance workload design.",
       "authority_refs": [
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
         "bul_insurtech_003"
@@ -10638,7 +10638,7 @@
       "node_id": "skill_naic_data_security_model_law_readiness",
       "node_type": "skill_row",
       "label": "Naic Data Security Model Law Readiness",
-      "description": "InsurTech 2014-2017 role episode skill: Naic Data Security Model Law Readiness.",
+      "description": "InsurTech 2014-2017 role episode skill: NAIC Data Security Model Law readiness.",
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE_CONFIRMED",
@@ -10655,7 +10655,7 @@
       "retrieval_ineligibility_reason": "LIFECYCLE_NOT_ACTIVE",
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: Naic Data Security Model Law Readiness.",
+      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: NAIC Data Security Model Law readiness.",
       "authority_refs": [
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
         "bul_insurtech_002"
@@ -10671,7 +10671,7 @@
       "node_id": "skill_nydfs_23nycrr500_cloud_control_alignment",
       "node_type": "skill_row",
       "label": "Nydfs 23Nycrr500 Cloud Control Alignment",
-      "description": "InsurTech 2014-2017 role episode skill: Nydfs 23Nycrr500 Cloud Control Alignment.",
+      "description": "InsurTech 2014-2017 role episode skill: NYDFS 23 NYCRR 500 cloud control alignment.",
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE_CONFIRMED",
@@ -10688,7 +10688,7 @@
       "retrieval_ineligibility_reason": "LIFECYCLE_NOT_ACTIVE",
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: Nydfs 23Nycrr500 Cloud Control Alignment.",
+      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: NYDFS 23 NYCRR 500 cloud control alignment.",
       "authority_refs": [
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
         "bul_insurtech_002"
@@ -10704,7 +10704,7 @@
       "node_id": "skill_pc_insurance_data_warehouse_design",
       "node_type": "skill_row",
       "label": "Pc Insurance Data Warehouse Design",
-      "description": "InsurTech 2014-2017 role episode skill: Pc Insurance Data Warehouse Design.",
+      "description": "InsurTech 2014-2017 role episode skill: P&C insurance data warehouse design.",
       "support_level": "DERIVED_SUPPORTED",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE",
@@ -10720,7 +10720,7 @@
       "retrieval_eligible": true,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: Pc Insurance Data Warehouse Design.",
+      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: P&C insurance data warehouse design.",
       "authority_refs": [
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
         "bul_insurtech_003"
@@ -10736,7 +10736,7 @@
       "node_id": "skill_pii_encryption_for_insurance_data",
       "node_type": "skill_row",
       "label": "Pii Encryption For Insurance Data",
-      "description": "InsurTech 2014-2017 role episode skill: Pii Encryption For Insurance Data.",
+      "description": "InsurTech 2014-2017 role episode skill: PII encryption for insurance data.",
       "support_level": "DERIVED_SUPPORTED",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE",
@@ -10752,7 +10752,7 @@
       "retrieval_eligible": true,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: Pii Encryption For Insurance Data.",
+      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: PII encryption for insurance data.",
       "authority_refs": [
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
         "bul_insurtech_002"
@@ -10768,7 +10768,7 @@
       "node_id": "skill_policycenter_workflow_mapping",
       "node_type": "skill_row",
       "label": "Policycenter Workflow Mapping",
-      "description": "InsurTech 2014-2017 role episode skill: Policycenter Workflow Mapping.",
+      "description": "InsurTech 2014-2017 role episode skill: PolicyCenter workflow mapping.",
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE_CONFIRMED",
@@ -10785,7 +10785,7 @@
       "retrieval_ineligibility_reason": "LIFECYCLE_NOT_ACTIVE",
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: Policycenter Workflow Mapping.",
+      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: PolicyCenter workflow mapping.",
       "authority_refs": [
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
         "bul_insurtech_001"
@@ -10801,7 +10801,7 @@
       "node_id": "skill_pricing_loss_ratio_reporting",
       "node_type": "skill_row",
       "label": "Pricing Loss Ratio Reporting",
-      "description": "InsurTech 2014-2017 role episode skill: Pricing Loss Ratio Reporting.",
+      "description": "InsurTech 2014-2017 role episode skill: Pricing and loss-ratio reporting.",
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE_CONFIRMED",
@@ -10818,7 +10818,7 @@
       "retrieval_ineligibility_reason": "LIFECYCLE_NOT_ACTIVE",
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: Pricing Loss Ratio Reporting.",
+      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: Pricing and loss-ratio reporting.",
       "authority_refs": [
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
         "bul_insurtech_003"
@@ -10834,7 +10834,7 @@
       "node_id": "skill_private_cloud_complexity_objection_handling",
       "node_type": "skill_row",
       "label": "Private Cloud Complexity Objection Handling",
-      "description": "InsurTech 2014-2017 role episode skill: Private Cloud Complexity Objection Handling.",
+      "description": "InsurTech 2014-2017 role episode skill: Private cloud complexity objection handling.",
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE_CONFIRMED",
@@ -10851,7 +10851,7 @@
       "retrieval_ineligibility_reason": "LIFECYCLE_NOT_ACTIVE",
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: Private Cloud Complexity Objection Handling.",
+      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: Private cloud complexity objection handling.",
       "authority_refs": [
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
         "bul_insurtech_001"
@@ -10867,7 +10867,7 @@
       "node_id": "skill_proposal_sow_development_for_insurers",
       "node_type": "skill_row",
       "label": "Proposal Sow Development For Insurers",
-      "description": "InsurTech 2014-2017 role episode skill: Proposal Sow Development For Insurers.",
+      "description": "InsurTech 2014-2017 role episode skill: Proposal and SOW development for insurers.",
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE_CONFIRMED",
@@ -10884,7 +10884,7 @@
       "retrieval_ineligibility_reason": "LIFECYCLE_NOT_ACTIVE",
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: Proposal Sow Development For Insurers.",
+      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: Proposal and SOW development for insurers.",
       "authority_refs": [
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
         "exp_insurtech_001"
@@ -10900,7 +10900,7 @@
       "node_id": "skill_public_vs_private_cloud_tco_framing",
       "node_type": "skill_row",
       "label": "Public Vs Private Cloud Tco Framing",
-      "description": "InsurTech 2014-2017 role episode skill: Public Vs Private Cloud Tco Framing.",
+      "description": "InsurTech 2014-2017 role episode skill: Public vs private cloud TCO framing.",
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE_CONFIRMED",
@@ -10917,7 +10917,7 @@
       "retrieval_ineligibility_reason": "LIFECYCLE_NOT_ACTIVE",
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: Public Vs Private Cloud Tco Framing.",
+      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: Public vs private cloud TCO framing.",
       "authority_refs": [
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
         "bul_insurtech_001"
@@ -10933,7 +10933,7 @@
       "node_id": "skill_regulated_cloud_adoption_guardrails",
       "node_type": "skill_row",
       "label": "Regulated Cloud Adoption Guardrails",
-      "description": "InsurTech 2014-2017 role episode skill: Regulated Cloud Adoption Guardrails.",
+      "description": "InsurTech 2014-2017 role episode skill: Regulated cloud adoption guardrails.",
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE_CONFIRMED",
@@ -10949,7 +10949,7 @@
       "retrieval_eligible": true,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: Regulated Cloud Adoption Guardrails.",
+      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: Regulated cloud adoption guardrails.",
       "authority_refs": [
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
         "bul_insurtech_002"
@@ -10965,7 +10965,7 @@
       "node_id": "skill_regulated_workload_placement_strategy",
       "node_type": "skill_row",
       "label": "Regulated Workload Placement Strategy",
-      "description": "InsurTech 2014-2017 role episode skill: Regulated Workload Placement Strategy.",
+      "description": "InsurTech 2014-2017 role episode skill: Regulated workload placement strategy.",
       "support_level": "DERIVED_SUPPORTED",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE",
@@ -10981,7 +10981,7 @@
       "retrieval_eligible": true,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: Regulated Workload Placement Strategy.",
+      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: Regulated workload placement strategy.",
       "authority_refs": [
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
         "bul_insurtech_001"
@@ -11029,7 +11029,7 @@
       "node_id": "skill_rto_rpo_dr_planning",
       "node_type": "skill_row",
       "label": "Rto Rpo Dr Planning",
-      "description": "InsurTech 2014-2017 role episode skill: Rto Rpo Dr Planning.",
+      "description": "InsurTech 2014-2017 role episode skill: RTO, RPO, and DR planning.",
       "support_level": "DERIVED_SUPPORTED",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE",
@@ -11045,7 +11045,7 @@
       "retrieval_eligible": true,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: Rto Rpo Dr Planning.",
+      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: RTO, RPO, and DR planning.",
       "authority_refs": [
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
         "bul_insurtech_003"
@@ -11061,7 +11061,7 @@
       "node_id": "skill_soc2_control_mapping_for_aws",
       "node_type": "skill_row",
       "label": "Soc2 Control Mapping For Aws",
-      "description": "InsurTech 2014-2017 role episode skill: Soc2 Control Mapping For Aws.",
+      "description": "InsurTech 2014-2017 role episode skill: SOC 2 control mapping for AWS.",
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE_CONFIRMED",
@@ -11077,7 +11077,7 @@
       "retrieval_eligible": true,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: Soc2 Control Mapping For Aws.",
+      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: SOC 2 control mapping for AWS.",
       "authority_refs": [
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
         "bul_insurtech_002"
@@ -11093,7 +11093,7 @@
       "node_id": "skill_underwriting_analytics_enablement",
       "node_type": "skill_row",
       "label": "Underwriting Analytics Enablement",
-      "description": "InsurTech 2014-2017 role episode skill: Underwriting Analytics Enablement.",
+      "description": "InsurTech 2014-2017 role episode skill: Underwriting analytics enablement.",
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE_CONFIRMED",
@@ -11109,7 +11109,7 @@
       "retrieval_eligible": true,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: Underwriting Analytics Enablement.",
+      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: Underwriting analytics enablement.",
       "authority_refs": [
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
         "bul_insurtech_003"
@@ -11125,7 +11125,7 @@
       "node_id": "skill_zero_to_one_insurtech_venture_building",
       "node_type": "skill_row",
       "label": "Zero To One Insurtech Venture Building",
-      "description": "InsurTech 2014-2017 role episode skill: Zero To One Insurtech Venture Building.",
+      "description": "InsurTech 2014-2017 role episode skill: Zero-to-one InsurTech venture building.",
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE_CONFIRMED",
@@ -11141,7 +11141,7 @@
       "retrieval_eligible": true,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: Zero To One Insurtech Venture Building.",
+      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: Zero-to-one InsurTech venture building.",
       "authority_refs": [
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
         "exp_insurtech_001"
@@ -11260,7 +11260,7 @@
       "node_id": "skill_unify_agentic_graphrag_context_pack_grounding",
       "node_type": "skill_row",
       "label": "GraphRAG context-pack grounding for evidence-bound agent outputs",
-      "description": "Designed graph-grounded context packs so generated agent outputs consume graph evidence rather than flat skill lists or JD-only language.",
+      "description": "Designed graph-grounded context so agent outputs use graph evidence rather than flat skill lists or job-description language alone.",
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE_CONFIRMED",
@@ -11295,7 +11295,7 @@
       "retrieval_eligible": true,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "Designed graph-grounded context packs so generated agent outputs consume graph evidence rather than flat skill lists or JD-only language.",
+      "canonical_assertion_text": "Designed graph-grounded context so agent outputs use graph evidence rather than flat skill lists or job-description language alone.",
       "authority_refs": [
         "apps_rg/fact_inventory/",
         "artifacts/adg/",
@@ -11517,7 +11517,7 @@
       "node_id": "skill_unify_agentic_runtime_proof_bundle_lineage",
       "node_type": "skill_row",
       "label": "runtime proof bundle lineage for claim-safe agent outputs",
-      "description": "Designed runtime proof bundle lineage tying agent outputs back to graph evidence and proof-pool metadata.",
+      "description": "Designed lineage records tying agent outputs back to the graph evidence behind them.",
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE_CONFIRMED",
@@ -11552,7 +11552,7 @@
       "retrieval_eligible": true,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "Designed runtime proof bundle lineage tying agent outputs back to graph evidence and proof-pool metadata.",
+      "canonical_assertion_text": "Designed lineage records tying agent outputs back to the graph evidence behind them.",
       "authority_refs": [
         "apps_rg/runtime/sections/",
         "artifacts/apps_rg/runtime_proofs/",
@@ -11569,7 +11569,7 @@
       "node_id": "skill_insurance_product_rate_rules_configuration",
       "node_type": "skill_row",
       "label": "Product Rate Rules Configuration",
-      "description": "EY Insurance Core Modernization skill: product rate rules configuration.",
+      "description": "Ernst & Young Insurance Core Modernization skill: Product and rate rules configuration.",
       "support_level": "DERIVED_SUPPORTED",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE_CONFIRMED",
@@ -11585,7 +11585,7 @@
       "retrieval_eligible": true,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "EY Insurance Core Modernization skill: product rate rules configuration.",
+      "canonical_assertion_text": "Ernst & Young Insurance Core Modernization skill: Product and rate rules configuration.",
       "authority_refs": [
         "Chief AI Officer - Amit Ayer.docx",
         "fact_ey_guidewire_001"
@@ -11601,7 +11601,7 @@
       "node_id": "skill_insurance_billing_rating_underwriting_handoffs",
       "node_type": "skill_row",
       "label": "Billing Rating Underwriting Handoffs",
-      "description": "EY Insurance Core Modernization skill: billing rating underwriting handoffs.",
+      "description": "Ernst & Young Insurance Core Modernization skill: Billing, rating, and underwriting handoffs.",
       "support_level": "DERIVED_SUPPORTED",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE_CONFIRMED",
@@ -11617,7 +11617,7 @@
       "retrieval_eligible": true,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "EY Insurance Core Modernization skill: billing rating underwriting handoffs.",
+      "canonical_assertion_text": "Ernst & Young Insurance Core Modernization skill: Billing, rating, and underwriting handoffs.",
       "authority_refs": [
         "Chief AI Officer - Amit Ayer.docx",
         "fact_ey_guidewire_001"
@@ -11633,7 +11633,7 @@
       "node_id": "skill_insurance_core_integration_data_conversion",
       "node_type": "skill_row",
       "label": "Core Integration Data Conversion",
-      "description": "EY Insurance Core Modernization skill: core integration data conversion.",
+      "description": "Ernst & Young Insurance Core Modernization skill: Core integration and data conversion.",
       "support_level": "DERIVED_SUPPORTED",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE_CONFIRMED",
@@ -11649,7 +11649,7 @@
       "retrieval_eligible": true,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "EY Insurance Core Modernization skill: core integration data conversion.",
+      "canonical_assertion_text": "Ernst & Young Insurance Core Modernization skill: Core integration and data conversion.",
       "authority_refs": [
         "Chief AI Officer - Amit Ayer.docx",
         "fact_ey_guidewire_001"
@@ -11665,7 +11665,7 @@
       "node_id": "skill_insurance_core_to_bi_reporting_handoff",
       "node_type": "skill_row",
       "label": "Core to BI Reporting Handoff",
-      "description": "EY Insurance Core Modernization skill: core to bi reporting handoff.",
+      "description": "Ernst & Young Insurance Core Modernization skill: Core to BI reporting handoff.",
       "support_level": "DERIVED_SUPPORTED",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE_CONFIRMED",
@@ -11681,7 +11681,7 @@
       "retrieval_eligible": true,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "EY Insurance Core Modernization skill: core to bi reporting handoff.",
+      "canonical_assertion_text": "Ernst & Young Insurance Core Modernization skill: Core to BI reporting handoff.",
       "authority_refs": [
         "Chief AI Officer - Amit Ayer.docx",
         "fact_ey_guidewire_001"
@@ -83556,7 +83556,7 @@
     {
       "pillar_id": "pillar_enterprise_portfolio_governance",
       "name": "Enterprise Portfolio & Data Governance",
-      "description": "Enterprise portfolio governance, data catalogs, and executive alignment — EY/regulatory program and governance facts.",
+      "description": "Enterprise portfolio governance, data catalogs, and executive alignment — Ernst & Young/regulatory program and governance facts.",
       "subskills": [
         "portfolio_governance",
         "data_catalogs",
@@ -97002,7 +97002,7 @@
         "Chief AI Officer - Amit Ayer.docx"
       ],
       "source_snippets": [
-        "User-approved EY graph design: insurance core modernization spanning policy administration, claims automation, billing, rating, underwriting handoffs, integration/data conversion, and BI handoffs; Guidewire is an example platform, not the claim boundary."
+        "User-approved Ernst & Young graph design: insurance core modernization spanning policy administration, claims automation, billing, rating, underwriting handoffs, integration/data conversion, and BI handoffs; Guidewire is an example platform, not the claim boundary."
       ],
       "user_confirmed": true,
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
@@ -97052,8 +97052,8 @@
       "achievement_framing_guidance": "Use Guidewire as one implementation example inside a broader policy/claims/billing core modernization claim.",
       "quantification_policy": "No invented numbers; require approved metric_outcome_ids for counts, dollar values, percentages, or cycle-time claims.",
       "narrative_synthesis_guidance": "Synthesize through reb_ey_insurance_core_modernization and linked metric_outcome_ids; skill_id alone is not proof.",
-      "claim_verification_policy": "External resume claims allowed only when EY role_episode_bundle_id and approved metric_outcome_ids support the claim.",
-      "zero_hallucination_guardrail": "Do not turn Guidewire into the full claim; bind it to EY Insurance Core Modernization bundle evidence and approved metric IDs.",
+      "claim_verification_policy": "External resume claims allowed only when Ernst & Young role_episode_bundle_id and approved metric_outcome_ids support the claim.",
+      "zero_hallucination_guardrail": "Do not turn Guidewire into the full claim; bind it to Ernst & Young Insurance Core Modernization bundle evidence and approved metric IDs.",
       "confidence_grade": "MEDIUM",
       "confidence_grade_derived": "MEDIUM",
       "graph_hop_path": [
@@ -97084,7 +97084,7 @@
         "Chief AI Officer - Amit Ayer.docx"
       ],
       "source_snippets": [
-        "User-approved EY graph design: insurance core modernization spanning policy administration, claims automation, billing, rating, underwriting handoffs, integration/data conversion, and BI handoffs; Guidewire is an example platform, not the claim boundary."
+        "User-approved Ernst & Young graph design: insurance core modernization spanning policy administration, claims automation, billing, rating, underwriting handoffs, integration/data conversion, and BI handoffs; Guidewire is an example platform, not the claim boundary."
       ],
       "user_confirmed": true,
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
@@ -97134,7 +97134,7 @@
       "achievement_framing_guidance": "Frame only as claims-process modernization within insurance core platform requirements and handoffs; do not claim detailed claims operations ownership.",
       "quantification_policy": "No invented numbers; require approved metric_outcome_ids for counts, dollar values, percentages, or cycle-time claims.",
       "narrative_synthesis_guidance": "Synthesize through reb_ey_insurance_core_modernization and linked metric_outcome_ids; skill_id alone is not proof.",
-      "claim_verification_policy": "External resume claims allowed only when EY role_episode_bundle_id and approved metric_outcome_ids support the claim.",
+      "claim_verification_policy": "External resume claims allowed only when Ernst & Young role_episode_bundle_id and approved metric_outcome_ids support the claim.",
       "zero_hallucination_guardrail": "Do not claim detailed claims operations ownership, straight-through claims processing, or AI claims automation outcomes.",
       "confidence_grade": "MEDIUM",
       "confidence_grade_derived": "MEDIUM",
@@ -97166,7 +97166,7 @@
         "Chief AI Officer - Amit Ayer.docx"
       ],
       "source_snippets": [
-        "User-approved EY graph design: insurance core modernization spanning policy administration, claims automation, billing, rating, underwriting handoffs, integration/data conversion, and BI handoffs; Guidewire is an example platform, not the claim boundary."
+        "User-approved Ernst & Young graph design: insurance core modernization spanning policy administration, claims automation, billing, rating, underwriting handoffs, integration/data conversion, and BI handoffs; Guidewire is an example platform, not the claim boundary."
       ],
       "user_confirmed": true,
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
@@ -97186,7 +97186,7 @@
       ],
       "forbidden_phrases": [
         "unsupported speed-to-market percentage",
-        "policy administration ownership without EY bundle evidence"
+        "policy administration ownership without Ernst & Young bundle evidence"
       ],
       "allowed_sections": [
         "competencies",
@@ -97219,7 +97219,7 @@
       "achievement_framing_guidance": "Frame as configurable policy lifecycle modernization, not generic policy admin exposure.",
       "quantification_policy": "No invented numbers; require approved metric_outcome_ids for counts, dollar values, percentages, or cycle-time claims.",
       "narrative_synthesis_guidance": "Synthesize through reb_ey_insurance_core_modernization and linked metric_outcome_ids; skill_id alone is not proof.",
-      "claim_verification_policy": "External resume claims allowed only when EY role_episode_bundle_id and approved metric_outcome_ids support the claim.",
+      "claim_verification_policy": "External resume claims allowed only when Ernst & Young role_episode_bundle_id and approved metric_outcome_ids support the claim.",
       "zero_hallucination_guardrail": "Do not claim product launch speed or regulatory-change cycle-time metrics unless promoted to metric_outcome_nodes.",
       "confidence_grade": "MEDIUM",
       "confidence_grade_derived": "MEDIUM",
@@ -101731,7 +101731,7 @@
         "Chief AI Officer - Amit Ayer.docx"
       ],
       "source_snippets": [
-        "User-approved EY graph design: insurance core modernization spanning policy administration, claims automation, billing, rating, underwriting handoffs, integration/data conversion, and BI handoffs; Guidewire is an example platform, not the claim boundary."
+        "User-approved Ernst & Young graph design: insurance core modernization spanning policy administration, claims automation, billing, rating, underwriting handoffs, integration/data conversion, and BI handoffs; Guidewire is an example platform, not the claim boundary."
       ],
       "user_confirmed": true,
       "support_level": "DERIVED_SUPPORTED",
@@ -101767,7 +101767,7 @@
       "node_type": "skill_row",
       "quantification_policy": "No invented numbers; require approved metric_outcome_ids for counts, dollar values, percentages, or cycle-time claims.",
       "narrative_synthesis_guidance": "Synthesize through reb_ey_insurance_core_modernization and linked metric_outcome_ids; skill_id alone is not proof.",
-      "claim_verification_policy": "External resume claims allowed only when EY role_episode_bundle_id and approved metric_outcome_ids support the claim.",
+      "claim_verification_policy": "External resume claims allowed only when Ernst & Young role_episode_bundle_id and approved metric_outcome_ids support the claim.",
       "career_track_id": "TRACK_ACTUARIAL_RISK_DERIVATIVES",
       "confidence_grade": "MEDIUM",
       "confidence_grade_derived": "MEDIUM",
@@ -101814,7 +101814,7 @@
         "Chief AI Officer - Amit Ayer.docx"
       ],
       "source_snippets": [
-        "User-approved EY graph design: insurance core modernization spanning policy administration, claims automation, billing, rating, underwriting handoffs, integration/data conversion, and BI handoffs; Guidewire is an example platform, not the claim boundary."
+        "User-approved Ernst & Young graph design: insurance core modernization spanning policy administration, claims automation, billing, rating, underwriting handoffs, integration/data conversion, and BI handoffs; Guidewire is an example platform, not the claim boundary."
       ],
       "user_confirmed": true,
       "support_level": "DERIVED_SUPPORTED",
@@ -101850,7 +101850,7 @@
       "node_type": "skill_row",
       "quantification_policy": "No invented numbers; require approved metric_outcome_ids for counts, dollar values, percentages, or cycle-time claims.",
       "narrative_synthesis_guidance": "Synthesize through reb_ey_insurance_core_modernization and linked metric_outcome_ids; skill_id alone is not proof.",
-      "claim_verification_policy": "External resume claims allowed only when EY role_episode_bundle_id and approved metric_outcome_ids support the claim.",
+      "claim_verification_policy": "External resume claims allowed only when Ernst & Young role_episode_bundle_id and approved metric_outcome_ids support the claim.",
       "career_track_id": "TRACK_ACTUARIAL_RISK_DERIVATIVES",
       "confidence_grade": "MEDIUM",
       "confidence_grade_derived": "MEDIUM",
@@ -101899,7 +101899,7 @@
         "Chief AI Officer - Amit Ayer.docx"
       ],
       "source_snippets": [
-        "User-approved EY graph design: insurance core modernization spanning policy administration, claims automation, billing, rating, underwriting handoffs, integration/data conversion, and BI handoffs; Guidewire is an example platform, not the claim boundary."
+        "User-approved Ernst & Young graph design: insurance core modernization spanning policy administration, claims automation, billing, rating, underwriting handoffs, integration/data conversion, and BI handoffs; Guidewire is an example platform, not the claim boundary."
       ],
       "user_confirmed": true,
       "support_level": "DERIVED_SUPPORTED",
@@ -101935,7 +101935,7 @@
       "node_type": "skill_row",
       "quantification_policy": "No invented numbers; require approved metric_outcome_ids for counts, dollar values, percentages, or cycle-time claims.",
       "narrative_synthesis_guidance": "Synthesize through reb_ey_insurance_core_modernization and linked metric_outcome_ids; skill_id alone is not proof.",
-      "claim_verification_policy": "External resume claims allowed only when EY role_episode_bundle_id and approved metric_outcome_ids support the claim.",
+      "claim_verification_policy": "External resume claims allowed only when Ernst & Young role_episode_bundle_id and approved metric_outcome_ids support the claim.",
       "career_track_id": "TRACK_ACTUARIAL_RISK_DERIVATIVES",
       "confidence_grade": "MEDIUM",
       "confidence_grade_derived": "MEDIUM",
@@ -101982,7 +101982,7 @@
         "Chief AI Officer - Amit Ayer.docx"
       ],
       "source_snippets": [
-        "User-approved EY graph design: insurance core modernization spanning policy administration, claims automation, billing, rating, underwriting handoffs, integration/data conversion, and BI handoffs; Guidewire is an example platform, not the claim boundary."
+        "User-approved Ernst & Young graph design: insurance core modernization spanning policy administration, claims automation, billing, rating, underwriting handoffs, integration/data conversion, and BI handoffs; Guidewire is an example platform, not the claim boundary."
       ],
       "user_confirmed": true,
       "support_level": "DERIVED_SUPPORTED",
@@ -102018,7 +102018,7 @@
       "node_type": "skill_row",
       "quantification_policy": "No invented numbers; require approved metric_outcome_ids for counts, dollar values, percentages, or cycle-time claims.",
       "narrative_synthesis_guidance": "Synthesize through reb_ey_insurance_core_modernization and linked metric_outcome_ids; skill_id alone is not proof.",
-      "claim_verification_policy": "External resume claims allowed only when EY role_episode_bundle_id and approved metric_outcome_ids support the claim.",
+      "claim_verification_policy": "External resume claims allowed only when Ernst & Young role_episode_bundle_id and approved metric_outcome_ids support the claim.",
       "career_track_id": "TRACK_ACTUARIAL_RISK_DERIVATIVES",
       "confidence_grade": "MEDIUM",
       "confidence_grade_derived": "MEDIUM",
@@ -104076,7 +104076,7 @@
       "skill": "enterprise_risk_controls",
       "domain": "risk",
       "career_stage": "cross_career",
-      "employer_source": "EY / IBM / Unify",
+      "employer_source": "Ernst & Young / IBM / Unify",
       "source_resume_file": "AI and Data Governance - Amit Ayer.docx",
       "source_evidence": "data usage controls and compliance checkpoints",
       "support_status": "BUNDLE_SUPPORTED",
@@ -104128,7 +104128,7 @@
       "skill": "regulatory_capital",
       "domain": "capital",
       "career_stage": "mid_career",
-      "employer_source": "EY / IBM",
+      "employer_source": "Ernst & Young / IBM",
       "source_resume_file": "Strategic Finance - Amit Ayer.docx",
       "source_evidence": "Basel/CCAR compliance programs, streamlining capital reporting",
       "support_status": "DIRECT_FROM_RESUME_ARCHIVE",

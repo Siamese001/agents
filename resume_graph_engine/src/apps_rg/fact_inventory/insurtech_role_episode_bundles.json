@@ -795,7 +795,7 @@
         "reb_insurtech_founder_led_market_creation",
         "reb_insurtech_founder_led_gtm_revenue"
       ],
-      "claim_text": "InsurTech graph evidence supports 24 C-suite and VP-level insurer discovery sessions across 3 regional P&C carrier design partners on public-cloud adoption objections.",
+      "claim_text": "24 C-suite and VP-level insurer discovery sessions across 3 regional P&C carrier design partners on public-cloud adoption objections.",
       "surface_tokens": [
         "24 executive discovery sessions",
         "3 regional P&C carrier design partners",
@@ -821,7 +821,7 @@
         "reb_insurtech_founder_led_gtm_revenue",
         "reb_insurtech_founder_led_market_creation"
       ],
-      "claim_text": "InsurTech graph evidence supports a $3.2M qualified insurer modernization pipeline across 8 carrier pursuits segmented by stage and buyer persona.",
+      "claim_text": "$3.2M qualified insurer modernization pipeline across 8 carrier pursuits segmented by stage and buyer persona.",
       "surface_tokens": [
         "$3.2M qualified pipeline",
         "8 carrier pursuits",
@@ -847,7 +847,7 @@
         "reb_insurtech_founder_led_gtm_revenue",
         "reb_insurtech_founder_led_market_creation"
       ],
-      "claim_text": "InsurTech graph evidence supports a 62% pilot-to-paid conversion rate (5 of 8 regional P&C carrier architecture assessments converted into paid modernization programs).",
+      "claim_text": "62% pilot-to-paid conversion rate (5 of 8 regional P&C carrier architecture assessments converted into paid modernization programs).",
       "surface_tokens": [
         "62% pilot-to-paid conversion",
         "5 of 8 assessments converted",
@@ -909,7 +909,7 @@
       "bundle_bindings": [
         "reb_insurtech_lean_delivery_operating_model"
       ],
-      "claim_text": "InsurTech graph evidence supports a 10-week assessment-to-production MVP cycle delivered by an 8-person cross-functional engineering pod.",
+      "claim_text": "10-week assessment-to-production MVP cycle delivered by an 8-person cross-functional engineering pod.",
       "surface_tokens": [
         "10-week assessment-to-production cycle",
         "8-person engineering pod",
@@ -935,7 +935,7 @@
         "reb_insurtech_public_vs_private_cloud_strategy",
         "reb_insurtech_aws_cloud_economics"
       ],
-      "claim_text": "InsurTech graph evidence supports 8 five-year CapEx-to-OpEx public-versus-private cloud economics models projecting 42% five-year infrastructure cost reduction for regulated insurer workloads.",
+      "claim_text": "8 five-year CapEx-to-OpEx public-versus-private cloud economics models projecting 42% five-year infrastructure cost reduction for regulated insurer workloads.",
       "surface_tokens": [
         "8 cloud economics comparison models",
         "42% five-year infrastructure cost reduction",
@@ -961,7 +961,7 @@
         "reb_insurtech_public_vs_private_cloud_strategy",
         "reb_insurtech_aws_migration_execution"
       ],
-      "claim_text": "InsurTech graph evidence supports 26 legacy insurance workloads classified by cloud fit, sensitivity, and migration priority.",
+      "claim_text": "26 legacy insurance workloads classified by cloud fit, sensitivity, and migration priority.",
       "surface_tokens": [
         "26 workloads classified",
         "cloud-fit classification",
@@ -987,7 +987,7 @@
       "bundle_bindings": [
         "reb_insurtech_aws_cloud_economics"
       ],
-      "claim_text": "InsurTech graph evidence supports 72% AWS Reserved Instance capacity coverage for steady-state insurer workloads, driving 34% compute spend savings.",
+      "claim_text": "72% AWS Reserved Instance capacity coverage for steady-state insurer workloads, driving 34% compute spend savings.",
       "surface_tokens": [
         "72% Reserved Instance coverage",
         "34% compute spend savings",
@@ -1012,7 +1012,7 @@
       "bundle_bindings": [
         "reb_insurtech_aws_cloud_economics"
       ],
-      "claim_text": "InsurTech graph evidence supports 98% automated AWS spend allocation tag coverage by customer tenant, environment, and workload.",
+      "claim_text": "98% automated AWS spend allocation tag coverage by customer tenant, environment, and workload.",
       "surface_tokens": [
         "98% AWS spend allocation coverage",
         "customer environment workload tagging"
@@ -1037,7 +1037,7 @@
         "reb_insurtech_aws_migration_execution",
         "reb_insurtech_lean_delivery_operating_model"
       ],
-      "claim_text": "InsurTech graph evidence supports 7 zero-rollback completed insurer workload migration waves across policy, data, and operations platforms.",
+      "claim_text": "7 zero-rollback completed insurer workload migration waves across policy, data, and operations platforms.",
       "surface_tokens": [
         "7 migration waves",
         "zero-rollback cutovers",
@@ -1067,7 +1067,7 @@
         "reb_insurtech_public_vs_private_cloud_strategy",
         "reb_insurtech_aws_cloud_economics"
       ],
-      "claim_text": "InsurTech graph evidence supports 9 core insurance workloads and 11 legacy Oracle/SQL Server databases (14TB) migrated and replatformed onto AWS architecture.",
+      "claim_text": "9 core insurance workloads and 11 legacy Oracle/SQL Server databases (14TB) migrated and replatformed onto AWS architecture.",
       "surface_tokens": [
         "9 core insurance workloads migrated",
         "11 databases (14TB) replatformed",
@@ -1095,7 +1095,7 @@
       "bundle_bindings": [
         "reb_insurtech_aws_migration_execution"
       ],
-      "claim_text": "InsurTech graph evidence supports <2.5-hour cutover downtime and a 0-rollback incident record across 7 insurer workload migrations.",
+      "claim_text": "<2.5-hour cutover downtime and a 0-rollback incident record across 7 insurer workload migrations.",
       "surface_tokens": [
         "<2.5-hour cutover downtime",
         "0 rollback incident record"
@@ -1120,7 +1120,7 @@
         "reb_insurtech_aws_shared_responsibility_operating_model",
         "reb_insurtech_lean_delivery_operating_model"
       ],
-      "claim_text": "InsurTech graph evidence supports 3 multi-tenant shared-responsibility control ownership matrices covering 95+ cloud security controls for insurer AWS adoption.",
+      "claim_text": "3 multi-tenant shared-responsibility control ownership matrices covering 95+ cloud security controls for insurer AWS adoption.",
       "surface_tokens": [
         "3 control ownership matrices",
         "95+ cloud security controls",
@@ -1146,7 +1146,7 @@
         "reb_insurtech_aws_shared_responsibility_operating_model",
         "reb_insurtech_lean_delivery_operating_model"
       ],
-      "claim_text": "InsurTech graph evidence supports 16 cloud safety operating-model runbooks and artifacts for identity, encryption, logging, backup, and incident response.",
+      "claim_text": "16 cloud safety operating-model runbooks and artifacts for identity, encryption, logging, backup, and incident response.",
       "surface_tokens": [
         "16 safety operating-model artifacts",
         "identity encryption logging backup incident response"
@@ -1170,7 +1170,7 @@
       "bundle_bindings": [
         "reb_insurtech_insurance_regulatory_cloud_adoption_standards"
       ],
-      "claim_text": "InsurTech graph evidence supports 3 state Department of Insurance (NY, NJ, PA) and regulatory body cloud-adoption engagements.",
+      "claim_text": "3 state Department of Insurance (NY, NJ, PA) and regulatory body cloud-adoption engagements.",
       "surface_tokens": [
         "3 state DOI engagements",
         "NY NJ PA regulatory cloud adoption"
@@ -1200,7 +1200,7 @@
       "bundle_bindings": [
         "reb_insurtech_insurance_regulatory_cloud_adoption_standards"
       ],
-      "claim_text": "InsurTech graph evidence supports 12 NAIC and NYDFS 23 NYCRR 500 insurer cloud standards and regulator-readiness artifacts.",
+      "claim_text": "12 NAIC and NYDFS 23 NYCRR 500 insurer cloud standards and regulator-readiness artifacts.",
       "surface_tokens": [
         "12 cloud standards artifacts",
         "NYDFS 23 NYCRR 500 regulator-readiness"
@@ -1224,7 +1224,7 @@
       "bundle_bindings": [
         "reb_insurtech_insurance_regulatory_cloud_adoption_standards"
       ],
-      "claim_text": "InsurTech graph evidence supports 28 regulator and insurer CISO objections resolved with control evidence and operating model design.",
+      "claim_text": "28 regulator and insurer CISO objections resolved with control evidence and operating model design.",
       "surface_tokens": [
         "28 objections resolved",
         "control evidence",
@@ -1256,7 +1256,7 @@
         "reb_insurtech_regulated_aws_control_implementation",
         "reb_insurtech_aws_shared_responsibility_operating_model"
       ],
-      "claim_text": "InsurTech graph evidence supports 78 AWS IAM, KMS, VPC, and Config controls mapped to SOC 2 Type II and insurer cybersecurity requirements.",
+      "claim_text": "78 AWS IAM, KMS, VPC, and Config controls mapped to SOC 2 Type II and insurer cybersecurity requirements.",
       "surface_tokens": [
         "78 AWS controls mapped",
         "SOC 2 Type II requirements",
@@ -1287,7 +1287,7 @@
       "bundle_bindings": [
         "reb_insurtech_regulated_aws_control_implementation"
       ],
-      "claim_text": "InsurTech graph evidence supports 100% immutable CloudTrail, AWS Config, and VPC Flow Log audit logging coverage across regulated AWS workloads.",
+      "claim_text": "100% immutable CloudTrail, AWS Config, and VPC Flow Log audit logging coverage across regulated AWS workloads.",
       "surface_tokens": [
         "100% audit logging coverage",
         "immutable CloudTrail and Config logs",
@@ -1349,7 +1349,7 @@
         "reb_insurtech_aws_guidewire_core_modernization",
         "reb_insurtech_resilient_core_operations"
       ],
-      "claim_text": "InsurTech graph evidence supports 18 Guidewire PolicyCenter, ClaimCenter, and BillingCenter workflows mapped and decoupled into AWS modernization architecture.",
+      "claim_text": "18 Guidewire PolicyCenter, ClaimCenter, and BillingCenter workflows mapped and decoupled into AWS modernization architecture.",
       "surface_tokens": [
         "18 Guidewire workflows mapped",
         "PolicyCenter ClaimCenter BillingCenter",
@@ -1381,7 +1381,7 @@
         "reb_insurtech_aws_guidewire_core_modernization",
         "reb_insurtech_insurance_data_bi_decisioning"
       ],
-      "claim_text": "InsurTech graph evidence supports 48 core insurance data entities mapped across policy, billing, claims, underwriting, and actuarial reporting in Amazon Redshift.",
+      "claim_text": "48 core insurance data entities mapped across policy, billing, claims, underwriting, and actuarial reporting in Amazon Redshift.",
       "surface_tokens": [
         "48 core insurance data entities",
         "policy billing claims underwriting entities",
@@ -1406,7 +1406,7 @@
       "bundle_bindings": [
         "reb_insurtech_insurance_data_bi_decisioning"
       ],
-      "claim_text": "InsurTech graph evidence supports a 65% insurer reporting latency reduction (12-hour batch runs compressed to <45 minutes) for underwriting, pricing, and operations decision support.",
+      "claim_text": "65% insurer reporting latency reduction (12-hour batch runs compressed to <45 minutes) for underwriting, pricing, and operations decision support.",
       "surface_tokens": [
         "65% reporting latency reduction",
         "12-hour batch to <45 minutes",
@@ -1437,7 +1437,7 @@
       "bundle_bindings": [
         "reb_insurtech_insurance_data_bi_decisioning"
       ],
-      "claim_text": "InsurTech graph evidence supports 9 real-time Kinesis and S3 ingestion feeds implemented for insurer underwriting and claims decision support.",
+      "claim_text": "9 real-time Kinesis and S3 ingestion feeds implemented for insurer underwriting and claims decision support.",
       "surface_tokens": [
         "9 real-time ingestion feeds",
         "Kinesis and S3 streaming",
@@ -1498,7 +1498,7 @@
       "bundle_bindings": [
         "reb_insurtech_resilient_core_operations"
       ],
-      "claim_text": "InsurTech graph evidence supports 100% RTO/RPO recovery drill targets met across 9 priority insurer workloads (<45-minute RTO, <15-minute RPO).",
+      "claim_text": "100% RTO/RPO recovery drill targets met across 9 priority insurer workloads (<45-minute RTO, <15-minute RPO).",
       "surface_tokens": [
         "100% RTO/RPO targets met",
         "<45-minute RTO <15-minute RPO",
@@ -1523,7 +1523,7 @@
       "bundle_bindings": [
         "reb_insurtech_resilient_core_operations"
       ],
-      "claim_text": "InsurTech graph evidence supports 16 automated incident, failover, and operational runbooks for AWS-hosted insurer systems, cutting MTTR by 54%.",
+      "claim_text": "16 automated incident, failover, and operational runbooks for AWS-hosted insurer systems, cutting MTTR by 54%.",
       "surface_tokens": [
         "16 incident and recovery runbooks",
         "54% MTTR reduction",

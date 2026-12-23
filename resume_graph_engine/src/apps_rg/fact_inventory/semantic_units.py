@@ -10,6 +10,7 @@ import dataclasses
 import hashlib
 import json
 import math
+import re
 import sqlite3
 import struct
 from collections.abc import Sequence
@@ -25,6 +26,23 @@ ALLOWED_UNIT_TYPES = frozenset(
 )
 
 TEMPLATE_VERSION = "v2"
+
+# Record-keeping wording the graph keeps on its own nodes. The arsenal validator needs a description to differ
+# from the node's label, and the Slalom outcomes are pinned by the held-wording record, so those records keep it.
+# A passage is read by search, writers and graders, so it states the plain skill or result instead.
+_SKILL_RECORD_PREFIX_RE = re.compile(r"^[^|:]*?(?:role episode|Insurance Core Modernization) skill: (?P<name>.+?)\.?$")
+INVENTORY_PREFIX_RE = re.compile(
+    r"^(?:(?:Ernst & Young|IBM|InsurTech|Slalom|Unify) )?graph evidence supports (?:an? )?", re.IGNORECASE
+)
+_LOCKED_BULLET_POINTER = "Locked resume achievement bullet evidence:"
+# Concepts and repository files are routing records. They stay unit members, but they prove no career work.
+_NON_CAREER_EVIDENCE_TYPES = frozenset({"concept", "repo_evidence"})
+_PILLAR_NOTE_RE = re.compile(r" \(Internal Traversal\)")
+
+# Skill labels keep their ids' codes and casing in the graph. These are the ones a reader would trip over.
+_LABEL_CODE_RE = re.compile(r"^(?:C03|L0) | Internal$")
+_LABEL_SPELLINGS = {"Devops": "DevOps", "Insurtech": "InsurTech", "Ma Synergy": "M&A Synergy", "Rbac": "RBAC"}
+_LABEL_SPELLING_RE = re.compile(rf"\b(?:{'|'.join(_LABEL_SPELLINGS)})\b")
 
 
 @dataclasses.dataclass(frozen=True)
@@ -53,12 +71,66 @@ class SemanticUnit:
     members: tuple[SemanticUnitMember, ...]
 
 
+def _sentence(text: str) -> str:
+    return f"{text[:1].upper()}{text[1:]}"
+
+
+def plain_claim(text: str) -> str:
+    """Return the claim a reader should see, without the graph's record-keeping wording."""
+    text = text.strip()
+    skill = _SKILL_RECORD_PREFIX_RE.match(text)
+    if skill:
+        return f"{skill['name']}."
+    plain = INVENTORY_PREFIX_RE.sub("", text)
+    return text if plain == text else _sentence(plain)  # wording that needs no change keeps its saved grades
+
+
+def _letters(text: str) -> str:
+    return re.sub(r"\band\b|[^a-z0-9]", "", text.lower())
+
+
+def _capability_name(label: str, desc: str | None) -> str:
+    """Return the skill's name as a reader should see it; the graph label itself is not renamed."""
+    skill = _SKILL_RECORD_PREFIX_RE.match((desc or "").strip())
+    if skill and _letters(skill["name"]) == _letters(label):
+        return skill["name"]  # the record spells out what the label title-cased: "AWS TCO modeling", not "Aws Tco Modeling"
+    return _LABEL_SPELLING_RE.sub(lambda m: _LABEL_SPELLINGS[m.group()], _LABEL_CODE_RE.sub("", label))
+
+
+def _capabilities(rows: Sequence[tuple[str, str | None]]) -> list[str]:
+    """Pick up to six skills by graph label from ``(label, description)`` rows, then name them for a reader."""
+    descriptions = {label.strip(): desc for label, desc in rows if label and label.strip()}
+    return [_capability_name(label, descriptions[label]) for label in sorted(descriptions)[:6]]
+
+
+def _career_evidence(rows: Sequence[tuple[str, str | None, str | None]]) -> list[str]:
+    """Return evidence wording from ``(node_type, label, description)`` rows that can prove career work."""
+    return [
+        text
+        for node_type, label, desc in rows
+        if node_type not in _NON_CAREER_EVIDENCE_TYPES
+        and (text := desc or label or "")
+        and not text.startswith(_LOCKED_BULLET_POINTER)
+    ]
+
+
+def _career_phase_claim(label: str, pillars: Sequence[str]) -> str:
+    """Say in plain words what a career phase covered, from the pillars the graph files under it."""
+    names = sorted({_PILLAR_NOTE_RE.sub("", p) for p in pillars if p})
+    if not names:
+        return "Experience that spans more than one career phase."
+    listed = ", ".join(names[:-1]) + f", and {names[-1]}" if len(names) > 2 else " and ".join(names)
+    return f"The {label} phase of the career covered {listed}."
+
+
+def _date_range(start: str | None, end: str | None) -> str:
+    return " - ".join(d for d in (start, end) if d)
+
+
 def render_semantic_unit_text_v2(
     *,
     unit_type: str,
     employer_label: str = "",
-    epoch_label: str = "",
-    phase_ordinal: int | None = None,
     date_range: str = "",
     primary_claim: str = "",
     outcomes: Sequence[str] = (),
@@ -74,11 +146,8 @@ def render_semantic_unit_text_v2(
     header = [unit_type]
     if employer_label:
         header.append(employer_label)
-    if epoch_label:
-        details = [f"phase {phase_ordinal}"] if phase_ordinal is not None else []
-        if date_range:
-            details.append(date_range)
-        header.append(f"{epoch_label} ({', '.join(details)})" if details else epoch_label)
+    if date_range:
+        header.append(date_range)
 
     lines = [f"[Unit] {' · '.join(header)}"]
     if primary_claim.strip():
@@ -130,7 +199,7 @@ def build_skill_evidence_clusters(
     cursor.execute(
         """
         SELECT s.node_id, s.label, s.description, s.confidence_tier, s.confidence_score,
-               s.career_epoch, s.phase_ordinal, s.employer, s.start_date, s.end_date
+               s.career_epoch, s.employer, s.start_date, s.end_date
         FROM graph_nodes s
         WHERE s.node_type = 'skill' AND s.external_eligible = 1
           AND s.activation_status NOT IN ('BLOCKED', 'DRAFT', 'INTERNAL_ONLY')
@@ -141,10 +210,10 @@ def build_skill_evidence_clusters(
     units: list[SemanticUnit] = []
 
     for s_row in skills:
-        skill_id, label, desc, conf_tier, conf_score, epoch, phase, employer, s_date, e_date = s_row
+        skill_id, label, desc, conf_tier, conf_score, epoch, employer, s_date, e_date = s_row
         cursor.execute(
             """
-            SELECT e.edge_id, n.node_id, n.label, n.description, e.confidence_score
+            SELECT e.edge_id, n.node_id, n.label, n.description, e.confidence_score, n.node_type
             FROM graph_edges e JOIN graph_nodes n ON n.node_id = e.target_node_id
             WHERE e.source_node_id = ?
               AND e.assertion_type = 'EVIDENTIAL_SUPPORT' AND e.confidence_tier IN ('HIGH', 'MEDIUM')
@@ -183,7 +252,7 @@ def build_skill_evidence_clusters(
 
         unit_id = _compute_unit_id("skill_evidence_cluster", skill_id, member_hash_ids)
         members: list[SemanticUnitMember] = [SemanticUnitMember(unit_id, "node", skill_id, "root")]
-        for edge_id, fact_id, _, _, _ in fact_edges:
+        for edge_id, fact_id, *_ in fact_edges:
             members.append(SemanticUnitMember(unit_id, "node", fact_id, "evidence"))
             members.append(SemanticUnitMember(unit_id, "edge", edge_id, "evidence"))
         for ev in set(ev_refs):
@@ -212,13 +281,11 @@ def build_skill_evidence_clusters(
         text = render_semantic_unit_text_v2(
             unit_type="skill_evidence_cluster",
             employer_label=employer or "Executive Practice",
-            epoch_label=epoch or "Career Foundation",
-            phase_ordinal=phase,
-            date_range=f"{s_date} - {e_date}" if s_date or e_date else "",
-            primary_claim=desc or label,
+            date_range=_date_range(s_date, e_date),
+            primary_claim=plain_claim(desc or label),
             outcomes=[m[2] or m[3] for m in metric_edges],
-            capabilities=[label],
-            evidence=[f[3] or f[2] for f in fact_edges],
+            capabilities=_capabilities([(label, desc)]),
+            evidence=_career_evidence([(f[5], f[2], f[3]) for f in fact_edges]),
             domain=domain_str,
             confidence_tier=conf_tier or "HIGH",
         )
@@ -254,8 +321,8 @@ def build_engagement_episodes(
     cursor = conn.cursor()
     cursor.execute(
         """
-        SELECT node_id, label, description, employer, career_epoch,
-               phase_ordinal, start_date, end_date, confidence_tier, confidence_score
+        SELECT node_id, label, description, employer,
+               start_date, end_date, confidence_tier, confidence_score
         FROM graph_nodes WHERE node_type = 'engagement' ORDER BY node_id
         """
     )
@@ -263,10 +330,10 @@ def build_engagement_episodes(
     units: list[SemanticUnit] = []
 
     for eng in engagements:
-        eng_id, label, desc, employer, epoch, phase, s_date, e_date, conf_tier, conf_score = eng
+        eng_id, label, desc, employer, s_date, e_date, conf_tier, conf_score = eng
         cursor.execute(
             """
-            SELECT e.edge_id, s.node_id, s.label FROM graph_edges e
+            SELECT e.edge_id, s.node_id, s.label, s.description FROM graph_edges e
             JOIN graph_nodes s ON s.node_id = e.target_node_id
             WHERE e.source_node_id = ? AND e.edge_type = 'engagement_exercises_skill'
             """,
@@ -276,7 +343,7 @@ def build_engagement_episodes(
 
         cursor.execute(
             """
-            SELECT e.edge_id, f.node_id, f.label, f.description FROM graph_edges e
+            SELECT e.edge_id, f.node_id, f.label, f.description, f.node_type FROM graph_edges e
             JOIN graph_nodes f ON f.node_id = e.target_node_id
             WHERE e.source_node_id = ? AND e.edge_type = 'engagement_evidenced_by_fact'
             """,
@@ -315,10 +382,10 @@ def build_engagement_episodes(
 
         unit_id = _compute_unit_id("engagement_episode", eng_id, member_hash_ids)
         members: list[SemanticUnitMember] = [SemanticUnitMember(unit_id, "node", eng_id, "root")]
-        for edge_id, s_id, _ in skills:
+        for edge_id, s_id, *_ in skills:
             members.append(SemanticUnitMember(unit_id, "node", s_id, "member"))
             members.append(SemanticUnitMember(unit_id, "edge", edge_id, "member"))
-        for edge_id, f_id, _, _ in facts:
+        for edge_id, f_id, *_ in facts:
             members.append(SemanticUnitMember(unit_id, "node", f_id, "evidence"))
             members.append(SemanticUnitMember(unit_id, "edge", edge_id, "evidence"))
         for edge_id, m_id, _, _ in metrics:
@@ -335,13 +402,11 @@ def build_engagement_episodes(
         text = render_semantic_unit_text_v2(
             unit_type="engagement_episode",
             employer_label=employer or (emp_rows[0][2] if emp_rows else ""),
-            epoch_label=epoch or "",
-            phase_ordinal=phase,
-            date_range=f"{s_date} - {e_date}" if s_date or e_date else "",
-            primary_claim=desc or label,
+            date_range=_date_range(s_date, e_date),
+            primary_claim=plain_claim(desc or label),
             outcomes=[m[2] or m[3] for m in metrics],
-            capabilities=[s[2] for s in skills],
-            evidence=[f[3] or f[2] for f in facts],
+            capabilities=_capabilities([s[2:4] for s in skills]),
+            evidence=_career_evidence([(f[4], f[2], f[3]) for f in facts]),
             domain="Executive Delivery",
             confidence_tier=conf_tier or "HIGH",
         )
@@ -373,8 +438,7 @@ def build_metric_outcome_stories(
     cursor = conn.cursor()
     cursor.execute(
         """
-        SELECT node_id, label, description, employer, career_epoch,
-               confidence_tier, confidence_score
+        SELECT node_id, label, description, employer, confidence_tier, confidence_score
         FROM graph_nodes
         WHERE node_type = 'metric_outcome'
           AND COALESCE(external_eligible, 0) = 1
@@ -388,10 +452,10 @@ def build_metric_outcome_stories(
     units: list[SemanticUnit] = []
 
     for m in metric_nodes:
-        m_id, label, desc, employer, epoch, conf_tier, conf_score = m
+        m_id, label, desc, employer, conf_tier, conf_score = m
         cursor.execute(
             """
-            SELECT e.edge_id, s.node_id, s.label FROM graph_edges e
+            SELECT e.edge_id, s.node_id, s.label, s.description FROM graph_edges e
             JOIN graph_nodes s ON s.node_id = e.source_node_id
             WHERE e.target_node_id = ? AND e.edge_type = 'skill_surfaces_metric_outcome'
             """,
@@ -401,7 +465,7 @@ def build_metric_outcome_stories(
 
         cursor.execute(
             """
-            SELECT e.edge_id, f.node_id, f.label, f.description FROM graph_edges e
+            SELECT e.edge_id, f.node_id, f.label, f.description, f.node_type FROM graph_edges e
             JOIN graph_nodes f ON f.node_id = e.source_node_id
             WHERE e.target_node_id = ? AND e.edge_type = 'fact_has_metric_outcome'
             """,
@@ -428,10 +492,10 @@ def build_metric_outcome_stories(
 
         unit_id = _compute_unit_id("metric_outcome_story", m_id, member_hash_ids)
         members: list[SemanticUnitMember] = [SemanticUnitMember(unit_id, "node", m_id, "root")]
-        for edge_id, s_id, _ in skills:
+        for edge_id, s_id, *_ in skills:
             members.append(SemanticUnitMember(unit_id, "node", s_id, "member"))
             members.append(SemanticUnitMember(unit_id, "edge", edge_id, "member"))
-        for edge_id, f_id, _, _ in facts:
+        for edge_id, f_id, *_ in facts:
             members.append(SemanticUnitMember(unit_id, "node", f_id, "evidence"))
             members.append(SemanticUnitMember(unit_id, "edge", edge_id, "evidence"))
         for edge_id, emp_id, _ in emp_rows:
@@ -445,11 +509,10 @@ def build_metric_outcome_stories(
         text = render_semantic_unit_text_v2(
             unit_type="metric_outcome_story",
             employer_label=employer or (emp_rows[0][2] if emp_rows else ""),
-            epoch_label=epoch or "",
-            primary_claim=desc or label,
+            primary_claim=plain_claim(desc or label),
             outcomes=[label],
-            capabilities=[s[2] for s in skills],
-            evidence=[f[3] or f[2] for f in facts],
+            capabilities=_capabilities([s[2:4] for s in skills]),
+            evidence=_career_evidence([(f[4], f[2], f[3]) for f in facts]),
             confidence_tier=conf_tier or "HIGH",
         )
         sec_rows = conn.execute(
@@ -619,7 +682,7 @@ def build_career_epoch_summaries(
     cursor = conn.cursor()
     cursor.execute(
         """
-        SELECT node_id, label, description, employer, phase_ordinal, start_date, end_date
+        SELECT node_id, label, employer, start_date, end_date
         FROM graph_nodes
         WHERE node_type = 'career_epoch'
         ORDER BY COALESCE(phase_ordinal, 99), node_id
@@ -627,10 +690,10 @@ def build_career_epoch_summaries(
     )
     epochs = cursor.fetchall()
     units: list[SemanticUnit] = []
-    for epoch_id, label, desc, employer, phase, s_date, e_date in epochs:
+    for epoch_id, label, employer, s_date, e_date in epochs:
         cursor.execute(
             """
-            SELECT e.edge_id, s.node_id, s.label
+            SELECT e.edge_id, s.node_id, s.label, s.description
             FROM graph_edges e
             JOIN graph_nodes s ON s.node_id = e.target_node_id
             WHERE e.source_node_id = ? AND e.edge_type = 'epoch_contains_skill'
@@ -656,10 +719,17 @@ def build_career_epoch_summaries(
         metrics = cursor.fetchall()
         if not skills and not metrics:
             continue
+        pillars = cursor.execute(
+            """
+            SELECT p.label FROM graph_edges e JOIN graph_nodes p ON p.node_id = e.target_node_id
+            WHERE e.source_node_id = ? AND e.edge_type = 'epoch_contains_pillar'
+            """,
+            (epoch_id,),
+        ).fetchall()
         member_hash_ids = [epoch_id] + [r[0] for r in skills] + [r[1] for r in skills] + [r[0] for r in metrics]
         unit_id = _compute_unit_id("career_epoch_summary", epoch_id, member_hash_ids)
         members: list[SemanticUnitMember] = [SemanticUnitMember(unit_id, "node", epoch_id, "root")]
-        for edge_id, s_id, _ in skills:
+        for edge_id, s_id, *_ in skills:
             members.append(SemanticUnitMember(unit_id, "node", s_id, "member"))
             members.append(SemanticUnitMember(unit_id, "edge", edge_id, "member"))
         for m_id, _, _ in metrics:
@@ -668,12 +738,10 @@ def build_career_epoch_summaries(
         text = render_semantic_unit_text_v2(
             unit_type="career_epoch_summary",
             employer_label=employer or label,
-            epoch_label=label or epoch_id,
-            phase_ordinal=phase,
-            date_range=f"{s_date} - {e_date}" if s_date or e_date else "",
-            primary_claim=desc or label,
+            date_range=_date_range(s_date, e_date),
+            primary_claim=_career_phase_claim(label or epoch_id, [p[0] for p in pillars]),
             outcomes=[m[1] or m[2] for m in metrics],
-            capabilities=[s[2] for s in skills],
+            capabilities=_capabilities([s[2:4] for s in skills]),
             domain=label or epoch_id,
             confidence_tier="HIGH",
         )
