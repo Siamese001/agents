@@ -49,6 +49,13 @@ def pytest_configure(config: object) -> None:
 _STACK_DUMP_STREAMS: list[object] = []
 
 
+def pytest_sessionstart(session: pytest.Session) -> None:
+    """Let pytest's own cleanup delete the temp folders of earlier runs that were killed partway."""
+    from infrastructure.runtime.pytest_temp_hygiene import release_dead_run_locks_once
+
+    release_dead_run_locks_once(session.config)
+
+
 def _synthetic_openai_cli_home(root: Path) -> Path:
     """A CLI home holding a synthetic sign-in file on an allowed enterprise account (no real token)."""
     import base64

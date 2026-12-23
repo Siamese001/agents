@@ -30,6 +30,13 @@ except ImportError:
     pass
 
 
+def pytest_sessionstart(session: pytest.Session) -> None:
+    """Let pytest's own cleanup delete the temp folders of earlier runs that were killed partway."""
+    from infrastructure.runtime.pytest_temp_hygiene import release_dead_run_locks_once
+
+    release_dead_run_locks_once(session.config)
+
+
 _OTEL_HOME_DOTENV_KEYS = (
     "APPS_OTEL_EXPORTER_OTLP_ENDPOINT",
     "APPS_OTEL_COLLECTOR_SPANS_FILE",

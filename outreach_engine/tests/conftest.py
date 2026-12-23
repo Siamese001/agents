@@ -34,6 +34,13 @@ from apps_lic.domain.models import (
 )
 
 
+def pytest_sessionstart(session: pytest.Session) -> None:
+    """Let pytest's own cleanup delete the temp folders of earlier runs that were killed partway."""
+    from infrastructure.runtime.pytest_temp_hygiene import release_dead_run_locks_once
+
+    release_dead_run_locks_once(session.config)
+
+
 @pytest.fixture(autouse=True)
 def _isolate_outreach_test_env(tmp_path: Path, request: pytest.FixtureRequest) -> None:
     """Isolate per-test temporary cache/output paths and strip live keys unless marked live."""
