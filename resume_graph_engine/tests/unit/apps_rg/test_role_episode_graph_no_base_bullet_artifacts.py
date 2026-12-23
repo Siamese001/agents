@@ -9,6 +9,7 @@ from apps_rg.repository_layout import apps_rg_package_root
 
 REPO = Path(__file__).resolve().parents[3]
 FI = apps_rg_package_root(REPO) / "fact_inventory"
+BASE_RESUME = apps_rg_package_root(REPO) / "resume" / "base" / "amit_ayer_base_resume_v1.json"
 
 GRAPH_FILES = [
     FI / "unify_role_episode_bundles.json",
@@ -38,6 +39,10 @@ def _strings(node: object) -> Iterator[str]:
 
 
 def test_role_episode_graphs_exclude_base_resume_bullet_artifacts() -> None:
+    base = json.loads(BASE_RESUME.read_text(encoding="utf-8"))
+    base_bullet_ids = {
+        bullet["bullet_id"] for job in base["facts"]["employment"] for bullet in job.get("bullets") or []
+    }
     for path in GRAPH_FILES:
         raw = path.read_text(encoding="utf-8")
         for phrase in FORBIDDEN_PROVENANCE_PHRASES:
@@ -45,6 +50,12 @@ def test_role_episode_graphs_exclude_base_resume_bullet_artifacts() -> None:
         # The slot contract names output slots, not proof; everything else must stay free of bullet ids.
         doc = json.loads(raw)
         doc.pop("bullet_slot_contract", None)
+        # The operator confirmed (12/22) the base resume as a source for a metric that cites it.
+        for metric_id, metric in (doc.get("metric_outcome_nodes") or {}).items():
+            refs = metric.get("provenance_source_refs") or []
+            cited = {ref for ref in refs if str(ref).startswith(FORBIDDEN_BULLET_PREFIXES)}
+            assert cited <= base_bullet_ids, f"{metric_id} cites a bullet the base resume does not have"
+            metric["provenance_source_refs"] = [ref for ref in refs if ref not in cited]
         # An operator's written note may explain a held figure; an id or reference never has spaces.
         evidence = " ".join(value for value in _strings(doc) if " " not in value)
         for prefix in FORBIDDEN_BULLET_PREFIXES:
