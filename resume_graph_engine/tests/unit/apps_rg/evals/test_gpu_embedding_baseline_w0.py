@@ -34,7 +34,7 @@ def test_workloads_bind_current_production_shapes_and_tracked_inputs() -> None:
     assert [len(workload.texts) for workload in workloads] == [6, 11, len(CANONICAL_SECTION_IDS), 8]
     assert [workload.batch_size for workload in workloads] == [6, 11, 1, 64]
     assert workloads[0].source_bindings["query_manifest_sha256"] == (
-        "4d8ce879651426c6d6103a72b3dda0354cca8de4aaffdec4f06c1fd6e6edd2c6"
+        "e4cb147e2c8ee3f5f005dfd9a32725c08faa79ddbcf4d8aa17ecf0412cca8e2c"
     )
     assert workloads[1].source_bindings["ordered_section_ids"] == [
         "competencies",

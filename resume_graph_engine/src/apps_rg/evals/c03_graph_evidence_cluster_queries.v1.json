@@ -66,7 +66,7 @@
       "jd_path": "src/apps_rg/config/targeting/truist_head_agentic_ai_engineering_jd.txt",
       "jd_sha256": "7dddce9e166ee62432ee7e9443e90acc85199afb11efd84c29026ea230de40f0",
       "brief_path": "src/apps_rg/config/targeting/truist_head_agentic_ai_engineering_briefing.md",
-      "brief_sha256": "d809c83ccd813b5d4d703f34c653ec541dd98a16e1961d9b04e2423dde498165"
+      "brief_sha256": "39810d07d282a7dc800a3b96bab3ee25e7c29f961dd179488832a4210286a05a"
     }
   ],
   "label_authority": {
@@ -75,5 +75,5 @@
     "synthetic_labels_created": false,
     "human_review_required": true
   },
-  "query_manifest_sha256": "4d8ce879651426c6d6103a72b3dda0354cca8de4aaffdec4f06c1fd6e6edd2c6"
+  "query_manifest_sha256": "e4cb147e2c8ee3f5f005dfd9a32725c08faa79ddbcf4d8aa17ecf0412cca8e2c"
 }
