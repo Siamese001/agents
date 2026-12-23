@@ -604,6 +604,72 @@ def restated_role_scope_figures(text: str | Sequence[str], statements: Sequence[
     return found
 
 
+_GROWTH_LABEL_RE = re.compile(r"^(.+?) from (\d{1,6}) to (\d{1,6})$")
+
+
+def shared_growth_parts(label: str) -> tuple[str, int, int] | None:
+    """("engineering organization", 8, 28) for a shared growth label; None for a head count."""
+    match = _GROWTH_LABEL_RE.match(" ".join(str(label or "").split()))
+    return (match.group(1), int(match.group(2)), int(match.group(3))) if match else None
+
+
+def _group_name_stem(word: str) -> str:
+    stem = _singular(word)
+    return stem[:-3] if stem.endswith("ing") and len(stem) > 6 else stem
+
+
+def _growing_group_words(before: str) -> list[str]:
+    """The words of the group a range belongs to: the last group noun before it, with the name right in front."""
+    tokens = tokenize_text(before)
+    last = max((i for i, tok in enumerate(tokens) if tok in ROLE_SCOPE_GROUP_NOUNS), default=-1)
+    words = tokens[last : last + 1] if last >= 0 else []
+    for tok in reversed(tokens[max(0, last - 3) : max(0, last)]):
+        if tok in ENGLISH_GRAMMAR_STOPWORDS or tok in ROLE_SCOPE_LEADING_VERBS:
+            break
+        words.insert(0, tok)
+    return words
+
+
+def shared_growth_problems(text: str | Sequence[str], label: str) -> list[str]:
+    """What is wrong with how the prose tells a shared team growth ("engineering organization from 8 to 28").
+
+    Any wording is fine ("grew the engineering organization from 8 to 28", "an engineering organization
+    that grew from 8 to 28 people", "the team from 8 to 28 engineers") as long as both figures are there,
+    they are this growth's figures, and the group is this group: the words that name it ("engineering")
+    stand in the group's name or right beside it. Prose that tells no team figure at all has no problem.
+    """
+    parts = shared_growth_parts(label)
+    if parts is None:
+        return []
+    group, low, high = parts
+    group_heads = _group_heads(group)
+    names = {_group_name_stem(tok) for tok in tokenize_text(group) if _singular(tok) not in group_heads}
+    figures = (str(low), str(high))
+    people_words = {_singular(head) for head in ROLE_SCOPE_PEOPLE_HEADS} | {"people", "person"}
+    problems: list[str] = []
+    for unit in prose_units(text):
+        body = " ".join(unit.split())
+        spans: list[tuple[int, int]] = []
+        for match in _GROUP_GROWTH_RE.finditer(body):
+            spans.append(match.span())
+            phrase = " ".join(match.group(0).split())
+            beside = [*_growing_group_words(body[: match.start(2)]), *tokenize_text(body[match.end() :])[:2]]
+            ours = names <= {_group_name_stem(tok) for tok in beside}
+            stated = (match.group(2), match.group(3))
+            if stated == figures and not ours:
+                problems.append(f'"{phrase}" gives this growth to another group')
+            elif stated != figures and ours:
+                problems.append(f'"{phrase}" does not state {low} to {high}')
+        for match in re.finditer(r"(?<![\w$.,/-])(\d{1,6})(?![\w%/]|[.,]\d|\s*(?:%|percent\b))", body):
+            if match.group(1) not in figures or any(a <= match.start() < b for a, b in spans):
+                continue
+            before, after = tokenize_text(body[: match.start()]), tokenize_text(body[match.end() :])[:3]
+            reached = before[-1:] and before[-1] in {"to", "from", "of"} and group_heads & {_singular(tok) for tok in before[-5:-1]}
+            if reached or {_singular(tok) for tok in after} & (group_heads | people_words):
+                problems.append(f'gives {match.group(1)} without the other figure of the growth from {low} to {high}')
+    return list(dict.fromkeys(problems))
+
+
 def stated_shared_role_scale(text: str | Sequence[str], entries: Iterable[Any]) -> list[str]:
     """Labels of the shared team-size rows (a people count or a led group's growth) the prose states."""
     rows = [row for row in entries if isinstance(row, Mapping)]
@@ -752,6 +818,8 @@ __all__ = [
     "role_scope_statements",
     "ruled_team_relation_upgrades",
     "scope_statement_figures",
+    "shared_growth_parts",
+    "shared_growth_problems",
     "shared_word_runs",
     "stated_reserved_details",
     "same_role_scope_group",

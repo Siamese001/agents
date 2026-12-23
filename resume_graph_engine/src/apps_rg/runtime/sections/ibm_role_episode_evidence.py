@@ -22,9 +22,13 @@ from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     BULLET_SIBLING_FIGURES_KEY,
     bullet_business_outcome_proof_rule,
     bullet_metric_detail_note,
+    approved_result_wordings,
     bullet_quantified_proof_note,
     bullet_sibling_figures_rule,
     experience_bullet_mandatory_proof,
+    slot_business_outcome,
+    slot_own_intent,
+    slot_own_signals,
 )
 from apps_rg.runtime.judges.judge_evidence_statements import mask_unallocated_figures
 from apps_rg.runtime.base_resume_employment import employment_time_window, role_episode_bundle_title
@@ -194,6 +198,32 @@ def approved_promotable_metric_evidence(
             }
         )
     return out
+
+
+def ibm_approved_result_wordings(metric: str) -> tuple[str, ...]:
+    """The approved wordings of an IBM result with no figure: the metric's text and its own approved claim sentence.
+
+    Only an approved, promotable outcome that states no held figure has a second wording, and only the claim
+    recorded for that same outcome; ``()`` when the metric states a figure (its wording is free).
+    """
+    text = " ".join(str(metric or "").split())
+    nodes = _ibm_metric_outcome_nodes()
+    for mid in PROMOTABLE_METRIC_OUTCOME_IDS:
+        node = nodes.get(mid) or {}
+        if text and " ".join(str(node.get("metric") or "").split()).casefold() == text.casefold():
+            claim = str(node.get("claim_text") or "")
+            return approved_result_wordings(text, "" if scan_forbidden_metrics_in_text(claim) else claim)
+    return approved_result_wordings(text)
+
+
+def ibm_approved_wordings_by_slot(plan_facts: list[dict[str, Any]]) -> dict[str, tuple[str, ...]]:
+    """slot id -> the approved wordings its writer copies word for word (``ibm_approved_result_wordings``)."""
+    return {
+        str(fact.get("fact_id") or ""): wordings
+        for fact in plan_facts
+        if isinstance(fact, dict) and (wordings := ibm_approved_result_wordings(str(fact.get("metric_raw") or "")))
+    }
+
 
 IBM_FORBIDDEN_C0_PROMPT_SUBSTRINGS: tuple[str, ...] = (
     "CANONICAL IBM FACTS",
@@ -581,7 +611,7 @@ def format_ibm_role_episode_evidence_pack(
         if is_qualitative_slot:
             _slot_outcome = "Qualitative business outcome only (do NOT emit any numeric metric from bundle metadata)."
         else:
-            _slot_outcome = _raw_outcome
+            _slot_outcome = slot_business_outcome(plan, bundle_id, _raw_outcome)
         # A qualitative slot keeps its episode's verified results, stated without their figures: the
         # allocation gave the slot no figure (each figure appears once per resume), not no result.
         _results_without_figure = (
@@ -604,7 +634,7 @@ def format_ibm_role_episode_evidence_pack(
             f"  graph_business_outcome: {_slot_outcome}",
             "  executive_scope_signals:",
         ]
-        for sig in bundle.get("executive_scope_signals") or []:
+        for sig in slot_own_signals(plan, bundle_id, bundle.get("executive_scope_signals")):
             lines.append(f"    - {sig}")
         _slot_anchor = _slot_fact.get("fact_anchor") if isinstance(_slot_fact.get("fact_anchor"), dict) else {}
         _raw_chunk = str(
@@ -623,7 +653,7 @@ def format_ibm_role_episode_evidence_pack(
         _unanchored_jargon = IBM_UNANCHORED_JARGON
         _arch_signals = [
             str(sig).strip()
-            for sig in (bundle.get("architecture_scope_signals") or [])
+            for sig in slot_own_signals(plan, bundle_id, bundle.get("architecture_scope_signals"))
             if str(sig).strip()
             and not (
                 _raw_chunk
@@ -646,7 +676,7 @@ def format_ibm_role_episode_evidence_pack(
         lines.append(
             "  bullet_intent: Compose a qualitative, outcome-oriented bullet grounded in slot_fact_story with NO numeric metric."
             if is_qualitative_slot
-            else f"  bullet_intent: {bundle.get('bullet_intent')}"
+            else f"  bullet_intent: {slot_own_intent(plan, bundle_id, bundle.get('bullet_intent'))}"
         )
         lines.append("  graph_bundle_story:")
         lines.append(f"    claim_action: {bundle.get('claim_action')}")
@@ -682,8 +712,9 @@ def format_ibm_role_episode_evidence_pack(
             # allocation froze the proof on the plan fact); a mechanism-label metric is a delivery detail.
             _proof_kind, _proof_text = experience_bullet_mandatory_proof(_slot_fact)
             if _mr and _proof_kind == BULLET_PROOF_QUANTIFIED_METRIC:
+                _wordings = ibm_approved_result_wordings(_mr)
                 lines.append(
-                    f"    approved_metric: {_mr} ({bullet_quantified_proof_note(_mr)})"
+                    f"    approved_metric: {_wordings[0] if _wordings else _mr} ({bullet_quantified_proof_note(_mr, _wordings[0] if _wordings else '')})"
                 )
             elif _mr:
                 lines.append(f"    approved_metric: {_mr} ({bullet_metric_detail_note()})")

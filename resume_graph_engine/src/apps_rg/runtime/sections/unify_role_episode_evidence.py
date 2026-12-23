@@ -29,6 +29,9 @@ from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     bullet_finished_work_rule,
     bullet_sibling_figures_rule,
     experience_bullet_mandatory_proof,
+    slot_business_outcome,
+    slot_own_intent,
+    slot_own_signals,
 )
 from apps_rg.runtime.contracts.writer_limits_ssot import unify_fact_copy_rule, unify_fact_copy_slot_rule
 
@@ -742,16 +745,16 @@ def format_unify_role_episode_evidence_pack(
             *([f"  {_sibling_rule}"] if (_sibling_rule := bullet_sibling_figures_rule(_slot_fact.get(BULLET_SIBLING_FIGURES_KEY))) else []),
             "  metric_outcome_options:",
             *[f"    - {_metric_option_label(mid)}" for mid in allowed_metrics],
-            f"  graph_business_outcome: {bundle.get('claim_outcome')}",
+            f"  graph_business_outcome: {slot_business_outcome(plan, bundle_id, str(bundle.get('claim_outcome') or ''))}",
             "  executive_scope_signals:",
         ]
-        for sig in bundle.get("executive_scope_signals") or []:
+        for sig in slot_own_signals(plan, bundle_id, bundle.get("executive_scope_signals")):
             lines.append(f"    - {_scrub_reserved_terms_for_prompt(str(sig), reserved_terms)}")
         lines.append("  architecture_scope_signals:")
-        for sig in bundle.get("architecture_scope_signals") or []:
+        for sig in slot_own_signals(plan, bundle_id, bundle.get("architecture_scope_signals")):
             lines.append(f"    - {_scrub_reserved_terms_for_prompt(str(sig), reserved_terms)}")
         lines.append(f"  operating_context: {_scrub_reserved_terms_for_prompt(str(bundle.get('operating_context') or ''), reserved_terms)}")
-        lines.append(f"  bullet_intent: {bundle.get('bullet_intent')}")
+        lines.append(f"  bullet_intent: {slot_own_intent(plan, bundle_id, bundle.get('bullet_intent'))}")
         skill_ids = list(bundle.get("graph_skill_node_ids") or [])
         if skill_ids:
             lines.append("  bound_skills (graph authority — vocabulary anchors only):")

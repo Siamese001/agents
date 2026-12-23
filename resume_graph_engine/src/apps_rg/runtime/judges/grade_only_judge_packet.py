@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any, Mapping
 
 from apps_rg.runtime.c0.allocation.section_role_needs import SECTION_ROLE_NEEDS_KEY
+from apps_rg.runtime.judges.ibm_held_source_mask import mask_ibm_held_figures
 from apps_rg.runtime.judges.section_role_needs_block import render_judge_role_needs_block, section_role_needs
 from apps_rg.runtime.section_judge_policy import get_section_judge_policy, normalize_section_id
 from apps_rg.runtime.sections.section_product_shape_ssot import JD_ALIGNMENT_PROOF_FIELDS
@@ -73,7 +74,7 @@ def compact_candidate_output_for_judge(candidate_output: dict[str, Any]) -> dict
         "source_sha256": hashlib.sha256(_canonical_json_bytes(selected_fact_plan)).hexdigest(),
         "omitted_non_authoritative_fields": omitted_fields,
     }
-    compact["selected_fact_plan"] = projected
+    compact["selected_fact_plan"] = mask_ibm_held_figures(projected)
     return compact
 
 
@@ -93,7 +94,8 @@ def attach_episode_evidence(
     only the bundle and skill IDs, so a writer that stayed inside its bound phrases (say
     "CRM data" from a bound sales-forecasting skill) was graded as inventing facts. Each fact
     row that names a role episode bundle now carries that bundle's evidence under
-    ``episode_evidence``; rows without a bundle are unchanged.
+    ``episode_evidence``; rows without a bundle are unchanged. A held IBM figure is masked in every row
+    of IBM work, so neither a section's writer nor its judges read it as proof.
     """
     rows = (
         allowed_fact_packet
@@ -103,7 +105,7 @@ def attach_episode_evidence(
     if not isinstance(rows, list) or not any(
         isinstance(r, dict) and r.get("role_episode_bundle_id") for r in rows
     ):
-        return allowed_fact_packet
+        return mask_ibm_held_figures(allowed_fact_packet)
     from apps_rg.runtime.sections.role_episode_bundle_registry import find_role_episode_bundle
 
     skill_rows: dict[str, dict[str, Any]] | None = None
@@ -142,8 +144,8 @@ def attach_episode_evidence(
         ev = evidence_by_bundle[bid]
         enriched.append({**row, "episode_evidence": ev} if ev else row)
     if isinstance(allowed_fact_packet, list):
-        return enriched
-    return {**allowed_fact_packet, "facts": enriched}
+        return mask_ibm_held_figures(enriched)
+    return mask_ibm_held_figures({**allowed_fact_packet, "facts": enriched})
 
 
 # Keys a section runner may use for another generated section shown to the judge (the bullets a

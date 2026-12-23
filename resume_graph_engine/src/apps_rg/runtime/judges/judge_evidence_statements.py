@@ -13,8 +13,9 @@ and with any sentence that a longer one already contains dropped (a raw chunk re
 fact that states them, so a result stays next to the statement that states it.
 ``statements_missing_from`` is the parity measure: the judge-visible statements a writer prompt lacks.
 
-A ``redact`` hook masks figures the section may not state (a held figure) in the writer's view and in
-the parity measure alike; the judge packet itself is never changed here.
+A held IBM figure is masked in every row of IBM work before either reads it
+(``ibm_held_source_mask``). A ``redact`` hook masks the other figures a section may not state in the
+writer's view and in the parity measure alike; the judge packet itself is never changed here.
 """
 from __future__ import annotations
 
@@ -23,6 +24,8 @@ import re
 from collections.abc import Callable, Collection, Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from typing import Any
+
+from apps_rg.runtime.judges.ibm_held_source_mask import mask_ibm_held_figures
 
 JUDGE_EVIDENCE_BLOCK_MARKER = "JUDGE_VISIBLE_EVIDENCE"
 JUDGE_EVIDENCE_BLOCK_END = "END_JUDGE_VISIBLE_EVIDENCE"
@@ -296,7 +299,7 @@ def rows_with_authorized_figures(
         allowed = by_fact.get(fact_id)
         kept = metrics if allowed is None else [m for m in metrics if set(bullet_proof_figures(str(m))) <= allowed]
         out.append(dict(row) if len(kept) == len(metrics) else {**row, "verified_metrics": kept, "citable_ids": [fact_id]})
-    return out
+    return mask_ibm_held_figures(out)
 
 
 def section_redactor(section_id: str, selected_fact_plan: Mapping[str, Any] | None = None) -> Redactor | None:

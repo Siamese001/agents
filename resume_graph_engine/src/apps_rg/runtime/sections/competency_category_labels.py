@@ -3,8 +3,9 @@
 A governed header names several capability areas ("Cloud Architecture, Streaming & DevSecOps"). Each
 area is a facet with the words that back it; a facet appears in the header only when the graph
 wording of a skill the category holds (its capability, allowed phrases, source snippets and
-description, plus an operator-approved display name) carries one of those words. A header whose
-facets are all unbacked is dropped, so the category shows its governed taxonomy label instead.
+description, plus an operator-approved display name) carries one of those words. Every skill in the
+category must back at least one of the facets left. A header whose facets are all unbacked, or that a
+skill of the category does not fit, is dropped, so the category shows its governed taxonomy label instead.
 
 Two categories never carry headers that say the same thing: the broader header stays and the other
 category shows its taxonomy label (``drop_repeated_category_headers``).
@@ -181,18 +182,46 @@ def category_backing_text(category: Mapping[str, Any]) -> str:
     return " | ".join(parts)
 
 
+def header_covers_every_row(header: str, row_texts: Iterable[str]) -> bool:
+    """Whether each row backs at least one area the header names (always, for a header the producer never writes).
+
+    "Cloud Architecture" stood over data catalogs and governance standards: another row of the category
+    backed it, and both judges failed the category for mixing scopes.
+    """
+    areas = [
+        words
+        for facets in CATEGORY_HEADER_FACETS.values()
+        if join_header_facets(kept := [name for name, _words in facets if name in header]) == header and kept
+        for name, words in facets
+        if name in kept
+    ]
+    if not areas:
+        return True
+    return all(any(_word_backs(w, text) for words in areas for w in words) for text in map(_normalize, row_texts))
+
+
 def units_backing_text(units: Iterable[Mapping[str, Any]]) -> str:
     """Graph wording of the skills a category's allocated units carry."""
     return " | ".join(skill_graph_wording(u.get("skill_id")) for u in units if isinstance(u, Mapping))
 
 
 def apply_backed_category_header(category: dict[str, Any]) -> None:
-    """Keep only the backed facets of the category's ``resume_display_label`` (drop it when none)."""
+    """Keep only the backed facets of the category's ``resume_display_label``.
+
+    It is dropped, so the category shows its broader taxonomy label, when no facet is backed or when a skill
+    the plan allocated to the category backs none of the facets left.
+    """
     header = str(category.get("resume_display_label") or "").strip()
     if not header:
         return
     backed = backed_category_header(header, category_backing_text(category))
-    if backed:
+    terms = [t for t in category.get("terms") or () if isinstance(t, Mapping)]
+    rows = (
+        [" | ".join(filter(None, map(skill_graph_wording, t.get("source_skill_ids") or ()))) for t in terms]
+        if terms and all(str(t.get("allocation_claim_unit_id") or "").strip() for t in terms)
+        else []
+    )
+    if backed and header_covers_every_row(backed, [row for row in rows if row]):
         category["resume_display_label"] = backed
     else:
         category.pop("resume_display_label", None)
@@ -235,6 +264,7 @@ __all__ = [
     "apply_backed_category_header",
     "backed_category_header",
     "category_backing_text",
+    "header_covers_every_row",
     "drop_repeated_category_headers",
     "join_header_facets",
     "printed_category_heading",

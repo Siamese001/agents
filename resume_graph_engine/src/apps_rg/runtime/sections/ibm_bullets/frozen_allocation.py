@@ -323,6 +323,8 @@ def _materialize_ibm_bullets_from_frozen_allocation(
     from apps_rg.runtime.validators.bullet_quality_floor_x2 import (
         check_bullet_technical_specificity_floor, check_experience_bullet_evidence_density,
     )
+    from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import states_approved_wording
+    from apps_rg.runtime.sections.ibm_role_episode_evidence import ibm_approved_result_wordings
     from apps_rg.runtime.validators.narrative_quality_x2 import compute_text_cosine_similarity
 
     ordered: list[dict[str, Any]] = []
@@ -345,7 +347,10 @@ def _materialize_ibm_bullets_from_frozen_allocation(
             bool(existing_text)
             and check_experience_bullet_evidence_density(bullet_id, existing_text).passed
             and check_bullet_technical_specificity_floor(bullet_id, existing_text).passed
-            and metric_phrase_entailed_in_text(metric, existing_text)
+            and (
+                metric_phrase_entailed_in_text(metric, existing_text)
+                or states_approved_wording(existing_text, ibm_approved_result_wordings(metric))
+            )
             and (existing_max_cos <= 0.35 or existing_max_cos <= alloc_max_cos)
         )
         if not keep_existing:

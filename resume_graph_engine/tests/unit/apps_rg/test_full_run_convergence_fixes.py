@@ -3064,7 +3064,7 @@ def test_wave15_executive_competency_taxonomy_rebalance() -> None:
         "ccb_llmops_reliability": "AI Evaluation, Observability & Production Reliability",
         "ccb_retrieval_context_engineering": "Enterprise AI, Analytics & Knowledge Systems",
         "ccb_partner_applied_ai_architecture": "Commercial AI Delivery & Business Impact",
-        "ccb_distributed_systems_engineering": "Cloud Architecture",
+        "ccb_distributed_systems_engineering": "Data & Analytics Modernization",
         "ccb_engineering_leadership": "Executive AI & Engineering Leadership",
         "ccb_platform_productization": "Actuarial, Quantitative & Risk Analytics",
     }
@@ -3215,7 +3215,9 @@ def test_wave15_executive_competency_taxonomy_rebalance() -> None:
 
     # 1. All 8 executive resume_display_labels match and banned internal jargon is eliminated
     for bid, exp_label in expected_labels.items():
-        assert by_bid[bid]["resume_display_label"] == exp_label, (bid, by_bid[bid].get("resume_display_label"))
+        # A header a skill of the category does not fit gives way to the category's broader label.
+        shown = by_bid[bid].get("resume_display_label") or by_bid[bid]["category_label"]
+        assert shown == exp_label, (bid, shown)
         assert len(by_bid[bid]["terms"]) >= 3
         for term in by_bid[bid]["terms"]:
             assert not has_forbidden_competency_jargon(term["text"]), term["text"]
@@ -3245,7 +3247,7 @@ def test_wave15_executive_competency_taxonomy_rebalance() -> None:
     )
     san_by_bid = {c["competency_bundle_id"]: c for c in sanitized}
     for bid, exp_label in expected_labels.items():
-        assert san_by_bid[bid]["resume_display_label"] == exp_label
+        assert (san_by_bid[bid].get("resume_display_label") or san_by_bid[bid]["category_label"]) == exp_label
         assert san_by_bid[bid]["category_label"] == exp_label
     disp = _competencies_display_text(sanitized)
     for exp_label in expected_labels.values():
@@ -3758,8 +3760,10 @@ def test_wave17_competencies_credit_ml_no_partner_leak_and_security_header() -> 
     assert not any(has_non_partner_advisory_leak(txt) for txt in partner_texts), partner_texts
     assert "AI commercialization and gross margin expansion" in partner_texts, partner_texts
 
-    # 3. Cloud header keeps only backed facets (no streaming or HPC skill wording) + Policy-governed tautology cleanup
-    assert by_bid["ccb_distributed_systems_engineering"]["resume_display_label"] == "Cloud Architecture"
+    # 3. No cloud header over a regulatory-capital skill it does not cover: the broader label shows
+    #    + Policy-governed tautology cleanup
+    assert "resume_display_label" not in by_bid["ccb_distributed_systems_engineering"]
+    assert by_bid["ccb_distributed_systems_engineering"]["category_label"] == "Data & Analytics Modernization"
     agentic_texts = [t["text"] for t in by_bid["ccb_agentic_platforms"]["terms"]]
     assert "Policy-governed agent runtime execution" in agentic_texts, agentic_texts
     assert not any("policy-bound bounded" in txt.lower() for txt in agentic_texts), agentic_texts
@@ -3787,7 +3791,7 @@ def test_wave17_competencies_credit_ml_no_partner_leak_and_security_header() -> 
         target_role_profile="insurance_agentic_ai",
     )
     disp = _competencies_display_text(sanitized)
-    assert "Cloud Architecture:" in disp
+    assert "Data & Analytics Modernization:" in disp
     assert "Streaming" not in disp and "High-Performance Compute:" not in disp
     assert "Credit adjudication and default risk analytics" in disp
     assert "AI commercialization and gross margin expansion" in disp
@@ -3824,7 +3828,7 @@ def test_wave17_competencies_credit_ml_no_partner_leak_and_security_header() -> 
     rep_by_bid = {c["competency_bundle_id"]: c for c in repaired}
     assert any("credit adjudication" in t["text"].lower() for t in rep_by_bid["ccb_retrieval_context_engineering"]["terms"])
     assert not any(has_non_partner_advisory_leak(t["text"]) for t in rep_by_bid["ccb_partner_applied_ai_architecture"]["terms"])
-    assert rep_by_bid["ccb_distributed_systems_engineering"]["resume_display_label"] == "Cloud Architecture"
+    assert "resume_display_label" not in rep_by_bid["ccb_distributed_systems_engineering"]
     assert not any("policy-bound bounded" in t["text"].lower() for t in rep_by_bid["ccb_agentic_platforms"]["terms"])
 
     # 7. Partner profile (ai_partnerships_gtm) keeps partner phrasing untouched while still fixing tautologies

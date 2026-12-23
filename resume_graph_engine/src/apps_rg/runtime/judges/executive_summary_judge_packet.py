@@ -13,6 +13,7 @@ from typing import Any, Mapping
 
 from apps_rg.runtime.judges.grade_only_judge_packet import PROOF_BOUNDARY, render_proof_boundary
 from apps_rg.runtime.c0.allocation.section_role_needs import SECTION_ROLE_NEEDS_KEY
+from apps_rg.runtime.judges.ibm_held_source_mask import mask_ibm_held_figures
 from apps_rg.runtime.judges.section_role_needs_block import render_judge_role_needs_block, section_role_needs
 from apps_rg.runtime.judges.v3_section_judge import render_section_v3_rubric
 
@@ -72,9 +73,9 @@ def enrich_allowed_fact_packet_for_judges(
         clean = {k: v for k, v in allowed_fact_packet.items() if k not in {"allocation_assignments", "selection_rationale"}}
         if isinstance(clean.get("facts"), list):
             clean["facts"] = [_enrich_row(r) for r in clean["facts"]]
-        return clean
+        return mask_ibm_held_figures(clean)
     if isinstance(allowed_fact_packet, list):
-        return [_enrich_row(row) for row in allowed_fact_packet]
+        return mask_ibm_held_figures([_enrich_row(row) for row in allowed_fact_packet])
     return allowed_fact_packet
 
 

@@ -7,7 +7,12 @@ from typing import Any
 
 from apps_rg.runtime.contracts.writer_limits_ssot import within_section_cosine_max
 from apps_rg.runtime.contracts.metric_lexical_primitives import ibm_held_metric_figures_label
-from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import employer_team_relation_gates, reserved_detail_gates
+from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
+    IBM_BULLET_BANNED_WORD,
+    employer_team_relation_gates,
+    reserved_detail_gates,
+    without_approved_wordings,
+)
 from apps_rg.runtime.validators.executive_summary_x2 import (
     EM_DASH,
     FIRST_PERSON_PATTERN,
@@ -347,6 +352,7 @@ def run_ibm_bullets_x2_gates(
     )
 
     from apps_rg.runtime.sections.ibm_bullets_graph_evidence import ibm_slot_mechanism_vocab
+    from apps_rg.runtime.sections.ibm_role_episode_evidence import ibm_approved_wordings_by_slot
     from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
         BULLET_FIGURE_STACKING_GATE_SUFFIX,
         BULLET_MAX_ABSOLUTE_OUTCOMES,
@@ -363,9 +369,19 @@ def run_ibm_bullets_x2_gates(
         run_bullet_quality_floor_gates,
     )
 
+    # What the banned-word checks read: each bullet without an approved result it was told to copy.
+    approved_wordings = ibm_approved_wordings_by_slot(plan_facts_for_anchors)
+    own_words = "\n".join(
+        without_approved_wordings(
+            str(b.get("bullet_text") or ""), approved_wordings.get(str(b.get("bullet_id") or "")) or ()
+        )
+        for b in bullets
+        if isinstance(b, dict)
+    )
     slot_vocab = ibm_slot_mechanism_vocab(plan_facts_for_anchors)
     sen_pass, sen_results, tech_pass, tech_results, cons_pass, cons_results = run_bullet_quality_floor_gates(
-        bullets, section_id="ibm_bullets", mechanism_vocab_by_slot=slot_vocab
+        bullets, section_id="ibm_bullets", mechanism_vocab_by_slot=slot_vocab,
+        approved_wordings_by_slot=approved_wordings,
     )
     sen_failures = [r.failure_reason for r in sen_results if r.failure_reason]
     add(
@@ -468,9 +484,9 @@ def run_ibm_bullets_x2_gates(
     add("x2_ibm_only_fact_scope", scope_ok, sorted(source_ids), scope_threshold, None if scope_ok else scope_fail)
     add("x2_no_unify_fact_leakage", "bul_unify_" not in serialized, "bul_unify_", "absent", "Unify bullet fact leakage detected.")
 
-    term_hits = [pat for pat in UNIFY_RUNTIME_TERM_PATTERNS if re.search(pat, combined, re.I)]
+    term_hits = [pat for pat in UNIFY_RUNTIME_TERM_PATTERNS if re.search(pat, own_words, re.I)]
     add("x2_no_unify_runtime_terms", not term_hits, term_hits, [], "Unify runtime vocabulary leaked into IBM bullets.")
-    add("x2_no_agentic_inflation", not re.search(r"\bagentic\b", combined, re.I), "agentic token", "absent", "Agentic inflation language in IBM bullets.")
+    add("x2_no_agentic_inflation", not re.search(rf"\b{IBM_BULLET_BANNED_WORD}\b", own_words, re.I), "agentic token", "absent", "Agentic inflation language in IBM bullets.")
 
     prefix_hits = _taxonomy_prefix_violations(bullets)
     add("x2_no_taxonomy_label_prefix_in_display_text", not prefix_hits, prefix_hits, [], "bullet_text must not start with a category-style Title: prefix.")
@@ -494,7 +510,7 @@ def run_ibm_bullets_x2_gates(
     add("x2_no_inline_source_tags", not INLINE_SOURCE_PATTERN.search(combined), "inline tags", "absent", "Inline source tags found in bullet text.")
     add("x2_no_first_person", not FIRST_PERSON_PATTERN.search(combined), "first person", "absent", "First-person pronoun found.")
     add("x2_no_em_dash", EM_DASH not in combined, "em dash", "absent", "Em dash found.")
-    filler_hit = next((f for f in GENERIC_FILLER if f.lower() in combined.lower()), None)
+    filler_hit = next((f for f in GENERIC_FILLER if f.lower() in own_words.lower()), None)
     add("x2_no_generic_filler", filler_hit is None, filler_hit or "none", "absent", "Generic filler phrase found.")
 
     json_ok, json_reason = check_json_parse_valid(parsed_output, raw_output)

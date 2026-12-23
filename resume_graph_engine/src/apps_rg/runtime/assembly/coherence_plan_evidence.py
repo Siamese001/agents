@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterable, Mapping, Sequence
+from functools import lru_cache
 from itertools import combinations
 from pathlib import Path
 from typing import Any, NamedTuple
@@ -28,11 +29,11 @@ from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     DETAIL_OWNERSHIP_SLICE_KEY,
     role_scope_judge_evidence,
 )
-from apps_rg.runtime.contracts.metric_lexical_primitives import redact_ibm_held_figures
+from apps_rg.runtime.judges.ibm_held_source_mask import mask_ibm_held_figures
 from apps_rg.runtime.quality.resume_details import ResumeDetail, extract_details, prose_units
 from apps_rg.runtime.quality.text_units import extract_content_stems
 from apps_rg.runtime.sections.role_episode_bundle_registry import role_episode_bundles_by_id
-from apps_rg.runtime.sections.section_evidence_texts import section_evidence_texts
+from apps_rg.runtime.sections.section_evidence_texts import bundle_texts, section_evidence_texts
 
 ALLOCATION_PLAN_UNAVAILABLE = "coherence_review_allocation_plan_unavailable"
 # Verified statements carried per claim.
@@ -155,6 +156,13 @@ def plan_evidence_texts(facts: Iterable[Mapping[str, Any]], role_scope: Mapping[
     return out
 
 
+@lru_cache(maxsize=1)
+def _skill_rows_by_id() -> dict[str, dict[str, Any]]:
+    from apps_rg.fact_inventory.augmented_skills_graph import load_augmented_skills_graph
+
+    return {str(r.get("skill_id") or ""): r for r in load_augmented_skills_graph().get("skill_rows") or () if isinstance(r, dict)}
+
+
 class EvidenceSources:
     """Which role episode, and so which employer, each evidence id belongs to.
 
@@ -199,6 +207,30 @@ class EvidenceSources:
     def employers(self, source_id: str) -> list[str]:
         return sorted({employer for root in self.roots(source_id) if (employer := self._employer(root))})
 
+    def approved_texts(self, source_id: str) -> list[tuple[str, str]]:
+        """(role episode id, text) for the work ``source_id`` names, as its section's own judges read it.
+
+        Only a role episode the career inventory marks active: one held back is no evidence for any reader.
+        """
+        return [
+            (root, text)
+            for root in sorted(self.roots(source_id))
+            if str((bundle := self._bundles.get(root) or {}).get("activation_status") or "").startswith("ACTIVE")
+            for text in bundle_texts(bundle)
+        ]
+
+    @staticmethod
+    def skill_texts(skill_id: str) -> list[str]:
+        """The source sentences of an active skill row, as the Skills section's own judges read them.
+
+        A skill row names no employer, so a sentence with a figure is left out: whose figure it is, and whether
+        it is held, cannot be told here.
+        """
+        row = _skill_rows_by_id().get(str(skill_id or "").strip()) or {}
+        if row.get("activation_status") != "ACTIVE" or row.get("support_level") == "INTERNAL_ONLY":
+            return []
+        return [text for text in map(str, row.get("source_snippets") or ()) if not re.search(r"\d", text)]
+
     def allowed_in(self, section_id: str, source_id: str) -> bool:
         """False when a role section's draft names evidence of work done for another employer.
 
@@ -230,7 +262,7 @@ def section_evidence(
     if own_facts_only and plan.get("facts"):
         plan = {key: plan.get(key) for key in ("facts", "allocation_assignments")}
     return [
-        (source, text)
+        (source, str(mask_ibm_held_figures(text, source_id=source)))
         for source, text in (
             *section_evidence_texts(plan, snapshot.get("claim_ledger"), metric_index=metric_index),
             *allocated_texts,
@@ -245,6 +277,7 @@ def section_verified_statements(
     sources: EvidenceSources,
     *,
     section_id: str,
+    skill_ids: Iterable[str] = (),
 ) -> list[dict[str, str]]:
     """The verified sentences behind each claim, each with its source and employer.
 
@@ -252,15 +285,24 @@ def section_verified_statements(
     of a bullet its writer took whole from the slot's proof text, and the review called it invented. For each
     claim, the sentences that cover most of its words are carried, until none covers another word. The text
     is always the evidence's own: a claim with nothing behind it gets no statement that says what it says.
+    Every statement of the sources the claim itself cites is carried too: a Slalom bullet was called unsupported
+    on personal data because its source's one sentence about it covered no word another had not. ``skill_ids``
+    are the skills the plan gave a Skills section, whose rows cite a skill and not only a fact: a row on data
+    catalogs was called unsupported while its skill's own sentence stayed out of the packet.
     """
     sentences: dict[str, str] = {}
-    for source, text in evidence:
+
+    def add(source: str, text: str) -> list[str]:
+        added = []
         for part in _STATEMENT_BREAK_RE.split(text):
-            sentence = " ".join(part.split())
-            if section_id.startswith("ibm_"):  # a held figure is no evidence for any reader
-                sentence = redact_ibm_held_figures(sentence)
+            # A held figure is no evidence for any reader, in whichever section cites the work.
+            sentence = " ".join(str(mask_ibm_held_figures(part, source_id=source)).split())
             if len(sentence.split()) >= MIN_STATEMENT_WORDS and not _WRITING_GUIDANCE_RE.search(sentence):
                 sentences.setdefault(sentence, source)
+                added.append(sentence)
+        return added
+
+    given = [(source, sentence) for source, text in evidence for sentence in add(source, text)]
     stems = {sentence: set(extract_content_stems(sentence)) for sentence in sentences}
     kept: dict[str, str] = {}
     for claim in claims:
@@ -271,6 +313,16 @@ def section_verified_statements(
                 break
             open_words -= stems[best]
             kept.setdefault(best, sentences[best])
+    for claim in claims:
+        for cited in (str(c) for c in claim.get("source_fact_ids") or ()):
+            if not sources.allowed_in(section_id, cited):
+                continue
+            own = [sentence for source, sentence in given if source == cited]
+            for sentence in (*own, *(s for root, text in sources.approved_texts(cited) for s in add(root, text))):
+                kept.setdefault(sentence, sentences[sentence])
+    for skill_id in skill_ids:
+        for sentence in (s for text in sources.skill_texts(skill_id) for s in add(skill_id, text)):
+            kept.setdefault(sentence, sentences[sentence])
     return [
         {
             "source_id": source,

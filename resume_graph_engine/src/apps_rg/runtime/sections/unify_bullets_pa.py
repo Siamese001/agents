@@ -10,6 +10,7 @@ from apps_rg.prompt_assembly.contracts import EvidenceSource, PromptAssemblyInpu
 from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     BULLET_GERUND_CAP_ALTERNATIVE,
     EMPLOYMENT_BULLET_TAUGHT_JUDGE_CHECKS,
+    bullet_banned_words_rule,
     bullet_cliche_opener_rule,
     bullet_clause_cadence_rule,
     bullet_figure_stacking_prompt_rule,
@@ -209,6 +210,7 @@ def _legacy_i0(
         f"use noun compounds or {BULLET_GERUND_CAP_ALTERNATIVE} instead). "
         f"{bullet_result_as_achieved_rule()} "
         f"{bullet_cliche_opener_rule()} "
+        f"{bullet_banned_words_rule('unify_bullets')} "
         f"{bullet_figure_stacking_prompt_rule()} {bullet_overlap_rule()} "
         f"{taught_judge_checks_rule(EMPLOYMENT_BULLET_TAUGHT_JUDGE_CHECKS, judge_check_questions('unify_bullets'))} "
         "Dense mechanism "

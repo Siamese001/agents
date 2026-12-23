@@ -6,6 +6,7 @@ import re
 from dataclasses import asdict, dataclass
 from typing import Any
 
+from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import GENERIC_FILLER_PHRASES
 from apps_rg.runtime.section_judge_policy import REQUIRED_JUDGE_PROVIDER_KEYS
 from apps_rg.runtime.section_model_limits import resolve_section_generation_model
 from apps_rg.runtime.validators.executive_summary_sentence_utils import split_sentences
@@ -17,18 +18,7 @@ EXPECTED_PA_SHELL_TEMPLATE_ID = "strategic_tailor_v1"
 FIRST_PERSON_PATTERN = re.compile(r"\b(I|me|my|mine|we|our|ours)\b", re.IGNORECASE)
 EM_DASH = "—"
 INLINE_SOURCE_PATTERN = re.compile(r"\[(source|fact|citation)\s*:[^\]]+\]", re.IGNORECASE)
-GENERIC_FILLER = [
-    "proven track record",
-    "seasoned executive",
-    "dynamic leader",
-    "visionary leader",
-    "results-driven",
-    "cutting-edge technologies",
-    "market position",
-    "strategic leader",
-    "passionate",
-    "transformative",
-]
+GENERIC_FILLER = list(GENERIC_FILLER_PHRASES)
 
 EXEC_SUMMARY_FORBIDDEN_META_PHRASES = [
     "across the scope described in selected facts",

@@ -571,3 +571,42 @@ def test_the_unify_writer_receives_the_finished_work_rule_and_both_copy_rules() 
     assert finished not in slot_005
     assert unify_fact_copy_slot_rule(scaling) and unify_fact_copy_slot_rule(scaling) in slot_005
     assert "FACT COPY LIMIT for this slot" not in slot_004  # its fact holds no figure to keep
+
+
+def test_a_claim_carries_every_statement_of_the_sources_it_cites_and_nothing_held_back(monkeypatch: pytest.MonkeyPatch) -> None:
+    """12/23: a Slalom bullet's own source says "pre-egress PII sanitization"; the packet left that sentence out
+    (its words were covered by others) and the review called the bullet's "personal data" unsupported."""
+    from apps_rg.runtime.assembly import coherence_plan_evidence as plan_evidence
+
+    root = "reb_slalom_live_copilot_acoustic_airgap"
+    claim = {"claim_text": "Built privacy controls that removed personal data before it left the system", "source_fact_ids": [root]}
+
+    def statements(claims: list[dict[str, Any]], section_id: str = "slalom_bullets") -> str:
+        ibm = {"section_id": "ibm_bullets", "claim_unit_id": "ibm_bullets:bul_ibm_001", "root_id": "reb_ibm_nlp_ml_decision_support"}
+        sources = plan_evidence.EvidenceSources({"assignments": [ibm]}, {})
+        rows = plan_evidence.section_verified_statements(claims, [], sources, section_id=section_id)
+        return " | ".join(row["statement"] for row in rows)
+
+    assert "pre-egress PII sanitization" in statements([claim])
+    # A source of another employer is no evidence in a role section, and one held back is none anywhere.
+    assert statements([claim], "ibm_bullets") == ""
+    real = plan_evidence.role_episode_bundles_by_id()
+    held = {**real, root: {**real[root], "activation_status": "HELD_FOR_REVIEW"}}
+    monkeypatch.setattr(plan_evidence, "role_episode_bundles_by_id", lambda: held)
+    assert statements([claim]) == ""
+
+
+def test_a_skills_row_carries_the_source_sentence_of_the_skill_it_cites(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A Skills row cites a skill; its judges read that skill's own sentence and the whole-resume review did not."""
+    from apps_rg.runtime.assembly import coherence_plan_evidence as plan_evidence
+
+    rows = {
+        "skill_kept": {"activation_status": "ACTIVE", "support_level": "DERIVED_SUPPORTED", "source_snippets": ["Defined depot record standards and central catalogs.", "Cut depot audit time by 30 percent."]},
+        "skill_internal": {"activation_status": "ACTIVE", "support_level": "INTERNAL_ONLY", "source_snippets": ["Ran an internal depot tool for months."]},
+        "skill_held": {"activation_status": "HELD", "support_level": "DERIVED_SUPPORTED", "source_snippets": ["Held back depot sentence for later review."]},
+    }
+    monkeypatch.setattr(plan_evidence, "_skill_rows_by_id", lambda: rows)
+    sources = plan_evidence.EvidenceSources({"assignments": []}, {})
+    carried = plan_evidence.section_verified_statements([], [], sources, section_id="competencies", skill_ids=rows)
+    assert [row["statement"] for row in carried] == ["Defined depot record standards and central catalogs."]
+    assert plan_evidence.section_verified_statements([], [], sources, section_id="competencies") == []

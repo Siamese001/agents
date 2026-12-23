@@ -16,6 +16,7 @@ from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     COMPETENCY_MAX_SHARED_QUALIFYING_PHRASES,
     COMPETENCY_MAX_UNSUPPORTED_TERM_TOKEN_SHARE,
     COMPETENCY_ENGINE_COMPONENT_PHRASES,
+    COMPETENCY_SLASH_SHORTHAND_RE,
     competency_phrase_echoes,
     competency_term_repeats_heading,
     competency_shared_qualifying_phrases,
@@ -862,7 +863,8 @@ def find_opaque_internal_shorthand(term: str, proof_text: str = "") -> str | Non
     (``competency_skill_clarity.coined_internal_name_in``), so the producer and this gate share one rule.
     A name the verified proof text (``proof_text``) itself writes is resume vocabulary, not coined.
     The engine component phrases the writer is told to leave out (``COMPETENCY_ENGINE_COMPONENT_PHRASES``)
-    are refused whatever the proof text writes: the skill row's own engine note is what spells them.
+    are refused whatever the proof text writes: the skill row's own engine note is what spells them. So are two
+    ordinary words joined by a slash (``COMPETENCY_SLASH_RULE``).
     """
     from apps_rg.runtime.sections.competency_skill_clarity import coined_internal_name_in
 
@@ -872,6 +874,9 @@ def find_opaque_internal_shorthand(term: str, proof_text: str = "") -> str | Non
     for phrase in _OPAQUE_INTERNAL_SHORTHAND_PHRASES:
         if phrase in low:
             return phrase
+    slash = COMPETENCY_SLASH_SHORTHAND_RE.search(str(term or ""))
+    if slash:
+        return slash.group(0)
     coined = coined_internal_name_in(str(term or ""), public_text=proof_text)
     if coined:
         return coined

@@ -4,7 +4,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import METRIC_ANCHOR_TOKEN_RE
+from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import METRIC_ANCHOR_TOKEN_RE, states_approved_wording
 from apps_rg.runtime.validators.ibm_x2.constants import (
     IBM_METRIC_ANCHOR_RULES,
     TAXONOMY_LABEL_PREFIX_PATTERN,
@@ -27,8 +27,11 @@ def _ibm_metric_anchors_on_assigned_bullets(
     augmented_skills_graph selector has reassigned the bullet slot to a different fact
     with its own metric). Closes Bug:IbmLockedMetricInjectionGarblesGraphSelectedBullets
     by refusing to force the canonical metric onto bullets whose graph-selected fact
-    carries a different one.
+    carries a different one. A result with no figure is stated word for word, in the metric's own text or in
+    the claim sentence approved for that same metric.
     """
+    from apps_rg.runtime.sections.ibm_role_episode_evidence import ibm_approved_result_wordings
+
     by_id = {str(b.get("bullet_id")): b for b in bullets if b.get("bullet_id")}
     plan_by_bid = {
         str(f.get("fact_id") or "").strip(): f
@@ -60,6 +63,8 @@ def _ibm_metric_anchors_on_assigned_bullets(
         if plan_fact and not plan_has_metric:
             continue
         if plan_metric and plan_metric in tl:
+            continue
+        if plan_metric and states_approved_wording(tl, ibm_approved_result_wordings(plan_metric)):
             continue
         if plan_metric:
             for chunk in METRIC_ANCHOR_TOKEN_RE.findall(plan_metric):

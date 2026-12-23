@@ -14,6 +14,7 @@ from apps_rg.prompt_assembly.contracts import EvidenceSource, PromptAssemblyInpu
 from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     BULLET_GERUND_CAP_ALTERNATIVE,
     EMPLOYMENT_BULLET_TAUGHT_JUDGE_CHECKS,
+    bullet_banned_words_rule,
     bullet_cliche_opener_rule,
     bullet_clause_cadence_rule,
     bullet_figure_stacking_prompt_rule,
@@ -87,11 +88,11 @@ def _legacy_i0(
         "Forbidden: unapproved held-value, overload, ARR, or generic cost-savings metrics.\n"
         "METRIC SURFACING (PROMOTABLE metrics only): when a bullet's selected_fact_plan fact has "
         "has_metric=true AND its metric binds a promotable metric_outcome_id, the bullet_text MUST "
-        "state that metric's figure exactly (a metric with no figure is stated word for word), inside the SAME single sentence (never append the metric "
+        "state that metric's figure exactly (a metric with no figure is stated word for word, in the approved sentence its slot gives), inside the SAME single sentence (never append the metric "
         "as a second sentence). Do NOT write a qualitative bullet that drops its own approved metric. "
         "Example: a slot bound to metric_ibm_20pct_joint_revenue_growth must state '20%'; "
-        "a slot bound to metric_ibm_stress_test_cycle_weeks_to_hours must state its approved metric word for word, "
-        "'weeks to hours' included. "
+        "a slot bound to metric_ibm_stress_test_cycle_weeks_to_hours must state its approved result in the approved "
+        "sentence its slot gives, word for word, 'weeks to hours' included. "
         "This rule NEVER applies to forbidden/HOLD figures: even if a fact carries one, "
         "write that bullet qualitatively with NO numeric figure. "
         "Mirror promotable metric_raw figures exactly; set has_metric=true and bind metric_outcome_ids.\n"
@@ -134,14 +135,13 @@ def _legacy_i0(
         f"use noun compounds or {BULLET_GERUND_CAP_ALTERNATIVE} instead). "
         f"{bullet_result_as_achieved_rule()} "
         f"{bullet_cliche_opener_rule()} "
+        f"{bullet_banned_words_rule('ibm_bullets')} "
         f"{bullet_figure_stacking_prompt_rule()} {bullet_overlap_rule()} "
         f"{taught_judge_checks_rule(EMPLOYMENT_BULLET_TAUGHT_JUDGE_CHECKS, judge_check_questions('ibm_bullets'))} "
         f"{employer_team_relation_rule('ibm_bullets')} "
         "Regulatory lineage (Basel/CCAR) belongs to the EY phase — NOT the IBM story. "
         "NOT the Unify agentic-platform story either.\n"
-        "Forbidden Unify/runtime vocab: agentic runtime, agentic AI, GraphRAG, multi-agent orchestration, "
-        "judge mesh, governed spine, deterministic routing, sandboxed execution, replayable traces, "
-        "governed AI runtime, prompt assembly, C0, L2, Exit, UWG.\n\n"
+        "Forbidden Unify/runtime vocab: the BANNED WORDS list above.\n\n"
         "# Targeting (U0 / JD block)\n"
         "Use JD_TEXT and BRIEFING to choose emphasis, ordering, and which bound_skills to foreground — "
         "not to invent employers, tools, platforms, or metrics. "

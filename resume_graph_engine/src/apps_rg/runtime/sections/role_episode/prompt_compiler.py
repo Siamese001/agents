@@ -15,6 +15,7 @@ from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     EMPLOYMENT_BULLET_TAUGHT_JUDGE_CHECKS,
     ROLE_NARRATIVE_TAUGHT_JUDGE_CHECKS,
     bullet_business_outcome_proof_rule,
+    bullet_banned_words_rule,
     bullet_cliche_opener_rule,
     bullet_sibling_figures_rule,
     bullet_clause_cadence_rule,
@@ -25,6 +26,8 @@ from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     narrative_companion_opener_rule,
     narrative_descriptor_grounding_prompt_rule,
     narrative_opener_examples,
+    slot_business_outcome,
+    slot_own_intent,
     taught_judge_checks_rule,
 )
 from apps_rg.runtime.contracts.writer_limits_ssot import (
@@ -175,8 +178,8 @@ def _role_episode_evidence_block(
             continue
         rid = str(bundle.get("role_episode_bundle_id") or "").strip()
         seen_roots.add(rid)
-        intent = str(bundle.get("bullet_intent") or "").strip()
-        outcome = str(bundle.get("claim_outcome") or "").strip()
+        intent = slot_own_intent(sfp, rid, bundle.get("bullet_intent")).strip()
+        outcome = slot_business_outcome(sfp, rid, str(bundle.get("claim_outcome") or "").strip())
         lines.append(f"- role_episode_bundle_id: {rid}" + (f" | intent: {intent}" if intent else ""))
         if outcome:
             lines.append(f"  graph_business_outcome: {outcome}")
@@ -229,7 +232,8 @@ def _compiled_prompt(cfg: RoleEpisodeLaneConfig, runtime_payload: dict[str, Any]
         "that no statement states.\n"
         f"- {bullet_result_as_achieved_rule()}\n"
         f"- {bullet_cliche_opener_rule()}\n"
-        f"- HARD GERUND CAP: Keep {bullet_gerund_cap_text()} (never stack "
+        + (f"- {bullet_banned_words_rule(cfg.section_id)}\n" if cfg.is_bullet_lane else "")
+        + f"- HARD GERUND CAP: Keep {bullet_gerund_cap_text()} (never stack "
         "chains such as 'orchestrating ... cutting ... achieving ...'; use "
         f"{BULLET_GERUND_CAP_ALTERNATIVE} instead).\n"
         "- Narratives are the lightweight synthesis step above finalized bullets: turn accepted "

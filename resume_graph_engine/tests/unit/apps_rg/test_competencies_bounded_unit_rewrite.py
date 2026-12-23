@@ -1332,7 +1332,7 @@ def test_writer_table_and_unit_rewrite_prompt_state_the_sibling_phrase_rule() ->
         competency_unit_rewrite_request,
     )
 
-    assert "'dense/sparse retrieval'" in COMPETENCY_SIBLING_PHRASE_RULE
+    assert "'dense and sparse retrieval'" in COMPETENCY_SIBLING_PHRASE_RULE
     assert "never from a sibling row's" in COMPETENCY_SIBLING_PHRASE_RULE
     table = allocated_competency_term_table(_allocation_rows(), ["ccb_platform", "ccb_governance"])
     assert COMPETENCY_SIBLING_PHRASE_RULE in table

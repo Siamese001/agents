@@ -13,11 +13,14 @@ of an SVP Engineering-level candidate narrative.
 from __future__ import annotations
 
 import re
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
 from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
+    BULLET_CONSULTING_PHRASES,
     BULLET_FULL_OUTCOME_WORDS,
+    BULLET_INTERNAL_PLUMBING_PHRASES,
     BULLET_MAX_ABSOLUTE_OUTCOMES,
     BULLET_MAX_BULLETS_PER_QUANTIFIED_OUTCOME,
     BULLET_MAX_SAME_FIGURE_REPEATS,
@@ -30,6 +33,7 @@ from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     experience_bullet_states_outcome,
     is_experience_cliche_opener,
     is_experience_strong_action_verb,
+    without_approved_wordings,
 )
 from apps_rg.runtime.contracts.stopword_vocab_ssot import OUTCOME_PHRASE_BOUNDARY_WORDS
 from apps_rg.runtime.validators.bullet_line_discipline_x2 import DEFAULT_BULLET_MAX_CHARS
@@ -121,35 +125,7 @@ def _score_bullet_seniority(bullet_text: str) -> tuple[int, list[str]]:
 # ---------------------------------------------------------------------------
 
 # Consulting-speak substitution patterns that replace specific technical mechanisms
-GENERIC_CONSULTING_SUBSTITUTIONS: frozenset[str] = frozenset({
-    # Plan-spec blocklist
-    "drive strategic value",
-    "ensure alignment",
-    "stakeholder management",
-    "delivered solutions",
-    "managed the relationship",
-    "worked closely with",
-    "collaborated to deliver",
-    "ensured the platform",
-    "leveraged best practices",
-    # Additional consulting filler
-    "best-in-class solutions",
-    "value-added solutions",
-    "end-to-end solutions",
-    "key stakeholders",
-    "thought leadership",
-    "strategic alignment",
-    "holistic approach",
-    "synergies",
-    "robust framework",
-    "go-to-market strategy",
-    "driving growth",
-    "enabling innovation",
-    "key deliverables",
-    "seamless integration",
-    "best practices",
-    "actionable insights",
-})
+GENERIC_CONSULTING_SUBSTITUTIONS: frozenset[str] = BULLET_CONSULTING_PHRASES
 
 _TECH_TOKEN_PATTERN = re.compile(
     r"\b(?:"
@@ -194,31 +170,7 @@ def _has_consulting_substitution(bullet_text: str) -> list[str]:
     return [phrase for phrase in GENERIC_CONSULTING_SUBSTITUTIONS if phrase in text_lower]
 
 
-INTERNAL_PLUMBING_AND_STUTTER_BANNED_SUBSTRINGS: frozenset[str] = frozenset({
-    "119-package",
-    "119 modular subpackages",
-    "32 readiness gates",
-    "thirty-two readiness gates",
-    "32 fail-closed",
-    "six mcp servers",
-    "6 custom mcp servers",
-    "6 mcp servers",
-    "sqlite wal",
-    "fts5",
-    "1024-d",
-    "bge-m3",
-    "dirichlet-laplace",
-    "merkle-cached",
-    "merkle subgraph",
-    "universal write gateway",
-    "8-surface system learning",
-    "8 closed-loop system learning",
-    "dual-track live executive copilot",
-    "pcm audio spooler",
-    "mlx whisper",
-    "regulated enterprise regulatory findings",
-    "regulated enterprises regulatory findings",
-})
+INTERNAL_PLUMBING_AND_STUTTER_BANNED_SUBSTRINGS: frozenset[str] = BULLET_INTERNAL_PLUMBING_PHRASES
 
 REAL_L2_MOCK_LANGUAGE_BANNED_SUBSTRINGS: tuple[str, ...] = tuple(
     sorted(INTERNAL_PLUMBING_AND_STUTTER_BANNED_SUBSTRINGS)
@@ -645,6 +597,7 @@ def run_bullet_quality_floor_gates(
     section_id: str,
     mechanism_vocab_by_slot: dict[str, list[str]] | None = None,
     seniority_floor: int = SENIORITY_FLOOR_SCORE,
+    approved_wordings_by_slot: Mapping[str, Sequence[str]] | None = None,
 ) -> tuple[
     bool,  # seniority gate overall pass
     list[QualityFloorResult],  # per bullet seniority results
@@ -653,7 +606,11 @@ def run_bullet_quality_floor_gates(
     bool,  # no-generic-consulting gate overall pass
     list[QualityFloorResult],  # per bullet consulting results
 ]:
-    """Run all three quality floor gates across all bullets in a section."""
+    """Run all three quality floor gates across all bullets in a section.
+
+    ``approved_wordings_by_slot``: approved results the writer was told to copy word for word; a banned
+    word inside that exact text is the writer's instruction, not its choice.
+    """
     bullet_id_prefix = "bul_ibm_" if section_id == "ibm_bullets" else "bul_unify_"
     seniority_results: list[QualityFloorResult] = []
     tech_results: list[QualityFloorResult] = []
@@ -677,7 +634,9 @@ def run_bullet_quality_floor_gates(
             check_bullet_technical_specificity_floor(bid, text, mechanism_vocab=vocab)
         )
         consulting_results.append(
-            check_bullet_no_generic_consulting_substitution(bid, text)
+            check_bullet_no_generic_consulting_substitution(
+                bid, without_approved_wordings(text, (approved_wordings_by_slot or {}).get(bid) or ())
+            )
         )
 
     seniority_pass = all(r.passed for r in seniority_results) if seniority_results else True

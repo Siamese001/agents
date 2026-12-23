@@ -150,7 +150,7 @@ def _legacy_i0(runtime_payload: dict[str, Any], companion_text: str = "") -> str
         "platform services\", \"for Fortune 500 financial institutions\", \"Fortune 500 financial\" (rename the "
         "client base — e.g. 'regulated enterprise clients'). "
         "Prefer crisp executive framing grounded in the allowed facts: SVP Engineering charter, platform roadmap "
-        "ownership, ML engineering organization scaling (qualitative, no bullet digits), regulated financial-services "
+        "ownership, ML engineering organization scaling (qualitative, no bullet digits, except a team size a ROLE_SCOPE block gives this sentence), regulated financial-services "
         "scope, and commercial platform stewardship — rather than echoing bul_unify_005's bespoke-to-reusable-services "
         "recap or buzzword phrases like 'industrialized', 'commercial engine', or 'durable platform economics' "
         "(use partner-channel enablement or alliance distribution ONLY when partner co-sell is explicitly present in ACCEPTED_UNIFY_BULLETS; "

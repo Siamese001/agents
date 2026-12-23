@@ -24,6 +24,7 @@ from apps_rg.runtime.assembly.full_resume_text import (
     format_cert,
     format_edu,
 )
+from apps_rg.runtime.judges.ibm_held_source_mask import mask_ibm_held_figures
 from apps_rg.runtime.judges.v3_section_judge import judge_evidence_texts
 from apps_rg.runtime.judges.executive_summary_x1d import (
     DEFAULT_THRESHOLD,
@@ -212,6 +213,7 @@ def build_full_resume_evidence_packet(
             # A plan the writer returned carries no fact rows: the sealed allocation does.
             if allocation_plan is not None and not facts:
                 facts = _plan_evidence.allocated_facts(allocation_plan, sid)
+            facts = mask_ibm_held_figures(facts)
             role_scope = _plan_evidence.section_role_scope_evidence(allocation_plan, sid) if allocation_plan is not None else None
             verified_claim_metrics: list[dict[str, str]] = []
             for mid in cited_metric_ids_in_section:
@@ -271,7 +273,15 @@ def build_full_resume_evidence_packet(
             )
             evidence_by_section[sid] = evidence
             verified_statements = _plan_evidence.section_verified_statements(
-                claims, own_evidence, sources, section_id=sid
+                claims,
+                own_evidence,
+                sources,
+                section_id=sid,
+                skill_ids=[
+                    str(row.get("skill_id") or "")
+                    for row in (allocation_plan or {}).get("assignments") or ()
+                    if sid == "competencies" and row.get("section_id") == sid
+                ],
             )
             if verified_statements:
                 section_entry["verified_statements"] = verified_statements

@@ -54,6 +54,7 @@ from apps_rg.runtime.c0.brief_source_facts import coerce_brief_source_facts
 from apps_rg.runtime.c0.mandate_routing_engine import affirmed_job_text
 from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import states_delivered_result
 from apps_rg.runtime.contracts.stopword_vocab_ssot import ENGLISH_STOPWORDS, TOKEN_OVERLAP_STOPWORDS
+from apps_rg.runtime.judges.ibm_held_source_mask import mask_ibm_held_figures
 
 SECTION_ROLE_NEEDS_KEY = "section_role_needs"
 SECTION_ROLE_NEEDS_SCHEMA = "apps_rg.section_role_needs.v1"
@@ -366,7 +367,7 @@ def _asks(jd_text: str, brief_source_facts: Sequence[Any]) -> list[_Ask]:
 def _need_entry(ask_ref: Mapping[str, Any], statement: _Statement, text: str, tier: str) -> dict[str, Any]:
     return {
         **ask_ref,
-        "statement": text,
+        "statement": mask_ibm_held_figures(text, source_id=statement.root_id),
         "root_id": statement.root_id,
         "claim_unit_ids": sorted(str(r.get("claim_unit_id") or "") for r in statement.rows),
         "match_tier": tier,
@@ -531,7 +532,9 @@ def build_section_role_needs(
             listed.append(
                 {
                     **_entry_ref(asks[index], match),
-                    "statement": redact(statement.root_id, text) if redact else text,
+                    "statement": mask_ibm_held_figures(
+                        redact(statement.root_id, text) if redact else text, source_id=statement.root_id
+                    ),
                     "root_id": statement.root_id,
                     "claim_unit_ids": sorted(str(r.get("claim_unit_id") or "") for r in statement.rows),
                     **({"shown_by_terms": _shown_by(section_id, statement, match)} if section_id == "competencies" else {}),
