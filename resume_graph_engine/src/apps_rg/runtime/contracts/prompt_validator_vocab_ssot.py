@@ -447,14 +447,23 @@ COMPETENCY_TERM_EVIDENCE_RULE: str = (
 # judges failed "single authoritative exit disposition governance", a term built from an engine row's
 # own design description ("... with single authoritative X3 outcome"); a qualifier that says how the
 # engine is built is shorthand to a reader, so it is left out too.
+#
+# Phrases that name a component of the candidate's own engine although a skill row's engine note spells
+# them in plain words, so the coined-name test (competency_skill_clarity) reads them as resume vocabulary.
+# Both Skills judges failed "Runtime Gate Verdicts for Agent Release Control" as opaque shorthand; of the 35
+# distinct saved Skills sections, none that prints one of these phrases passed both judges. The row that
+# carries them also shows plain wording ("agent execution release control"). The X2 shorthand gate
+# (competencies_x2.find_opaque_internal_shorthand) refuses the phrases this rule names to the writer.
+COMPETENCY_ENGINE_COMPONENT_PHRASES: tuple[str, ...] = ("gate verdict", "verdict contract")
 # Engineering idioms a cold reader does not know. The Skills rule below and the bullet writers' metric-label rule
 # (METRIC_LABEL_PLAIN_RULE) name the same examples.
 ENGINEERING_IDIOM_EXAMPLES: tuple[str, ...] = ("blast radius",)
 _ENGINEERING_IDIOMS_SHOWN = ", ".join(f"'{term}'" for term in ENGINEERING_IDIOM_EXAMPLES)
-
 COMPETENCY_INTERNAL_NAME_RULE: str = (
     "an internal state, rule or component name or shorthand in a row (ALL-CAPS states, CamelCase names, "
-    f"abbreviations such as 'deps', engineering jargon such as {_ENGINEERING_IDIOMS_SHOWN}, 'X is never Y' rules, and "
+    "abbreviations such as 'deps', engine component names such as "
+    + " or ".join(f"'{phrase}'" for phrase in COMPETENCY_ENGINE_COMPONENT_PHRASES)
+    + f", engineering jargon such as {_ENGINEERING_IDIOMS_SHOWN}, 'X is never Y' rules, and "
     "qualifiers that describe how the candidate's own engine is built, such as 'single authoritative' or "
     "'exit disposition') is left out or named with other words that row already shows, never translated "
     "into plain words the row's skill wording and verified evidence do not contain, and never written as a "
@@ -496,6 +505,70 @@ def competency_shared_qualifying_phrases(term: str, sibling: str) -> list[str]:
     """Qualifying phrases ``term`` shares with ``sibling``, in ``term``'s order."""
     theirs = set(competency_qualifying_phrases(sibling))
     return [p for p in competency_qualifying_phrases(term) if p in theirs]
+
+
+# Skills terms and headings that say the same thing (X2 gate x2_competencies_no_heading_or_term_echo).
+# Runs 46 to 49 all printed "Governed Agentic AI Platform Architecture: Governed agentic systems
+# architecture"; seven of the eight Skills verdicts on them failed clarity quoting that pair. The heading is
+# fixed before drafting from the category's skills, so a skill can carry the heading's own name, and the
+# writer copied the skill's name. One comparison serves headings and terms alike: words are compared
+# without function words, without words that tell a reader of this section nothing new
+# (COMPETENCY_ECHO_NEUTRAL_WORDS) and without word endings, and a phrase echoes another when fewer than one
+# in COMPETENCY_ECHO_MIN_NEW_WORD_SHARE of its words is new. Calibration on 35 distinct saved Skills
+# sections: it charges the heading's own restatement in nine of them and one near-identical pair of terms
+# both judges failed, and nothing else ("Engineering organization leadership" under "Engineering
+# Leadership" and "Model risk explainability frameworks" under a Model Risk heading both pass).
+COMPETENCY_ECHO_MIN_NEW_WORD_SHARE: int = 3
+COMPETENCY_ECHO_NEUTRAL_WORDS: tuple[str, ...] = ("AI", "enterprise", "system", "solution", "capability")
+_COMPETENCY_ECHO_SUFFIXES: tuple[str, ...] = (
+    "ization", "ational", "ability", "ibility", "ation", "ating", "ized", "izing", "able", "ance", "ant", "ing",
+    "ship", "ed", "ic", "al", "y", "e",
+)
+COMPETENCY_ECHO_RULE: str = (
+    "no term repeats a heading or another term: a term says what its skill adds beyond the heading printed "
+    "above it (the resume_display_label, or the category_label when no resume_display_label is shown), beyond "
+    "every other category's heading and beyond every other term. Ignoring function words, word endings and the "
+    f"words {', '.join(repr(w) for w in COMPETENCY_ECHO_NEUTRAL_WORDS)}, at least one in "
+    f"{COMPETENCY_ECHO_MIN_NEW_WORD_SHARE} of its words is new. When a skill's own name repeats the heading, do "
+    "not copy the name: name the mechanism, control or scope that row's skill wording or verified evidence "
+    "states (under the heading 'Cloud Network Architecture', 'Cloud network systems architecture' repeats it; "
+    "'Traffic routing and failover design' adds to it)"
+)
+
+
+def _competency_echo_stem(word: str) -> str:
+    if len(word) > 4 and word.endswith("ies"):
+        word = word[:-3] + "y"
+    elif len(word) > 3 and word.endswith("s") and not word.endswith("ss"):
+        word = word[:-1]
+    for suffix in _COMPETENCY_ECHO_SUFFIXES:
+        if word.endswith(suffix) and len(word) - len(suffix) >= 4:
+            return word[: -len(suffix)]
+    return word
+
+
+_COMPETENCY_ECHO_NEUTRAL_STEMS: frozenset[str] = frozenset(
+    _competency_echo_stem(w.lower()) for w in COMPETENCY_ECHO_NEUTRAL_WORDS
+)
+
+
+def competency_echo_words(phrase: str) -> list[str]:
+    """The word stems of a Skills heading or term that carry its meaning, in order, each once."""
+    stems = (
+        _competency_echo_stem(w)
+        for w in _COMPETENCY_QUALIFIER_WORD_RE.findall(str(phrase or "").lower())
+        if w not in COMPETENCY_REPETITION_STOPWORDS
+    )
+    return [s for s in dict.fromkeys(stems) if s not in _COMPETENCY_ECHO_NEUTRAL_STEMS]
+
+
+def competency_phrase_echoes(phrase: str, other: str, *, min_shared: int = 1) -> bool:
+    """Whether ``phrase`` says what ``other`` already says (``COMPETENCY_ECHO_RULE``)."""
+    words = competency_echo_words(phrase)
+    theirs = set(competency_echo_words(other))
+    new = [w for w in words if w not in theirs]
+    return len(words) - len(new) >= min_shared and len(new) * COMPETENCY_ECHO_MIN_NEW_WORD_SHARE < len(words)
+
 
 # Skills rare signature terms (X2 gate x2_overlap_engine). The overlap engine counts each rare signature
 # term (a corpus-rare proper name or code such as a named platform, product, standard or regulation) and
@@ -1439,6 +1512,10 @@ __all__ = [
     "APPROVED_HEADLINE_VALUE_PROP_ANCHORS",
     "COMPETENCIES_FORBIDDEN_CREDENTIAL_TOKENS",
     "COMPETENCIES_TERM_MAX_WORDS",
+    "COMPETENCY_ECHO_MIN_NEW_WORD_SHARE",
+    "COMPETENCY_ECHO_NEUTRAL_WORDS",
+    "COMPETENCY_ECHO_RULE",
+    "COMPETENCY_ENGINE_COMPONENT_PHRASES",
     "COMPETENCY_GROUNDING_PREFIX_LEN",
     "COMPETENCY_MAX_CONTENT_WORD_REPEAT",
     "COMPETENCY_MAX_UNSUPPORTED_TERM_TOKEN_SHARE",

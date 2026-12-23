@@ -234,6 +234,7 @@ def _unit_gate_kwargs() -> dict[str, Any]:
 def test_unit_gate_failures_charge_only_the_failing_units_and_match_x2() -> None:
     from apps_rg.runtime.validators.competencies_x2 import (
         COMPETENCY_DUPLICATE_GATE_IDS,
+        COMPETENCY_ECHO_GATE_IDS,
         COMPETENCY_PER_TERM_GATE_IDS,
         COMPETENCY_REPETITION_GATE_IDS,
         competency_unit_gate_failures,
@@ -246,7 +247,10 @@ def test_unit_gate_failures_charge_only_the_failing_units_and_match_x2() -> None
     assert set(fails) == {"competencies:skill:02", "competencies:skill:04"}
     assert [r["gate_id"] for r in fails["competencies:skill:02"]] == [_GROUNDING_GATE]
     assert "quantum" in fails["competencies:skill:02"][0]["detail"]
-    assert {r["gate_id"] for r in fails["competencies:skill:04"]} == set(COMPETENCY_DUPLICATE_GATE_IDS)
+    assert {r["gate_id"] for r in fails["competencies:skill:04"]} == {
+        *COMPETENCY_DUPLICATE_GATE_IDS,
+        *COMPETENCY_ECHO_GATE_IDS,  # a duplicated term also adds nothing to the term it repeats
+    }
 
     with tempfile.TemporaryDirectory() as tmp:
         gates = run_competencies_x2_gates(
@@ -262,7 +266,12 @@ def test_unit_gate_failures_charge_only_the_failing_units_and_match_x2() -> None
             artifacts_dir=Path(tmp),
             proof_pool_metadata=_ledger_meta(),
         )
-    unit_gates = set(COMPETENCY_PER_TERM_GATE_IDS) | set(COMPETENCY_REPETITION_GATE_IDS) | set(COMPETENCY_DUPLICATE_GATE_IDS)
+    unit_gates = {
+        *COMPETENCY_PER_TERM_GATE_IDS,
+        *COMPETENCY_REPETITION_GATE_IDS,
+        *COMPETENCY_DUPLICATE_GATE_IDS,
+        *COMPETENCY_ECHO_GATE_IDS,
+    }
     x2_failed = {g.gate_id for g in gates if not g.pass_ and g.gate_id in unit_gates}
     assert x2_failed == {r["gate_id"] for rows in fails.values() for r in rows}
 

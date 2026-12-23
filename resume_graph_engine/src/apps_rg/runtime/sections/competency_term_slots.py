@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from functools import lru_cache
 from pathlib import Path
-from typing import Any, Mapping
+from typing import Any, Collection, Mapping
 
 import yaml
 
@@ -20,9 +20,11 @@ from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     COMPETENCIES_TERM_MIN_WORDS,
     competencies_shape_rule,
     COMPETENCY_MAX_CONTENT_WORD_REPEAT,
+    COMPETENCY_ECHO_RULE,
     COMPETENCY_INTERNAL_NAME_RULE,
     COMPETENCY_SIBLING_PHRASE_RULE,
     COMPETENCY_TERM_EVIDENCE_RULE,
+    competency_phrase_echoes,
     competency_signature_term_rule,
 )
 from apps_rg.runtime.sections.competencies_rigor import MIN_ITEMS_PER_CATEGORY
@@ -292,13 +294,27 @@ def _bundle_members_and_roots(bundle_id: str) -> tuple[frozenset[str], frozenset
     return skills, roots
 
 
-def competency_bundle_fit(bundle_id: str, skill_id: str) -> int:
+def competency_skill_home_bundle(skill_id: str) -> str:
+    """The category a skill belongs to first when its domain maps to several; "" when none is declared."""
+    doc = _domain_map_doc()
+    sid = str(skill_id or "").strip()
+    home = (doc.get("skill_home_bundle") or {}).get(sid)
+    return str(home or (doc.get("domain_home_bundle") or {}).get(_skill_domains().get(sid, "")) or "")
+
+
+def competency_bundle_fit(bundle_id: str, skill_id: str, section_bundle_ids: Collection[str] = ()) -> int:
     """0 when a skill belongs to ``bundle_id`` itself (a member, or its domain maps there); 1 when
-    it can fill the bundle only through the bundle's role-episode bindings (catch-all route).
+    it can fill the bundle only through the bundle's role-episode bindings (catch-all route), or
+    when its declared home category is another one of ``section_bundle_ids``.
 
     A skill admitted only through a bound root belongs to another field (data cataloging reaching
-    a cloud category through a cloud root), so it ranks after the bundle's own skills."""
+    a cloud category through a cloud root), so it ranks after the bundle's own skills. So does a
+    skill whose home category the section shows: a reuse or commercialization term filed under
+    engineering leadership beside a productization category makes the two categories overlap."""
     sid = str(skill_id or "").strip()
+    home = competency_skill_home_bundle(sid)
+    if home and home != bundle_id and home in section_bundle_ids:
+        return 1
     members, _roots = _bundle_members_and_roots(bundle_id)
     if sid in members:
         return 0
@@ -679,7 +695,8 @@ def allocated_competency_term_table(
     placement guidance. The table states the one Skills shape rule (``competencies_shape_rule``) and,
     with ``category_labels`` (the bundle's governed taxonomy label) and ``category_headers``
     (``allocated_competency_category_headers``), the label and header each bundle's category carries,
-    so no other prompt line restates counts or offers a label.
+    so no other prompt line restates counts or offers a label. A row whose skill name repeats a
+    printed heading (``COMPETENCY_ECHO_RULE``) says so.
     """
     by_bundle: dict[str, list[Mapping[str, Any]]] = {}
     for row in allocation_rows:
@@ -714,14 +731,17 @@ def allocated_competency_term_table(
         "prefer the evidence's resume-level wording over the skill's internal component names; do not add scope, "
         "scale, tools or domains the wording does not state; you may drop an industry or client qualifier the "
         "wording carries (e.g. 'for regulated financial services clients') when JD_TEXT does not name that "
-        f"industry; {COMPETENCY_INTERNAL_NAME_RULE}; {COMPETENCY_SIBLING_PHRASE_RULE}; "
+        f"industry; {COMPETENCY_INTERNAL_NAME_RULE}; {COMPETENCY_SIBLING_PHRASE_RULE}; {COMPETENCY_ECHO_RULE}; "
         f"vary wording so no non-stopword repeats more than {COMPETENCY_MAX_CONTENT_WORD_REPEAT} times across the "
         f"section; {signature_rule}; never add a term that is not a row below and never move a row to another "
         "category:",
     ]
+    labels = {b: str((category_labels or {}).get(b) or "").strip() for b in order}
+    headers = {b: str((category_headers or {}).get(b) or "").strip() for b in order}
+    printed = [h for h in (headers[b] or labels[b] for b in order) if h]
     for bundle_id in order:
-        label = str((category_labels or {}).get(bundle_id) or "").strip()
-        header = str((category_headers or {}).get(bundle_id) or "").strip()
+        label = labels[bundle_id]
+        header = headers[bundle_id]
         notes = [f'category_label: "{label}"'] if label else []
         if header:
             notes.append(f'resume_display_label: "{header}"')
@@ -729,11 +749,20 @@ def allocated_competency_term_table(
         lines.append(f"  competency_bundle_id={bundle_id}{header_note}:")
         for row in sorted(by_bundle[bundle_id], key=lambda r: str(r.get("claim_unit_id") or "")):
             evidence = evidence_by_uid.get(str(row.get("claim_unit_id") or ""), "")
+            wording = competency_unit_skill_wording(row, detail_ownership)
+            skill_name = wording.split(" | ")[0]
+            echoed = next((h for h in printed if competency_phrase_echoes(skill_name, h)), "")
             lines.append(
                 f'    - allocation_claim_unit_id="{row.get("claim_unit_id")}", '
                 f'source_skill_ids=["{row.get("skill_id")}"], source_fact_id="{row.get("fact_id")}", '
-                f'skill wording: "{competency_unit_skill_wording(row, detail_ownership)}"'
+                f'skill wording: "{wording}"'
                 + (f', verified evidence: "{evidence}"' if evidence else "")
+                + (
+                    f' (its name "{skill_name}" repeats the heading "{echoed}": do not use the name, write what the '
+                    "rest of this row adds)"
+                    if echoed
+                    else ""
+                )
             )
     return "\n".join(lines)
 
@@ -1076,6 +1105,10 @@ def competency_unit_rewrite_request(
     }
     reasons: dict[str, list[str]] = {str(uid): list(rs or []) for uid, rs in unit_reasons.items()}
 
+    from apps_rg.runtime.sections.competency_category_labels import printed_category_heading
+
+    headings = {str(c.get("competency_bundle_id") or "").strip(): printed_category_heading(c) for c in structured}
+
     def _entry(uid: str, bundle_id: str, current: str, raw_t: Mapping[str, Any] | None) -> dict[str, Any]:
         row = row_by_uid.get(uid)
         skill_ids = [str(s) for s in ((raw_t or {}).get("source_skill_ids") or []) if str(s).strip()]
@@ -1086,6 +1119,7 @@ def competency_unit_rewrite_request(
         return {
             "allocation_claim_unit_id": uid,
             "competency_bundle_id": bundle_id,
+            "category_heading": headings.get(bundle_id, ""),
             "current_term": current,
             "failing_reasons": [str(r) for r in reasons.get(uid) or []][:_MAX_REASONS_PER_UNIT],
             "skill_wording": competency_unit_skill_wording(row, detail_ownership) if row is not None else "",
@@ -1138,6 +1172,7 @@ def competency_unit_rewrite_request(
         "allocation_structure": structure,
         "frozen_units": frozen,
         "units_to_reword": to_reword,
+        "category_headings": [h for h in headings.values() if h],
         "word_budgets": word_budgets,
         "signature_terms_in_frozen_units": competency_signature_terms_in([u["term"] for u in frozen]),
     }

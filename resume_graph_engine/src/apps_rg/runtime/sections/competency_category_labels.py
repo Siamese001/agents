@@ -6,6 +6,9 @@ wording of a skill the category holds (its capability, allowed phrases, source s
 description, plus an operator-approved display name) carries one of those words. A header whose
 facets are all unbacked is dropped, so the category shows its governed taxonomy label instead.
 
+Two categories never carry headers that say the same thing: the broader header stays and the other
+category shows its taxonomy label (``drop_repeated_category_headers``).
+
 One function decides every header: the Skills writer prompt states it per allocated bundle, the
 post-generation label alignment sets it (``align_competency_category_display_labels``) and the judge
 packet shows it (``competencies_x1d``). The writer's own wording never backs a header: a term the
@@ -195,12 +198,46 @@ def apply_backed_category_header(category: dict[str, Any]) -> None:
         category.pop("resume_display_label", None)
 
 
+def printed_category_heading(category: Mapping[str, Any]) -> str:
+    """The heading a reader sees above the category's terms."""
+    return str(category.get("resume_display_label") or category.get("category_label") or "").strip()
+
+
+def drop_repeated_category_headers(categories: Iterable[Any]) -> None:
+    """Drop a ``resume_display_label`` that says what another category's header already says.
+
+    The header with the most words is kept (ties by bundle id), so the outcome does not depend on the order
+    of the categories and the prompt states the header the section gets.
+    """
+    from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import competency_echo_words, competency_phrase_echoes
+
+    headed = [c for c in categories if isinstance(c, dict) and str(c.get("resume_display_label") or "").strip()]
+    headed.sort(
+        key=lambda c: (
+            -len(competency_echo_words(str(c["resume_display_label"]))),
+            str(c.get("competency_bundle_id") or ""),
+        )
+    )
+    kept: list[str] = []
+    for category in headed:
+        header = str(category["resume_display_label"])
+        if any(
+            competency_phrase_echoes(header, other, min_shared=2) or competency_phrase_echoes(other, header, min_shared=2)
+            for other in kept
+        ):
+            category.pop("resume_display_label", None)
+        else:
+            kept.append(header)
+
+
 __all__ = [
     "CATEGORY_HEADER_FACETS",
     "apply_backed_category_header",
     "backed_category_header",
     "category_backing_text",
+    "drop_repeated_category_headers",
     "join_header_facets",
+    "printed_category_heading",
     "skill_graph_wording",
     "units_backing_text",
 ]

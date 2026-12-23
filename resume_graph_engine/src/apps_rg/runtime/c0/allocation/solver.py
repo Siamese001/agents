@@ -512,7 +512,8 @@ def allocate_candidate_sets(
         )
 
     def _outside_category_field(row: Mapping[str, Any], slot: _Slot) -> int:
-        """1 for a competencies row whose skill reaches the slot's category only through a bound root."""
+        """1 for a competencies row whose skill reaches the slot's category only through a bound root,
+        or whose home category is another category of this section."""
         if slot.section_id != "competencies":
             return 0
         bundle_id = str(row.get("competency_bundle_id") or "")
@@ -520,7 +521,7 @@ def allocate_candidate_sets(
             return 0
         from apps_rg.runtime.sections.competency_term_slots import competency_bundle_fit
 
-        return competency_bundle_fit(bundle_id, str(row.get("skill_id") or ""))
+        return competency_bundle_fit(bundle_id, str(row.get("skill_id") or ""), competencies_bundle_slot_counts)
 
     def _defers_to_executive_term(row: Mapping[str, Any], slot: _Slot) -> int:
         """1 for a competencies row ranked behind competitive confirmed-executive rows; 0 otherwise.
@@ -775,7 +776,8 @@ def allocate_candidate_sets(
                 # COMPETENCIES_MAX_TERMS_PER_MEANING); one that does both comes after either.
                 _breaks_competencies_theme_cap(row, slot) + _repeats_competencies_meaning(row, slot),
                 # Competencies: a term in the category's own field comes before one that reaches the
-                # category only through a bound root (a preference: the category keeps its floor).
+                # category only through a bound root or whose home is another category shown here
+                # (a preference: the category keeps its floor).
                 _outside_category_field(row, slot),
                 # Bullets: a row that would tell a result another bullet already tells comes after
                 # rows that add a new one (a preference, so no section becomes unsatisfiable).

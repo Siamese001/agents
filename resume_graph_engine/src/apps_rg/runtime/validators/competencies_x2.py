@@ -15,6 +15,8 @@ from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     COMPETENCY_MAX_CONTENT_WORD_REPEAT,
     COMPETENCY_MAX_SHARED_QUALIFYING_PHRASES,
     COMPETENCY_MAX_UNSUPPORTED_TERM_TOKEN_SHARE,
+    COMPETENCY_ENGINE_COMPONENT_PHRASES,
+    competency_phrase_echoes,
     competency_shared_qualifying_phrases,
 )
 from apps_rg.runtime.contracts.stopword_vocab_ssot import COMPETENCY_TERM_STOPWORDS
@@ -718,6 +720,58 @@ def _sibling_phrase_detail(row: Mapping[str, Any]) -> str:
     )
 
 
+ECHO_GATE_ID = "x2_competencies_no_heading_or_term_echo"
+
+
+def competency_heading_and_term_echoes(competencies: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Terms and headings that say what another heading or term of the grid already says.
+
+    The prompt rule is ``COMPETENCY_ECHO_RULE``. Every term is compared with every printed heading, its own
+    category's first, and with every earlier term; the later term of a pair is charged. Every heading is
+    compared with every earlier heading. A one-word overlap is no repeat between two terms or two headings
+    ("Analytics" may stand in both). Rows name the phrase, its unit id ("" for a heading), what it repeats
+    and whether that is a ``heading`` or a ``term``.
+    """
+    from apps_rg.runtime.sections.competency_category_labels import printed_category_heading
+
+    cats = [c for c in competencies or [] if isinstance(c, Mapping)]
+    headings = [printed_category_heading(c) for c in cats]
+    out: list[dict[str, Any]] = []
+
+    def repeats(a: str, b: str) -> bool:
+        return competency_phrase_echoes(a, b, min_shared=2) or competency_phrase_echoes(b, a, min_shared=2)
+
+    def add(phrase: str, uid: str, kind: str, of: str) -> None:
+        out.append({"phrase": phrase, "allocation_claim_unit_id": uid, "repeats": of, "repeats_kind": kind})
+
+    earlier: list[str] = []
+    for idx, cat in enumerate(cats):
+        same = next((h for h in headings[:idx] if repeats(headings[idx], h)), None)
+        if same is not None:
+            add(headings[idx], "", "heading", same)
+        others = [h for i, h in enumerate(headings) if i != idx]
+        for raw_t in cat.get("terms") or []:
+            phrase = _term_phrase(raw_t)
+            if not phrase:
+                continue
+            uid = str(raw_t.get("allocation_claim_unit_id") or "").strip() if isinstance(raw_t, Mapping) else ""
+            heading = next((h for h in [headings[idx], *others] if competency_phrase_echoes(phrase, h)), None)
+            sibling = next((t for t in earlier if repeats(phrase, t)), None)
+            if heading is not None:
+                add(phrase, uid, "heading", heading)
+            elif sibling is not None:
+                add(phrase, uid, "term", sibling)
+            earlier.append(phrase)
+    return out
+
+
+def _echo_detail(row: Mapping[str, Any]) -> str:
+    return (
+        f"repeats the {row.get('repeats_kind')} {row.get('repeats')!r}; name what this row's skill adds beyond it, "
+        "from its own skill wording or verified evidence"
+    )
+
+
 def _bullet_restatement(term: str, bullet_lower: list[str]) -> bool:
     tn = term.lower().strip()
     if len(tn) < COMPETENCY_BULLET_RESTATEMENT_MIN_CHARS:
@@ -806,6 +860,8 @@ def find_opaque_internal_shorthand(term: str, proof_text: str = "") -> str | Non
     engine: the same names that keep a skill out of the Skills section
     (``competency_skill_clarity.coined_internal_name_in``), so the producer and this gate share one rule.
     A name the verified proof text (``proof_text``) itself writes is resume vocabulary, not coined.
+    The engine component phrases the writer is told to leave out (``COMPETENCY_ENGINE_COMPONENT_PHRASES``)
+    are refused whatever the proof text writes: the skill row's own engine note is what spells them.
     """
     from apps_rg.runtime.sections.competency_skill_clarity import coined_internal_name_in
 
@@ -815,7 +871,11 @@ def find_opaque_internal_shorthand(term: str, proof_text: str = "") -> str | Non
     for phrase in _OPAQUE_INTERNAL_SHORTHAND_PHRASES:
         if phrase in low:
             return phrase
-    return coined_internal_name_in(str(term or ""), public_text=proof_text) or None
+    coined = coined_internal_name_in(str(term or ""), public_text=proof_text)
+    if coined:
+        return coined
+    plain = low.replace("-", " ")
+    return next((phrase for phrase in COMPETENCY_ENGINE_COMPONENT_PHRASES if phrase in plain), None)
 
 
 def check_engineering_leadership_category_routing(
@@ -908,6 +968,8 @@ COMPETENCY_DUPLICATE_GATE_IDS: tuple[str, ...] = (
 )
 # Sibling-phrase gate: the later term of a same-category pair that shares too many qualifying phrases.
 COMPETENCY_SIBLING_PHRASE_GATE_IDS: tuple[str, ...] = (SIBLING_PHRASE_GATE_ID,)
+# Echo gate: a term that repeats a heading, or an earlier term, is charged; two headings are section-level.
+COMPETENCY_ECHO_GATE_IDS: tuple[str, ...] = (ECHO_GATE_ID,)
 # Section overlap gate: a rare signature term (or figure) named by more terms than the overlap policy
 # allows is charged to the holders that must drop it (``competency_overlap_unit_charges``).
 COMPETENCY_OVERLAP_GATE_IDS: tuple[str, ...] = ("x2_overlap_engine",)
@@ -1038,7 +1100,7 @@ def competency_unit_gate_failures(
     unit's term with its category's context. Grid-wide gates are charged to the units that cause
     them: the repetition gates (``COMPETENCY_REPETITION_GATE_IDS``) to every term carrying a word
     over the limit, the duplicate-variant gates and the sibling-phrase gate to the later term of the
-    pair, and
+    pair, the echo gate to the term that repeats a heading or an earlier term, and
     ``x2_overlap_engine`` to the holders that must drop a repeated signature term or figure
     (``competency_overlap_unit_charges``; nothing is charged when a finding cannot be attributed,
     so ``competency_section_level_failures`` reports the gate as section-level). Rows are
@@ -1084,6 +1146,11 @@ def competency_unit_gate_failures(
     )
     out: dict[str, list[dict[str, str]]] = {}
     sibling_repeats = {row["allocation_claim_unit_id"]: row for row in competency_sibling_phrase_repeats(cats)}
+    echoes = {
+        row["allocation_claim_unit_id"]: row
+        for row in competency_heading_and_term_echoes(cats)
+        if row["allocation_claim_unit_id"]
+    }
     seen_lower: list[str] = []
     for cat in cats:
         context = {k: v for k, v in cat.items() if k != "terms"}
@@ -1152,6 +1219,8 @@ def competency_unit_gate_failures(
                     fail(gate_id, f"duplicates or contains the earlier term {dup_of!r}")
             if uid in sibling_repeats:
                 fail(SIBLING_PHRASE_GATE_ID, _sibling_phrase_detail(sibling_repeats[uid]))
+            if uid in echoes:
+                fail(ECHO_GATE_ID, _echo_detail(echoes[uid]))
             for word in dict.fromkeys(competency_content_words(phrase)):
                 if word in over_content:
                     fail(
@@ -1742,6 +1811,15 @@ def run_competencies_x2_gates(
         [f"{r['term']} | {r['sibling']} -> {r['shared']}" for r in sibling_rows] or "ok",
         f"two terms of one category share <= {COMPETENCY_MAX_SHARED_QUALIFYING_PHRASES} qualifying phrase",
         "; ".join(f"{r['term']!r}: {_sibling_phrase_detail(r)}" for r in sibling_rows) or None,
+    )
+
+    echo_rows = competency_heading_and_term_echoes(competencies if isinstance(competencies, list) else [])
+    add(
+        ECHO_GATE_ID,
+        not echo_rows,
+        [f"{r['phrase']} | {r['repeats_kind']}: {r['repeats']}" for r in echo_rows] or "ok",
+        "every term adds to every heading and every other term; no two headings say the same",
+        "; ".join(f"{r['phrase']!r}: {_echo_detail(r)}" for r in echo_rows) or None,
     )
 
     restate_bad = None
