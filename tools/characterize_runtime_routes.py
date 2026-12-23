@@ -47,9 +47,20 @@ def extract_parser_info(parser: argparse.ArgumentParser) -> Dict[str, Any]:
     }
 
 
+def e2e_lifecycle_source() -> str:
+    """Source of run_e2e plus the stage builders it calls (they live in agents._cli_helpers)."""
+    run_source = inspect.getsource(agents_cli.run_e2e)
+    builders = (
+        agents_cli.build_stage_research_handler,
+        agents_cli.build_stage_resume_handler,
+        agents_cli.build_stage_outreach_handler,
+    )
+    return "\n".join([run_source, *(inspect.getsource(b) for b in builders if f"{b.__name__}(" in run_source)])
+
+
 def characterize_e2e_stages() -> Dict[str, Any]:
     """Characterize the exact stages executed in agents.cli.run_e2e."""
-    source = inspect.getsource(agents_cli.run_e2e)
+    source = e2e_lifecycle_source()
     stages = []
     if "apps_research" in source or "company_research" in source:
         stages.append({

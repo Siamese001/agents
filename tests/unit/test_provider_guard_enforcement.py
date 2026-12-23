@@ -93,13 +93,21 @@ class TestWave2ResumeEngineEnforcement:
 class TestWave3ResearchEngineEnforcement:
     """Test Wave 3: Research Engine live embedding and source discovery."""
 
-    def test_research_store_requires_live_embedding(self):
+    def test_research_store_embeds_locally_without_a_commercial_key(self):
         store = InMemoryResearchStore()
         with mock.patch.dict(os.environ, {"PYTEST_CURRENT_TEST": "", "APPS_RG_TEST_HARNESS": ""}):
             with mock.patch("sys.modules", {k: v for k, v in sys.modules.items() if k != "pytest"}):
-                with mock.patch("infrastructure.live_execution.api_key", side_effect=Exception("Missing live key")):
-                    with pytest.raises(RuntimeError, match="LIVE_EMBEDDING_REQUIRED"):
-                        store._mock_embed("test text")
+                with mock.patch(
+                    "infrastructure.live_execution.api_key", side_effect=AssertionError("asked for an API key")
+                ) as api_key:
+                    vector = store._mock_embed("governed agentic platform")
+                    repeat = InMemoryResearchStore()._mock_embed("governed agentic platform")
+                    other = store._mock_embed("insurance underwriting analytics")
+        api_key.assert_not_called()
+        assert len(vector) == 1024
+        assert sum(x * x for x in vector) == pytest.approx(1.0, abs=1e-6)
+        assert vector == repeat
+        assert vector != other
 
 
 class TestWave4OutreachEngineEnforcement:

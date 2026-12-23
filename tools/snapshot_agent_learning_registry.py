@@ -30,7 +30,6 @@ LEARNING_INSTRUMENTATION_SYMBOLS: frozenset[str] = frozenset(
 WATCHED_RUNTIME_SEAMS: tuple[str, ...] = (
     "tools/hook_dispatch.py",
     "agents/cli.py",
-    "agents/orchestration/services/pipeline_coordinator.py",
     "resume_engine/cli.py",
     "outreach_engine/src/apps_lic/runtime/whole_run_exit.py",
     "apps_research/integrations/governed_research_run.py",

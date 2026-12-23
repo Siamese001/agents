@@ -29,6 +29,7 @@ from apps_rg.runtime.judges.executive_summary_judge_packet import (  # noqa: E40
     build_executive_summary_judge_packet,
     render_judge_prompt_from_packet,
 )
+from apps_rg.runtime.judges.v3_section_judge import render_section_v3_rubric  # noqa: E402
 from apps_rg.runtime.sections.executive_summary_v2.evidence_firewall import (  # noqa: E402
     verify_and_compact_fact_slice,
 )
@@ -132,7 +133,10 @@ def test_six_jd_multi_industry_allocation_truth_firewall_and_v2_gates_e2e(case: 
     lanes = {str(r.get("employer_lane") or "") for r in exec_rows}
     assert "ey" not in lanes, f"EY leaked into executive_summary on {case['case_id']}"
     if case["is_insurance"]:
-        assert "insurtech" in lanes, "Brown & Brown insurance JD should include verified InsurTech root"
+        # Routing reads the job description only, and this one states no insurance duty, so the
+        # insurance work is told in its own role's bullets rather than required in the summary.
+        insurtech = [r for r in plan["assignments"] if r["section_id"] == "insurtech_bullets"]
+        assert insurtech and all(str(r["root_id"]).startswith("reb_insurtech_") for r in insurtech)
     else:
         assert "insurtech" not in lanes, f"InsurTech leaked into non-insurance JD {case['case_id']}"
 
@@ -160,7 +164,7 @@ def test_six_jd_multi_industry_allocation_truth_firewall_and_v2_gates_e2e(case: 
             "fact_id": str(r.get("root_id") or r.get("fact_id") or ""),
             "employer_lane": str(r.get("employer_lane") or ""),
             "claim_text": str(r.get("root_claim_text") or r.get("root_bundle_theme") or ""),
-            "metric_raw": f"{r.get('metric_value')} {r.get('metric_unit')}".strip(),
+            "metric_raw": str(r.get("metric_text") or f"{r.get('metric_value')} {r.get('metric_unit')}").strip(),
             "approved": True,
             "support_level": "verified_base_resume",
             "section_eligibility": ["executive_summary"],
@@ -179,16 +183,24 @@ def test_six_jd_multi_industry_allocation_truth_firewall_and_v2_gates_e2e(case: 
         assert banned not in blob, f"Quarantined token {banned!r} leaked on {case['case_id']}"
 
     fids = sorted(allowed_ids)[:3]
+    # Every plan gives the summary one verified scale statement: the engineering practice, or for a
+    # partnerships role the partner channel and its revenue.
+    scale_sentences = {
+        "reb_slalom_engineering_practice_leadership": "Led 105 software engineers and data leaders across an energy and utility company, managing client relationships, delivery execution, and sales pipeline.",
+        "reb_unify_partner_channel_cosell": "Generated $3M in partner-derived revenue from a global AI channel program, pairing cloud alliances with joint solution blueprints.",
+    }
+    scale_id = next((rid for rid in scale_sentences if rid in allowed_ids), "")
+    assert scale_id, f"no verified leadership-scale work in the summary on {case['case_id']}"
     s1 = "Enterprise AI and platform engineering executive with 20+ years scaling governed cloud and multi-agent architectures into enterprise production."
     s2 = "Productized reusable agentic orchestration and deterministic validation blueprints across regulated enterprise accounts, accelerating solution delivery and executive adoption."
     s3 = "Partnered with C-suite technology leaders to modernize data platforms with strict auditability."
-    s4 = "Scaled cross-functional engineering teams to ship production cloud and AI software across enterprise portfolios."
+    s4 = scale_sentences[scale_id]
     positive_human_draft = f"{s1} {s2} {s3} {s4}"
     pos_ledger = [
         {"claim_text": s1, "source_fact_ids": [fids[0]]},
         {"claim_text": s2, "source_fact_ids": [fids[1 % len(fids)]]},
         {"claim_text": s3, "source_fact_ids": [fids[2 % len(fids)]]},
-        {"claim_text": s4, "source_fact_ids": [fids[0]]},
+        {"claim_text": s4, "source_fact_ids": [scale_id]},
     ]
     pos_gates = evaluate_executive_summary_v2_x2(
         resume_display_text=positive_human_draft,
@@ -232,7 +244,7 @@ def test_six_jd_multi_industry_allocation_truth_firewall_and_v2_gates_e2e(case: 
     )
     rendered = render_judge_prompt_from_packet(packet)
     assert "DETERMINISTIC_GATE_SUMMARY" not in rendered
-    assert "INANIMATE_SUBJECT_DATASHEET_BAN" in rendered
+    assert render_section_v3_rubric("executive_summary").strip() in rendered
 
 
 def test_ibm_narrative_banking_companion_never_injects_unsupported_aws_and_trace_preserves_artifact_dir_e2e(
@@ -293,8 +305,13 @@ def test_ibm_narrative_banking_companion_never_injects_unsupported_aws_and_trace
         normalized_live["narrative_sentence"],
         [ln.strip() for ln in banking_companion.splitlines() if ln.strip()],
     )
-    assert "bullet_2" in diag
-    assert "shared_words=" in diag
+    assert diag.startswith("max_cosine=")
+    assert "OVERLAP_ENGINE_PASS" in diag
+    echoed = _cosine_echo_diagnostic_summary(
+        banking_companion.splitlines()[1].split(": ", 1)[1],
+        [ln.strip() for ln in banking_companion.splitlines() if ln.strip()],
+    )
+    assert "OVERLAP_ENGINE_PASS" not in echoed, "a narrative that copies a bullet is reported"
 
     normalized_offline = normalize_parsed_output(
         {

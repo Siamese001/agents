@@ -913,7 +913,7 @@ _EXEC_SUMMARY_LEADERSHIP_SCALE_RE: re.Pattern[str] = re.compile(
     r"\b\d+\+?(?:\s+|-)(?:software\s+engineers?|engineers?|data\s+leaders?|specialists?|person|people|architects?|technologists?|team\s+members?)\b|"
     r"\b(?:from\s+)?\d+\s+to\s+\d+\s+(?:specialists?|engineers?|leaders?|people|members?)?\b|"
     r"\b\d+\s+(?:enterprise\s+)?(?:ai\s+and\s+analytics\s+)?charters?\b|"
-    r"\$\d+(?:\.\d+)?\s*m\+?\s+(?:in\s+)?(?:cumulative\s+|sow\s+|ip-led\s+|productized\s+|platform\s+|annual\s+|client\s+|program\s+)?(?:portfolio|sow|revenue|arr|p&l|value|budget)\b|"
+    r"\$\d+(?:\.\d+)?\s*m\+?\s+(?:in\s+)?(?:cumulative\s+|sow\s+|ip-led\s+|partner[-\s](?:derived|sourced)\s+|productized\s+|platform\s+|annual\s+|client\s+|program\s+)?(?:portfolio|sow|revenue|arr|p&l|value|budget)\b|"
     r"\b(?:directing|directed|led|leading|ran|running|scaled|scaling|built\s+and\s+led|stewarding|stewarded|oversaw|managed)\s+(?:a\s+|an\s+)?(?:\d+\+?[-\s]?(?:person|engineer|member|specialist)?\s+)?(?:(?:engineering|data)(?:\s+and\s+(?:engineering|data))?\s+organizations?|cloud\s+and\s+ai\s+practice|ai\s+practice|practice|organization|organizations|multi-charter|portfolio|global\s+teams?)\b|"
     r"\b(?:p&l\s+(?:ownership|stewardship|accountability|execution)|practice\s+leadership|engineering\s+organization\s+scale)\b"
     r")",
@@ -1043,7 +1043,8 @@ _QUANT_N_PLUS_ORG_RE = re.compile(
     re.IGNORECASE,
 )
 _QUANT_PLUS_TOKEN_RE = re.compile(
-    r"(\$?\s*\d+(?:,\d{3})*(?:\.\d+)?\s*(?:%|m|b|k)?\+)",
+    # No leading space: the token must fall inside the "20+ years" span the tenure rule already checked.
+    r"((?:\$\s*)?\d+(?:,\d{3})*(?:\.\d+)?\s*(?:%|m|b|k)?\+)",
     re.IGNORECASE,
 )
 _QUANT_NUMBER_TOKEN_RE = re.compile(
@@ -1388,7 +1389,7 @@ def evaluate_executive_summary_altitude_x2_gates(
             "x2_executive_summary_leadership_scope_present",
             scale_ok,
             scale_detail,
-            "verified leadership-scale proof (headcount/$M+ IP revenue/practice scale)",
+            "verified leadership-scale proof (headcount/$M+ IP-led or partner-derived revenue/practice scale)",
             None if scale_ok else f"{scale_detail}. State verified leadership scale AND, in the same sentence, how it was run or one verified outcome (e.g. '[N] engineers ... cutting X by [P]%' / '... a $[X]M+ portfolio with zero escalations'); no bare headcount or 'with sustained ... discipline' filler.",
         ),
         _g(

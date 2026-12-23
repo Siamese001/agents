@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections import Counter
 from pathlib import Path
 
 from apps_rg.runtime.c0.c0_fact_anchor import (
@@ -110,7 +111,15 @@ def test_whole_resume_allocation_attaches_fact_anchor_and_18_word_raw_chunk_to_a
     section_plans = bundle["section_plans"]
 
     assignments = plan["assignments"]
-    assert len(assignments) == 49
+    # Every slot the two-page budget plans is filled: one narrative row per bullet, none left out.
+    counts = Counter(str(row["section_id"]) for row in assignments)
+    budget = plan["two_page_slot_budget"]
+    assert set(budget) == {s for s in counts if s.endswith("_bullets")}
+    for section_id, slots in budget.items():
+        assert counts[section_id] == slots, section_id
+        assert counts[section_id.replace("_bullets", "_narrative")] == slots, section_id
+    assert dict(counts) == plan["budget_receipt"]["required_assignment_count_by_section"]
+    assert counts["headline"] == 3 and counts["executive_summary"] >= 3 and counts["competencies"] >= 12
     for row in assignments:
         anchor = row.get("fact_anchor")
         assert isinstance(anchor, dict), f"Missing fact_anchor on {row.get('claim_unit_id')}"

@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import ast
+import gc
 import json
 import os
 import re
@@ -22,6 +23,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
+from tools.ast_nodes import tree_nodes
 from tools.check_config_ssot_drift import analyze_drift
 from tools.lint_architecture_boundaries import run_architecture_linter
 from tools.lint_layer_imports import PRODUCTION_DIRECTORIES as LAYER_PROD_DIRS, check_file_layer_imports
@@ -180,7 +182,7 @@ def audit_cross_subsystem_encapsulation(
             entry = _get_parsed_py(py, cache)
             if entry.tree is None:
                 continue
-            for node in ast.walk(entry.tree):
+            for node in tree_nodes(entry.tree):
                 mods: list[str] = []
                 if isinstance(node, ast.ImportFrom) and node.module:
                     mods.append(node.module)
@@ -232,7 +234,7 @@ def audit_constitutional_ast_floor(
                 continue
             lines = entry.lines
             rel_str = str(py.relative_to(repo_root))
-            for node in ast.walk(entry.tree):
+            for node in tree_nodes(entry.tree):
                 if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
                     if (
                         isinstance(node.func.value, ast.Name)
@@ -375,7 +377,23 @@ def run_ssot_boundary_audit(
     sidecars_root: Path = DEFAULT_SIDECARS_ROOT,
     include_ratchet_backlog: bool = False,
 ) -> dict[str, Any]:
-    """Execute the 10-dimension SSOT, boundary, config drift, and governance sync audit."""
+    """Execute the 10-dimension SSOT, boundary, config drift, and governance sync audit.
+
+    Cyclic garbage collection is paused while it runs: the audit keeps every parsed tree of the repo
+    alive, so each collection would rescan millions of live nodes and free nothing.
+    """
+    gc_was_enabled = gc.isenabled()
+    gc.disable()
+    try:
+        return _run_ssot_boundary_audit(
+            repo_root=repo_root, sidecars_root=sidecars_root, include_ratchet_backlog=include_ratchet_backlog
+        )
+    finally:
+        if gc_was_enabled:
+            gc.enable()
+
+
+def _run_ssot_boundary_audit(*, repo_root: Path, sidecars_root: Path, include_ratchet_backlog: bool) -> dict[str, Any]:
     root = repo_root.resolve()
     parse_cache: dict[Path, _ParsedPyEntry] = {}
 

@@ -26,7 +26,7 @@ import agents.cli as agents_cli
 import apps_rg.__main__ as apps_rg_main
 import apps_rg.prompt_assembly.compiler as rg_compiler
 import apps_lic.__main__ as apps_lic_main
-from tools.characterize_runtime_routes import generate_characterization_report
+from tools.characterize_runtime_routes import e2e_lifecycle_source, generate_characterization_report
 
 
 def test_cli_parser_construction():
@@ -52,7 +52,7 @@ def test_e2e_lifecycle_stage_inventory():
     Verifies that run_e2e explicitly accounts for company_research (Stage 1),
     resume_tailoring via apps_rg (Stage 2), and outreach via apps_lic (Stage 3).
     """
-    source = inspect.getsource(agents_cli.run_e2e)
+    source = e2e_lifecycle_source()
     
     # Stage 1: Governed research status
     assert "company_research" in source
