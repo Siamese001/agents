@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 from unittest.mock import patch
@@ -21,19 +22,30 @@ def _repo_root() -> Path:
 
 
 COMPANIES = {"New York Life": 7, "Citigroup": 5, "FairSquare": 9, "SteerSuite": 40, "Brown & Brown": 1, "Anthropic": 1}
+# A saved run's older wording of a real career fact, with a result the operator has since held back.
 CLAIM = "Established regulated financial-services AI governance and automated compliance verification workflows"
+HELD_RESULT = "Accelerated model-risk approval and audit readiness across banking and insurance enterprise AI deployments."
+FACT_ID = "reb_unify_regulated_enterprise_ai_governance"
 FACT = {
-    "fact_id": "fact_unify_01",
+    "fact_id": FACT_ID,
+    "role_episode_bundle_id": FACT_ID,
+    "selected_metric_ids": ["metric_unify_compliance_submission_acceleration_40pct"],
     "employer": "Unify Consulting",
     "claim_text": CLAIM,
     "metric_values": ["40% faster regulatory compliance submissions via LLM document intelligence"],
     "raw_chunk": (
         f"{CLAIM}. {CLAIM} Steered enterprise AI rollout for banking clients that lowered regulatory findings by 35%. "
+        f"{HELD_RESULT} "
         "Surface the slot's allocated verified graph metric_outcome_id (e.g., reference architectures sustaining 99.9% "
         "production uptime) paired with migration leadership. Use only role_episode_bundle_id-bound graph evidence; "
         "metric_outcome_nodes are the approved metric surface."
     ),
 }
+
+
+@lru_cache(maxsize=1)
+def _career() -> evidence.CareerData:
+    return evidence.CareerData(_repo_root() / hrcp.RESUME_ENGINE_REL)
 
 
 def _summary(company: str, number: int) -> str:
@@ -64,9 +76,7 @@ def _write_sources(base: Path) -> dict[str, Path]:
 
 def _rebalance(base: Path) -> dict[str, Path]:
     paths = _write_sources(base)
-    hrcp.rebalance_pool(
-        repo_root=_repo_root(), facts=evidence.SavedFacts([base / "runs"], base / "no_inventory"), **paths
-    )
+    hrcp.rebalance_pool(repo_root=_repo_root(), facts=evidence.SavedFacts([base / "runs"], _career()), **paths)
     return paths
 
 
@@ -113,7 +123,7 @@ def test_rebalance_refuses_to_renumber_labeled_cards(tmp_path: Path) -> None:
     paths["ledger_path"].write_text(json.dumps(ledger), encoding="utf-8")
     before = paths["pool_path"].read_bytes()
     with pytest.raises(ValueError, match="already holds labels"):
-        hrcp.rebalance_pool(repo_root=_repo_root(), facts=evidence.SavedFacts([], tmp_path), **paths)
+        hrcp.rebalance_pool(repo_root=_repo_root(), facts=evidence.SavedFacts([], _career()), **paths)
     assert paths["pool_path"].read_bytes() == before
 
 
@@ -122,16 +132,61 @@ def test_rebalance_drops_cards_whose_facts_are_lost_but_not_for_their_wording(tm
     queue = json.loads(paths["queue_path"].read_text(encoding="utf-8"))
     for item in queue["items"]:
         if hrcp._company(item) == "Anthropic":
-            item["source_evidence_excerpts"] = [{"source": "x", "date": "", "excerpt": "A claim no saved run or inventory holds."}]
+            item["source_evidence_excerpts"] = [{"source": "x", "date": "", "excerpt": "A claim no saved run or career fact holds."}]
         if hrcp._company(item) == "Brown & Brown":
             item["core_answer_text"] += " Grew revenue by 900%."
     paths["queue_path"].write_text(json.dumps(queue), encoding="utf-8")
-    facts = evidence.SavedFacts([tmp_path / "runs"], tmp_path / "no_inventory")
+    facts = evidence.SavedFacts([tmp_path / "runs"], _career())
     res = hrcp.rebalance_pool(repo_root=_repo_root(), facts=facts, **paths)
     pool = json.loads(paths["pool_path"].read_text(encoding="utf-8"))
     companies = {hrcp._company(it) for it in pool["items"]}
     assert res["without_full_source_facts"] == 1
     assert "Anthropic" not in companies and "Brown & Brown" in companies
+
+
+def test_a_card_shows_a_saved_fact_in_todays_wording_without_what_was_held(tmp_path: Path) -> None:
+    paths = _rebalance(tmp_path)
+    (excerpt,) = json.loads(paths["pool_path"].read_text(encoding="utf-8"))["items"][0]["source_evidence_excerpts"]
+    today = _career().fact(FACT_ID)
+    assert today is not None and today["claim_text"] != CLAIM
+    assert excerpt["excerpt"].startswith(today["claim_text"])
+    assert "40%" in excerpt["excerpt"] and "model-risk approval" not in excerpt["excerpt"]
+
+
+def test_refresh_restates_evidence_only_and_verify_asks_for_it_until_labels_exist(tmp_path: Path) -> None:
+    paths = _rebalance(tmp_path)
+    clean = json.loads(paths["pool_path"].read_text(encoding="utf-8"))
+    stale = json.loads(json.dumps(clean))
+    for item in stale["items"]:
+        item["source_evidence_excerpts"][0]["excerpt"] = f"{CLAIM}. {HELD_RESULT}"
+        item["evidence_context_sha256"] = hrcp._canonical_sha256(item["source_evidence_excerpts"])
+    paths["pool_path"].write_text(json.dumps(stale), encoding="utf-8")
+    errors = _verify(paths)
+    assert len(errors) == len(stale["items"]) and all("--refresh-evidence" in err for err in errors)
+
+    args: dict[str, Any] = {
+        "repo_root": _repo_root(), "pool_path": paths["pool_path"], "ledger_path": paths["ledger_path"],
+        "facts": evidence.SavedFacts([tmp_path / "runs"], _career()),
+    }
+    assert hrcp.refresh_pool_evidence(**args)["changed"] == len(stale["items"])
+    fresh = json.loads(paths["pool_path"].read_text(encoding="utf-8"))
+    evidence_keys = {"source_evidence_excerpts", "evidence_context_sha256"}
+    for before, after in zip(clean["items"], fresh["items"], strict=True):
+        assert {k: v for k, v in after.items() if k not in evidence_keys} == {
+            k: v for k, v in before.items() if k not in evidence_keys
+        }
+        assert HELD_RESULT not in after["source_evidence_excerpts"][0]["excerpt"]
+    assert _verify(paths) == []
+    assert hrcp.refresh_pool_evidence(**args)["changed"] == 0
+
+    # A label answers for the evidence its card showed, so that evidence is never changed or reported.
+    paths["pool_path"].write_text(json.dumps(stale), encoding="utf-8")
+    ledger = json.loads(paths["ledger_path"].read_text(encoding="utf-8"))
+    ledger["records"] = [{"case_id": clean["items"][0]["case_id"]}]
+    paths["ledger_path"].write_text(json.dumps(ledger), encoding="utf-8")
+    assert not any("--refresh-evidence" in err for err in _verify(paths))
+    with pytest.raises(ValueError, match="already holds labels"):
+        hrcp.refresh_pool_evidence(**args)
 
 
 def test_verify_detects_leaks_imbalance_and_a_split_company(tmp_path: Path) -> None:
@@ -444,7 +499,7 @@ def test_promote_keeps_the_company_cap_and_partition(tmp_path: Path) -> None:
             source_evidence_excerpts=[{"source": "resume_engine:Unify Consulting", "excerpt": CLAIM}],
             pool_path=tmp_path / "new_queue.json",
         )
-    facts = evidence.SavedFacts([tmp_path / "runs"], tmp_path / "no_inventory")
+    facts = evidence.SavedFacts([tmp_path / "runs"], _career())
     res = hrcp.promote_live_queue(
         queue_path=tmp_path / "new_queue.json", pool_path=paths["pool_path"], repo_root=_repo_root(), facts=facts
     )

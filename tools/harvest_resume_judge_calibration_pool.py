@@ -20,7 +20,7 @@ import sys
 from typing import Any
 
 from tools.atomic_concurrency import locked_read_modify_write_json
-from tools.resume_calibration_card_evidence import SavedFacts, claim_key
+from tools.resume_calibration_card_evidence import CareerData, SavedFacts
 
 SCHEMA_VERSION_POOL = "ide-judge-blind-sample-pool:2.0.0"
 SCHEMA_VERSION_LEDGER = "ide-judge-external-human-labels:2.0.0"
@@ -41,8 +41,9 @@ DEFAULT_LIVE_QUEUE_REL = Path("artifacts/eval_harness/blind_packets/resume_exec_
 DEFAULT_LEDGER_REL = Path("evals/ide_judge_resume_exec_summary_human_labels_v3.json")
 DEFAULT_SEEDS_REL = Path("evals/resume_exec_summary_seed_candidates_v3.json")
 SURFACE_RUBRICS_REL = Path("config/governance/surface_human_rubrics_v3.json")
-FACT_INVENTORY_REL = Path("resume_graph_engine/src/apps_rg/fact_inventory")
-# Git-ignored saved runs in the primary checkout; their judge packets hold each fact's full statements.
+RESUME_ENGINE_REL = Path("resume_graph_engine")
+REFRESH_COMMAND = "python -m tools.harvest_resume_judge_calibration_pool --refresh-evidence"
+# Git-ignored saved runs in the primary checkout; their judge packets name the facts each summary used.
 SAVED_RUNS_RELS: tuple[Path, ...] = (
     Path("artifacts/archives/saved_runs"),
     Path("resume_graph_engine/artifacts/apps_rg/runtime_proofs"),
@@ -279,13 +280,13 @@ def _default_prompt(company: str, role: str, mandate: str) -> str:
     )
 
 
-def _with_full_card(item: Mapping[str, Any], facts: SavedFacts, reviewed_seeds: frozenset[str]) -> dict[str, Any] | None:
+def _with_full_card(item: Mapping[str, Any], facts: SavedFacts) -> dict[str, Any] | None:
     """The card's builder fields with full source statements and a real mandate; None when its facts are lost."""
     fields = _item_fields_from_blind_item(item)
     excerpts = facts.full_excerpts(item)
-    if excerpts is None and claim_key(fields["core_answer_text"]) not in reviewed_seeds:
+    if excerpts is None:
         return None
-    fields["source_evidence_excerpts"] = excerpts or fields["source_evidence_excerpts"]
+    fields["source_evidence_excerpts"] = excerpts
     posting = POSTING_MANDATES.get(fields["target_company"], "")
     if fields["target_mandate"] == GENERIC_MANDATE and posting:
         fields["target_mandate"] = posting
@@ -365,13 +366,52 @@ def _order_with_repeats(chosen: Sequence[dict[str, Any]], placed: Mapping[str, s
     raise RuntimeError("No card order keeps every company apart; add companies or lower the per-company cap")
 
 
+def _refuse_if_labeled(ledger: Path, advice: str) -> None:
+    saved = _read_json(ledger) if ledger.is_file() else {}
+    if saved.get("records") or saved.get("quarantined_records"):
+        raise ValueError(f"{ledger} already holds labels; {advice}")
+
+
+def refresh_pool_evidence(
+    *,
+    repo_root: Path | None = None,
+    pool_path: Path | None = None,
+    ledger_path: Path | None = None,
+    facts: SavedFacts | None = None,
+) -> dict[str, Any]:
+    """Restate every card's evidence in today's career wording; summaries, order and halves stay as they are.
+
+    Run after a career fact is held, restored or reworded. Refuses once labels exist: a label answers for
+    the evidence its card showed.
+    """
+    root = (repo_root or _default_repo_root()).resolve()
+    pool = (pool_path or root / DEFAULT_POOL_REL).resolve()
+    _refuse_if_labeled((ledger_path or root / DEFAULT_LEDGER_REL).resolve(), "their evidence can no longer change")
+    facts = facts or load_saved_facts(root)
+    changed: list[str] = []
+
+    def _refresh(cur: dict[str, Any]) -> tuple[dict[str, Any], bool]:
+        items = []
+        for item in cur.get("items") or ():
+            excerpts = facts.full_excerpts(item)
+            if excerpts is None:
+                raise ValueError(f"{item.get('case_id')}: a fact it shows is no longer in the career data; use --rebalance")
+            if excerpts != item["source_evidence_excerpts"]:
+                changed.append(str(item["case_id"]))
+            sha = _canonical_sha256(excerpts)
+            items.append({**item, "source_evidence_excerpts": excerpts, "evidence_context_sha256": sha})
+        return {**cur, "items": items}, bool(changed)
+
+    updated, _ = locked_read_modify_write_json(pool, _refresh, indent=2, sort_keys=False)
+    return {"status": "refreshed", "changed": len(changed), "sample_count": len(updated.get("items") or ())}
+
+
 def rebalance_pool(
     *,
     repo_root: Path | None = None,
     pool_path: Path | None = None,
     ledger_path: Path | None = None,
     queue_path: Path | None = None,
-    seeds_path: Path | None = None,
     facts: SavedFacts | None = None,
     seed: int = DEFAULT_PRESENTATION_SEED,
 ) -> dict[str, Any]:
@@ -383,12 +423,8 @@ def rebalance_pool(
     pool = (pool_path or root / DEFAULT_POOL_REL).resolve()
     ledger = (ledger_path or root / DEFAULT_LEDGER_REL).resolve()
     queue = (queue_path or default_live_queue_path(root)).resolve()
-    saved = _read_json(ledger) if ledger.is_file() else {}
-    if saved.get("records") or saved.get("quarantined_records"):
-        raise ValueError(f"{ledger} already holds labels; use --promote-live-queue to add cards without renumbering")
+    _refuse_if_labeled(ledger, "use --promote-live-queue to add cards without renumbering")
     facts = facts or load_saved_facts(root)
-    seeds = _read_json(seeds_path or root / DEFAULT_SEEDS_REL).get("candidates") or ()
-    reviewed = frozenset(claim_key(str(row.get("core_answer_text") or "")) for row in seeds)
 
     seen: set[str] = set()
     candidates: list[dict[str, Any]] = []
@@ -399,7 +435,7 @@ def rebalance_pool(
             if sha in seen:
                 continue
             seen.add(sha)
-            fields = _with_full_card(item, facts, reviewed)
+            fields = _with_full_card(item, facts)
             if fields is None:
                 dropped += 1
             else:
@@ -431,7 +467,10 @@ def rebalance_pool(
 
 def load_saved_facts(repo_root: Path) -> SavedFacts:
     primary = _primary_checkout_root(repo_root)
-    return SavedFacts([primary / rel for rel in SAVED_RUNS_RELS], repo_root / FACT_INVENTORY_REL)
+    hand_reviewed = _read_json(repo_root / DEFAULT_SEEDS_REL).get("candidates") or ()
+    return SavedFacts(
+        [primary / rel for rel in SAVED_RUNS_RELS], CareerData(repo_root / RESUME_ENGINE_REL), hand_reviewed
+    )
 
 
 def _validate_with_repo_graders(items: Sequence[Mapping[str, Any]], root: Path) -> list[str]:
@@ -626,6 +665,9 @@ def verify_pool_and_ledger(
     if ledger.get("store_digest") != _canonical_sha256(l_body):
         errors.append("Ledger store_digest mismatch")
 
+    if not records:  # a labeled card keeps the evidence its label answered for
+        for cid, sentences in CareerData(root / RESUME_ENGINE_REL).sentences_not_stated(items).items():
+            errors.append(f"{cid}: evidence not in today's career data (run {REFRESH_COMMAND}): {sentences[0]!r}")
     errors.extend(_validate_with_repo_graders(items, root))
     errors.extend(
         _verify_with_session_contract(target_pool, target_ledger, item_count=len(items), rubric_sha256=rubric_sha)
@@ -791,7 +833,7 @@ def promote_live_queue(
                     stats["duplicates"] += 1
                     continue
                 same = [it for it in cards if _company(it) == _company(item)]
-                fields = _with_full_card(item, facts, frozenset()) if facts else _item_fields_from_blind_item(item)
+                fields = _with_full_card(item, facts) if facts else _item_fields_from_blind_item(item)
                 if fields is None or len(same) >= MAX_SUMMARIES_PER_COMPANY:
                     held.append(item)
                     continue
@@ -817,6 +859,11 @@ def main(argv: list[str] | None = None) -> int:
     action = parser.add_mutually_exclusive_group(required=True)
     action.add_argument("--verify", action="store_true", help="Verify existing v3 pool, v3 ledger, and v2 baselines.")
     action.add_argument(
+        "--refresh-evidence",
+        action="store_true",
+        help="Restate the unlabeled cards' evidence in today's career wording; the cards stay the same.",
+    )
+    action.add_argument(
         "--rebalance",
         action="store_true",
         help="Rebuild the unlabeled pool from the pool and live queue, capped per company (the queue is only read).",
@@ -826,7 +873,6 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Move queued live samples into the tracked v3 pool up to the per-company cap; the rest stay queued.",
     )
-    parser.add_argument("--seeds-path", type=Path, default=None, help="Path to the hand-reviewed seed cards JSON.")
     parser.add_argument("--pool-path", type=Path, default=None, help="Override target v3 pool JSON path.")
     parser.add_argument("--ledger-path", type=Path, default=None, help="Override target v3 human labels ledger path.")
     parser.add_argument("--seed", type=int, default=DEFAULT_PRESENTATION_SEED, help="Deterministic selection seed.")
@@ -843,10 +889,11 @@ def main(argv: list[str] | None = None) -> int:
             repo_root=root,
             pool_path=args.pool_path,
             ledger_path=args.ledger_path,
-            seeds_path=args.seeds_path,
             seed=args.seed,
         )
         print(json.dumps(res))
+    if args.refresh_evidence:
+        print(json.dumps(refresh_pool_evidence(repo_root=root, pool_path=args.pool_path, ledger_path=args.ledger_path)))
     errs = verify_pool_and_ledger(repo_root=root, pool_path=args.pool_path, ledger_path=args.ledger_path)
     if errs:
         for e in errs:
