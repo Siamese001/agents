@@ -22,6 +22,7 @@ from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     BULLET_SIBLING_FIGURES_KEY,
     bullet_business_outcome_proof_rule,
     bullet_metric_detail_note,
+    bullet_quantified_proof_note,
     bullet_sibling_figures_rule,
     experience_bullet_mandatory_proof,
 )
@@ -682,7 +683,7 @@ def format_ibm_role_episode_evidence_pack(
             _proof_kind, _proof_text = experience_bullet_mandatory_proof(_slot_fact)
             if _mr and _proof_kind == BULLET_PROOF_QUANTIFIED_METRIC:
                 lines.append(
-                    f"    approved_metric: {_mr} (MANDATORY: include this exact quantified metric proof in bullet_text within the single sentence)"
+                    f"    approved_metric: {_mr} ({bullet_quantified_proof_note(_mr)})"
                 )
             elif _mr:
                 lines.append(f"    approved_metric: {_mr} ({bullet_metric_detail_note()})")

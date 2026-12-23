@@ -149,7 +149,7 @@ def test_ibm_evidence_pack_surfaces_plural_allocated_metric_outcome_ids() -> Non
     pack = format_ibm_role_episode_evidence_pack(payload, section_id="ibm_bullets")
     assert "(none - all active slots are qualitative" not in pack
     assert "metric_ibm_deployment_blueprint_repeatability" in pack
-    assert "MANDATORY: include this exact quantified metric proof" in pack
+    assert "MANDATORY: state this quantified metric proof in bullet_text within the single sentence, with its exact figure" in pack
 
 
 def test_scrub_foreign_ibm_metric_tokens_preserves_own_allocated_metric() -> None:

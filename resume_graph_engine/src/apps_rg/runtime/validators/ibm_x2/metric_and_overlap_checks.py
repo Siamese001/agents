@@ -4,6 +4,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import METRIC_ANCHOR_TOKEN_RE
 from apps_rg.runtime.validators.ibm_x2.constants import (
     IBM_METRIC_ANCHOR_RULES,
     TAXONOMY_LABEL_PREFIX_PATTERN,
@@ -61,7 +62,7 @@ def _ibm_metric_anchors_on_assigned_bullets(
         if plan_metric and plan_metric in tl:
             continue
         if plan_metric:
-            for chunk in re.findall(r"[\$\d][\$\d\.\,\%a-z\-]*", plan_metric):
+            for chunk in METRIC_ANCHOR_TOKEN_RE.findall(plan_metric):
                 if chunk and chunk in tl:
                     has_canonical = True
                     break
