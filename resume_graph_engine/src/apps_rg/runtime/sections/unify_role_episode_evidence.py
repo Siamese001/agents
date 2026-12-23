@@ -24,6 +24,7 @@ from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     BULLET_PROOF_KIND_KEY,
     BULLET_PROOF_QUANTIFIED_METRIC,
     BULLET_SIBLING_FIGURES_KEY,
+    METRIC_LABEL_PLAIN_RULE,
     bullet_business_outcome_proof_rule,
     bullet_sibling_figures_rule,
     experience_bullet_mandatory_proof,
@@ -711,7 +712,7 @@ def format_unify_role_episode_evidence_pack(
             )
             if _selected_is_quantified
             else "  metric_outcome_usage_contract: use exactly the selected_metric_outcome_id for this "
-            "bullet; name one of its surface_tokens as the bullet's delivery detail (what was built), "
+            f"bullet; {METRIC_LABEL_PLAIN_RULE}, as the bullet's delivery detail (what was built), "
             "never as its result, and state the slot's mandatory_result below; record that one ID in "
             "change_log.metric_outcome_ids; set metric_raw to that one ID; do not invent numbers."
             if _outcome_proof

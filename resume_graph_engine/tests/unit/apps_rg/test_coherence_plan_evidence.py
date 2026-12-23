@@ -26,6 +26,7 @@ from apps_rg.runtime.c0.allocation.contracts_and_validation import (
     canonical_allocation_digest,
 )
 from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
+    METRIC_LABEL_PLAIN_RULE,
     SAME_NUMBER_RULE_ID,
     bullet_quantified_proof_note,
     role_scope_prompt_block,
@@ -35,6 +36,7 @@ from apps_rg.runtime.judges.section_role_needs_block import (
     whole_resume_role_needs,
 )
 from apps_rg.runtime.quality.overlap_engine import ResumeUnit, evaluate_resume_overlap
+from apps_rg.runtime.validators.unify_role_episode_x2 import _metric_token_visible_in_text
 from apps_rg.runtime.validators.ibm_x2.metric_and_overlap_checks import _ibm_metric_anchors_on_assigned_bullets
 
 _TEAM_METRIC = "adoption workshops across a 20-member distributed global team spanning EMEA and APAC"
@@ -219,6 +221,16 @@ def test_every_line_copied_from_the_base_resume_reaches_the_review_as_printed() 
     for line in ("BSc in Logistics, Depot College (With Distinction)", "Certified Loader, Depot Board, 2010",
                  "Employer 2 — Title 2", "Town 2 | Jan 2002 – Dec 2002"):
         assert line in prompt, line
+
+
+def test_a_metric_label_without_a_figure_is_restated_in_words_the_visibility_gate_accepts() -> None:
+    """Run 49 printed a coined metric label whole because the writer was told to name one; the gate never needed that."""
+    metric = "metric_unify_dependency_graph_refactor_blast_radius_visibility"
+    plain = "Mapped software dependencies so modernization planning had visibility into what each change would touch."
+    assert _metric_token_visible_in_text(metric, plain)
+    assert _metric_token_visible_in_text(metric, "Mapped how old systems call each other.") is None
+    assert "keeping most of that token's main words" in METRIC_LABEL_PLAIN_RULE
+    assert "not stacked together as a label" in METRIC_LABEL_PLAIN_RULE
 
 
 def test_a_bare_number_is_two_results_only_when_different_things_are_counted() -> None:

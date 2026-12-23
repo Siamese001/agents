@@ -2711,6 +2711,13 @@ SOURCE_WORDING_RESTATEMENT_RULE: str = (
     "what result), keeping its meaning, scope and figures exactly; never copy the phrase as it stands, "
     "never stack three or more modifiers before a noun, and spell out an acronym or leave it out."
 )
+# How a bullet surfaces a metric node that carries no figure. Its tokens are often coined labels, and "name one of
+# its surface_tokens" had run 49 print one whole. The visibility gate (validators/unify_role_episode_x2.py) also
+# accepts a sentence that keeps most of a token's content words, so the writer is told that form.
+METRIC_LABEL_PLAIN_RULE: str = (
+    "say in plain words what one of its surface_tokens names, keeping most of that token's main words but "
+    "spread through the sentence, not stacked together as a label"
+)
 # Judge-packet fields that name a capability rather than state work (judges/judge_evidence_statements.py
 # marks their statements as capability labels; "skill_*" keys are labels too).
 CAPABILITY_LABEL_FIELDS: tuple[str, ...] = (
