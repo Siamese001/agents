@@ -452,6 +452,7 @@ class HostCliOutreachDrafter:
         persona: AudiencePersona | None,
         touch_number: int,
         prior_subject: str = "",
+        prior_fact_ids: Sequence[str] = (),
         feedback: Sequence[str] = (),
     ) -> tuple[Any, set[str]]:
         facts = list(candidate.grounded_facts)
@@ -487,6 +488,12 @@ class HostCliOutreachDrafter:
             "- Mention company priorities only when the briefing says it is verified.",
             f"- touch_number must be {int(touch_number)}; metric_bindings maps each metric you quote to its fact_id.",
         ]
+        used = sorted(allowed & set(prior_fact_ids))
+        if int(touch_number) == 2 and used and len(used) < len(allowed):
+            i0_parts.append(
+                f"- The earlier note already used {', '.join(f'[fact_id:{i}]' for i in used)}. Do not cite or restate "
+                "that result here; the new proof point must be a different fact from C0."
+            )
         if feedback:
             i0_parts.append("PREVIOUS ATTEMPT FAILED THESE CHECKS (fix every one, inside the recipient instructions above):")
             i0_parts.extend(f"- {str(item)[:300]}" for item in list(feedback)[:12] if str(item).strip())
@@ -510,6 +517,7 @@ class HostCliOutreachDrafter:
         persona: AudiencePersona | None,
         touch_number: int,
         prior_subject: str = "",
+        prior_fact_ids: Sequence[str] = (),
         feedback: Sequence[str] = (),
         attempt: int = 0,
     ) -> DraftedTouch:
@@ -521,6 +529,7 @@ class HostCliOutreachDrafter:
             persona=persona,
             touch_number=touch_number,
             prior_subject=prior_subject,
+            prior_fact_ids=prior_fact_ids,
             feedback=feedback,
         )
         cfg = drafting_config(self._config_path)

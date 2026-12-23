@@ -297,6 +297,19 @@ def test_campaign_redrafts_keep_the_first_text_of_every_touch(monkeypatch: pytes
     assert saved[0]["raw_body"] == _NO_QUESTION and saved[0]["drafting_provenance"]["attempt"] == 0
 
 
+def test_the_follow_up_is_told_which_result_the_first_note_used(monkeypatch: pytest.MonkeyPatch) -> None:
+    orchestrator, writer = _live(monkeypatch, _GOOD)
+    orchestrator.generate_full_campaign(_sender(), _opportunity(), auto_research=False)
+    told = ["The earlier note already used [fact_id:bul_unify_004]" in prompt for prompt in writer.prompts]
+    assert told == [False, True, False]
+    # With one fact in all there is no other result to turn to, so nothing is ruled out.
+    orchestrator, writer = _live(monkeypatch, _GOOD)
+    orchestrator.generate_full_campaign(
+        _sender(base_resume_bullet_ids=["bul_unify_004"]), _opportunity(), auto_research=False
+    )
+    assert not any("The earlier note already used" in prompt for prompt in writer.prompts)
+
+
 def test_an_offline_run_leaves_no_writer_text(tmp_path: Path) -> None:
     (tmp_path / SINGLE_FIRST_DRAFT_FILE).write_text("{}", encoding="utf-8")
     OutreachOrchestrator(offline_smoke=True).generate_single_draft(

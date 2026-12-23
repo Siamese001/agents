@@ -105,6 +105,7 @@ class TouchSequencePlanner:
         touch_number: int,
         attempt: int,
         prior_subject: str = "",
+        prior_fact_ids: Sequence[str] = (),
         feedback: Sequence[str] = (),
     ) -> DraftedTouch | None:
         if self.drafting_transport() == OFFLINE_TEMPLATE_TRANSPORT:
@@ -118,6 +119,7 @@ class TouchSequencePlanner:
             persona=persona,
             touch_number=touch_number,
             prior_subject=prior_subject,
+            prior_fact_ids=prior_fact_ids,
             feedback=feedback,
             attempt=attempt,
         )
@@ -208,11 +210,12 @@ class TouchSequencePlanner:
         t1_subject: str = "",
         attempt: int = 0,
         feedback: Sequence[str] = (),
+        t1_fact_ids: Sequence[str] = (),
     ) -> TouchPoint:
         subj = self._thread_subject(t1_subject, opportunity)
         drafted = self.draft_with_model(
             candidate=candidate, opportunity=opportunity, channel=ChannelType.FOLLOW_UP, persona=persona,
-            touch_number=2, attempt=attempt, prior_subject=subj[4:], feedback=feedback,
+            touch_number=2, attempt=attempt, prior_subject=subj[4:], prior_fact_ids=t1_fact_ids, feedback=feedback,
         )
         provenance: dict[str, Any] = drafted.provenance if drafted else offline_template_provenance(2, attempt=attempt)
         grounded_facts = candidate.grounded_facts
@@ -362,7 +365,10 @@ class TouchSequencePlanner:
 
         t1 = self._generate_touch_1(candidate, opportunity, effective_primary, persona, day_offsets[0], sequence_id, attempt=0)
         v1 = self._evaluate_and_repair_touch(t1, candidate, opportunity)
-        t2 = self._generate_touch_2(candidate, opportunity, persona, day_offsets[1], sequence_id, t1_subject=t1.draft.subject, attempt=0)
+        t2 = self._generate_touch_2(
+            candidate, opportunity, persona, day_offsets[1], sequence_id, t1_subject=t1.draft.subject, attempt=0,
+            t1_fact_ids=t1.draft.grounded_facts_used,
+        )
         v2 = self._evaluate_and_repair_touch(t2, candidate, opportunity)
         t3 = self._generate_touch_3(
             candidate, opportunity, persona, day_offsets[2], sequence_id, attempt=0, t1_subject=t1.draft.subject
@@ -392,7 +398,7 @@ class TouchSequencePlanner:
                 elif touch_num == 2:
                     new_touch = self._generate_touch_2(
                         candidate, opportunity, persona, day_offsets[1], sequence_id, t1_subject=t1.draft.subject, attempt=attempt,
-                        feedback=feedback,
+                        feedback=feedback, t1_fact_ids=t1.draft.grounded_facts_used,
                     )
                 else:
                     new_touch = self._generate_touch_3(
