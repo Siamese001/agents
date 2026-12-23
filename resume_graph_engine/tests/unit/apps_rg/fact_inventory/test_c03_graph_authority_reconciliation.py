@@ -12,6 +12,7 @@ from apps_rg.fact_inventory.master_skills_arsenal_ledger import (
     collect_canonical_graph_issues,
     default_arsenal_ledger_path,
 )
+from tools.apply_graph_hygiene_remediation import _reseal_ledger_hardening
 
 ROOT = Path(__file__).resolve().parents[4]
 LEDGER_PATH = default_arsenal_ledger_path(ROOT)
@@ -92,9 +93,20 @@ def test_eligible_skills_bind_exact_fact_edges_and_node_source_refs() -> None:
 
 def test_reconciled_graph_has_no_canonical_shape_issue() -> None:
     reconciled = reconcile_graph_authority(_ledger())
-    # The seals describe the ledger on disk; a reconciled copy is resealed before it is written.
-    for seal in ("node_semantic_hardening", "edge_semantic_hardening", "authority_reconciliation"):
-        reconciled["graph_metadata"].pop(seal)
+    # Resealing rebuilds edges and counts, so the reconciler's own output is checked first: only the seals,
+    # which describe the ledger on disk, are out of date.
+    for issue in collect_canonical_graph_issues(reconciled):
+        code, _, detail = issue.partition(":")
+        if code == "GRAPH_AUTHORITY_RECONCILIATION_MARKER_MISMATCH":
+            assert detail.endswith("offenders=['current_graph_nodes_sha256', 'current_skill_rows_sha256']"), issue
+        else:
+            assert code in {
+                "GRAPH_NODE_SEMANTIC_HARDENING_MARKER_MISSING",
+                "GRAPH_EDGE_SEMANTIC_HARDENING_MARKER_MISSING",
+            }, issue
+    assert reconciled["graph_metadata"]["node_count"] == len(reconciled["graph_nodes"])
+    assert reconciled["graph_metadata"]["edge_count"] == len(reconciled["graph_edges"])
+    reconciled = _reseal_ledger_hardening(reconciled, ROOT.parent)
     assert collect_canonical_graph_issues(reconciled) == []
     assert reconciled["graph_metadata"]["node_count"] == len(reconciled["graph_nodes"])
     assert reconciled["graph_metadata"]["edge_count"] == len(reconciled["graph_edges"])

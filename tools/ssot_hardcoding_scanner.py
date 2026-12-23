@@ -25,6 +25,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
+from tools.ast_nodes import tree_nodes
 from tools.pr_governance_core.common import bootstrap_shared_venv
 
 bootstrap_shared_venv(REPO_ROOT)
@@ -341,7 +342,7 @@ def scan_hardcoded_threshold_literals(
             tree = _parse_cached(py, cache)
             if tree is None:
                 continue
-            for node in ast.walk(tree):
+            for node in tree_nodes(tree):
                 if isinstance(node, ast.Assign):
                     for target in node.targets:
                         if isinstance(target, ast.Name) and target.id in guarded_map:
@@ -499,7 +500,7 @@ def _resolve_env_ratchet_bucket(rel: str, file_ratchet: Mapping[str, int], pkg_r
 def _collect_docstring_node_ids(tree: ast.AST) -> set[int]:
     """Return AST node ids of module, class, and function docstring Constant nodes."""
     doc_ids: set[int] = set()
-    for node in ast.walk(tree):
+    for node in tree_nodes(tree):
         if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
             if node.body and isinstance(node.body[0], ast.Expr) and isinstance(node.body[0].value, ast.Constant) and isinstance(node.body[0].value.value, str):
                 doc_ids.add(id(node.body[0].value))
@@ -550,7 +551,7 @@ def scan_ast_hygiene_and_env_sprawl(
                         "detail": f"{rel}:{lineno} contains '# guardian:' comment without '-- <rationale>'",
                     })
 
-            for node in ast.walk(tree):
+            for node in tree_nodes(tree):
                 if isinstance(node, ast.Expr) and isinstance(node.value, ast.Call) and isinstance(node.value.func, ast.Attribute) and node.value.func.attr == "split":
                     findings.append({
                         "category": "UNASSIGNED_SPLIT_CALL_BUG", "file": rel, "line": node.lineno,
@@ -625,7 +626,7 @@ def _is_length_like(node: ast.AST) -> bool:
 def _iter_bound_literals(tree: ast.AST) -> list[tuple[int, int, str]]:
     """Yield (lineno, value, context) for int literals compared against or passed as size bounds."""
     hits: list[tuple[int, int, str]] = []
-    for node in ast.walk(tree):
+    for node in tree_nodes(tree):
         if isinstance(node, ast.Compare):
             operands = [node.left, *node.comparators]
             if any(_is_length_like(o) for o in operands):

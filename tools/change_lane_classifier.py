@@ -36,6 +36,7 @@ DEFAULT_CHECKER_LOCKED_PATTERNS: tuple[str, ...] = (
     "config/governance/policy_registry.yaml",
     "config/governance/risk_lanes_policy.json",
     "tools/ssot_boundary_auditor.py",
+    "tools/ast_nodes.py",
     "tools/ssot_hardcoding_scanner.py",
     "tools/ssot_sprawl_scanner.py",
     "tools/render_automation_catalog.py",

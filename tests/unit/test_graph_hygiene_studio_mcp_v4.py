@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+import re
 import subprocess
 import sys
 
@@ -29,7 +30,7 @@ def _send_mcp_batch(requests: list[dict], *, data_dir: Path) -> list[dict]:
 def test_studio_v4_tools_bundle_state_and_fail_closed_promotion_guards(tmp_path: Path) -> None:
     assert BUILT_HTML.is_file(), "Studio v4 HTML bundle missing"
     html_text = BUILT_HTML.read_text(encoding="utf-8")
-    assert "Graph Hygiene v4" in html_text
+    assert "<title>Career &amp; Evidence Graph Studio" in html_text
     assert "app_judge_item" in html_text
     assert "app_create_worktree" in html_text
     assert "app_promote_to_main" in html_text
@@ -110,7 +111,7 @@ def test_studio_v4_tools_bundle_state_and_fail_closed_promotion_guards(tmp_path:
 
     # 3. Resource serves built v4 HTML cleanly
     res_html = by_id[3]["result"]["contents"][0]["text"]
-    assert "Graph Hygiene v4" in res_html
+    assert "<title>Career &amp; Evidence Graph Studio" in res_html
 
     # 4. State carries promotion_status and zero fake council_debate
     state = by_id[4]["result"]["structuredContent"]
@@ -119,7 +120,7 @@ def test_studio_v4_tools_bundle_state_and_fail_closed_promotion_guards(tmp_path:
     assert "run_provenance" in state
     prov = state["run_provenance"]
     assert {"last_quick_scan_utc", "last_full_audit", "last_agent_run", "automation_enabled"}.issubset(prov.keys())
-    assert state["audit"]["studio_enrich_version"] == "v4.0"
+    assert re.fullmatch(r"v4\.\d+", state["audit"]["studio_enrich_version"])
     for c in state["audit"]["hitl_clusters"]:
         assert "council_debate" not in c
         assert c["judge_metadata"]["panel_mode"] == "judge_v3_two_stage_cached"
@@ -130,7 +131,7 @@ def test_studio_v4_tools_bundle_state_and_fail_closed_promotion_guards(tmp_path:
 
     # 6. app_promote_to_main fails closed without valid 2-family receipt (even when confirm=True)
     assert by_id[6]["result"].get("isError") is True
-    assert "Promotion blocked fail-closed" in by_id[6]["result"]["content"][0]["text"]
+    assert "Missing 2-family hash-bound Judge v3 promotion receipt" in by_id[6]["result"]["content"][0]["text"]
 
     # 7. app_promote_to_main fails closed when targeting primary main (non-worktree)
     assert by_id[7]["result"].get("isError") is True

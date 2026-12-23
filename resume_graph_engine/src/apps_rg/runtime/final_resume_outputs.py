@@ -537,9 +537,17 @@ def _synthesize_live_graph_section_snapshots(
     target_role: str,
 ) -> dict[str, dict[str, Any]]:
     """Synthesize all resume sections live from sealed graph allocations with scoped HOLD guards."""
+    from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import EXEC_SUMMARY_INTERNAL_PLUMBING_ROOTS
     from apps_rg.runtime.contracts.metric_lexical_primitives import (
         scan_held_figures,
         strip_held_figures,
+    )
+    from apps_rg.runtime.validators.executive_summary_x2 import (
+        EXEC_SUMMARY_MAX_SENTENCES,
+        EXEC_SUMMARY_MECHANICAL_OPENERS,
+        EXEC_SUMMARY_MIN_SENTENCES,
+        check_exec_summary_meta_filler_patterns,
+        check_exec_summary_no_mechanism_inventory,
     )
 
     def _clean_text(text: str, *, section_id: str = "", slot_id: str = "") -> str:
@@ -550,6 +558,15 @@ def _synthesize_live_graph_section_snapshots(
             raw = strip_held_figures(raw, section_id=section_id, slot_id=slot_id)
             raw = re.sub(r"\s{2,}", " ", raw).strip(" ,;:")
         return raw.rstrip(".") + "."
+
+    def _restates(metric: str, claim: str) -> bool:
+        """The claim already says the metric: its figures and nearly all of its words."""
+        words = set(re.findall(r"[a-z0-9$%.+]+", metric.lower()))
+        said = set(re.findall(r"[a-z0-9$%.+]+", claim.lower()))
+        figures = {w for w in words if any(ch.isdigit() for ch in w)}
+        return metric.lower() in claim.lower() or (
+            bool(figures) and figures <= said and len(words - said) <= max(1, len(words) // 3)
+        )
 
     assignments = [
         dict(row) for row in (alloc_plan.get("assignments") or []) if isinstance(row, dict)
@@ -564,6 +581,16 @@ def _synthesize_live_graph_section_snapshots(
     from apps_rg.runtime.resume_resolution import verified_credential_labels
 
     elevated_creds = verified_credential_labels(cred_ids, resume=base)
+    # The summary names only the credentials its own gate allows; vendor certifications stay in the
+    # headline and the certifications block.
+    from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
+        filter_executive_summary_credential_elevation_ids,
+        strip_executive_summary_aws_cert_text,
+    )
+
+    summary_creds = verified_credential_labels(
+        list(filter_executive_summary_credential_elevation_ids(cred_ids)), resume=base
+    )
 
     role_label = str(target_role or "Enterprise AI & Technology Executive").strip()
     headline_rows = by_section.get("headline") or []
@@ -590,22 +617,72 @@ def _synthesize_live_graph_section_snapshots(
         by_section.get("executive_summary") or [],
         key=lambda r: str(r.get("claim_unit_id") or ""),
     )
-    exec_sentences: list[str] = []
-    for idx, row in enumerate(exec_rows[:4]):
+    # The allocator may leave the summary's optional fourth claim empty. The summary still needs its
+    # minimum sentences, so it closes with the best-matched planned work. As in the plan's
+    # own summary slots, Ernst & Young and InsurTech work stays in its role unless the plan put it here,
+    # and platform-internals work never closes the summary.
+    summary_lanes = {str(r.get("employer_lane") or "") for r in exec_rows}
+    summary_roots = {str(r.get("root_id") or "") for r in exec_rows}
+    closers = sorted(
+        (
+            r
+            for section_id, rows in by_section.items()
+            if section_id.endswith("_bullets")
+            for r in rows
+            if str(r.get("root_id") or "") not in summary_roots | EXEC_SUMMARY_INTERNAL_PLUMBING_ROOTS
+            and str(r.get("root_claim_text") or "").strip()
+            and str(r.get("employer_lane") or "") not in {"ey", "insurtech"} - summary_lanes
+        ),
+        key=lambda r: (
+            -float(r.get("target_alignment_score") or 0.0),
+            str(r.get("employer_lane") or "") in summary_lanes,
+            str(r.get("claim_unit_id") or ""),
+        ),
+    )
+    if exec_rows:
+        exec_rows = exec_rows[:EXEC_SUMMARY_MAX_SENTENCES]
+    employers = [str(e.get("employer") or "") for e in (base.get("facts") or {}).get("employment") or () if isinstance(e, dict)]
+
+    def _where(row: dict[str, Any]) -> str:
+        lane = str(row.get("employer_lane") or "").casefold()
+        name = next((e for e in employers if lane and e.casefold().startswith(lane)), "")
+        return f"At {name}" if name else "Earlier in career"
+
+    if any(str(r.get("root_id") or "").endswith("_credentials_quantitative_pedigree") for r in exec_rows):
+        summary_creds = []  # A claim of its own names the credentials; the opener does not repeat them.
+    def _summary_sentence(idx: int, row: dict[str, Any], *, closing: bool = False) -> str:
         claim = str(row.get("root_claim_text") or row.get("root_claim_action") or "").strip()
         metric = str(row.get("metric_text") or "").strip()
         if metric and scan_held_figures(metric, section_id="executive_summary"):
             metric = ""
-        if idx == 0 and elevated_creds:
-            cred_tag = " & ".join(elevated_creds[:2])
+        if idx == 0 and summary_creds:
+            cred_tag = " & ".join(summary_creds[:2])
             sent = f"{role_label} ({cred_tag}) who {claim[0].lower() + claim[1:]}" if claim else f"{role_label} ({cred_tag}) leading regulated enterprise AI and cloud transformations."
+        elif idx == 0 and claim:
+            sent = f"{role_label} who {claim[0].lower() + claim[1:]}"
         else:
             sent = claim
-        if metric and metric.lower() not in sent.lower():
+        if metric and not _restates(metric, sent):
             sent = f"{sent.rstrip('.')}, delivering {metric}"
-        cleaned = _clean_text(sent, section_id="executive_summary")
-        if cleaned:
-            exec_sentences.append(cleaned)
+        first_word = sent.split(" ", 1)[0].lower()
+        if (idx > 1 and first_word in EXEC_SUMMARY_MECHANICAL_OPENERS) or closing:
+            # At most two sentences may open on a bare verb; the later ones, and work added to close the
+            # summary, say where it was done.
+            sent = f"{_where(row)}, {sent[0].lower() + sent[1:]}"
+        # Degree periods ("M.S.") read as sentence ends in the summary's sentence count.
+        sent = re.sub(r"\b([MB])\.([AS])\.", r"\1\2", strip_executive_summary_aws_cert_text(sent))
+        return _clean_text(sent, section_id="executive_summary")
+
+    exec_sentences = [text for idx, row in enumerate(exec_rows) if (text := _summary_sentence(idx, row))]
+    if exec_rows:
+        # The best-matched work whose sentence the summary's own wording checks accept comes first.
+        endings = [text for row in closers if (text := _summary_sentence(len(exec_rows), row, closing=True))]
+        endings.sort(
+            key=lambda text: not (
+                check_exec_summary_meta_filler_patterns(text)[0] and check_exec_summary_no_mechanism_inventory(text)[0]
+            )
+        )
+        exec_sentences += endings[: max(0, EXEC_SUMMARY_MIN_SENTENCES - len(exec_sentences))]
     exec_summary_text = " ".join(exec_sentences)
 
     cap_rows = csuite_capability_display_rows(base)
@@ -626,7 +703,7 @@ def _synthesize_live_graph_section_snapshots(
             metric = str(r.get("metric_text") or "").strip()
             if metric and scan_held_figures(metric, section_id=bullet_sec, slot_id=cid):
                 metric = ""
-            if metric and metric.lower() not in claim.lower():
+            if metric and not _restates(metric, claim):
                 claim = f"{claim.rstrip('.')}, delivering {metric}"
             text = _clean_text(claim, section_id=bullet_sec, slot_id=cid)
             if text:

@@ -33,19 +33,21 @@ from infrastructure.live_execution import LiveExecutionError, require_live_pipel
 
 
 def test_parallel_wave_executes_concurrently_and_synchronizes_at_join(tmp_path: Path) -> None:
-    """Two 0.15s PARALLEL steps execute concurrently in <0.25s and synchronize before JOIN."""
+    """Two PARALLEL steps run at the same time and synchronize before JOIN."""
     engine = WorkflowExecutionEngine("wf_parallel_dag", artifact_dir=tmp_path)
     events: list[str] = []
     lock = threading.Lock()
+    # Each step waits for the other, so a serial run breaks the barrier and fails whatever the machine load.
+    both_running = threading.Barrier(2, timeout=30)
 
     def _p1(ctx: dict) -> dict:
-        time.sleep(0.15)
+        both_running.wait()
         with lock:
             events.append("p1")
         return {"branch": 1}
 
     def _p2(ctx: dict) -> dict:
-        time.sleep(0.15)
+        both_running.wait()
         with lock:
             events.append("p2")
         return {"branch": 2}
@@ -69,13 +71,10 @@ def test_parallel_wave_executes_concurrently_and_synchronizes_at_join(tmp_path: 
         WorkflowStep(step_id="p2", primitive=OrchestrationPrimitive.PARALLEL, handler=_p2),
     ]
 
-    t0 = time.perf_counter()
     report = engine.execute_plan(steps)
-    elapsed = time.perf_counter() - t0
 
     assert report.success is True
     assert report.final_status == WorkflowStatus.COMPLETED
-    assert elapsed < 0.25, f"PARALLEL batch ran serially or slowly: {elapsed:.3f}s"
     assert events[-1] == "join"
     assert set(events[:2]) == {"p1", "p2"}
     assert report.step_results["join_step"].output["sum"] == 3

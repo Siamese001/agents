@@ -354,7 +354,12 @@ class WorkflowExecutionEngine:
                 if step.repair_handler is None or self.counters.is_exhausted(
                     self.budget, RecoveryAction.SCHEMA_REPAIR
                 ):
-                    attempt_outcome["step_recovery_action"] = RecoveryAction.TERMINAL_ESCALATION
+                    # As for a semantic revision: with budget left, report the repair the step still needs.
+                    attempt_outcome["step_recovery_action"] = (
+                        RecoveryAction.TERMINAL_ESCALATION
+                        if self.counters.is_exhausted(self.budget, RecoveryAction.SCHEMA_REPAIR)
+                        else RecoveryAction.SCHEMA_REPAIR
+                    )
                     attempt_outcome["step_diagnostics"]["feedback_action"] = decision.action.value
                     return False, []
 

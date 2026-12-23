@@ -20,6 +20,8 @@ _REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
+from tools.ast_nodes import tree_nodes  # noqa: E402
+
 FORBIDDEN_STORAGE_MODULES = {
     "sqlite3",
     "agents.persistence.sqlite",
@@ -82,7 +84,7 @@ def check_domain_storage_isolation(
                     violations.append(f"{py_file.name}: AST parse error: {e}")
                     continue
 
-            for node in ast.walk(tree):
+            for node in tree_nodes(tree):
                 if isinstance(node, ast.Import):
                     for alias in node.names:
                         if alias.name in FORBIDDEN_STORAGE_MODULES:
@@ -120,7 +122,7 @@ def check_layer_boundaries(target_dir: Path) -> list[str]:
             violations.append(f"{file_path}: Parse error: {e}")
             continue
 
-        for node in ast.walk(tree):
+        for node in tree_nodes(tree):
             if isinstance(node, ast.Import):
                 for alias in node.names:
                     mod = alias.name
@@ -204,7 +206,7 @@ def check_sys_path_purity(
                 except (OSError, SyntaxError, ValueError):
                     continue
 
-            for node in ast.walk(tree):
+            for node in tree_nodes(tree):
                 if isinstance(node, ast.Call):
                     func = node.func
                     if isinstance(func, ast.Attribute) and func.attr in ("insert", "append"):

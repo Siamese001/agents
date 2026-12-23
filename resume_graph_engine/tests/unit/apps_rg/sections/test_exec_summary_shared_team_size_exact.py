@@ -13,6 +13,7 @@ import copy
 
 from apps_rg.runtime.c0.resume_graph_claim_binding import validate_claim_rows_against_resume_graph_allocation
 from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
+    evaluate_executive_summary_leadership_scope,
     executive_summary_lower_bound_rule,
     find_unsupported_exec_summary_quantifiers,
     reserved_details_prompt_block,
@@ -143,3 +144,37 @@ def test_rewrite_feedback_after_a_number_check_names_the_exact_team_size() -> No
     text = format_x2_failure_feedback(gates, selected_fact_plan=SUMMARY_PLAN)
     assert shared_team_size_exact_rule(SUMMARY_PLAN) in text
     assert "105 -> 100+" not in text
+
+
+def test_true_tenure_passes_when_the_plan_also_has_a_figure_with_the_same_digits() -> None:
+    """A "20%" result next to "20+ years" once made the number gate refuse the verified tenure."""
+    def check(text: str) -> list[str]:
+        return find_unsupported_exec_summary_quantifiers(
+            text, verified_numbers={"20", "20%"}, verified_corpus_lower="20+ years scaling platforms. cut errors by 20%."
+        )
+
+    assert check("Technology executive with 20+ years scaling platforms.") == []
+    assert check("Technology executive with 25+ years scaling platforms.") == ["unsupported_tenure:25+ years"]
+    assert check("Technology executive leading 20+ engineers.") == ["unsupported_quantifier:20+"]
+
+
+def test_partner_revenue_is_leadership_scale_only_with_how_it_was_earned() -> None:
+    earned = "Generated $3M in partner-derived revenue from a global AI channel program, pairing cloud alliances with joint blueprints."
+    assert evaluate_executive_summary_leadership_scope(earned)[0] is True
+    assert evaluate_executive_summary_leadership_scope("Owned $3M in partner-derived revenue.")[0] is False
+
+
+def test_a_bare_figure_in_the_opener_does_not_hide_a_complete_scale_sentence() -> None:
+    text = (
+        "AI partnerships executive with $3M in partner-derived revenue across global cloud alliances. "
+        "Led 105 software engineers and data leaders across an energy and utility company, cutting release time by 20%."
+    )
+    assert evaluate_executive_summary_leadership_scope(text) == (True, "scale_signal:105 software engineers")
+
+
+def test_a_second_bare_figure_is_not_the_outcome_of_the_first() -> None:
+    text = "Technology executive with $22M in revenue and 105 engineers across banking and insurance."
+    assert evaluate_executive_summary_leadership_scope(text) == (
+        False,
+        "scale_without_outcome_or_mechanism:$22M in revenue",
+    )

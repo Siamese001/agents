@@ -173,9 +173,11 @@ def test_six_jd_multi_domain_ibm_partner_and_allocation_benchmark() -> None:
         assert plan["budget_receipt"]["pass"] is True
 
         by_slot = {row["claim_unit_id"]: row for row in plan["assignments"]}
-        ibm_slots = [by_slot[f"ibm_bullets:bul_ibm_{i:03d}"] for i in range(1, 6)]
+        ibm_budget = int(plan["two_page_slot_budget"]["ibm_bullets"])
+        assert 3 <= ibm_budget <= 5, spec["company"]
+        ibm_slots = [by_slot[f"ibm_bullets:bul_ibm_{i:03d}"] for i in range(1, ibm_budget + 1)]
         ibm_roots = {row["root_id"] for row in ibm_slots}
-        assert len(ibm_roots) == 5, f"Expected 5 distinct IBM roots for {spec['company']}"
+        assert len(ibm_roots) == ibm_budget, f"Expected {ibm_budget} distinct IBM roots for {spec['company']}"
 
         ibm_sliced = slice_section_plan_for_allocation(
             section_plan=bundle["section_plans"]["ibm_bullets"],

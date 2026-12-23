@@ -40,7 +40,7 @@ def test_all_11_executable_roots_covered_across_boundary_and_budget_linters() ->
     assert set(SUBPROCESS_SCAN_DIRS) == ALL_11_EXECUTABLE_ROOTS
     assert set(SUBSYSTEM_TARGETS) == ALL_11_EXECUTABLE_ROOTS - {"tools"}
     assert set(LAYER_PROD_DIRS) == ALL_11_EXECUTABLE_ROOTS
-    assert set(PURITY_PROD_DIRS) == ALL_11_EXECUTABLE_ROOTS - {"apps_eval"}
+    assert set(PURITY_PROD_DIRS) == ALL_11_EXECUTABLE_ROOTS
 
 
 def test_outreach_pytest_ini_enforces_180s_timeout_and_negative_fixture_fails(tmp_path: Path) -> None:

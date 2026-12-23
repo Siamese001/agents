@@ -253,6 +253,8 @@ def allocate_candidate_sets(
     optional_decisions: dict[str, dict[str, Any]] = {}
     search_states = 0
     budget_exhausted = False
+    # Off once every bullet is picked: figures nobody stated then go back (see restore_unstated_figures).
+    bullets_leave_figures = True
     from apps_rg.runtime.c0.c0_perf_sync_helpers import compute_distinct_root_sections, slot_priority_tier
     from apps_rg.fact_inventory.skills_graph.constants import (
         SKILL_SENIORITY_TIER_EXECUTIVE,
@@ -279,6 +281,10 @@ def allocate_candidate_sets(
     )
     quantified_roots_by_lane: dict[str, set[str]] = defaultdict(set)
     root_fp_options_by_lane: dict[str, dict[str, list[frozenset[str]]]] = defaultdict(lambda: defaultdict(list))
+    # Roots that also hold an approved metric with no figure: they can state a result without their figure.
+    unfigured_metric_roots: set[str] = set()
+    # Every bullet row that states a figure, by root: who could still tell a figure another bullet leaves out.
+    figured_bullet_rows_by_root: dict[str, list[tuple[_Slot, dict[str, Any]]]] = defaultdict(list)
     for slot in slots:
         if not slot.section_id.endswith("_bullets") or not slot.employer_lane:
             continue
@@ -290,9 +296,12 @@ def allocate_candidate_sets(
             if mid and rid:
                 fp_set = frozenset(row.get("metric_fingerprint_tokens") or ())
                 if fp_set:
+                    figured_bullet_rows_by_root[rid].append((slot, row))
                     opts = root_fp_options_by_lane[slot.employer_lane][rid]
                     if fp_set not in opts:
                         opts.append(fp_set)
+                else:
+                    unfigured_metric_roots.add(rid)
     sole_fingerprints_by_lane: dict[str, set[str]] = defaultdict(set)
     sole_fps_by_lane_root: dict[str, dict[str, frozenset[str]]] = defaultdict(dict)
     multi_option_roots_by_lane: dict[str, set[str]] = defaultdict(set)
@@ -623,6 +632,63 @@ def allocate_candidate_sets(
     def count_feasible_rows(slot: _Slot) -> int:
         return sum(1 for row in eligible_by_slot[slot.slot_id] if _is_row_feasible(row, slot))
 
+    def other_employer_needs_figure(slot: _Slot, fps: frozenset[str] | set[str]) -> bool:
+        """Another employer's work has only this figure to state, and an open bullet can still state it.
+
+        Leaving the figure to work that is not picked would drop it from the resume.
+        """
+        return bullets_leave_figures and any(
+            other_rid not in unfigured_metric_roots
+            and bool(fps & other_fps)
+            and any(
+                other.slot_id not in chosen
+                and bool(fps & set(row.get("metric_fingerprint_tokens") or ()))
+                and _is_row_feasible(row, other)
+                for other, row in figured_bullet_rows_by_root[other_rid]
+                if other.employer_lane == lane
+            )
+            for lane, root_fps in sole_fps_by_lane_root.items()
+            if lane != slot.employer_lane
+            for other_rid, other_fps in root_fps.items()
+        )
+
+    def restore_unstated_figures() -> None:
+        """A bullet that left a figure to other work takes it back when no picked bullet states it.
+
+        The bullet changes only to the row it would have ranked first had it not left the figure, and
+        only when that row keeps every figure the bullet already states.
+        """
+        nonlocal bullets_leave_figures
+        bullets_leave_figures = False
+        for slot in required_slots:
+            row = chosen.get(slot.slot_id)
+            if row is None or not slot.section_id.endswith("_bullets"):
+                continue
+            stated = set(row.get("metric_fingerprint_tokens") or ())
+            left_to_others = {
+                fp
+                for lane, root_fps in sole_fps_by_lane_root.items()
+                if lane != slot.employer_lane
+                for other_rid, other_fps in root_fps.items()
+                if other_rid not in unfigured_metric_roots
+                for fp in other_fps
+                if not used_fingerprint_tokens[fp]
+            }
+            if not left_to_others:
+                continue
+            release(row, slot)
+            best = next(iter(feasible_rows(slot)[0]), None)
+            best_figures = set((best or {}).get("metric_fingerprint_tokens") or ())
+            if (
+                best is not None
+                and stated <= best_figures
+                and left_to_others & best_figures
+                # A real result only: "BCBS 239" carries digits but is a rule's name.
+                and is_quantified_metric_outcome_text(str(best.get("metric_text") or ""))
+            ):
+                row = chosen[slot.slot_id] = best
+            occupy(row, slot)
+
     def feasible_rows(slot: _Slot) -> tuple[list[dict[str, Any]], frozenset[str], int]:
         rows: list[dict[str, Any]] = [
             row for row in eligible_by_slot[slot.slot_id] if _is_row_feasible(row, slot)
@@ -658,16 +724,21 @@ def allocate_candidate_sets(
                 return False
             if slot.section_id == "executive_summary":
                 return bool(r_fps & lane_sole_fps)
+            # Work that can also state a result without a figure leaves the figure to another employer's
+            # work that has nothing else to state.
+            if rid in unfigured_metric_roots and other_employer_needs_figure(slot, r_fps):
+                return True
             if rid not in lane_multi_roots:
                 return False
             own_req = set(lane_root_sole_fps.get(rid) or ())
             extra_fps = r_fps - own_req
             if not extra_fps:
                 return False
+            # A figure is stated once in the whole resume, so taking another employer's only figure
+            # leaves that employer's bullet with none.
             return any(
-                other_rid != rid and bool(extra_fps & other_fps)
-                for other_rid, other_fps in lane_root_sole_fps.items()
-            )
+                other_rid != rid and bool(extra_fps & other_fps) for other_rid, other_fps in lane_root_sole_fps.items()
+            ) or other_employer_needs_figure(slot, extra_fps)
 
         mandate_alignment_floor = (
             EXEC_SUMMARY_MANDATE_ALIGNMENT_FLOOR
@@ -1144,6 +1215,7 @@ def allocate_candidate_sets(
             receipt=receipt,
         )
 
+    restore_unstated_figures()
     optional_slot_decisions = [optional_decisions[slot.slot_id] for slot in optional_slots]
     for slot in optional_slots:
         if slot.slot_id in optional_chosen:

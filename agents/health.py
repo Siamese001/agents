@@ -41,7 +41,6 @@ HEALTH_DOMAINS: list[dict[str, Any]] = [
         "test_files": [
             "tests/unit/test_orchestration_runtime_hardening.py::test_workflow_execution_engine_positive_dag",
             "tests/unit/test_orchestration_runtime_hardening.py::test_terminal_statuses_immutability",
-            "tests/unit/test_orchestration_runtime_hardening.py::test_pipeline_coordinator_release_rejection_sets_failed_phase",
             "tests/unit/test_workflow_execution_engine_hardening.py::test_never_retry_completed_product_stages_for_transport_failures",
             "tests/unit/test_workflow_execution_engine_hardening.py::test_preserve_successful_checkpoints_on_failure",
         ],

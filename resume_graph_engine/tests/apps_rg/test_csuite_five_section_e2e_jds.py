@@ -11,7 +11,6 @@ import pytest
 
 from apps_rg.runtime.assembly.competencies_display import csuite_capability_display_rows
 from apps_rg.runtime.assembly.full_resume_text import (
-    flatten_final_resume_to_text,
     format_cert,
     format_edu,
 )
@@ -57,6 +56,23 @@ TARGET_JDS: tuple[tuple[str, str, str, str, str], ...] = (
         "Head of AI Strategy - Firmwide AI",
         "citi_head_of_ai_strategy_jd.txt",
         "citi_head_of_ai_strategy_briefing.md",
+    ),
+)
+# Postings whose best unnamed employer is weakly matched insurance work.
+SUMMARY_ONLY_JDS: tuple[tuple[str, str, str, str, str], ...] = (
+    (
+        "anthropic",
+        "Anthropic",
+        "Manager, Applied AI Architecture, Partnerships",
+        "anthropic_manager_applied_ai_architecture_partnerships_jd.txt",
+        "anthropic_manager_applied_ai_architecture_partnerships_briefing.md",
+    ),
+    (
+        "invesco",
+        "Invesco",
+        "Global Head of Advanced Engineering",
+        "invesco_global_head_advanced_engineering_jd.txt",
+        "invesco_global_head_advanced_engineering_briefing.md",
     ),
 )
 
@@ -222,7 +238,10 @@ def test_canonical_pipeline_e2e_across_three_jds(
     assert "Boca Raton, FL" not in rendered_txt.splitlines()[1]
 
 
-def test_canonical_exec_summary_passes_the_summary_gates(tmp_path: Path) -> None:
+@pytest.mark.parametrize(("slug", "company", "role", "jd_file", "briefing_file"), TARGET_JDS + SUMMARY_ONLY_JDS)
+def test_canonical_exec_summary_passes_the_summary_gates(
+    tmp_path: Path, slug: str, company: str, role: str, jd_file: str, briefing_file: str
+) -> None:
     """Verify canonical executive summary passes the writer's own summary gates."""
     from apps_rg.runtime.validators.executive_summary_x2 import (
         check_exec_summary_meta_filler_patterns,
@@ -234,18 +253,17 @@ def test_canonical_exec_summary_passes_the_summary_gates(tmp_path: Path) -> None
         check_synthesis_quality,
     )
 
-    citi_dir = tmp_path / "citi"
+    run_dir = tmp_path / slug
     emit_final_resume_product_outputs(
-        citi_dir,
+        run_dir,
         repo_root=RG_SRC_ROOT,
         required=True,
-        target_company="Citi",
-        target_role="Head of AI Strategy - Firmwide AI",
-        jd_text=(TARGETING_DIR / "citi_head_of_ai_strategy_jd.txt").read_text(encoding="utf-8"),
-        briefing_text=(TARGETING_DIR / "citi_head_of_ai_strategy_briefing.md").read_text(encoding="utf-8"),
+        target_company=company,
+        target_role=role,
+        jd_text=(TARGETING_DIR / jd_file).read_text(encoding="utf-8"),
+        briefing_text=(TARGETING_DIR / briefing_file).read_text(encoding="utf-8"),
     )
-    spine = json.loads((citi_dir / FINAL_RESUME_ASSEMBLY_JSON_RELPATH).read_text(encoding="utf-8"))
-    rendered = flatten_final_resume_to_text(spine)
+    spine = json.loads((run_dir / FINAL_RESUME_ASSEMBLY_JSON_RELPATH).read_text(encoding="utf-8"))
     exec_sec = next(s for s in spine["sections"] if s["section_id"] == "executive_summary")
     thesis = exec_sec["l2_output_snapshot"]["resume_display_text"]
 
@@ -260,6 +278,11 @@ def test_canonical_exec_summary_passes_the_summary_gates(tmp_path: Path) -> None
     ):
         ok, reason = fn(thesis)
         assert ok is True, f"{fn.__name__} failed: {reason}"
+    # No insurance or early-career role is told in these summaries, in the plan's sentences or the added one.
+    for section in spine["sections"]:
+        if section["section_id"] in ("insurtech_bullets", "ey_bullets"):
+            for bullet in section["l2_output_snapshot"]["bullets"]:
+                assert " ".join(bullet["bullet_text"].split()[1:7]) not in thesis, bullet["bullet_text"]
 
 
 

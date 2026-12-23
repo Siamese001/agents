@@ -5,8 +5,8 @@ from __future__ import annotations
 from pathlib import Path
 
 from apps_rg.runtime.aggregation.cross_section_x2 import (
+    VERDICT_FAIL,
     VERDICT_PASS,
-    VERDICT_WARN,
     run_cross_section_x2_gates,
 )
 from apps_rg.runtime.c0.c0_fact_anchor import build_fact_anchor
@@ -210,5 +210,5 @@ def test_cross_section_x2_enforces_cosine_ceilings_and_gerund_rhythm() -> None:
         sealed_index={"pointers": []},
     )
     intent_gate_bad = next(g for g in gates_bad if g.gate_id == "x2_cross_section_section_intent_conflict")
-    assert intent_gate_bad.verdict == VERDICT_WARN
+    assert intent_gate_bad.verdict == VERDICT_FAIL
     assert "slalom_bullets_gerund_rhythm_excess" in (intent_gate_bad.observed or [])

@@ -913,7 +913,7 @@ _EXEC_SUMMARY_LEADERSHIP_SCALE_RE: re.Pattern[str] = re.compile(
     r"\b\d+\+?(?:\s+|-)(?:software\s+engineers?|engineers?|data\s+leaders?|specialists?|person|people|architects?|technologists?|team\s+members?)\b|"
     r"\b(?:from\s+)?\d+\s+to\s+\d+\s+(?:specialists?|engineers?|leaders?|people|members?)?\b|"
     r"\b\d+\s+(?:enterprise\s+)?(?:ai\s+and\s+analytics\s+)?charters?\b|"
-    r"\$\d+(?:\.\d+)?\s*m\+?\s+(?:in\s+)?(?:cumulative\s+|sow\s+|ip-led\s+|productized\s+|platform\s+|annual\s+|client\s+|program\s+)?(?:portfolio|sow|revenue|arr|p&l|value|budget)\b|"
+    r"\$\d+(?:\.\d+)?\s*m\+?\s+(?:in\s+)?(?:cumulative\s+|sow\s+|ip-led\s+|partner[-\s](?:derived|sourced)\s+|productized\s+|platform\s+|annual\s+|client\s+|program\s+)?(?:portfolio|sow|revenue|arr|p&l|value|budget)\b|"
     r"\b(?:directing|directed|led|leading|ran|running|scaled|scaling|built\s+and\s+led|stewarding|stewarded|oversaw|managed)\s+(?:a\s+|an\s+)?(?:\d+\+?[-\s]?(?:person|engineer|member|specialist)?\s+)?(?:(?:engineering|data)(?:\s+and\s+(?:engineering|data))?\s+organizations?|cloud\s+and\s+ai\s+practice|ai\s+practice|practice|organization|organizations|multi-charter|portfolio|global\s+teams?)\b|"
     r"\b(?:p&l\s+(?:ownership|stewardship|accountability|execution)|practice\s+leadership|engineering\s+organization\s+scale)\b"
     r")",
@@ -967,7 +967,6 @@ def evaluate_executive_summary_leadership_scope(
 ) -> tuple[bool, str]:
     """Check whether executive summary surfaces verified executive leadership scale."""
     raw = str(text or "").strip()
-    scale_match = _EXEC_SUMMARY_LEADERSHIP_SCALE_RE.search(raw)
     cited_ids: set[str] = set()
     if isinstance(claim_ledger, (list, tuple)):
         for row in claim_ledger:
@@ -976,13 +975,26 @@ def evaluate_executive_summary_leadership_scope(
                     if s := str(sid or "").strip():
                         cited_ids.add(s)
     bound_scale_ids = sorted(cited_ids & EXECUTIVE_SUMMARY_LEADERSHIP_SCALE_FACT_IDS)
-    if scale_match:
+    # One complete scale sentence is enough; a bare figure in an earlier sentence does not hide it.
+    # Each sentence is judged on its first figure, so a second bare figure never counts as its outcome.
+    first_success = first_failure = ""
+    judged_sentences: set[str] = set()
+    for scale_match in _EXEC_SUMMARY_LEADERSHIP_SCALE_RE.finditer(raw):
         sentence = _sentence_containing(raw, scale_match.start())
-        if EXEC_SUMMARY_SCALE_FILLER_RE.search(sentence):
-            return False, f"scale_sentence_filler:{EXEC_SUMMARY_SCALE_FILLER_RE.search(sentence).group(0)}"
-        if not _EXEC_SUMMARY_SCALE_OUTCOME_RE.search(sentence.replace(scale_match.group(0), " ")):
-            return False, f"scale_without_outcome_or_mechanism:{scale_match.group(0)}"
-        return True, f"scale_signal:{scale_match.group(0)}"
+        if sentence in judged_sentences:
+            continue
+        judged_sentences.add(sentence)
+        if filler := EXEC_SUMMARY_SCALE_FILLER_RE.search(sentence):
+            # Padding is refused wherever it appears, whatever the other sentences say.
+            return False, f"scale_sentence_filler:{filler.group(0)}"
+        if _EXEC_SUMMARY_SCALE_OUTCOME_RE.search(sentence.replace(scale_match.group(0), " ")):
+            first_success = first_success or f"scale_signal:{scale_match.group(0)}"
+        else:
+            first_failure = first_failure or f"scale_without_outcome_or_mechanism:{scale_match.group(0)}"
+    if first_success:
+        return True, first_success
+    if first_failure:
+        return False, first_failure
     if bound_scale_ids:
         return False, f"bound_scale_fact_not_surfaced:{bound_scale_ids}"
     return False, "missing_verified_leadership_scope_and_scale_proof"
@@ -1043,7 +1055,8 @@ _QUANT_N_PLUS_ORG_RE = re.compile(
     re.IGNORECASE,
 )
 _QUANT_PLUS_TOKEN_RE = re.compile(
-    r"(\$?\s*\d+(?:,\d{3})*(?:\.\d+)?\s*(?:%|m|b|k)?\+)",
+    # No leading space: the token must fall inside the "20+ years" span the tenure rule already checked.
+    r"((?:\$\s*)?\d+(?:,\d{3})*(?:\.\d+)?\s*(?:%|m|b|k)?\+)",
     re.IGNORECASE,
 )
 _QUANT_NUMBER_TOKEN_RE = re.compile(
@@ -1388,7 +1401,7 @@ def evaluate_executive_summary_altitude_x2_gates(
             "x2_executive_summary_leadership_scope_present",
             scale_ok,
             scale_detail,
-            "verified leadership-scale proof (headcount/$M+ IP revenue/practice scale)",
+            "verified leadership-scale proof (headcount/$M+ IP-led or partner-derived revenue/practice scale)",
             None if scale_ok else f"{scale_detail}. State verified leadership scale AND, in the same sentence, how it was run or one verified outcome (e.g. '[N] engineers ... cutting X by [P]%' / '... a $[X]M+ portfolio with zero escalations'); no bare headcount or 'with sustained ... discipline' filler.",
         ),
         _g(

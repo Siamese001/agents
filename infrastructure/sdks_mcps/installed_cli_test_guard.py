@@ -30,7 +30,7 @@ def account_home() -> Path:
     if pwd is not None:
         try:
             return Path(pwd.getpwuid(os.getuid()).pw_dir)
-        except KeyError:
+        except KeyError:  # guardian: allow-silent-swallow -- no user-database entry falls back to HOME below
             pass
     return Path.home()
 
