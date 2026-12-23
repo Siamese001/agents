@@ -4,7 +4,7 @@ Citi (C) - Head of AI Strategy - Firmwide AI targeting brief
 === STRATEGIC MANDATE ===
 - Citi 2025 revenue $85.2B, highest in over a decade; adjusted $86.4B, up 7% YoY
 - Five core engines: Services, Markets, Banking, Wealth, U.S. Personal Banking
-- 2025 RoTCE 8.8%; target 11%-13% in 2027-2028 and 14%-15% in 2029-2031
+- 2025 RoTCE 8.8% on an adjusted basis; target 11%-13% in 2027-2028 and 14%-15% in 2029-2031
 - $30B multi-year capital return plan launched Q2 2026; proof pressure on every growth claim
 - Investor Day 2026 reframed Citi: "a bank built both to grow and perform" — not still fixing
 - Fraser: Citi has the "right to win," not only the right to compete

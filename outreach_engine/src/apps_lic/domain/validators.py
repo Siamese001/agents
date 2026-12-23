@@ -48,6 +48,12 @@ from apps_lic.domain.validators_pkg.lexical_and_style import (
     _load_canonical_spam_phrases,
     validate_high_signal_outreach_touch,
 )
+from apps_lic.domain.validators_pkg.sender_claims import (
+    HELD_FIGURE_STATED,
+    RECIPIENT_COMPANY_CLAIMED,
+    SOUGHT_ROLE_CLAIMED,
+    SenderClaimsValidator,
+)
 from apps_lic.domain.validators_pkg.sequence_x2 import (
     EXEMPLAR_4GRAM_OVERLAP_EXCEEDED,
     INV_LIC_C0_DISJOINT_TOUCH_FACTS,
@@ -75,6 +81,7 @@ __all__ = [
     "FOLLOW_UP_MAX_CHARS",
     "ForbiddenClaimsValidator",
     "GroundingValidator",
+    "HELD_FIGURE_STATED",
     "INV_LIC_C0_DISJOINT_TOUCH_FACTS",
     "INV_RESUME_NO_UNDEFINED_ACRONYMS",
     "LINKEDIN_CONNECTION_MAX_CHARS",
@@ -88,6 +95,9 @@ __all__ = [
     "PAIRWISE_COSINE_EXCEEDED",
     "PCTCertificate",
     "QuestionEndingValidator",
+    "RECIPIENT_COMPANY_CLAIMED",
+    "SOUGHT_ROLE_CLAIMED",
+    "SenderClaimsValidator",
     "SequenceX2Report",
     "SpamTriggerValidator",
     "SubordinateToneValidator",

@@ -2,6 +2,7 @@
 
 from apps_lic.domain.models import ChannelType
 from apps_lic.pipeline.compiler import PromptCompiler
+from infrastructure.config.base_resume_reader import load_base_resume
 
 
 def test_prompt_compiler_assembles_verified_context(sample_candidate, sample_opportunity):
@@ -61,7 +62,8 @@ def test_signature_block_helpers():
     )
 
     exec_sig = get_executive_signature_block("Amit Ayer")
-    assert "Chief Agentic AI Officer" in exec_sig
+    current_job = load_base_resume().current_job
+    assert f"{current_job.title}, {current_job.employer}" in exec_sig.splitlines()
     assert "linkedin.com/in/amitayer1" in exec_sig
 
     rec_sig = get_recruiter_signature_block("Amit Ayer")

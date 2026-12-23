@@ -1,8 +1,8 @@
 """Unmocked tests proving live Outreach QRELS calibration shifts PromptCompiler lead-fact selection.
 
 Verifies:
-1. Default-profile Outreach draft composition resolves lead proof facts dynamically from
-   ``augmented_skills_graph.sqlite`` via ``QuadHybridCandidateRetriever(surface="outreach_engine")``.
+1. Default-profile Outreach draft composition ranks the candidate's own base resume facts with
+   ``augmented_skills_graph.sqlite``, read via ``QuadHybridCandidateRetriever(surface="outreach_engine")``.
 2. Shifting ``outreach_calibration_bundle.v2.json`` weights (BM25-heavy vs Dense/ColBERT-heavy)
    changes the selected lead ``CandidateFact`` in ``PromptCompiler.render_draft_message`` AND
    keeps downstream ``ExecutiveOutreachJudgePanel.evaluate_authoritative`` validation green while
@@ -78,14 +78,11 @@ def test_outreach_qrels_bundle_override_shifts_rendered_lead_fact_and_stays_surf
     opp = TargetOpportunity(
         opportunity_id="opp_qrels_shift_01",
         company_name="Hyperscale Partner Co",
-        role_title="SVP Cloud AI Enablement",
-        industry="Enterprise AI",
+        role_title="Chief Risk Officer",
+        industry="Insurance",
         recipient_name="Marcus Vance",
         recipient_title="VP Alliances",
-        strategic_priorities=[
-            "Anthropic Claude enablement and Gemini Enterprise rollout",
-            "partner co-sell revenue growth",
-        ],
+        strategic_priorities=["capital reserves and solvency", "model risk controls"],
     )
     compiler = PromptCompiler()
     judge = ExecutiveOutreachJudgePanel()
@@ -137,8 +134,10 @@ def test_outreach_qrels_bundle_override_shifts_rendered_lead_fact_and_stays_surf
     assert len(facts_neural) == 1
     assert facts_bm25 != facts_neural
     assert body_bm25 != body_neural
-    assert facts_bm25[0] == "fact_governance_001"
-    assert facts_neural[0] == "fact_partnerships_gtm_001"
+    # The graph only ranks: both leads are base resume bullets, and no graph fact joins the verified facts.
+    own_facts = CandidateProfileLoader.load_default().verified_facts
+    assert {facts_bm25[0], facts_neural[0]} <= {f.fact_id for f in own_facts}
+    assert cand_bm25.verified_facts == cand_neural.verified_facts == own_facts
     assert resume_before == resume_during_override
     assert verdict_bm25.hard_gate_passed, f"Unexpected BM25 verdict failure: {verdict_bm25.violations}"
     assert verdict_neural.hard_gate_passed, f"Unexpected Neural verdict failure: {verdict_neural.violations}"

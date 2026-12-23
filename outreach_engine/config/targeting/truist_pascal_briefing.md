@@ -6,7 +6,7 @@ Truist Financial (NYSE: TFC) — Head of Agentic Engineering (Pascal CAIDO Conte
 - The Forge: Truist's internal AI hub; Head of Agentic Engineering is the most strategically critical builder role inside it
 - AI-enabled receivables platform launched Feb 2026: auto-matches payments/invoices via ML — first agentic proof point
 - Pascal Belaud (CAIDO): hired Nov 2025 from Microsoft (25+ years financial AI); signals scaled agentic delivery mandate
-- SR 26-2 / OCC Bulletin 2026-13 (April 2026): new MRM regime explicitly covers GenAI and agentic systems at banks
+- SR 26-2 / OCC Bulletin 2026-13 (April 2026): new model risk guidance for banks leaves generative and agentic AI out of scope; banks must govern those systems under their own risk management
 - JD paradox: 20+ years InfoSec/risk management required alongside 12+ years AI engineering — Truist frames agentic AI as a security risk vector first, engineering problem second
 
 === LEADERSHIP ===
@@ -22,8 +22,8 @@ Truist Financial (NYSE: TFC) — Head of Agentic Engineering (Pascal CAIDO Conte
 - Azure AI Foundry: enterprise agent orchestration with MCP support, Semantic Kernel, and Entra ID IAM integration
 - Amazon Bedrock AgentCore: model-agnostic execution runtime; modular Gateway and Memory for tool governance
 - Google Vertex AI Agent Engine: unified lifecycle management — model access, orchestration, governance, and session memory
-- SR 26-2 compliance mandate: risk-based AI agent tiering, lifecycle governance, continuous drift monitoring required
-- SR 26-2 / OCC 2026-13 excludes GenAI from revised scope — internal standards must fill the governance gap
+- AI agent governance the bank has to define itself, since SR 26-2 does not cover agents: risk-based agent tiering, lifecycle governance, continuous drift monitoring
+- SR 26-2 / OCC 2026-13 excludes generative and agentic AI from its scope — internal standards must fill the governance gap
 - NIST AI RMF (Govern, Map, Measure, Manage): operational framework for mapping agentic engineering to audit expectations
 - GLBA, PCI DSS, SOX: baseline financial data protection requirements for all agent tool integrations and data access paths
 - Return-to-office mandate: Charlotte NC hybrid 3-5 days per week; in-office culture for delivery ceremonies and team build
@@ -40,6 +40,6 @@ Truist Financial (NYSE: TFC) — Head of Agentic Engineering (Pascal CAIDO Conte
 
 === EXEC SUMMARY FRAMING (not proof) ===
 - Lead angle: build the agentic engineering organization under Pascal Belaud that ships safe, observable, enterprise-grade AI agents at Forge scale
-- Mirror SR 26-2 and Truist's security-first framing — this role is a defensive architect as much as an engineering builder
+- Mirror Truist's security-first framing and the governance gap SR 26-2 leaves for agents — this role is a defensive architect as much as an engineering builder
 - Core trade-off: agentic delivery velocity vs. regulated control discipline; Azure AI Foundry vs. Bedrock AgentCore for primary platform
-- 12-month win: production-ready multi-agent system in one commercial use case with full SR 26-2-aligned governance chain
+- 12-month win: production-ready multi-agent system in one commercial use case with full governance chain under the bank's own AI risk standard

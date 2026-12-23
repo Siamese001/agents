@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import json
+import re
 import threading
 from dataclasses import dataclass, field, fields, replace
 from enum import Enum
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+from infrastructure.config.base_resume_reader import BaseResumeError, base_resume_fingerprint, load_base_resume
 from infrastructure.config.env_loader import get_env_str
 
 
@@ -33,9 +35,278 @@ class RecipientClass(str, Enum):
 
 class RelationshipDistance(str, Enum):
     COLD = "cold"
+    FIRST_DEGREE = "1st_degree"
     SECOND_DEGREE = "2nd_degree"
     WARM_REFERRAL = "warm_referral"
     FORMER_COLLEAGUE = "former_colleague"
+
+
+# What a recipient is called when the brief gives no title or no name.
+DEFAULT_RECIPIENT_TITLES: Dict[RecipientClass, str] = {
+    RecipientClass.TALENT_PARTNER: "Talent Partner",
+    RecipientClass.HIRING_MANAGER: "Hiring Leader",
+    RecipientClass.EXECUTIVE_PEER: "Senior Executive",
+    RecipientClass.BOARD_MEMBER: "Board Member",
+}
+# The one recipient type every entry point uses when nothing says who the reader is.
+DEFAULT_RECIPIENT_CLASS: RecipientClass = RecipientClass.HIRING_MANAGER
+
+_C_LEVEL = r"(?:ceo|cto|cio|cfo|coo|cdo|cpo|cro|cmo|ciso|cito|caio|caido|cdao)"
+_FORMER_JOB_RE = re.compile(r"^\s*(?:(?:former|formerly|retired|previously|past)\b|ex[ -])")
+_TITLE_PART_RE = re.compile(r"[,;/|()]|\s[-\u2013\u2014]\s|\band\b|&")
+# "Office of the CTO", "CIO practice": the title belongs to someone who works for, or with, that executive.
+_SUPPORTS_C_LEVEL_RE = re.compile(
+    rf"\b(?:office of|to|for|reports to|reporting to) (?:the )?{_C_LEVEL}\b|\b{_C_LEVEL} (?:practice|org|organization|office)\b"
+)
+_CHIEF_OFFICER_RE = re.compile(r"^chief (?:\w+ ){0,5}?officer\b(?! (?:practice|search|recruit\w*|roles?|org|organization)\b)")
+_RECRUITER_RE = re.compile(
+    r"\b(?:recruit(?:er|ers|ing|ment)|sourcer|headhunter|executive search|search (?:consultant|partner)|"
+    r"talent (?:acquisition|partner|sourcing|scout))\b"
+)
+_HIRING_RE = re.compile(r"\bhiring (?:manager|leader|lead|executive|director)\b")
+_BOARD_SEAT_RE = re.compile(
+    r"\b(?:(?:member|director) of the board|member board of directors|board (?:member|director|trustee|advis[eo]r|observer)|"
+    r"(?:independent|non executive|nonexecutive|outside) director)\b"
+)
+_C_SUITE_RE = re.compile(rf"\b(?:chief|c level|c suite|{_C_LEVEL})\b")
+_CHAIR_RE = re.compile(r"\b(?<!vice )chair(?:man|woman|person)?\b|^board$")
+_SENIOR_RE = re.compile(
+    r"\b(?:(?:executive|senior) vice president|(?<!vice )president|vice chair(?:man|woman)?|founder|senior executive)\b"
+)
+
+
+def _plain_words(raw: Any) -> str:
+    return re.sub(r"[\W_]+", " ", str(raw or "").lower()).strip()
+
+
+def same_words(left: Any, right: Any) -> bool:
+    """Whether two names or titles differ at most in capitals, spacing and punctuation."""
+    return _plain_words(left) == _plain_words(right)
+
+
+def _plain_title(title: Any) -> str:
+    """A job title in plain words: jobs once held are left out and short forms of vice president are spelled out."""
+    text = str(title or "").lower()
+    current = [part for part in _TITLE_PART_RE.split(text) if part.strip() and not _FORMER_JOB_RE.match(part)]
+    words = _plain_words(" ".join(current) or text)
+    for short, full in (("svp", "senior vp"), ("evp", "executive vp"), ("sr", "senior"), ("vp", "vice president")):
+        words = re.sub(rf"\b{short}\b", full, words)
+    return words
+
+
+def recipient_class_from_title(title: Any) -> Optional[RecipientClass]:
+    """Read the recipient type from a job title, matching whole words; None when the title does not say.
+
+    Recruiter words win over the executives a recruiter serves. Between a board seat and an executive
+    job, the one named first wins.
+    """
+    words = _plain_title(title)
+    if _CHIEF_OFFICER_RE.search(words):
+        return RecipientClass.EXECUTIVE_PEER
+    if _RECRUITER_RE.search(words):
+        return RecipientClass.TALENT_PARTNER
+    if _HIRING_RE.search(words):
+        return RecipientClass.HIRING_MANAGER
+    words = _SUPPORTS_C_LEVEL_RE.sub(" ", words)
+    seat, c_suite = _BOARD_SEAT_RE.search(words), _C_SUITE_RE.search(words)
+    if seat and (c_suite is None or seat.start() < c_suite.start()):
+        return RecipientClass.BOARD_MEMBER
+    if c_suite:
+        return RecipientClass.EXECUTIVE_PEER
+    if re.search(r"\btalent\b", words):
+        return RecipientClass.TALENT_PARTNER
+    if _CHAIR_RE.search(words):
+        return RecipientClass.BOARD_MEMBER
+    if _SENIOR_RE.search(words):
+        return RecipientClass.EXECUTIVE_PEER
+    return None
+
+
+def parse_recipient_class(raw: Any) -> RecipientClass:
+    """Parse a recipient type named in a brief or a flag; text that names none of the four raises ValueError."""
+    if isinstance(raw, RecipientClass):
+        return raw
+    named = recipient_class_from_title(raw)
+    if named is not None:
+        return named
+    words = _plain_words(raw)
+    if re.search(r"\b(?:hiring|manager)\b", words):
+        return RecipientClass.HIRING_MANAGER
+    if re.search(r"\b(?:executive|exec|peer)\b", words):
+        return RecipientClass.EXECUTIVE_PEER
+    raise ValueError(f"Unknown recipient class {raw!r}; use one of {[c.value for c in RecipientClass]}.")
+
+
+# The role's own reporting line: "This role reports to ...", or "Reports to ..." opening a line or a table cell.
+# Anywhere else, "reports to" has somebody else as its subject.
+_REPORTS_TO_RE = re.compile(
+    r"(?:^[\s>#*_\-\u2022]*(?:\d+[.)]\s*)?(?:reports|reporting)|^[\s>#*_\-\u2022]*(?:role|position)(?: reports)"
+    r"|\b(?:you|the (?:successful|selected) candidate) (?:reports?|will report)"
+    r"|\b(?:the|this) (?:role|position|job|post) (?:reports|reporting|will report))"
+    r" (?:directly )?(?:in)?to\b[\s:*_]*(?P<manager>.*)",
+    re.IGNORECASE,
+)
+# "Dr." and "M." do not end a sentence.
+_SHORT_FORM_STOP_RE = re.compile(r"\b(dr|mr|mrs|ms|prof|rev|hon|jr|sr|[a-z])\.", re.IGNORECASE)
+
+
+def _names_person(manager: str, given: str, surname: str) -> bool:
+    """Whether ``manager``, such as "CIO Ana M. Lopez", names this person and not only someone with the surname."""
+    words = [w for w in _plain_words(re.sub(r"['\u2019]s\b", " possessive", manager)).split() if w not in _HONORIFICS]
+    for at, word in enumerate(words):
+        if word != surname or words[at + 1 : at + 2] == ["possessive"]:
+            continue
+        before = [w for w in words[:at] if len(w) > 1]
+        initials = [w for w in words[:at] if len(w) == 1]
+        if given and given in before:
+            named_after = before[: before.index(given)]
+        elif not given or not before or before[-1] in _ROLE_WORDS:
+            if given and initials and initials[0] != given[0]:
+                continue
+            named_after = before
+        else:
+            continue
+        # "the deputy of Ana Lopez" is another person.
+        if named_after[-1:] not in (["of"], ["under"], ["for"], ["with"], ["by"], ["from"]):
+            return True
+    return False
+
+
+def _role_reports_to(name: Any, briefing: Any) -> bool:
+    """Whether the briefing says the role itself reports to this person ("| Reports to CITO Ana Lopez |")."""
+    if is_stand_in_name(name):
+        return False
+    person = [w for part in split_person_name(name)[1] for w in _plain_words(part).split()]
+    if not person:
+        return False
+    given, surname = (person[0] if len(person) > 1 else ""), person[-1]
+    cells = [c for c in re.split(r"[\n|]", str(briefing or "")) if _plain_words(c)]
+    for at, cell in enumerate(cells):
+        match = _REPORTS_TO_RE.search(cell)
+        if match is None:
+            continue
+        # A heading or a table label holds only "Reports to"; the name is in the next line or cell.
+        manager = match.group("manager") if _plain_words(match.group("manager")) else " ".join(cells[at + 1 : at + 2])
+        parts = [p for p in re.split(r"[,;(]|\.(?=\s|$)", _SHORT_FORM_STOP_RE.sub(r"\1", manager)) if _plain_words(p)]
+        # "CIO, Ana Lopez" gives the title first; otherwise what follows the first comma is not the manager.
+        if len(parts) > 1 and _plain_words(parts[0]).split()[-1] in _ROLE_WORDS:
+            parts = parts[1:]
+        if parts and _names_person(parts[0], given, surname):
+            return True
+    return False
+
+
+def resolve_recipient_class(
+    named: Any, title: Any, persona: AudiencePersona | None = None, *, name: Any = "", briefing: Any = ""
+) -> RecipientClass:
+    """The recipient type every entry point uses.
+
+    It is the type named, else a hiring manager for an executive the role reports to, else the one the title
+    shows, else a recruiter when the caller asked for the recruiter persona, else the shared default.
+    """
+    if named is not None and str(named).strip():
+        return parse_recipient_class(named)
+    shown = recipient_class_from_title(title)
+    if shown is None and persona == AudiencePersona.EXECUTIVE_RECRUITER:
+        return RecipientClass.TALENT_PARTNER
+    if shown == RecipientClass.EXECUTIVE_PEER and _role_reports_to(name, briefing):
+        return RecipientClass.HIRING_MANAGER
+    return shown or DEFAULT_RECIPIENT_CLASS
+
+
+# Words that name a job or a group. A recipient "name" that holds one is a stand-in, not a person.
+_ROLE_WORDS = frozenset(
+    {"executive", "hiring", "leader", "leaders", "talent", "lead", "partner", "stakeholder", "team", "recruiter",
+     "recruiting", "manager", "board", "member", "head", "chief", "officer", "president", "vice", "vp", "svp", "evp",
+     "avp", "director", "search", "committee", "founder", "chair", "chairman", "chairwoman", "chairperson",
+     "ceo", "cto", "cio", "cfo", "coo", "cdo", "cpo", "cro", "cmo", "ciso", "cito", "caio", "caido", "cdao"}
+)
+_NO_NAME = frozenset({"", "tbd", "tba", "unknown", "n a", "na", "none", "null", "to be determined", "to be confirmed", "not known"})
+
+
+def names_a_role(text: Any) -> bool:
+    """True when ``text`` holds a job word, such as ``VP Engineering`` or ``Search Committee``."""
+    return bool(_ROLE_WORDS & set(_plain_words(text).split()))
+
+
+def recipient_name_parts(name: Any) -> List[str]:
+    """A recipient name split at commas and spaced dashes, without remarks in parentheses; the first part may be blank."""
+    text = re.sub(r"\([^)]*\)", " ", str(name or ""))
+    return [part.strip() for part in re.split(r",|\s[-\u2013\u2014|]\s", text)]
+
+
+_HONORIFICS = frozenset({"dr", "mr", "mrs", "ms", "miss", "mx", "prof", "professor", "sir", "dame", "lord", "lady", "rev", "hon"})
+_CREDENTIALS = frozenset(
+    {"phd", "dphil", "md", "do", "dds", "jd", "esq", "mba", "ms", "msc", "ma", "ba", "bs", "bsc", "cpa", "cfa", "caia", "frm",
+     "pmp", "pe", "rn", "cissp", "cisa", "cism", "ccp", "fsa", "asa", "shrm", "sphr", "phr", "jr", "sr", "ii", "iii", "iv"}
+)
+
+
+def split_person_name(name: Any) -> tuple[str, List[str]]:
+    """A person's honorific and names in speaking order, without remarks, credentials and suffixes.
+
+    "Morris, Charles" is read last name first.
+    """
+    def bare(token: str) -> str:
+        return re.sub(r"[^\w]", "", token).lower()
+
+    first, *rest = recipient_name_parts(name)
+    tokens = first.split()
+    if len([t for t in tokens if bare(t) not in _HONORIFICS]) == 1:
+        # One word before the comma is a last name; the first name follows, unless that is a job or a credential.
+        given = [t for part in rest if not names_a_role(part) for t in part.split() if bare(t) not in _CREDENTIALS]
+        tokens = [*given, *tokens]
+    honorific = next((t for t in tokens if bare(t) in _HONORIFICS), "")
+    names = [t for t in tokens if bare(t) not in _HONORIFICS]
+    while len(names) > 1 and bare(names[-1]) in _CREDENTIALS:
+        names.pop()
+    return honorific, names
+
+
+def is_stand_in_name(name: Any) -> bool:
+    """True when a recipient name is blank, unknown or a role such as ``Executive Hiring Leader``."""
+    first = recipient_name_parts(name)[0]
+    return _plain_words(name) in _NO_NAME or _plain_words(first) in _NO_NAME or names_a_role(first)
+
+
+_NO_TIE_RE = re.compile(r"\b(?:no|not|non|never|without|isn t|aren t|wasn t)\b")
+_KNOWN_TIES: tuple[tuple[re.Pattern[str], RelationshipDistance], ...] = (
+    (re.compile(r"(?:an? |my )?former (?:colleague|co ?worker)"), RelationshipDistance.FORMER_COLLEAGUE),
+    (re.compile(r"(?:an? |via )?(?:warm (?:intro|introduction|referral)|referral)"), RelationshipDistance.WARM_REFERRAL),
+    (re.compile(r"(?:an? )?(?:second|2nd)(?: degree)?(?: connection)?"), RelationshipDistance.SECOND_DEGREE),
+    (re.compile(r"(?:an? )?(?:first|1st)(?: degree)?(?: connection)?"), RelationshipDistance.FIRST_DEGREE),
+)
+
+
+def parse_relationship_distance(raw: Any) -> RelationshipDistance:
+    """Parse a relationship written in one of the known forms.
+
+    Anything else is cold, because a draft must not claim a tie that may not exist.
+    """
+    if isinstance(raw, RelationshipDistance):
+        return raw
+    words = _plain_words(raw)
+    if not _NO_TIE_RE.search(words):
+        for form, distance in _KNOWN_TIES:
+            if form.fullmatch(words):
+                return distance
+    return RelationshipDistance.COLD
+
+
+def persona_for_recipient(recipient_class: RecipientClass) -> AudiencePersona:
+    """The drafting persona a recipient type uses when the caller names none."""
+    if recipient_class == RecipientClass.TALENT_PARTNER:
+        return AudiencePersona.EXECUTIVE_RECRUITER
+    return AudiencePersona.EXECUTIVE_CONTACT
+
+
+def require_matching_persona(persona: AudiencePersona | None, recipient_class: RecipientClass) -> None:
+    """Refuse a drafting persona that belongs to another recipient type; the note would mix two readers."""
+    if persona is not None and persona != persona_for_recipient(recipient_class):
+        raise ValueError(
+            f"Audience {persona.value} does not match recipient type {recipient_class.value}. "
+            "Name the recipient type, or leave the audience out so it follows the recipient."
+        )
 
 
 @dataclass(frozen=True)
@@ -46,6 +317,26 @@ class CandidateFact:
     statement: str
     metric: Optional[str] = None
     source_reference: Optional[str] = None
+    # The job this fact comes from; blank for facts that did not come from the base resume.
+    employer: str = ""
+    role_title: str = ""
+    dates: str = ""
+
+    @property
+    def held_job(self) -> str:
+        """The job behind this fact, such as ``Partner at IBM, 2017-04 to 2022-10``; blank when unknown."""
+        job = " at ".join(part for part in (self.role_title, self.employer) if part)
+        return ", ".join(part for part in (job, self.dates) if part)
+
+    @property
+    def evidence_text(self) -> str:
+        """The fact as the writer and the judge both see it: statement, metric and the job it comes from."""
+        text = self.statement
+        if self.metric:
+            text += f" (metric: {self.metric})"
+        if self.held_job:
+            text += f" (job: {self.held_job})"
+        return text
 
     @property
     def has_provenance(self) -> bool:
@@ -55,7 +346,11 @@ class CandidateFact:
 
 @dataclass(frozen=True)
 class CandidateProfile:
-    """The authoritative candidate dossier containing candidate facts and competencies."""
+    """The authoritative candidate dossier containing candidate facts and competencies.
+
+    ``target_title`` is the role being sought. It is never a job the candidate has held; the held job
+    is ``current_title`` at ``current_employer``.
+    """
     candidate_id: str
     full_name: str
     target_title: str
@@ -63,6 +358,7 @@ class CandidateProfile:
     verified_facts: List[CandidateFact] = field(default_factory=list)
     key_competencies: List[str] = field(default_factory=list)
     current_title: str = ""
+    current_employer: str = ""
     linkedin_url: str = ""
     github_url: str = ""
     phone: str = ""
@@ -70,18 +366,46 @@ class CandidateProfile:
     location: str = ""
 
     @property
+    def current_role(self) -> str:
+        """Current title and employer for signatures and exports; never the role being sought."""
+        return ", ".join(part for part in (self.current_title, self.current_employer) if part)
+
+    @property
     def grounded_facts(self) -> List[CandidateFact]:
         """Returns only candidate facts that are strictly bound to source evidence."""
         return [f for f in self.verified_facts if f.has_provenance]
 
 
+# What a file may say about the sender. Facts, titles held and employers come only from the base resume.
+PROFILE_FILE_KEYS: frozenset[str] = frozenset(
+    {"schema_version", "candidate_id", "full_name", "name", "target_title", "key_competencies", "linkedin_url", "linkedin",
+     "github_url", "github", "phone", "email", "location", "base_resume_bullet_ids"}
+)
+_FROM_BASE_RESUME_ONLY: frozenset[str] = frozenset(
+    {"verified_facts", "current_title", "current_employer", "executive_summary"}
+)
+
+
+def require_only_known_sender_keys(data: Dict[str, Any], allowed: frozenset[str], where: str) -> None:
+    """Refuse a file that states its own facts, title or employer for the sender instead of base resume bullet ids."""
+    extra = sorted(str(k) for k, v in data.items() if k not in allowed and v not in (None, "", [], {}))
+    if extra:
+        raise BaseResumeError(
+            f"{where} may not state {', '.join(extra)} for the sender. The sender's facts, title and employer come only "
+            f"from the base resume: list base_resume_bullet_ids instead. Allowed keys: {', '.join(sorted(allowed))}."
+        )
+
+
 class CandidateProfileLoader:
-    """Authoritative loader and SSOT for candidate profiles."""
+    """Authoritative loader for candidate profiles.
+
+    The profile file holds contact details, competencies and the base resume bullet ids outreach may
+    use. Facts, titles and employers are read from the approved base resume, never from the profile.
+    """
 
     _lock = threading.Lock()
     _cached_profile: Optional[CandidateProfile] = None
-    _cached_mtime: float = -1.0
-    _cached_path: Optional[Path] = None
+    _cached_key: Optional[tuple[Any, ...]] = None
 
     @classmethod
     def _resolve_profile_path(cls, explicit_path: Path | str | None = None) -> Path:
@@ -96,30 +420,41 @@ class CandidateProfileLoader:
         default_path = pkg_root / "config" / "candidate_profile.json"
         return default_path
 
+    @staticmethod
+    def _facts_from_base_resume(raw_ids: Any) -> List[CandidateFact]:
+        if not isinstance(raw_ids, list) or not raw_ids:
+            raise BaseResumeError("base_resume_bullet_ids must be a non-empty list of base resume bullet ids.")
+        resume = load_base_resume()
+        facts: List[CandidateFact] = []
+        for bullet_id in dict.fromkeys(str(x) for x in raw_ids):
+            job, bullet = resume.find_bullet(bullet_id)
+            facts.append(
+                CandidateFact(
+                    fact_id=bullet.bullet_id,
+                    category=bullet.domain or "experience",
+                    statement=bullet.statement,
+                    metric=bullet.metric,
+                    source_reference=bullet.source_reference,
+                    employer=job.employer,
+                    role_title=job.title,
+                    dates=job.dates,
+                )
+            )
+        return facts
+
     @classmethod
     def load_from_dict(cls, data: Dict[str, Any], overrides: Optional[Dict[str, Any]] = None) -> CandidateProfile:
-        facts_data = data.get("verified_facts") or []
-        facts: List[CandidateFact] = []
-        for f in facts_data:
-            if isinstance(f, dict):
-                facts.append(
-                    CandidateFact(
-                        fact_id=str(f.get("fact_id", "")),
-                        category=str(f.get("category", "general")),
-                        statement=str(f.get("statement", "")),
-                        metric=f.get("metric"),
-                        source_reference=f.get("source_reference"),
-                    )
-                )
-            elif isinstance(f, CandidateFact):
-                facts.append(f)
-
+        """Build the profile. Facts and the current job come from the base resume, whatever ``data`` says."""
+        require_only_known_sender_keys(data, PROFILE_FILE_KEYS, "The candidate profile file")
+        facts = cls._facts_from_base_resume(data.get("base_resume_bullet_ids"))
+        current_job = load_base_resume().current_job
         profile_data: Dict[str, Any] = {
             "candidate_id": str(data.get("candidate_id", "cand_exec")),
             "full_name": str(data.get("full_name") or data.get("name") or "Executive Candidate"),
-            "target_title": str(data.get("target_title") or data.get("title") or "Engineering Leader"),
-            "current_title": str(data.get("current_title") or data.get("title") or ""),
-            "executive_summary": str(data.get("executive_summary") or data.get("background") or ""),
+            "target_title": str(data.get("target_title") or ""),
+            "current_title": current_job.title,
+            "current_employer": current_job.employer,
+            "executive_summary": "",
             "verified_facts": facts,
             "key_competencies": list(data.get("key_competencies") or []),
             "linkedin_url": str(data.get("linkedin_url") or data.get("linkedin") or ""),
@@ -129,6 +464,17 @@ class CandidateProfileLoader:
             "location": str(data.get("location") or ""),
         }
         if overrides:
+            stated = sorted(k for k in _FROM_BASE_RESUME_ONLY if overrides.get(k))
+            if stated:
+                raise BaseResumeError(
+                    f"{', '.join(stated)} may not be overridden: the sender's facts and current job come only from the "
+                    "base resume. Pass base_resume_bullet_ids to choose facts, or build a CandidateProfile directly."
+                )
+            if overrides.get("base_resume_bullet_ids") is not None:
+                profile_data["verified_facts"] = cls._facts_from_base_resume(overrides["base_resume_bullet_ids"])
+            if _plain_words(overrides.get("full_name") or profile_data["full_name"]) != _plain_words(profile_data["full_name"]):
+                # The current job in the base resume belongs to the person the profile names.
+                profile_data["current_title"] = profile_data["current_employer"] = ""
             valid_keys = {f.name for f in fields(CandidateProfile)}
             for k, v in overrides.items():
                 if v is not None and k in valid_keys:
@@ -144,16 +490,11 @@ class CandidateProfileLoader:
     ) -> CandidateProfile:
         resolved = cls._resolve_profile_path(config_path)
         if not resolved.is_file():
-            return cls.load_from_dict({}, overrides)
+            raise FileNotFoundError(f"Candidate profile not found: {resolved}")
 
-        current_mtime = resolved.stat().st_mtime
+        cache_key = (resolved, resolved.stat().st_mtime_ns, base_resume_fingerprint())
         with cls._lock:
-            if (
-                cls._cached_profile is not None
-                and cls._cached_path == resolved
-                and cls._cached_mtime == current_mtime
-                and not overrides
-            ):
+            if cls._cached_profile is not None and cls._cached_key == cache_key and not overrides:
                 return replace(
                     cls._cached_profile,
                     verified_facts=list(cls._cached_profile.verified_facts),
@@ -167,16 +508,14 @@ class CandidateProfileLoader:
             profile = cls.load_from_dict(data, overrides)
             if not overrides:
                 cls._cached_profile = profile
-                cls._cached_mtime = current_mtime
-                cls._cached_path = resolved
+                cls._cached_key = cache_key
             return replace(profile, verified_facts=list(profile.verified_facts))
 
     @classmethod
     def clear_cache(cls) -> None:
         with cls._lock:
             cls._cached_profile = None
-            cls._cached_mtime = -1.0
-            cls._cached_path = None
+            cls._cached_key = None
 
 
 _UNSET_RESOLUTION: Any = object()
@@ -206,35 +545,12 @@ class TargetOpportunity:
         else:
             object.__setattr__(self, "_explicit_unsealed", self.sealed_resolution is None)
         c_name = str(self.company_name or "Target Company").strip()
-        r_name = str(self.recipient_name or "Hiring Leader").strip()
+        recipient_class = parse_recipient_class(self.recipient_class)
+        r_name = str(self.recipient_name or DEFAULT_RECIPIENT_TITLES[recipient_class]).strip()
         object.__setattr__(self, "company_name", c_name)
         object.__setattr__(self, "recipient_name", r_name)
-
-        rc = self.recipient_class
-        if isinstance(rc, str):
-            rc_val = rc.lower().strip()
-            if rc_val in RecipientClass._value2member_map_:
-                rc = RecipientClass(rc_val)
-            elif "talent" in rc_val or "recruiter" in rc_val:
-                rc = RecipientClass.TALENT_PARTNER
-            elif "board" in rc_val:
-                rc = RecipientClass.BOARD_MEMBER
-            else:
-                rc = RecipientClass.HIRING_MANAGER
-            object.__setattr__(self, "recipient_class", rc)
-
-        rd = self.relationship_distance
-        if isinstance(rd, str):
-            rd_val = rd.lower().strip()
-            if rd_val in RelationshipDistance._value2member_map_:
-                rd = RelationshipDistance(rd_val)
-            elif "first" in rd_val or "1st" in rd_val or "warm" in rd_val:
-                rd = RelationshipDistance.FIRST_DEGREE
-            elif "second" in rd_val or "2nd" in rd_val:
-                rd = RelationshipDistance.SECOND_DEGREE
-            else:
-                rd = RelationshipDistance.COLD
-            object.__setattr__(self, "relationship_distance", rd)
+        object.__setattr__(self, "recipient_class", recipient_class)
+        object.__setattr__(self, "relationship_distance", parse_relationship_distance(self.relationship_distance))
 
 
 @dataclass

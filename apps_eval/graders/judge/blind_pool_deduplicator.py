@@ -119,6 +119,12 @@ def is_clear_reactable_prompt(prompt: str) -> bool:
     return (stop_cnt / len(words)) >= 0.12
 
 
+def _domain_anchors(text: str) -> set[str]:
+    """Words of four or more characters, plus three-letter names in capitals such as AIG or IBM."""
+    words = {t for t in re.findall(r"[a-z0-9]{4,}", text.lower()) if t not in _STOPWORDS}
+    return words | (set(re.findall(r"\b[A-Z]{3}\b", text)) - _GENERIC_ACRONYMS)
+
+
 def validate_query_input_quality(
     prompt: str,
     source_evidence_excerpts: Sequence[Mapping[str, Any] | str] = (),
@@ -146,14 +152,15 @@ def validate_query_input_quality(
         reasons.append("QUERY_MISSING_EVALUATION_CRITERION: Query must specify a concrete evaluation dimension or tension.")
 
     if source_evidence_excerpts:
-        ev_text = " ".join(
-            (str(e.get("excerpt") or "") + " " + str(e.get("source") or ""))
-            if isinstance(e, Mapping)
-            else str(e)
-            for e in source_evidence_excerpts
-        ).lower()
-        ev_tokens = {t for t in re.findall(r"[a-z0-9]{4,}", ev_text) if t not in _STOPWORDS}
-        q_tokens = {t for t in re.findall(r"[a-z0-9]{4,}", clean.lower()) if t not in _STOPWORDS}
+        ev_tokens = _domain_anchors(
+            " ".join(
+                (str(e.get("excerpt") or "") + " " + str(e.get("source") or ""))
+                if isinstance(e, Mapping)
+                else str(e)
+                for e in source_evidence_excerpts
+            )
+        )
+        q_tokens = _domain_anchors(clean)
         if ev_tokens and not (q_tokens & ev_tokens):
             reasons.append("QUERY_DISCONNECTED_FROM_EVIDENCE: Query shares zero domain anchors with source evidence excerpts.")
 

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
@@ -24,9 +25,12 @@ from infrastructure.candidate_evidence.contracts import (
 from infrastructure.candidate_evidence.quad_hybrid_retriever import (
     QuadHybridCandidateRetriever,
 )
+from infrastructure.config.base_resume_reader import BASE_RESUME_SOURCE_PREFIX
 from infrastructure.config.env_loader import get_outreach_candidate_graph_db_path
 from infrastructure.types.metric_lexical_primitives import (
+    COMMON_LEXICAL_STOPWORDS,
     normalize_dollar_token,
+    tokenize_words,
 )
 
 C0_ALLOCATION_PLAN_SCHEMA_VERSION = "apps_lic.c0_sequence_allocation.v1"
@@ -346,29 +350,12 @@ def solve_sequence_allocation(
     )
 
 
-_DEFAULT_PROFILE_SOURCE_REFS: frozenset[str] = frozenset(
-    {
-        "canonical_architecture_profile",
-        "canonical_care_profile",
-        "canonical_platform_profile",
-        "canonical_efficiency_profile",
-    }
-)
-
-
-def _is_default_profile_candidate(candidate: Any) -> bool:
-    """Return True when candidate relies only on static default profile or prior live graph facts."""
+def _uses_base_resume_facts(candidate: Any) -> bool:
+    """Return True when every fact the candidate may state is a base resume bullet."""
     grounded = list(getattr(candidate, "grounded_facts", ()) or ())
-    if not grounded:
-        return False
-    saw_default = False
-    for fact in grounded:
-        src = str(getattr(fact, "source_reference", "") or "").strip()
-        if src in _DEFAULT_PROFILE_SOURCE_REFS:
-            saw_default = True
-        elif not src.startswith("candidate_evidence:"):
-            return False
-    return saw_default
+    return bool(grounded) and all(
+        str(getattr(fact, "source_reference", "") or "").startswith(BASE_RESUME_SOURCE_PREFIX) for fact in grounded
+    )
 
 
 def _build_opportunity_retrieval_query(candidate: Any, opportunity: Any) -> str:
@@ -396,16 +383,28 @@ def _build_opportunity_retrieval_query(candidate: Any, opportunity: Any) -> str:
     return str(getattr(candidate, "target_title", "") or "executive leadership").strip()
 
 
+# How many career-graph facts vote on the lead bullet.
+_GRAPH_VOTES = 6
+
+
+def _content_words(text: str) -> set[str]:
+    return set(tokenize_words(text, min_len=4, stopwords=COMMON_LEXICAL_STOPWORDS))
+
+
 def retrieve_calibrated_lead_fact_for_opportunity(
     candidate: Any,
     opportunity: Any,
-    audience_persona: Any = None,
     *,
     bundle_path: str | Path | None = None,
     db_path: str | Path | None = None,
 ) -> Any | None:
-    """Select lead proof fact dynamically via calibrated 4-channel Outreach QRELS retrieval."""
-    if not _is_default_profile_candidate(candidate):
+    """Pick which of the candidate's own base resume facts should lead a draft.
+
+    The calibrated 4-channel retrieval ranks career-graph facts for the opportunity. Each one votes for the
+    base resume facts it shares wording with; words that few of those facts use count more. Nothing from the graph is returned: the
+    result is one of ``candidate.grounded_facts``, or None when the graph has no say.
+    """
+    if not _uses_base_resume_facts(candidate):
         return None
 
     resolved_db = Path(db_path) if db_path is not None else get_outreach_candidate_graph_db_path()
@@ -413,41 +412,29 @@ def retrieve_calibrated_lead_fact_for_opportunity(
         return None
 
     cfg = QuadRetrievalConfig(
-        top_k=6,
+        top_k=_GRAPH_VOTES,
         surface="outreach_engine",
         calibration_bundle_path=str(bundle_path) if bundle_path is not None else None,
         allow_fallback_hydration=False,
     )
     query_text = _build_opportunity_retrieval_query(candidate, opportunity)
     pool = QuadHybridCandidateRetriever(db_path=resolved_db, config=cfg).retrieve(query_text)
-    if pool.abstained or not pool.chunks:
+    if pool.abstained:
         return None
 
-    persona_val = str(getattr(audience_persona, "value", audience_persona) or "executive_contact").lower()
-    favored_cats = (
-        {"leadership", "scale", "delivery"}
-        if "recruiter" in persona_val
-        else {"governance", "scale", "strategy", "architecture"}
-    )
+    fact_words = [(fact, _content_words(fact.statement)) for fact in candidate.grounded_facts]
+    uses = Counter(word for _fact, words in fact_words for word in words)
+    rarity = {word: math.log((1 + len(fact_words)) / count) ** 2 for word, count in uses.items()}
+    votes = [(float(chunk.final_score), _content_words(chunk.verbatim_span)) for chunk in pool.chunks]
 
-    best_chunk = pool.chunks[0]
-    best_score = -1.0
-    for idx, chunk in enumerate(pool.chunks[:6]):
-        score = float(chunk.final_score) - (idx * 1e-4)
-        if chunk.primary_metric_token:
-            score += 0.001
-        if str(chunk.category or "").lower() in favored_cats:
-            score += 0.002
+    best_fact, best_score = None, 0.0
+    for fact, words in fact_words:
+        size = math.sqrt(sum(rarity[word] for word in words)) or 1.0
+        score = sum(
+            weight * sum(rarity[word] for word in words & seen) / (size * math.sqrt(len(seen)))
+            for weight, seen in votes
+            if seen
+        )
         if score > best_score:
-            best_score = score
-            best_chunk = chunk
-
-    from apps_lic.domain.models import CandidateFact
-
-    return CandidateFact(
-        fact_id=best_chunk.fact_id,
-        category=str(best_chunk.category or "experience"),
-        statement=best_chunk.verbatim_span,
-        metric=best_chunk.primary_metric_token or None,
-        source_reference=f"candidate_evidence:{best_chunk.fact_id}",
-    )
+            best_fact, best_score = fact, score
+    return best_fact

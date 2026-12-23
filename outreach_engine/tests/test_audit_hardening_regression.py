@@ -111,8 +111,9 @@ def test_canonical_dispatch_respects_target_role(tmp_path: Path) -> None:
     result = run_canonical_apps_lic_spine(ingress_payload, artifact_dir=tmp_path / "dispatch_role")
     assert result["x3_code"] == "X3D_ALLOW_FINISH"
     assert result["is_valid"] is True
-    # Verify the draft body reflects the custom role
-    assert "VP of Cognitive Systems" in result["message"]
+    # The role reaches the draft: this reader is a hiring manager, so the subject names it.
+    draft = json.loads((tmp_path / "dispatch_role" / "outreach_draft.json").read_text(encoding="utf-8"))
+    assert "VP of Cognitive Systems" in draft["subject"]
 
 
 def test_research_disable_flag_works(repo_root: Path, tmp_path: Path) -> None:

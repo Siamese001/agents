@@ -148,7 +148,9 @@ def test_split_30_pools_and_outreach_human_rubric_store_isolation(tmp_path: Path
     res_recs = load_engine_human_records(REPO_ROOT, "resume_engine")
     out_recs = load_engine_human_records(REPO_ROOT, "outreach_engine")
     assert len(res_recs) == 1 and res_recs[0].case_id == "rg_gold_007"
-    assert len(out_recs) == 0
+    # The person's outreach labels grow over time; only labels from the other engine would be wrong here.
+    assert all(r.judge_surface.startswith("outreach_engine:") for r in out_recs)
+    assert not {r.case_id for r in out_recs} & {r.case_id for r in res_recs}
 
     # Verify outreach_human_rubric_v3 blocks PASS if non-generic voice or insight or reply hook is False
     v2_doc = load_and_verify_external_rubric_v2(REPO_ROOT / DEFAULT_EXTERNAL_RUBRIC_V2_REL_PATH)

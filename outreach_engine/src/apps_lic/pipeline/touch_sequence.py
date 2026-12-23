@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 import uuid
+from collections.abc import Callable
 from typing import Any, List, Optional, Sequence
 
 from apps_lic.domain.models import (
@@ -17,6 +18,7 @@ from apps_lic.domain.models import (
     TargetOpportunity,
     TouchPoint,
     TouchSequence,
+    persona_for_recipient,
 )
 from apps_lic.domain.repair import DeterministicDraftRepairer
 from apps_lic.domain.validators import (
@@ -47,6 +49,7 @@ from apps_lic.runtime.providers.host_cli_drafting import (
     HostCliOutreachDrafter,
     offline_template_provenance,
     resolve_lic_drafting_transport,
+    salutation_for,
     summarize_drafting_provenance,
 )
 from apps_lic.runtime.stage_ledger import OutreachStageLedgerBuilder
@@ -103,6 +106,7 @@ class TouchSequencePlanner:
         touch_number: int,
         attempt: int,
         prior_subject: str = "",
+        prior_fact_ids: Sequence[str] = (),
         feedback: Sequence[str] = (),
     ) -> DraftedTouch | None:
         if self.drafting_transport() == OFFLINE_TEMPLATE_TRANSPORT:
@@ -116,9 +120,24 @@ class TouchSequencePlanner:
             persona=persona,
             touch_number=touch_number,
             prior_subject=prior_subject,
+            prior_fact_ids=prior_fact_ids,
             feedback=feedback,
             attempt=attempt,
         )
+
+    @staticmethod
+    def _draft_metadata(attempt: int, provenance: dict[str, Any], drafted: DraftedTouch | None) -> dict[str, Any]:
+        metadata: dict[str, Any] = {"attempt": attempt, "drafting_provenance": provenance}
+        if drafted is not None:
+            metadata["writer_first_draft"] = drafted.raw_record()
+        return metadata
+
+    @staticmethod
+    def _keep_first_draft(first: TouchPoint, redrafted: TouchPoint) -> None:
+        """Carry the writer's first text over to a redraft, so the run folder keeps what was written first."""
+        raw = first.draft.metadata.get("writer_first_draft")
+        if raw:
+            redrafted.draft.metadata["writer_first_draft"] = raw
 
     def _generate_touch_1(
         self,
@@ -137,18 +156,15 @@ class TouchSequencePlanner:
         )
         provenance: dict[str, Any] = drafted.provenance if drafted else offline_template_provenance(1, attempt=attempt)
         grounded_facts = candidate.grounded_facts
-        primary_fact = (
-            grounded_facts[0].statement
-            if grounded_facts
-            else "driving enterprise platform and engineering transformations"
-        )
+        role_sought = candidate.target_title or opportunity.role_title
         if drafted is not None:
             t1_subject, t1_body, facts_used = drafted.subject, drafted.body, list(drafted.fact_ids)
         elif persona == AudiencePersona.EXECUTIVE_RECRUITER and effective_primary != ChannelType.LINKEDIN_CONNECTION:
             t1_body = (
-                f"Hi {opportunity.recipient_name},\n\n"
-                f"Targeting {candidate.target_title} leadership opportunities at {opportunity.company_name}.\n"
-                f"Track record includes {primary_fact}.\n\n"
+                f"{salutation_for(opportunity.recipient_name)}\n\n"
+                f"Targeting {role_sought} leadership opportunities at {opportunity.company_name}. "
+                f"{self._compiler.experience_sentence(grounded_facts[0]) if grounded_facts else ''}".strip()
+                + "\n\n"
                 f"Would you be open to a brief conversation regarding current or upcoming mandates?"
             )
             t1_subject = f"{opportunity.company_name} / {opportunity.role_title} perspective"
@@ -169,13 +185,13 @@ class TouchSequencePlanner:
         t1_draft = OutreachMessageDraft(
             draft_id=f"{sequence_id}_t1",
             channel=effective_primary,
-            subject=t1_subject or f"{opportunity.company_name} / {opportunity.role_title} perspective",
+            subject=t1_subject or self._default_subject(opportunity),
             body=t1_body,
             signature_block=sig_block,
             grounded_facts_used=facts_used,
             research_metadata={"research_digest": opportunity.research_digest},
             audience_persona=persona,
-            metadata={"attempt": attempt, "drafting_provenance": provenance},
+            metadata=self._draft_metadata(attempt, provenance, drafted),
         )
         return TouchPoint(
             touch_number=1,
@@ -195,11 +211,12 @@ class TouchSequencePlanner:
         t1_subject: str = "",
         attempt: int = 0,
         feedback: Sequence[str] = (),
+        t1_fact_ids: Sequence[str] = (),
     ) -> TouchPoint:
         subj = self._thread_subject(t1_subject, opportunity)
         drafted = self.draft_with_model(
             candidate=candidate, opportunity=opportunity, channel=ChannelType.FOLLOW_UP, persona=persona,
-            touch_number=2, attempt=attempt, prior_subject=subj[4:], feedback=feedback,
+            touch_number=2, attempt=attempt, prior_subject=subj[4:], prior_fact_ids=t1_fact_ids, feedback=feedback,
         )
         provenance: dict[str, Any] = drafted.provenance if drafted else offline_template_provenance(2, attempt=attempt)
         grounded_facts = candidate.grounded_facts
@@ -208,21 +225,22 @@ class TouchSequencePlanner:
         elif len(grounded_facts) > 1:
             fact_idx = min(1 + attempt, len(grounded_facts) - 1) if attempt > 0 else 1
             fact_obj = grounded_facts[fact_idx]
-            secondary_fact, facts_used = fact_obj.statement, [fact_obj.fact_id]
+            experience, facts_used = self._compiler.experience_sentence(fact_obj), [fact_obj.fact_id]
         else:
-            secondary_fact, facts_used = "driving measurable operational transformations", []
+            experience, facts_used = "", []
 
         if drafted is None:
             if opportunity.relationship_distance == RelationshipDistance.FORMER_COLLEAGUE:
-                lead_in = f"Recalled our shared work and thought of {opportunity.company_name} given our recent results {secondary_fact}."
+                lead_in = f"Recalled our shared work and thought of {opportunity.company_name}."
             elif opportunity.relationship_distance == RelationshipDistance.WARM_REFERRAL:
-                lead_in = f"Given our mutual network and {opportunity.company_name}'s priorities, thought of our recent results {secondary_fact}."
+                lead_in = f"Given our mutual network, thought of {opportunity.company_name}'s priorities."
             else:
-                lead_in = f"Thought of {opportunity.company_name} given our recent results {secondary_fact}."
+                lead_in = f"Thought of {opportunity.company_name} after some related work."
 
             t2_body = (
-                f"Hi {opportunity.recipient_name},\n\n"
-                f"Following up briefly on my note. {lead_in}\n\n"
+                f"{salutation_for(opportunity.recipient_name)}\n\n"
+                f"Following up briefly on my note. {lead_in} {experience}".rstrip()
+                + "\n\n"
                 f"Open to a 10-minute introductory conversation?"
             )
         t2_draft = OutreachMessageDraft(
@@ -233,7 +251,7 @@ class TouchSequencePlanner:
             grounded_facts_used=facts_used,
             research_metadata={"research_digest": opportunity.research_digest},
             audience_persona=persona,
-            metadata={"attempt": attempt, "drafting_provenance": provenance},
+            metadata=self._draft_metadata(attempt, provenance, drafted),
         )
         return TouchPoint(
             touch_number=2,
@@ -244,10 +262,17 @@ class TouchSequencePlanner:
         )
 
     @staticmethod
+    def _default_subject(opportunity: TargetOpportunity) -> str:
+        """Subject when the draft has none. Executives and board members are not told about the role."""
+        if opportunity.recipient_class in (RecipientClass.EXECUTIVE_PEER, RecipientClass.BOARD_MEMBER):
+            return f"{opportunity.company_name} perspective"
+        return f"{opportunity.company_name} / {opportunity.role_title} perspective"
+
+    @staticmethod
     def _thread_subject(t1_subject: str, opportunity: TargetOpportunity) -> str:
         """Follow-ups reply in the opening touch's thread."""
         clean = re.sub(r"^(?:Re:\s*)+", "", t1_subject or "", flags=re.IGNORECASE).strip()
-        return f"Re: {clean}" if clean else f"Re: {opportunity.company_name} / {opportunity.role_title} perspective"
+        return f"Re: {clean or TouchSequencePlanner._default_subject(opportunity)}"
 
     def _generate_touch_3(
         self,
@@ -275,7 +300,7 @@ class TouchSequencePlanner:
             else:
                 mid = f"I realize priorities shift quickly. If now is not the right time for {opportunity.company_name}, no worries at all."
             t3_body = (
-                f"Hi {opportunity.recipient_name},\n\n"
+                f"{salutation_for(opportunity.recipient_name)}\n\n"
                 f"{mid}\n\n"
                 f"Would it be helpful to reconnect next quarter instead?"
             )
@@ -289,7 +314,7 @@ class TouchSequencePlanner:
             grounded_facts_used=t3_facts,
             research_metadata={"research_digest": opportunity.research_digest},
             audience_persona=persona,
-            metadata={"attempt": attempt, "drafting_provenance": provenance},
+            metadata=self._draft_metadata(attempt, provenance, drafted),
         )
         return TouchPoint(
             touch_number=3,
@@ -317,6 +342,72 @@ class TouchSequencePlanner:
         d.metadata["failure_reasons"] = list(verdict.failure_reasons)
         return verdict
 
+    def _touch_writer(
+        self,
+        touch_number: int,
+        candidate: CandidateProfile,
+        opportunity: TargetOpportunity,
+        channel: ChannelType,
+        persona: AudiencePersona,
+        day_offset: int,
+        sequence_id: str,
+        *,
+        opening: TouchPoint | None,
+    ) -> Callable[[int, Sequence[str]], TouchPoint]:
+        """How to write one touch, given the attempt number and the feedback; ``opening`` is the note 1 that is kept."""
+        subject = opening.draft.subject if opening else ""
+        facts = list(opening.draft.grounded_facts_used) if opening else []
+
+        def write(attempt: int, feedback: Sequence[str]) -> TouchPoint:
+            if touch_number == 1:
+                return self._generate_touch_1(
+                    candidate, opportunity, channel, persona, day_offset, sequence_id, attempt=attempt, feedback=feedback,
+                )
+            if touch_number == 2:
+                return self._generate_touch_2(
+                    candidate, opportunity, persona, day_offset, sequence_id, t1_subject=subject, attempt=attempt,
+                    feedback=feedback, t1_fact_ids=facts,
+                )
+            return self._generate_touch_3(
+                candidate, opportunity, persona, day_offset, sequence_id, attempt=attempt, feedback=feedback,
+                t1_subject=subject,
+            )
+
+        return write
+
+    def _redraft_until_passed(
+        self,
+        write: Callable[[int, Sequence[str]], TouchPoint],
+        first: TouchPoint,
+        verdict: AuthoritativeVerdict,
+        candidate: CandidateProfile,
+        opportunity: TargetOpportunity,
+        retries: int,
+    ) -> tuple[TouchPoint, AuthoritativeVerdict]:
+        """Redraft with the last verdict as feedback, at most ``retries`` times; the last draft is kept either way."""
+        touch = first
+        for attempt in range(1, retries + 1):
+            touch = write(attempt, _verdict_feedback(verdict))
+            self._keep_first_draft(first, touch)
+            verdict = self._evaluate_and_repair_touch(touch, candidate, opportunity)
+            if verdict.passed:
+                touch.draft.metadata["regenerated"] = True
+                touch.draft.metadata["retry_attempts"] = attempt
+                break
+        return touch, verdict
+
+    @staticmethod
+    def _blocked_record(touch: TouchPoint, verdict: AuthoritativeVerdict) -> dict[str, Any]:
+        return {
+            "touch_number": touch.touch_number,
+            "day_offset": touch.day_offset,
+            "channel": touch.channel.value,
+            "objective": touch.objective,
+            "status": "BLOCKED",
+            "failure_reasons": list(verdict.failure_reasons),
+            "violations": list(verdict.violations),
+        }
+
     def plan_sequence(
         self,
         candidate: CandidateProfile,
@@ -325,11 +416,7 @@ class TouchSequencePlanner:
         audience_persona: Optional[AudiencePersona] = None,
     ) -> TouchSequence:
         sequence_id = f"seq_{uuid.uuid4().hex[:8]}"
-        persona = audience_persona or (
-            AudiencePersona.EXECUTIVE_RECRUITER
-            if opportunity.recipient_class == RecipientClass.TALENT_PARTNER
-            else AudiencePersona.EXECUTIVE_CONTACT
-        )
+        persona = audience_persona or persona_for_recipient(opportunity.recipient_class)
         effective_primary = (
             ChannelType.LINKEDIN_INMAIL
             if opportunity.recipient_class == RecipientClass.BOARD_MEMBER
@@ -343,63 +430,26 @@ class TouchSequencePlanner:
         else:
             day_offsets = [0, 4, 10]
 
-        t1 = self._generate_touch_1(candidate, opportunity, effective_primary, persona, day_offsets[0], sequence_id, attempt=0)
-        v1 = self._evaluate_and_repair_touch(t1, candidate, opportunity)
-        t2 = self._generate_touch_2(candidate, opportunity, persona, day_offsets[1], sequence_id, t1_subject=t1.draft.subject, attempt=0)
-        v2 = self._evaluate_and_repair_touch(t2, candidate, opportunity)
-        t3 = self._generate_touch_3(
-            candidate, opportunity, persona, day_offsets[2], sequence_id, attempt=0, t1_subject=t1.draft.subject
-        )
-        v3 = self._evaluate_and_repair_touch(t3, candidate, opportunity)
-
+        # Each touch is settled, redrafts included, before the next is written: a follow-up replies to the note
+        # that is kept, so it needs that note's subject and facts, not those of a draft that was thrown away.
         final_touches: List[TouchPoint] = []
         blocked_summary: List[dict] = []
         regenerated_touch_numbers: List[int] = []
-
-        for idx, (touch, verdict) in enumerate(zip([t1, t2, t3], [v1, v2, v3])):
-            touch_num = idx + 1
-            if verdict.passed:
-                final_touches.append(touch)
-                continue
-
-            regenerated_touch_numbers.append(touch_num)
-            current_touch, current_verdict = touch, verdict
-
-            for attempt in range(1, self.MAX_TOUCH_RETRIES + 1):
-                feedback = _verdict_feedback(current_verdict)
-                if touch_num == 1:
-                    new_touch = self._generate_touch_1(
-                        candidate, opportunity, effective_primary, persona, day_offsets[0], sequence_id, attempt=attempt,
-                        feedback=feedback,
-                    )
-                elif touch_num == 2:
-                    new_touch = self._generate_touch_2(
-                        candidate, opportunity, persona, day_offsets[1], sequence_id, t1_subject=t1.draft.subject, attempt=attempt,
-                        feedback=feedback,
-                    )
-                else:
-                    new_touch = self._generate_touch_3(
-                        candidate, opportunity, persona, day_offsets[2], sequence_id, attempt=attempt, feedback=feedback,
-                        t1_subject=t1.draft.subject,
-                    )
-                current_verdict = self._evaluate_and_repair_touch(new_touch, candidate, opportunity)
-                current_touch = new_touch
-                if current_verdict.passed:
-                    current_touch.draft.metadata["regenerated"] = True
-                    current_touch.draft.metadata["retry_attempts"] = attempt
-                    break
-
-            final_touches.append(current_touch)
-            if not current_verdict.passed:
-                blocked_summary.append({
-                    "touch_number": current_touch.touch_number,
-                    "day_offset": current_touch.day_offset,
-                    "channel": current_touch.channel.value,
-                    "objective": current_touch.objective,
-                    "status": "BLOCKED",
-                    "failure_reasons": list(current_verdict.failure_reasons),
-                    "violations": list(current_verdict.violations),
-                })
+        for touch_num in (1, 2, 3):
+            write = self._touch_writer(
+                touch_num, candidate, opportunity, effective_primary, persona, day_offsets[touch_num - 1], sequence_id,
+                opening=final_touches[0] if final_touches else None,
+            )
+            touch = write(0, ())
+            verdict = self._evaluate_and_repair_touch(touch, candidate, opportunity)
+            if not verdict.passed:
+                regenerated_touch_numbers.append(touch_num)
+                touch, verdict = self._redraft_until_passed(
+                    write, touch, verdict, candidate, opportunity, self.MAX_TOUCH_RETRIES
+                )
+            final_touches.append(touch)
+            if not verdict.passed:
+                blocked_summary.append(self._blocked_record(touch, verdict))
 
         seq_status = "PASSED" if not blocked_summary else "BLOCKED"
         all_passed = seq_status == "PASSED"
@@ -479,47 +529,16 @@ class TouchSequencePlanner:
                 updated_touches.append(touch)
                 continue
 
-            day_offset, channel = touch.day_offset, touch.channel
-            persona = touch.draft.audience_persona or AudiencePersona.EXECUTIVE_CONTACT
-            current_touch = touch
-            verdict = self._evaluate_and_repair_touch(current_touch, candidate, opportunity)
-
-            for attempt in range(1, retries + 1):
-                feedback = _verdict_feedback(verdict)
-                if touch_number == 1:
-                    new_touch = self._generate_touch_1(
-                        candidate, opportunity, channel, persona, day_offset, sequence.sequence_id, attempt=attempt,
-                        feedback=feedback,
-                    )
-                elif touch_number == 2:
-                    t1_subj = sequence.touches[0].draft.subject if sequence.touches else ""
-                    new_touch = self._generate_touch_2(
-                        candidate, opportunity, persona, day_offset, sequence.sequence_id, t1_subject=t1_subj, attempt=attempt,
-                        feedback=feedback,
-                    )
-                else:
-                    new_touch = self._generate_touch_3(
-                        candidate, opportunity, persona, day_offset, sequence.sequence_id, attempt=attempt, feedback=feedback,
-                        t1_subject=sequence.touches[0].draft.subject if sequence.touches else "",
-                    )
-                verdict = self._evaluate_and_repair_touch(new_touch, candidate, opportunity)
-                current_touch = new_touch
-                if verdict.passed:
-                    current_touch.draft.metadata["regenerated"] = True
-                    current_touch.draft.metadata["retry_attempts"] = attempt
-                    break
-
+            write = self._touch_writer(
+                touch_number, candidate, opportunity, touch.channel,
+                touch.draft.audience_persona or AudiencePersona.EXECUTIVE_CONTACT, touch.day_offset, sequence.sequence_id,
+                opening=sequence.touches[0],
+            )
+            verdict = self._evaluate_and_repair_touch(touch, candidate, opportunity)
+            current_touch, verdict = self._redraft_until_passed(write, touch, verdict, candidate, opportunity, retries)
             updated_touches.append(current_touch)
             if not verdict.passed:
-                new_blocked.append({
-                    "touch_number": current_touch.touch_number,
-                    "day_offset": current_touch.day_offset,
-                    "channel": current_touch.channel.value,
-                    "objective": current_touch.objective,
-                    "status": "BLOCKED",
-                    "failure_reasons": list(verdict.failure_reasons),
-                    "violations": list(verdict.violations),
-                })
+                new_blocked.append(self._blocked_record(current_touch, verdict))
 
         for b in sequence.blocked_touches:
             if b.get("touch_number") != touch_number and b not in new_blocked:

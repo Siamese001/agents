@@ -1,81 +1,90 @@
 {
   "default_rubric_id": "external_judge_rubric_v2",
   "rubric_id": "surface_human_rubrics_v3",
-  "rubric_sha256": "d8311bf8fecafbe98dd1650770a61e5fc07558fb967fa932461c2a8e020e8a77",
+  "rubric_sha256": "3c08fc71b67086ed7b45fe79500639b1d1f13576b225f6a5e1abe8d7db06a018",
   "schema_version": "3.0.0",
   "surfaces": {
     "outreach_human_rubric_v3": {
       "aligned_external_rubric_id": "external_judge_rubric_v2",
+      "aligned_judge_profile_id": "outreach_sequence:outreach_single_draft",
       "checks": [
         {
           "critical": true,
           "failure_badge": "Unsupported Claim",
           "failure_tag": "HALLUCINATED_FACT",
           "id": "unsupported_claim_absent",
-          "label": "Grounded Candidate Proof",
+          "label": "Every Claim Is Backed by Your Facts",
           "pillar": "factual_faithfulness",
-          "question": "Is every claim, metric, and credential directly backed by verified candidate evidence without target laundering?",
+          "question": "Is every candidate claim and metric entailed by verified candidate facts with zero target-company metric laundering?",
           "weight": 0.2
         },
         {
           "critical": true,
-          "failure_badge": "Fake Context / Repeat Nag",
+          "failure_badge": "Made-Up Detail About Them",
           "failure_tag": "UNSUPPORTED_EXTRAPOLATION",
           "id": "source_contradiction_absent",
-          "label": "Honest Context & Fresh Proof",
+          "label": "Nothing Made Up About Them",
           "pillar": "factual_faithfulness",
-          "question": "Does the draft avoid fake familiarity and introduce fresh, non-repeated proof across touches?",
+          "question": "Does the note avoid unverified recipient initiatives, fabricated familiarity, or private data?",
           "weight": 0.15
         },
         {
           "critical": true,
-          "failure_badge": "Low-Signal / No Insight",
+          "failure_badge": "No Real Insight",
           "failure_tag": "OMITTED_QUERY_CONSTRAINT",
           "id": "core_question_fully_answered",
-          "label": "Differentiated Insight Impact",
+          "label": "Opens With a Real Insight",
           "pillar": "completeness_and_relevance",
-          "question": "Does it lead with a sharp, non-obvious operator insight rather than a generic truism or bio dump?",
+          "question": "Does it lead with a sharp, non-obvious operator thesis or commercial tension relevant to the recipient rather than a truism or bio dump?",
           "weight": 0.25
         },
         {
           "critical": false,
-          "failure_badge": "Bloated / Resume Stack",
+          "failure_badge": "Too Long / Too Many Proof Points",
           "failure_tag": "OMITTED_CONSTRAINT",
           "id": "scope_constraints_covered",
-          "label": "Focused Brevity & Proof Cap",
+          "label": "Short, One or Two Proof Points",
           "pillar": "completeness_and_relevance",
-          "question": "Does each touch stay concise and cite 1-2 focused proof points instead of stacking resume bullets?",
+          "question": "Does it stay concise and scannable while citing one or two focused proof points instead of stacking three or more resume bullets?",
           "weight": 0.1
         },
         {
           "critical": true,
-          "failure_badge": "Generic / Pitch Template",
+          "failure_badge": "Template Voice",
           "failure_tag": "AI_FILLER_VOICE",
           "id": "cold_reader_jargon_free",
-          "label": "1:1 Non-Generic Peer Voice",
+          "label": "Sounds Like One Peer to Another",
           "pillar": "cold_reader_clarity",
-          "question": "Does the writing sound unmistakably 1-to-1 from a peer leader rather than a pitch template?",
+          "question": "Does it read as an authentic one-to-one peer executive note free of mail-merge templates, subordinate begging, or corporate buzzwords?",
           "weight": 0.2
         },
         {
           "critical": true,
-          "failure_badge": "Cold Calendar Ask / Weak CTA",
+          "failure_badge": "Weak or Early Ask",
           "failure_tag": "UNACTIONABLE_TAKEAWAY",
           "id": "concrete_owner_and_next_step",
-          "label": "Reply-Generating Peer Hook",
+          "label": "Ends With an Ask Worth Answering",
           "pillar": "actionability_and_proportion",
-          "question": "Does Touch 1 ask a sharp peer question (no cold calendar ask), earning exchange asks only on follow-ups?",
+          "question": "Does a cold opener close with a sharp peer trade-off question (vetoing calendar asks) or a value-earned follow-up exchange ask?",
           "weight": 0.1
         }
       ],
-      "cold_read_question": "Reading cold as a busy executive, is this note grounded, non-generic, and insightful enough to earn your reply?",
+      "cold_read_question": "Reading cold as a busy executive, does this note lead with sharp insight in an authentic 1-to-1 peer voice worth a reply?",
+      "judge_check_ids": {
+        "cold_reader_jargon_free": "non_generic_peer_voice",
+        "concrete_owner_and_next_step": "earned_reply_generating_hook",
+        "core_question_fully_answered": "differentiated_operator_insight",
+        "scope_constraints_covered": "focused_brevity_and_proof_cap",
+        "source_contradiction_absent": "no_unverified_personalization",
+        "unsupported_claim_absent": "verified_candidate_grounding"
+      },
       "pass_rule": "human_verdict == PASS requires all critical checks == YES and sum(passed check weights) >= 0.90",
       "pass_threshold": 0.9,
       "project_ids": [
         "agents-outreach"
       ],
       "rubric_id": "outreach_human_rubric_v3",
-      "rubric_sha256": "0096a531d38ab33cefeaa79e82e2b3450e500402b8b422af356b191dd811573a",
+      "rubric_sha256": "be117ff2e04a1a7ca155788ddf9a32723ad8779a5a440d480e89149f86705687",
       "scale_type": "atomic_binary_v2",
       "schema_version": "3.0.0",
       "surface_prefixes": [

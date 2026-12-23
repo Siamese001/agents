@@ -14,6 +14,7 @@ from apps_lic.domain.models import (
     TouchSequence,
 )
 from apps_lic.pipeline.orchestrator_pkg.draft_and_validation import OutreachDraftAndValidationBase
+from apps_lic.runtime.providers.host_cli_drafting import CAMPAIGN_FIRST_DRAFTS_FILE, write_writer_first_drafts
 from apps_lic.runtime.final_outreach_outputs import export_final_outreach_bundle
 from apps_lic.runtime.run_bundle_index import execute_canonical_10_stage_spine
 from apps_lic.runtime.spine_contracts import CANONICAL_SPINE_STAGE_ORDER
@@ -150,6 +151,10 @@ class OutreachOrchestrator(OutreachDraftAndValidationBase):
             (a_dir / "campaign_sequence.json").write_text(
                 json.dumps(seq_dict, indent=2) + "\n", encoding="utf-8"
             )
+            write_writer_first_drafts(
+                a_dir / CAMPAIGN_FIRST_DRAFTS_FILE,
+                [t.draft.metadata.get("writer_first_draft") for t in sequence.touches],
+            )
             export_bundle = export_final_outreach_bundle(
                 a_dir,
                 sequence=sequence,
@@ -157,7 +162,7 @@ class OutreachOrchestrator(OutreachDraftAndValidationBase):
                 run_id=sequence.sequence_id,
                 mission_id=opp.opportunity_id,
                 candidate_name=candidate.full_name or "Amit Ayer",
-                candidate_title=candidate.target_title or "Enterprise AI & Platform Executive",
+                candidate_title=candidate.current_role,
                 target_company=opp.company_name or "Citi",
                 target_role=opp.role_title or "Head of AI Strategy",
                 recipient_name=opp.recipient_name or "Executive Stakeholder",

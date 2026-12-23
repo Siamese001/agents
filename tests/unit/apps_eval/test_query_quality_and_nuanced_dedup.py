@@ -94,6 +94,14 @@ def test_all_48_curated_gold_candidates_pass_query_nuance_and_studio_dedup() -> 
             assert len(core.split()) >= 10
 
 
+def test_a_three_letter_company_name_links_a_prompt_to_its_evidence() -> None:
+    prompt = "Evaluate this note to Dana, an executive at AIG, against the evidence shown."
+    about_aig = [{"source": "Company background: AIG", "excerpt": "Claims teams share one platform."}]
+    assert validate_query_input_quality(prompt, about_aig) == (True, [])
+    ok, reasons = validate_query_input_quality(prompt, [{"source": "Company background: Citi", "excerpt": "Claims teams share one platform."}])
+    assert not ok and "QUERY_DISCONNECTED_FROM_EVIDENCE" in reasons[0]
+
+
 def test_five_layer_deduplicator_drops_near_duplicates() -> None:
     cands = [
         {

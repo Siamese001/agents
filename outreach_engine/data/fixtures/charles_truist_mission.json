@@ -1,9 +1,7 @@
 {
   "sender_profile": {
     "name": "Amit Ayer",
-    "title": "AI/ML Engineering Leader",
-    "company": "Independent",
-    "background": "Builder of agentic AI systems with layered architecture (L0 routing through L6 observability), AST dependency graphs, and multi-MCP orchestration. Deep hands-on experience with production LLM pipelines, guardrails, evaluation frameworks, and governance at scale."
+    "target_title": "AI/ML Engineering Leader"
   },
   "recipient_profile": {
     "name": "Charles Morris",
@@ -19,7 +17,7 @@
     "company": "Truist Financial Corporation",
     "location": "Charlotte, NC area",
     "summary": "Bridge role between Truist's centralized AI operating model (The Forge) and Care Center frontline operations (AWS Connect, Kimberly Dorsett). Own translation of enterprise agentic roadmap into measurable Care Center adoption, reusable primitives, and governed human-in-the-loop systems.",
-    "company_context": "Briefing context: Truist CAIO Pascal Belaud drives The Forge (production-first, Azure-centric governance). Charles Morris owns the Agentic Enterprise strategy—compounding capabilities, digital teammates with accountable human bosses, reusable blocks vs point solutions. Care Centers need AWS-native agent-assist, call summarization, and Client Pulse-style context engines without shadow IT. Ideal outreach angle: Amit builds governed agentic systems (routing, guardrails, observability) and wants Charles's view on how enablement leaders should deliver primitives that compound for Morris's roadmap while satisfying Forge compliance.",
+    "company_context": "Briefing context: Truist CAIO Pascal Belaud drives The Forge (production-first, Azure-centric governance). Charles Morris owns the Agentic Enterprise strategy—compounding capabilities, digital teammates with accountable human bosses, reusable blocks vs point solutions. Care Centers need AWS-native agent-assist, call summarization, and Client Pulse-style context engines without shadow IT.",
     "responsibilities": [
       "Translate enterprise agentic strategy into Care Center-ready capabilities",
       "Deliver reusable primitives (intent, unified customer memory) not one-off pilots",

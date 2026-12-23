@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import sys
+from dataclasses import replace
 from pathlib import Path
 
 import outreach_engine as oe
@@ -20,13 +21,16 @@ from apps_lic.pipeline.compiler import (
     get_executive_signature_block,
     get_recruiter_signature_block,
 )
+from infrastructure.config.base_resume_reader import load_base_resume
 
 
 def test_candidate_profile_loader_default():
     CandidateProfileLoader.clear_cache()
     profile = CandidateProfileLoader.load_default()
     assert profile.full_name == "Amit Ayer"
-    assert "Chief Agentic AI Officer" in (profile.current_title or profile.target_title)
+    current_job = load_base_resume().current_job
+    assert (profile.current_title, profile.current_employer) == (current_job.title, current_job.employer)
+    assert profile.target_title == ""
     assert "linkedin.com/in/amitayer1" in profile.linkedin_url
     assert "github.com" in profile.github_url
     assert len(profile.verified_facts) >= 2
@@ -39,7 +43,6 @@ def test_candidate_profile_loader_overrides():
             "candidate_id": "cand_custom",
             "full_name": "Elena Rostova",
             "target_title": "VP of Architecture",
-            "current_title": "Distinguished Architect",
             "linkedin_url": "linkedin.com/in/erostova",
             "github_url": "github.com/erostova",
             "phone": "+1-555-0199",
@@ -47,7 +50,9 @@ def test_candidate_profile_loader_overrides():
     )
     assert custom.candidate_id == "cand_custom"
     assert custom.full_name == "Elena Rostova"
-    assert custom.current_title == "Distinguished Architect"
+    # The job in the base resume belongs to the profile's person, so another name starts with no title.
+    assert custom.current_role == ""
+    custom = replace(custom, current_title="Distinguished Architect")
 
     # Signature blocks using custom profile object
     exec_sig = get_executive_signature_block(custom)

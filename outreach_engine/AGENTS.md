@@ -13,5 +13,13 @@
 - The template composer runs only for `--offline-smoke` (or pytest without a configured CLI) and is labelled offline, never model-drafted. Production fails closed with `DRAFTING_CLI_UNAVAILABLE` when the CLI is missing.
 - Every judge (rubric panel, X1D primary/secondary, handoff) runs on the keyless OpenAI CLI (`src/apps_lic/judges/ide_cli_judge.py` -> `infrastructure/sdks_mcps/openai_cli_transport.py`) with the `openai_cli_judge_pairing` models; the two X1D slots are separate calls and no Claude model judges. Any `external_api` lane raises `CommercialLLMEgressBlocked` (`FAIL_CLOSED_NO_COMMERCIAL_LLM`); provider keys are never read.
 
+## Candidate facts and recipients
+- Facts, titles and employers come only from the approved base resume, read by `infrastructure/config/base_resume_reader.py`. `config/candidate_profile.json` holds contact details, competencies and `base_resume_bullet_ids`; never put facts or titles in it. Figures the user holds are listed in the reader and never load. The career graph may only rank these facts, never add one.
+- Mission files may choose `base_resume_bullet_ids`; any fact, title held or employer they state for the sender is refused. Tests that need another sender build `CandidateProfile` directly.
+- `SenderClaimsValidator` fails a draft that claims the sought role or the recipient's company as the sender's job, or states a held figure in digits or words.
+- `target_title` is the role being sought. Signatures, exports and drafts show only `current_role` or the job behind a fact.
+- Each recipient type (`talent_partner`, `hiring_manager`, `executive_peer`, `board_member`) has its own trusted instruction block in `host_cli_drafting.py`. `run --recipient-class`, `--recipient-name` and `--recipient-title` name the reader. An unrecognised title means `hiring_manager` everywhere (`resolve_recipient_class`).
+- A model-written draft gets punctuation and spacing cleanup only. A missing closing question, wrong length or false claim goes back to the writer. The writer's first text stays in `writer_first_draft.json` and `campaign_writer_first_drafts.json`, for judge calibration only.
+
 ## Validation & Root-Cause Bug Resolution
 - Do not trigger implicit test sweeps on branch switch alone; during bug fixes, refactoring, `/boost`, or `/swarm`, run any impacted test slices or the full `outreach_engine/tests/` suite (`--timeout=60`) without restriction.

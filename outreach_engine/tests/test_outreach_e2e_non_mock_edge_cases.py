@@ -353,22 +353,14 @@ def test_edge_5_7_connection_note_no_double_ellipsis_and_long_title_trimming(tmp
     assert verdict.passed is True
 
 
-def test_edge_11a_mission_loader_structure_1_custom_facts_and_enums() -> None:
-    """Edge Case 11A: MissionLoader.load_from_dict (Structure 1) preserves custom
-    verified_facts, recipient_class, and relationship_distance."""
+def test_edge_11a_mission_loader_structure_1_chosen_bullets_and_enums() -> None:
+    """Edge Case 11A: MissionLoader.load_from_dict (Structure 1) preserves chosen
+    base resume bullets, recipient_class, and relationship_distance."""
     raw = {
         "sender_profile": {
             "name": "Amit Ayer",
             "title": "AI Safety & Platform Executive",
-            "verified_facts": [
-                {
-                    "fact_id": "custom_fact_99",
-                    "category": "safety",
-                    "statement": "Reduced constitutional evaluation latency by 64% across 50M daily prompts",
-                    "metric": "64%",
-                    "source_reference": "safety_dossier",
-                }
-            ],
+            "base_resume_bullet_ids": ["bul_unify_003"],
         },
         "recipient_profile": {
             "name": "Dario Amodei",
@@ -386,7 +378,7 @@ def test_edge_11a_mission_loader_structure_1_custom_facts_and_enums() -> None:
     cand, opp = MissionLoader.load_from_dict(raw)
     assert opp.recipient_class == RecipientClass.BOARD_MEMBER
     assert opp.relationship_distance == RelationshipDistance.WARM_REFERRAL
-    assert any(f.fact_id == "custom_fact_99" for f in cand.verified_facts)
+    assert [f.fact_id for f in cand.verified_facts] == ["bul_unify_003"]
 
 
 # ---------------------------------------------------------------------------
