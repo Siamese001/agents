@@ -1,10 +1,16 @@
 """Regression tests for C0 bullet value-outcome allocation, IBM metric wiring, and X2 outcome floor."""
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
+from apps_rg.runtime.c0.allocation.bullet_result_preference import row_states_result
 from apps_rg.runtime.c0.allocation.orchestration import build_whole_resume_graph_allocation
-from apps_rg.runtime.contracts.metric_lexical_primitives import is_quantified_metric_outcome_text
+from apps_rg.runtime.contracts.metric_lexical_primitives import (
+    is_quantified_metric_outcome_text,
+    planned_ibm_held_figures,
+)
+from apps_rg.runtime.quality.rare_term_lexicon import RareTermLexicon
 from apps_rg.runtime.sections.ibm_bullets.metric_repairs import _scrub_foreign_ibm_metric_tokens
 from apps_rg.runtime.sections.ibm_role_episode_evidence import format_ibm_role_episode_evidence_pack
 from apps_rg.runtime.validators.bullet_quality_floor_x2 import (
@@ -40,7 +46,31 @@ def test_is_quantified_metric_outcome_text_separates_outcomes_from_surfaces() ->
         assert not is_quantified_metric_outcome_text(sample), f"Expected non-quantified: {sample!r}"
 
 
-def test_truist_fde_c0_allocation_binds_quantified_metrics_across_all_four_bullet_lanes() -> None:
+def _statable_figures_by_root() -> dict[str, list[frozenset[str]]]:
+    """The figures of each role episode's approved, numbered results, read from the career source."""
+    lexicon = RareTermLexicon.from_default_fact_inventory()
+    out: dict[str, list[frozenset[str]]] = {}
+    for lane in ("ibm", "slalom", "unify"):
+        source = json.loads(
+            (RG_ROOT / f"src/apps_rg/fact_inventory/{lane}_role_episode_bundles.json").read_text(encoding="utf-8")
+        )
+        nodes = source["metric_outcome_nodes"]
+        for bundle in source["bundles"]:
+            figures = out.setdefault(bundle["role_episode_bundle_id"], [])
+            for metric_id in bundle.get("linked_metric_outcome_ids") or ():
+                node = nodes.get(metric_id) or {}
+                text = str(node.get("metric") or "")
+                if node.get("approved") is True and is_quantified_metric_outcome_text(text):
+                    figures.append(frozenset(lexicon.extract_metric_fingerprint(text)))
+    return out
+
+
+def test_truist_fde_c0_allocation_states_every_approved_figure_its_bullets_can() -> None:
+    """A bullet has no number only when its work has no approved one left to state.
+
+    Several IBM figures are held by the operator and each figure is stated once in the resume, so
+    a fixed count per employer would ask for figures the career source does not approve.
+    """
     jd_path = RG_ROOT / "src/apps_rg/config/targeting/truist_head_forward_deployed_engineering_jd.txt"
     br_path = RG_ROOT / "src/apps_rg/config/targeting/truist_head_forward_deployed_engineering_briefing.md"
     bundle = build_whole_resume_graph_allocation(
@@ -49,42 +79,52 @@ def test_truist_fde_c0_allocation_binds_quantified_metrics_across_all_four_bulle
         jd_text=jd_path.read_text(encoding="utf-8"),
         briefing_text=br_path.read_text(encoding="utf-8"),
     )
-    assignments = list(bundle["allocation_plan"]["assignments"])
+    plan = bundle["allocation_plan"]
     by_section: dict[str, list[dict]] = {}
-    for row in assignments:
+    for row in plan["assignments"]:
         by_section.setdefault(str(row["section_id"]), []).append(row)
-
     exec_roots = {str(r["root_id"]) for r in by_section["executive_summary"]}
 
-    # IBM: all 5 slots must receive distinct quantified graph metrics
-    ibm_rows = by_section["ibm_bullets"]
-    assert len(ibm_rows) == 5
-    assert all(r.get("metric_outcome_id") for r in ibm_rows)
-    assert all(is_quantified_metric_outcome_text(str(r.get("metric_text") or "")) for r in ibm_rows)
-    assert {str(r["root_id"]) for r in ibm_rows}.isdisjoint(exec_roots)
+    def _numbered(row: dict) -> bool:
+        return is_quantified_metric_outcome_text(str(row.get("metric_text") or ""))
 
-    # InsurTech: both slots must receive distinct quantified graph metrics
-    insurtech_rows = by_section["insurtech_bullets"]
-    assert len(insurtech_rows) == 2
-    assert all(r.get("metric_outcome_id") for r in insurtech_rows)
-    assert all(is_quantified_metric_outcome_text(str(r.get("metric_text") or "")) for r in insurtech_rows)
-    assert {str(r["root_id"]) for r in insurtech_rows}.isdisjoint(exec_roots)
+    for section, slots in {"ibm_bullets": 5, "insurtech_bullets": 2, "slalom_bullets": 4, "unify_bullets": 6}.items():
+        rows = by_section[section]
+        assert len(rows) == slots, section
+        roots = {str(r["root_id"]) for r in rows}
+        assert len(roots) == slots, f"{section}: each bullet tells different work"
+        assert roots.isdisjoint(exec_roots), section
+        for row in rows:
+            assert not planned_ibm_held_figures(section, str(row.get("metric_text") or "")), row["claim_unit_id"]
 
-    # Slalom: all 4 slots bound, >= 3 quantified
-    slalom_rows = by_section["slalom_bullets"]
-    assert len(slalom_rows) == 4
-    assert all(r.get("metric_outcome_id") for r in slalom_rows)
-    assert sum(is_quantified_metric_outcome_text(str(r.get("metric_text") or "")) for r in slalom_rows) >= 3
-    assert {str(r["root_id"]) for r in slalom_rows}.isdisjoint(exec_roots)
+    assert all(_numbered(r) for r in by_section["insurtech_bullets"])
 
-    # Unify: >= 4 quantified including banking regulatory governance, disjoint from executive_summary
-    unify_rows = by_section["unify_bullets"]
-    assert len(unify_rows) == 6
-    assert all(r.get("metric_outcome_id") for r in unify_rows)
-    assert sum(is_quantified_metric_outcome_text(str(r.get("metric_text") or "")) for r in unify_rows) >= 4
-    unify_roots = {str(r["root_id"]) for r in unify_rows}
-    assert "reb_unify_regulated_enterprise_ai_governance" in unify_roots
-    assert unify_roots.isdisjoint(exec_roots)
+    bullets = [r for section in ("ibm_bullets", "slalom_bullets", "unify_bullets") for r in by_section[section]]
+    visible = [r for section, rows in by_section.items() if not section.endswith("_narrative") for r in rows]
+    stated = {token for r in visible for token in r.get("metric_fingerprint_tokens") or ()}
+    statable = _statable_figures_by_root()
+    for row in bullets:
+        if not _numbered(row):
+            unstated = [f for f in statable[str(row["root_id"])] if not f & stated]
+            assert not unstated, f"{row['claim_unit_id']} leaves an approved figure unstated: {unstated}"
+
+    # Work with one approved figure keeps it; work with several, or none needed, states another.
+    figures = {str(r["root_id"]): str(r.get("metric_text") or "") for r in bullets}
+    assert "20%" in figures["reb_ibm_nlp_ml_decision_support"]
+    assert "$22M" in figures["reb_unify_platform_commercialization_leadership"]
+    assert sum(_numbered(r) for r in by_section["ibm_bullets"]) == 4
+
+    # Every bullet's work states a result, except a slot the plan records as kept for a role need.
+    resultless = sorted(str(r["claim_unit_id"]) for r in bullets if not row_states_result(r))
+    receipt = plan["bullet_result_preference"]
+    assert resultless == receipt["slots_without_a_stated_result"]
+    kept = {s["slot_id"]: s for s in receipt["slots"] if s["decision"] == "resultless_work_kept"}
+    for slot_id in resultless:
+        assert any(r["reason"] == "a_role_need_would_be_lost" for r in kept[slot_id]["refused"]), slot_id
+
+    # The banking regulatory result is told once: in the summary or in a Unify bullet.
+    unify_roots = {str(r["root_id"]) for r in by_section["unify_bullets"]}
+    assert "reb_unify_regulated_enterprise_ai_governance" in unify_roots | exec_roots
 
 
 def test_ibm_evidence_pack_surfaces_plural_allocated_metric_outcome_ids() -> None:

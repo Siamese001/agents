@@ -279,6 +279,8 @@ def allocate_candidate_sets(
     )
     quantified_roots_by_lane: dict[str, set[str]] = defaultdict(set)
     root_fp_options_by_lane: dict[str, dict[str, list[frozenset[str]]]] = defaultdict(lambda: defaultdict(list))
+    # Roots that also hold an approved metric with no figure: they can state a result without their figure.
+    unfigured_metric_roots: set[str] = set()
     for slot in slots:
         if not slot.section_id.endswith("_bullets") or not slot.employer_lane:
             continue
@@ -293,6 +295,8 @@ def allocate_candidate_sets(
                     opts = root_fp_options_by_lane[slot.employer_lane][rid]
                     if fp_set not in opts:
                         opts.append(fp_set)
+                else:
+                    unfigured_metric_roots.add(rid)
     sole_fingerprints_by_lane: dict[str, set[str]] = defaultdict(set)
     sole_fps_by_lane_root: dict[str, dict[str, frozenset[str]]] = defaultdict(dict)
     multi_option_roots_by_lane: dict[str, set[str]] = defaultdict(set)
@@ -658,15 +662,27 @@ def allocate_candidate_sets(
                 return False
             if slot.section_id == "executive_summary":
                 return bool(r_fps & lane_sole_fps)
+            # Work that can also state a result without a figure leaves the figure to another employer's
+            # work that has nothing else to state.
+            if rid in unfigured_metric_roots and any(
+                other_rid not in unfigured_metric_roots and bool(r_fps & other_fps)
+                for lane, root_fps in sole_fps_by_lane_root.items()
+                if lane != slot.employer_lane
+                for other_rid, other_fps in root_fps.items()
+            ):
+                return True
             if rid not in lane_multi_roots:
                 return False
             own_req = set(lane_root_sole_fps.get(rid) or ())
             extra_fps = r_fps - own_req
             if not extra_fps:
                 return False
+            # Every employer's roots, not only this one's: a figure is stated once in the whole resume,
+            # so taking another employer's only figure leaves that employer's bullet with none.
             return any(
                 other_rid != rid and bool(extra_fps & other_fps)
-                for other_rid, other_fps in lane_root_sole_fps.items()
+                for root_fps in sole_fps_by_lane_root.values()
+                for other_rid, other_fps in root_fps.items()
             )
 
         mandate_alignment_floor = (
