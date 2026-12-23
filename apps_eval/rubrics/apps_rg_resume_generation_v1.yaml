@@ -14,9 +14,9 @@ evaluation_role: regression_diagnostic_only
 authority_boundary: This rubric's scalar and row scores cannot qualify human review, release, or production.
 
 judge_model_pin:
-  provider: anthropic
-  model: claude-sonnet-5
-  version: "20260901"
+  provider: openai
+  model: gpt-6.2-sol
+  version: "6.2"
   temperature: 0
 
 human_calibration:
