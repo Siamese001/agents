@@ -19,7 +19,7 @@ from apps_rg.fact_inventory.skills_graph.materializer import materialize_augment
 from apps_rg.runtime import bge_multi_head
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-QUEUES = ("resume_hitl_qrels_queue.v1.json", "outreach_hitl_qrels_queue.v1.json")
+QUEUES = ("hitl_qrels_queue.v1.json", "resume_hitl_qrels_queue.v1.json", "outreach_hitl_qrels_queue.v1.json")
 
 
 def _queue_problems(queue: list[dict[str, object]], passages: dict[str, str]) -> list[str]:

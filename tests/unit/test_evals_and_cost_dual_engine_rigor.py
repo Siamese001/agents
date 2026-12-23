@@ -9,6 +9,7 @@ from tools.cost_token_budget_auditor import run_eight_pillar_cost_token_audit
 from tools.validate_eval_rubrics import (
     CONFIG_ROOTS,
     DATA_ROOTS,
+    _LOCAL_ONLY_DERIVED_DATA,
     _RUNTIME_BINARY_SIDE_SUFFIXES,
     _RUNTIME_CACHE_DIR_PARTS,
     _check_git_ignored_holdout_files,
@@ -22,7 +23,7 @@ def test_validate_eval_rubrics_covers_all_five_config_roots_and_every_data_file(
     rep = validate_eval_rubrics(REPO_ROOT)
     assert rep["is_clean"] is True, rep["violations"]
     assert rep["config_roots_audited"] == list(CONFIG_ROOTS)
-    # Every tracked data file is audited; local-only derived files may add to the count.
+    # Every tracked data file is audited, plus the known local-only pools when this checkout has them.
     counts = rep["data_counts_by_root"]
     assert set(counts) == {"data", "outreach_engine/data", "resume_graph_engine/data"}
     for data_root, audited in counts.items():
@@ -33,7 +34,8 @@ def test_validate_eval_rubrics_covers_all_five_config_roots_and_every_data_file(
             f for f in listing
             if not (set(Path(f).parts[:-1]) & _RUNTIME_CACHE_DIR_PARTS) and not f.endswith(_RUNTIME_BINARY_SIDE_SUFFIXES)
         ]
-        assert tracked and audited >= len(tracked), data_root
+        local_only = [f for f in _LOCAL_ONLY_DERIVED_DATA if f.startswith(f"{data_root}/") and (REPO_ROOT / f).is_file()]
+        assert tracked and audited == len(set(tracked) | set(local_only)), data_root
     assert rep["data_file_count"] == sum(counts.values()) >= 326
     assert rep["eval_module_count"] >= 250
     assert rep["validated_schema_count"] >= 30

@@ -208,3 +208,54 @@ def test_evidence_density_rejects_feature_only_unify_bullets_and_accepts_outcome
     for bid, text in outcome_bullets:
         res_ok = check_experience_bullet_evidence_density(bid, text)
         assert res_ok.passed, f"{bid}: {res_ok.failure_reason}"
+
+
+def _figure_case(options: dict[str, list[tuple[str, str, str, float]]]) -> dict[str, str]:
+    """Solve one bullet per employer from (root, metric text, figure token, alignment) options."""
+    from apps_rg.runtime.c0.allocation.solver import allocate_candidate_sets
+
+    slots, candidates = [], {}
+    for lane, rows in options.items():
+        slot_id = f"{lane}_bullets:bul_{lane}_001"
+        slots.append({"slot_id": slot_id, "section_id": f"{lane}_bullets", "employer_lane": lane, "metric_required": False})
+        candidates[slot_id] = [
+            {
+                "candidate_id": f"cand:{slot_id}:{i}", "section_id": f"{lane}_bullets", "claim_unit_id": slot_id,
+                "skill_id": f"skill_{lane}_{i}", "skill_label": f"{lane} {i}", "fact_id": f"fact_{lane}_{i}",
+                "metric_outcome_id": f"metric_{lane}_{i}", "metric_text": text, "normalized_metric_signature": text.lower(),
+                "metric_fingerprint_tokens": [token] if token else [], "root_id": root, "authority_pass": True,
+                "proof_strength_raw": 1.0, "target_alignment_score": align, "path_confidence_raw": 1.0,
+                "source_independence_score": 1.0, "employer_lane": lane, "source_family": lane,
+                "graph_path_ids": [f"root:{root}"], "edge_ids": [f"edge:{root}:{i}"], "citation_refs": [f"fact_{lane}_{i}"],
+            }
+            for i, (root, text, token, align) in enumerate(rows)
+        ]
+    plan = allocate_candidate_sets(
+        candidate_sets=candidates, slot_specs=slots, graph_digest="g" * 64, policy_digest="p" * 64,
+        max_fact_reuse=3, max_source_family_share=1.0,
+    )
+    return {str(row["section_id"]): str(row["metric_text"]) for row in plan["assignments"]}
+
+
+def test_a_figure_is_not_left_to_work_that_is_not_picked() -> None:
+    told = _figure_case({
+        "unify": [("u", "20% gross margin expansion", "num:20%", 3.0), ("u", "governed delivery surface", "", 2.0)],
+        "ibm": [("i_best", "$1B portfolio consolidated", "num:$1b", 5.0), ("i_other", "reduced false positives by 20%", "num:20%", 1.0)],
+    })
+    assert told == {"unify_bullets": "20% gross margin expansion", "ibm_bullets": "$1B portfolio consolidated"}
+
+
+def test_a_figure_is_left_to_work_that_has_no_other() -> None:
+    told = _figure_case({
+        "unify": [("u", "20% gross margin expansion", "num:20%", 3.0), ("u", "governed delivery surface", "", 2.0)],
+        "ibm": [("i_only", "reduced false positives by 20%", "num:20%", 1.0)],
+    })
+    assert told["ibm_bullets"] == "reduced false positives by 20%"
+
+
+def test_work_with_an_unfigured_result_does_not_claim_another_employers_figure() -> None:
+    told = _figure_case({
+        "insurtech": [("a", "cut reporting time by 65%", "num:65%", 3.0), ("a", "cut reporting errors by 40%", "num:40%", 2.0)],
+        "slalom": [("b", "governed delivery surface", "", 3.0), ("b", "raised coverage by 65%", "num:65%", 2.0)],
+    })
+    assert "65%" in " ".join(told.values())

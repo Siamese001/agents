@@ -967,7 +967,6 @@ def evaluate_executive_summary_leadership_scope(
 ) -> tuple[bool, str]:
     """Check whether executive summary surfaces verified executive leadership scale."""
     raw = str(text or "").strip()
-    scale_match = _EXEC_SUMMARY_LEADERSHIP_SCALE_RE.search(raw)
     cited_ids: set[str] = set()
     if isinstance(claim_ledger, (list, tuple)):
         for row in claim_ledger:
@@ -976,13 +975,21 @@ def evaluate_executive_summary_leadership_scope(
                     if s := str(sid or "").strip():
                         cited_ids.add(s)
     bound_scale_ids = sorted(cited_ids & EXECUTIVE_SUMMARY_LEADERSHIP_SCALE_FACT_IDS)
-    if scale_match:
+    # One complete scale sentence is enough; a bare figure in an earlier sentence does not hide it.
+    first_success = first_failure = ""
+    for scale_match in _EXEC_SUMMARY_LEADERSHIP_SCALE_RE.finditer(raw):
         sentence = _sentence_containing(raw, scale_match.start())
-        if EXEC_SUMMARY_SCALE_FILLER_RE.search(sentence):
-            return False, f"scale_sentence_filler:{EXEC_SUMMARY_SCALE_FILLER_RE.search(sentence).group(0)}"
-        if not _EXEC_SUMMARY_SCALE_OUTCOME_RE.search(sentence.replace(scale_match.group(0), " ")):
-            return False, f"scale_without_outcome_or_mechanism:{scale_match.group(0)}"
-        return True, f"scale_signal:{scale_match.group(0)}"
+        if filler := EXEC_SUMMARY_SCALE_FILLER_RE.search(sentence):
+            # Padding is refused wherever it appears, whatever the other sentences say.
+            return False, f"scale_sentence_filler:{filler.group(0)}"
+        if _EXEC_SUMMARY_SCALE_OUTCOME_RE.search(sentence.replace(scale_match.group(0), " ")):
+            first_success = first_success or f"scale_signal:{scale_match.group(0)}"
+        else:
+            first_failure = first_failure or f"scale_without_outcome_or_mechanism:{scale_match.group(0)}"
+    if first_success:
+        return True, first_success
+    if first_failure:
+        return False, first_failure
     if bound_scale_ids:
         return False, f"bound_scale_fact_not_surfaced:{bound_scale_ids}"
     return False, "missing_verified_leadership_scope_and_scale_proof"

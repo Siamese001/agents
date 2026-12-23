@@ -162,3 +162,11 @@ def test_partner_revenue_is_leadership_scale_only_with_how_it_was_earned() -> No
     earned = "Generated $3M in partner-derived revenue from a global AI channel program, pairing cloud alliances with joint blueprints."
     assert evaluate_executive_summary_leadership_scope(earned)[0] is True
     assert evaluate_executive_summary_leadership_scope("Owned $3M in partner-derived revenue.")[0] is False
+
+
+def test_a_bare_figure_in_the_opener_does_not_hide_a_complete_scale_sentence() -> None:
+    text = (
+        "AI partnerships executive with $3M in partner-derived revenue across global cloud alliances. "
+        "Led 105 software engineers and data leaders across an energy and utility company, cutting release time by 20%."
+    )
+    assert evaluate_executive_summary_leadership_scope(text) == (True, "scale_signal:105 software engineers")

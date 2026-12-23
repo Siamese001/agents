@@ -281,6 +281,8 @@ def allocate_candidate_sets(
     root_fp_options_by_lane: dict[str, dict[str, list[frozenset[str]]]] = defaultdict(lambda: defaultdict(list))
     # Roots that also hold an approved metric with no figure: they can state a result without their figure.
     unfigured_metric_roots: set[str] = set()
+    # Every bullet row that states a figure, by root: who could still tell a figure another bullet leaves out.
+    figured_bullet_rows_by_root: dict[str, list[tuple[_Slot, dict[str, Any]]]] = defaultdict(list)
     for slot in slots:
         if not slot.section_id.endswith("_bullets") or not slot.employer_lane:
             continue
@@ -292,6 +294,7 @@ def allocate_candidate_sets(
             if mid and rid:
                 fp_set = frozenset(row.get("metric_fingerprint_tokens") or ())
                 if fp_set:
+                    figured_bullet_rows_by_root[rid].append((slot, row))
                     opts = root_fp_options_by_lane[slot.employer_lane][rid]
                     if fp_set not in opts:
                         opts.append(fp_set)
@@ -627,6 +630,59 @@ def allocate_candidate_sets(
     def count_feasible_rows(slot: _Slot) -> int:
         return sum(1 for row in eligible_by_slot[slot.slot_id] if _is_row_feasible(row, slot))
 
+    def other_employer_needs_figure(slot: _Slot, fps: frozenset[str] | set[str]) -> bool:
+        """Another employer's work has only this figure to state, and an open bullet can still state it.
+
+        Leaving the figure to work that is not picked would drop it from the resume.
+        """
+        return any(
+            other_rid not in unfigured_metric_roots
+            and bool(fps & other_fps)
+            and any(
+                other.slot_id not in chosen
+                and bool(fps & set(row.get("metric_fingerprint_tokens") or ()))
+                and _is_row_feasible(row, other)
+                for other, row in figured_bullet_rows_by_root[other_rid]
+                if other.employer_lane == lane
+            )
+            for lane, root_fps in sole_fps_by_lane_root.items()
+            if lane != slot.employer_lane
+            for other_rid, other_fps in root_fps.items()
+        )
+
+    def restore_unstated_figures() -> None:
+        """A bullet that left its figure to other work takes it back when no picked bullet states it."""
+        for slot in required_slots:
+            row = chosen.get(slot.slot_id)
+            if row is None or not slot.section_id.endswith("_bullets") or row.get("metric_fingerprint_tokens"):
+                continue
+            rid = str(row.get("root_id") or "")
+            if rid not in unfigured_metric_roots:
+                continue
+            left_to_others = {
+                fp
+                for lane, root_fps in sole_fps_by_lane_root.items()
+                if lane != slot.employer_lane
+                for other_rid, other_fps in root_fps.items()
+                if other_rid not in unfigured_metric_roots
+                for fp in other_fps
+                if not used_fingerprint_tokens[fp]
+            }
+            release(row, slot)
+            options = [
+                option
+                for other, option in figured_bullet_rows_by_root[rid]
+                if other.slot_id == slot.slot_id
+                and left_to_others & set(option.get("metric_fingerprint_tokens") or ())
+                # A real result only: "BCBS 239" carries digits but is a rule's name.
+                and is_quantified_metric_outcome_text(str(option.get("metric_text") or ""))
+                and _is_row_feasible(option, slot)
+                and not _repeats_section_result(option, slot)
+            ]
+            if options:
+                row = chosen[slot.slot_id] = min(options, key=_candidate_sort_key)
+            occupy(row, slot)
+
     def feasible_rows(slot: _Slot) -> tuple[list[dict[str, Any]], frozenset[str], int]:
         rows: list[dict[str, Any]] = [
             row for row in eligible_by_slot[slot.slot_id] if _is_row_feasible(row, slot)
@@ -664,12 +720,7 @@ def allocate_candidate_sets(
                 return bool(r_fps & lane_sole_fps)
             # Work that can also state a result without a figure leaves the figure to another employer's
             # work that has nothing else to state.
-            if rid in unfigured_metric_roots and any(
-                other_rid not in unfigured_metric_roots and bool(r_fps & other_fps)
-                for lane, root_fps in sole_fps_by_lane_root.items()
-                if lane != slot.employer_lane
-                for other_rid, other_fps in root_fps.items()
-            ):
+            if rid in unfigured_metric_roots and other_employer_needs_figure(slot, r_fps):
                 return True
             if rid not in lane_multi_roots:
                 return False
@@ -677,13 +728,11 @@ def allocate_candidate_sets(
             extra_fps = r_fps - own_req
             if not extra_fps:
                 return False
-            # Every employer's roots, not only this one's: a figure is stated once in the whole resume,
-            # so taking another employer's only figure leaves that employer's bullet with none.
+            # A figure is stated once in the whole resume, so taking another employer's only figure
+            # leaves that employer's bullet with none.
             return any(
-                other_rid != rid and bool(extra_fps & other_fps)
-                for root_fps in sole_fps_by_lane_root.values()
-                for other_rid, other_fps in root_fps.items()
-            )
+                other_rid != rid and bool(extra_fps & other_fps) for other_rid, other_fps in lane_root_sole_fps.items()
+            ) or other_employer_needs_figure(slot, extra_fps)
 
         mandate_alignment_floor = (
             EXEC_SUMMARY_MANDATE_ALIGNMENT_FLOOR
@@ -1160,6 +1209,7 @@ def allocate_candidate_sets(
             receipt=receipt,
         )
 
+    restore_unstated_figures()
     optional_slot_decisions = [optional_decisions[slot.slot_id] for slot in optional_slots]
     for slot in optional_slots:
         if slot.slot_id in optional_chosen:

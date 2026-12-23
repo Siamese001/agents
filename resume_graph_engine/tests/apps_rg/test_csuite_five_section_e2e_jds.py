@@ -58,6 +58,23 @@ TARGET_JDS: tuple[tuple[str, str, str, str, str], ...] = (
         "citi_head_of_ai_strategy_briefing.md",
     ),
 )
+# Postings whose best unnamed employer is weakly matched insurance work.
+SUMMARY_ONLY_JDS: tuple[tuple[str, str, str, str, str], ...] = (
+    (
+        "anthropic",
+        "Anthropic",
+        "Manager, Applied AI Architecture, Partnerships",
+        "anthropic_manager_applied_ai_architecture_partnerships_jd.txt",
+        "anthropic_manager_applied_ai_architecture_partnerships_briefing.md",
+    ),
+    (
+        "invesco",
+        "Invesco",
+        "Global Head of Advanced Engineering",
+        "invesco_global_head_advanced_engineering_jd.txt",
+        "invesco_global_head_advanced_engineering_briefing.md",
+    ),
+)
 
 
 def _load_base_resume() -> dict[str, Any]:
@@ -221,7 +238,7 @@ def test_canonical_pipeline_e2e_across_three_jds(
     assert "Boca Raton, FL" not in rendered_txt.splitlines()[1]
 
 
-@pytest.mark.parametrize(("slug", "company", "role", "jd_file", "briefing_file"), TARGET_JDS)
+@pytest.mark.parametrize(("slug", "company", "role", "jd_file", "briefing_file"), TARGET_JDS + SUMMARY_ONLY_JDS)
 def test_canonical_exec_summary_passes_the_summary_gates(
     tmp_path: Path, slug: str, company: str, role: str, jd_file: str, briefing_file: str
 ) -> None:
@@ -261,6 +278,11 @@ def test_canonical_exec_summary_passes_the_summary_gates(
     ):
         ok, reason = fn(thesis)
         assert ok is True, f"{fn.__name__} failed: {reason}"
+    # No insurance or early-career role is told in these summaries, in the plan's sentences or the added one.
+    for section in spine["sections"]:
+        if section["section_id"] in ("insurtech_bullets", "ey_bullets"):
+            for bullet in section["l2_output_snapshot"]["bullets"]:
+                assert " ".join(bullet["bullet_text"].split()[1:7]) not in thesis, bullet["bullet_text"]
 
 
 
