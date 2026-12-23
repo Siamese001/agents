@@ -1,7 +1,7 @@
 {
   "schema_version": "2.0.0",
   "surface": "resume_graph_engine",
-  "corpus_digest": "bfddcb8f7b9aeb535a6c179a4defd80d18c941df6a41d931dc42d6d339c25487",
+  "corpus_digest": "ebb99bd579a16b564f373c579f4754fd87379b87a4624174dbce8d1ae68d79c7",
   "total_queries": 171,
   "answerable_count": 154,
   "unanswerable_count": 17,
@@ -337,7 +337,7 @@
       "tier": "tier3_adversarial_hard_negative",
       "phrasing_type": "executive",
       "answerable": true,
-      "target_record_id": "metric_outcome_story:78c43a65839529c6",
+      "target_record_id": "metric_outcome_story:11fce89f5a422ea9",
       "ground_truth_summary": "[Claim] Governed M&A technology-integration synergy and risk-model consolidation across a $1B regulated financial portfolio. | [Outcomes] traceable M&A technology-integration synergy and risk-model consolidation across a $1B regulated financial portfolio | [Evidence] [EY / IBM] Implemented Basel III / CCAR data lineage, cataloging, and automated validation frameworks that cut regulatory reporting errors by 40%.; [IBM] Conducted preliminary M&A due diligence and developed synergy models to quantify technology integration costs and revenue opportunities.; [IBM] Deployed transparent budget dashboards and microservices to reallocate underused resources and drive 30% cost optimization for senior finance teams.",
       "query_text": "How did post-merger technology integration and risk-model consolidation unify compliance governance across a regulated financial portfolio?"
     },
@@ -519,7 +519,7 @@
       "tier": "tier3_adversarial_hard_negative",
       "phrasing_type": "engineering",
       "answerable": true,
-      "target_record_id": "metric_outcome_story:30b9705ba79d5bb0",
+      "target_record_id": "metric_outcome_story:8f21172856fce66e",
       "ground_truth_summary": "[Claim] Explainable AI/ML anomaly and risk models packaged for compliance teams reduced false positives by 20%. | [Outcomes] explainable AI/ML anomaly and risk models packaged for compliance officers (reducing false positives by 20%) | [Evidence] [EY / IBM] Implemented Basel III / CCAR data lineage, cataloging, and automated validation frameworks that cut regulatory reporting errors by 40%.; [IBM] Re-architected monolithic risk analytics with containerized microservices and HPC, trimming calculation or stress-testing cycles by 40% and enabling real-time stress testing.; [IBM] Unified data latency governance processes across three business units, enabling standardized risk metrics and more consistent CCAR compliance.",
       "query_text": "Interpretable fraud and risk detection models that cut false alerts for compliance staff"
     },
@@ -1163,8 +1163,8 @@
       "tier": "tier3_adversarial_hard_negative",
       "phrasing_type": "shorthand",
       "answerable": true,
-      "target_record_id": "skill_evidence_cluster:f104b10ee2f60e34",
-      "ground_truth_summary": "[Claim] Regulatory IT transformations for top banks and insurers with Basel and CCAR compliance emphasis. | [Outcomes] near-real-time AWS streaming analytics and partner data-provider co-sell ecosystems across 3 regulated banking business units; BCBS 239-aligned AWS partner solution blueprints and reusable migration accelerators sustaining 99.9% production uptime across regulated banking and insurance accounts | [Evidence] [EY / IBM] Implemented Basel III / CCAR data lineage, cataloging, and automated validation frameworks that cut regulatory reporting errors by 40%.; [IBM] Oversaw strategic sales engagements for top-tier financial institutions across EMEA, APAC, and North America, guiding a 20-member distributed sales team and securing multimillion-dollar transactions.",
+      "target_record_id": "skill_evidence_cluster:ba3fe64ab136490c",
+      "ground_truth_summary": "[Claim] Regulatory IT transformations for top banks and insurers with Basel and CCAR compliance emphasis. | [Outcomes] near-real-time AWS streaming analytics and partner data-provider co-sell ecosystems across 3 regulated banking business units; explainable AI/ML anomaly and risk models packaged for compliance officers (reducing false positives by 20%); traceable M&A technology-integration synergy and risk-model consolidation across a $1B regulated financial portfolio | [Evidence] [EY / IBM] Implemented Basel III / CCAR data lineage, cataloging, and automated validation frameworks that cut regulatory reporting errors by 40%.; [IBM] Oversaw strategic sales engagements for top-tier financial institutions across EMEA, APAC, and North America, guiding a 20-member distributed sales team and securing multimillion-dollar transactions.",
       "query_text": "IBM regulatory IT transformations for top banks and insurers with Basel and CCAR compliance"
     },
     {

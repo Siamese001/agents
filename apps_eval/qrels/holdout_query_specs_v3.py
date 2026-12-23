@@ -595,7 +595,7 @@ WAVE3_SEALED_HOLDOUT_ANSWERABLE_SPECS: tuple[tuple[str, str, str, str, str, str,
         "resume_graph_engine",
         "tier3_adversarial_hard_negative",
         "shorthand",
-        "skill_evidence_cluster:f104b10ee2f60e34",
+        "skill_evidence_cluster:ba3fe64ab136490c",
         "IBM regulatory IT transformations for top banks and insurers with Basel and CCAR compliance",
     ),
     (

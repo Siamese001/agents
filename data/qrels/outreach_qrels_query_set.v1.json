@@ -1,7 +1,7 @@
 {
   "schema_version": "2.0.0",
   "surface": "outreach_engine",
-  "corpus_digest": "bfddcb8f7b9aeb535a6c179a4defd80d18c941df6a41d931dc42d6d339c25487",
+  "corpus_digest": "ebb99bd579a16b564f373c579f4754fd87379b87a4624174dbce8d1ae68d79c7",
   "total_queries": 73,
   "answerable_count": 66,
   "unanswerable_count": 7,
@@ -756,7 +756,7 @@
       "tier": "tier2_cross_domain_orthogonal",
       "phrasing_type": "risk_vp",
       "answerable": true,
-      "target_record_id": "metric_outcome_story:30b9705ba79d5bb0",
+      "target_record_id": "metric_outcome_story:8f21172856fce66e",
       "ground_truth_summary": "[Claim] Explainable AI/ML anomaly and risk models packaged for compliance teams reduced false positives by 20%. | [Outcomes] explainable AI/ML anomaly and risk models packaged for compliance officers (reducing false positives by 20%) | [Evidence] [EY / IBM] Im",
       "query_text": "A financial compliance ops lead gets overwhelmed by false-positive transaction alerts \u2014 what ML anomaly-detection refinement reduces noise?"
     },
@@ -770,7 +770,7 @@
       "tier": "tier2_cross_domain_orthogonal",
       "phrasing_type": "cio_exec",
       "answerable": true,
-      "target_record_id": "metric_outcome_story:78c43a65839529c6",
+      "target_record_id": "metric_outcome_story:11fce89f5a422ea9",
       "ground_truth_summary": "[Claim] Governed M&A technology-integration synergy and risk-model consolidation across a $1B regulated financial portfolio. | [Outcomes] traceable M&A technology-integration synergy and risk-model consolidation across a $1B regulated financial portfolio | [Ev",
       "query_text": "An acquiring financial firm inherits overlapping risk models and fragmented governance after an acquisition \u2014 how do post-merger consolidation frameworks unify control?"
     },
