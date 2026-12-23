@@ -25,7 +25,7 @@
         "sparse_rank": 9,
         "sparse_score": 0.202013,
         "bm25_rank": 9,
-        "bm25_score": 13.631528,
+        "bm25_score": 13.6335,
         "colbert_rank": 25,
         "colbert_score": 0.435293,
         "fused_rank": 12,
@@ -50,7 +50,7 @@
         "sparse_rank": 7,
         "sparse_score": 0.204953,
         "bm25_rank": 41,
-        "bm25_score": 9.233383,
+        "bm25_score": 9.234229,
         "colbert_rank": 29,
         "colbert_score": 0.428855,
         "fused_rank": 15,
@@ -75,7 +75,7 @@
         "sparse_rank": 1,
         "sparse_score": 0.311799,
         "bm25_rank": 1,
-        "bm25_score": 31.126863,
+        "bm25_score": 31.263255,
         "colbert_rank": 4,
         "colbert_score": 0.468649,
         "fused_rank": 1,
@@ -94,7 +94,7 @@
         "sparse_rank": 25,
         "sparse_score": 0.17797,
         "bm25_rank": 4,
-        "bm25_score": 14.490605,
+        "bm25_score": 14.493083,
         "colbert_rank": 40,
         "colbert_score": 0.421299,
         "fused_rank": 33,
@@ -102,7 +102,7 @@
         "inclusion_prob": 0.1
       }
     ],
-    "corpus_digest": "bfddcb8f7b9aeb535a6c179a4defd80d18c941df6a41d931dc42d6d339c25487"
+    "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1"
   },
   {
     "qrel_id": "anchor-02",
@@ -130,7 +130,7 @@
         "sparse_rank": 18,
         "sparse_score": 0.142083,
         "bm25_rank": 25,
-        "bm25_score": 7.907438,
+        "bm25_score": 7.908221,
         "colbert_rank": 10,
         "colbert_score": 0.553822,
         "fused_rank": 10,
@@ -139,24 +139,6 @@
       },
       {
         "slot": "B",
-        "record_id": "skill_evidence_cluster:f104b10ee2f60e34",
-        "core_statement": "[Claim] Regulatory IT transformations for top banks and insurers with Basel and CCAR compliance emphasis. | [Outcomes] near-real-time AWS streaming analytics and partner data-provider co-sell ecosystems across 3 regulated banking business units; BCBS 239-aligned AWS partner solution blueprints and reusable migration accelerators sustaining 99.9% production uptime across regulated banking and insurance accounts | [Evidence] [EY / IBM] Implemented Basel III / CCAR data lineage, cataloging, and automated validation frameworks that cut regulatory reporting errors by 40%.; [IBM] Oversaw strategic sales engagements for top-tier financial institutions across EMEA, APAC, and North America, guiding a 20-member distributed sales team and securing multimillion-dollar transactions.",
-        "boilerplate_footer": "[Unit] skill_evidence_cluster \u00b7 IBM \u00b7 epoch_enterprise_risk_governance (phase 2) \u00b7 [Capabilities] Regulated Financial Institutions Fluency \u00b7 [Domain] pillar_banking_platform_responsible_ai / domain_senior_role_w8_w11",
-        "relevance_label": null,
-        "dense_rank": 24,
-        "dense_score": 0.643963,
-        "sparse_rank": 10,
-        "sparse_score": 0.160497,
-        "bm25_rank": 3,
-        "bm25_score": 11.468433,
-        "colbert_rank": 31,
-        "colbert_score": 0.454825,
-        "fused_rank": 14,
-        "fused_score": 0.0052,
-        "inclusion_prob": 0.1
-      },
-      {
-        "slot": "C",
         "record_id": "career_epoch_summary:e7f53a74b6b3742b",
         "core_statement": "[Claim] Organizes the Cloud & Data Platform Engineering career phase around Cloud / Data / AWS, Insurer IT Strategy & AI Enablement, Interoperability & Integration Platform; the epoch scopes chronology and does not independently prove a claim. | [Outcomes] 100% immutable CloudTrail, AWS Config, and VPC Flow Log audit coverage across regulated carrier workloads; 78 AWS IAM, KMS, VPC, and Config controls mapped to SOC 2 Type II and NYDFS cybersecurity requirements; 9 core insurance workloads and 11 legacy Oracle/SQL Server databases (14TB) replatformed onto AWS architecture",
         "boilerplate_footer": "[Unit] career_epoch_summary \u00b7 Cloud & Data Platform Engineering \u00b7 Cloud & Data Platform Engineering (phase 3) \u00b7 [Capabilities] Agile Delivery For Regulated Insurers; Application Dependency Mapping; Aws Config Change Auditability; Aws Iam Kms Cloudtrail Controls; Aws Migration Readiness Assessment; Aws Modernization Pipeline Generation \u00b7 [Domain] Cloud & Data Platform Engineering",
@@ -165,12 +147,30 @@
         "dense_score": 0.644873,
         "sparse_rank": 2,
         "sparse_score": 0.18869,
-        "bm25_rank": 4,
-        "bm25_score": 11.262298,
+        "bm25_rank": 3,
+        "bm25_score": 11.246913,
         "colbert_rank": 27,
         "colbert_score": 0.507412,
         "fused_rank": 9,
-        "fused_score": 0.005405,
+        "fused_score": 0.005447,
+        "inclusion_prob": 0.1
+      },
+      {
+        "slot": "C",
+        "record_id": "skill_evidence_cluster:ba3fe64ab136490c",
+        "core_statement": "[Claim] Regulatory IT transformations for top banks and insurers with Basel and CCAR compliance emphasis. | [Outcomes] near-real-time AWS streaming analytics and partner data-provider co-sell ecosystems across 3 regulated banking business units; explainable AI/ML anomaly and risk models packaged for compliance officers (reducing false positives by 20%); traceable M&A technology-integration synergy and risk-model consolidation across a $1B regulated financial portfolio | [Evidence] [EY / IBM] Implemented Basel III / CCAR data lineage, cataloging, and automated validation frameworks that cut regulatory reporting errors by 40%.; [IBM] Oversaw strategic sales engagements for top-tier financial institutions across EMEA, APAC, and North America, guiding a 20-member distributed sales team and securing multimillion-dollar transactions.",
+        "boilerplate_footer": "[Unit] skill_evidence_cluster \u00b7 IBM \u00b7 epoch_enterprise_risk_governance (phase 2) \u00b7 [Capabilities] Regulated Financial Institutions Fluency \u00b7 [Domain] pillar_banking_platform_responsible_ai / domain_senior_role_w8_w11",
+        "relevance_label": null,
+        "dense_rank": 26,
+        "dense_score": 0.635346,
+        "sparse_rank": 11,
+        "sparse_score": 0.159698,
+        "bm25_rank": 8,
+        "bm25_score": 10.62453,
+        "colbert_rank": 34,
+        "colbert_score": 0.447879,
+        "fused_rank": 16,
+        "fused_score": 0.004814,
         "inclusion_prob": 0.1
       },
       {
@@ -184,7 +184,7 @@
         "sparse_rank": 1,
         "sparse_score": 0.217175,
         "bm25_rank": 1,
-        "bm25_score": 12.816058,
+        "bm25_score": 12.79887,
         "colbert_rank": 40,
         "colbert_score": 0.436094,
         "fused_rank": 5,
@@ -192,7 +192,7 @@
         "inclusion_prob": 1.0
       }
     ],
-    "corpus_digest": "bfddcb8f7b9aeb535a6c179a4defd80d18c941df6a41d931dc42d6d339c25487"
+    "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1"
   },
   {
     "qrel_id": "anchor-03",
@@ -220,7 +220,7 @@
         "sparse_rank": 17,
         "sparse_score": 0.20015,
         "bm25_rank": 3,
-        "bm25_score": 22.09444,
+        "bm25_score": 22.09777,
         "colbert_rank": 22,
         "colbert_score": 0.434344,
         "fused_rank": 15,
@@ -238,7 +238,7 @@
         "sparse_rank": 12,
         "sparse_score": 0.219287,
         "bm25_rank": 23,
-        "bm25_score": 15.816029,
+        "bm25_score": 15.818256,
         "colbert_rank": 13,
         "colbert_score": 0.455203,
         "fused_rank": 17,
@@ -256,7 +256,7 @@
         "sparse_rank": 38,
         "sparse_score": 0.137039,
         "bm25_rank": 42,
-        "bm25_score": 11.430942,
+        "bm25_score": 11.433265,
         "colbert_rank": 17,
         "colbert_score": 0.444182,
         "fused_rank": 23,
@@ -274,7 +274,7 @@
         "sparse_rank": 1,
         "sparse_score": 0.369619,
         "bm25_rank": 1,
-        "bm25_score": 30.528006,
+        "bm25_score": 30.532888,
         "colbert_rank": 1,
         "colbert_score": 0.530763,
         "fused_rank": 1,
@@ -289,7 +289,7 @@
         "label_status": "TAGGED"
       }
     ],
-    "corpus_digest": "bfddcb8f7b9aeb535a6c179a4defd80d18c941df6a41d931dc42d6d339c25487",
+    "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1",
     "low_leverage_reason": "fewer_than_3_swing_candidates_available:1"
   },
   {
@@ -318,7 +318,7 @@
         "sparse_rank": 8,
         "sparse_score": 0.12529,
         "bm25_rank": 78,
-        "bm25_score": 3.939918,
+        "bm25_score": 3.948186,
         "colbert_rank": 15,
         "colbert_score": 0.500643,
         "fused_rank": 18,
@@ -336,7 +336,7 @@
         "sparse_rank": 11,
         "sparse_score": 0.116102,
         "bm25_rank": 7,
-        "bm25_score": 7.336298,
+        "bm25_score": 7.351751,
         "colbert_rank": 27,
         "colbert_score": 0.462041,
         "fused_rank": 8,
@@ -354,7 +354,7 @@
         "sparse_rank": 1,
         "sparse_score": 0.232122,
         "bm25_rank": 1,
-        "bm25_score": 18.635447,
+        "bm25_score": 18.652149,
         "colbert_rank": 1,
         "colbert_score": 0.584861,
         "fused_rank": 1,
@@ -367,20 +367,20 @@
         "core_statement": "[Claim] Embedded zero-trust security and compliance (SOC2, GDPR, CCPA), enabling sales to Fortune 100 clients | [Evidence] [Unify Consulting] Established executive AI governance councils and model-explainability/data-security standards to reinforce stakeholder trust and compliance in automated financial decisions.",
         "boilerplate_footer": "[Unit] skill_evidence_cluster \u00b7 Unify Consulting \u00b7 epoch_enterprise_risk_governance (phase 2) \u00b7 [Capabilities] Cloud Security Compliance \u00b7 [Domain] pillar_regulatory_governance / domain_regulatory_governance",
         "relevance_label": null,
-        "dense_rank": 61,
+        "dense_rank": 62,
         "dense_score": 0.516358,
         "sparse_rank": 94,
         "sparse_score": 0.07137,
         "bm25_rank": 8,
-        "bm25_score": 6.877148,
+        "bm25_score": 6.877775,
         "colbert_rank": 72,
         "colbert_score": 0.408681,
         "fused_rank": 32,
-        "fused_score": 0.002525,
+        "fused_score": 0.002521,
         "inclusion_prob": 0.1
       }
     ],
-    "corpus_digest": "bfddcb8f7b9aeb535a6c179a4defd80d18c941df6a41d931dc42d6d339c25487"
+    "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1"
   },
   {
     "qrel_id": "anchor-05",
@@ -408,7 +408,7 @@
         "sparse_rank": 14,
         "sparse_score": 0.182417,
         "bm25_rank": 2,
-        "bm25_score": 32.802772,
+        "bm25_score": 32.801046,
         "colbert_rank": 29,
         "colbert_score": 0.463077,
         "fused_rank": 13,
@@ -417,20 +417,20 @@
       },
       {
         "slot": "B",
-        "record_id": "engagement_episode:33741e16d3943a51",
-        "core_statement": "[Claim] Led AWS modernization architecture for regulated banking and insurance workloads moving from on-prem constraints to cloud-native delivery patterns | [Outcomes] BCBS 239-aligned cloud reference architectures sustaining 99.9% production uptime across regulated financial environments | [Evidence] [IBM] Closed multi-year modernization deals exceeding $15M by demonstrating ROI on HPC simulations for stress testing and cutting scenario runtimes by 40%.; [IBM] Launched AWS streaming microservices / streaming analytics ecosystems to validate market data in near real time and increase decision capacity by about 25%.; [IBM] Unified disparate infrastructures under streaming pipelines, enabling real-time risk scoring and reducing downtime by 25%.",
-        "boilerplate_footer": "[Unit] engagement_episode \u00b7 IBM \u00b7 epoch_partner_gtm_revenue_leadership (phase 4, 2017-04 - 2022-10) \u00b7 [Capabilities] AWS Ecosystem; Cloud Data Platform Engineering; Microservices Integration Platform; Reference Architecture Industry Solutions; Regulated Financial Institutions Fluency \u00b7 [Domain] Executive Delivery",
+        "record_id": "skill_evidence_cluster:ba3fe64ab136490c",
+        "core_statement": "[Claim] Regulatory IT transformations for top banks and insurers with Basel and CCAR compliance emphasis. | [Outcomes] near-real-time AWS streaming analytics and partner data-provider co-sell ecosystems across 3 regulated banking business units; explainable AI/ML anomaly and risk models packaged for compliance officers (reducing false positives by 20%); traceable M&A technology-integration synergy and risk-model consolidation across a $1B regulated financial portfolio | [Evidence] [EY / IBM] Implemented Basel III / CCAR data lineage, cataloging, and automated validation frameworks that cut regulatory reporting errors by 40%.; [IBM] Oversaw strategic sales engagements for top-tier financial institutions across EMEA, APAC, and North America, guiding a 20-member distributed sales team and securing multimillion-dollar transactions.",
+        "boilerplate_footer": "[Unit] skill_evidence_cluster \u00b7 IBM \u00b7 epoch_enterprise_risk_governance (phase 2) \u00b7 [Capabilities] Regulated Financial Institutions Fluency \u00b7 [Domain] pillar_banking_platform_responsible_ai / domain_senior_role_w8_w11",
         "relevance_label": null,
-        "dense_rank": 8,
-        "dense_score": 0.660934,
-        "sparse_rank": 15,
-        "sparse_score": 0.177146,
-        "bm25_rank": 40,
-        "bm25_score": 11.765187,
+        "dense_rank": 13,
+        "dense_score": 0.626398,
+        "sparse_rank": 9,
+        "sparse_score": 0.197584,
+        "bm25_rank": 36,
+        "bm25_score": 15.092426,
         "colbert_rank": 9,
-        "colbert_score": 0.508969,
-        "fused_rank": 11,
-        "fused_score": 0.004842,
+        "colbert_score": 0.506959,
+        "fused_rank": 12,
+        "fused_score": 0.004407,
         "inclusion_prob": 0.1
       },
       {
@@ -444,7 +444,7 @@
         "sparse_rank": 1,
         "sparse_score": 0.327203,
         "bm25_rank": 1,
-        "bm25_score": 42.058668,
+        "bm25_score": 42.054636,
         "colbert_rank": 4,
         "colbert_score": 0.522991,
         "fused_rank": 2,
@@ -453,24 +453,24 @@
       },
       {
         "slot": "D",
-        "record_id": "skill_evidence_cluster:f104b10ee2f60e34",
-        "core_statement": "[Claim] Regulatory IT transformations for top banks and insurers with Basel and CCAR compliance emphasis. | [Outcomes] near-real-time AWS streaming analytics and partner data-provider co-sell ecosystems across 3 regulated banking business units; BCBS 239-aligned AWS partner solution blueprints and reusable migration accelerators sustaining 99.9% production uptime across regulated banking and insurance accounts | [Evidence] [EY / IBM] Implemented Basel III / CCAR data lineage, cataloging, and automated validation frameworks that cut regulatory reporting errors by 40%.; [IBM] Oversaw strategic sales engagements for top-tier financial institutions across EMEA, APAC, and North America, guiding a 20-member distributed sales team and securing multimillion-dollar transactions.",
-        "boilerplate_footer": "[Unit] skill_evidence_cluster \u00b7 IBM \u00b7 epoch_enterprise_risk_governance (phase 2) \u00b7 [Capabilities] Regulated Financial Institutions Fluency \u00b7 [Domain] pillar_banking_platform_responsible_ai / domain_senior_role_w8_w11",
+        "record_id": "engagement_episode:33741e16d3943a51",
+        "core_statement": "[Claim] Led AWS modernization architecture for regulated banking and insurance workloads moving from on-prem constraints to cloud-native delivery patterns | [Outcomes] BCBS 239-aligned cloud reference architectures sustaining 99.9% production uptime across regulated financial environments | [Evidence] [IBM] Closed multi-year modernization deals exceeding $15M by demonstrating ROI on HPC simulations for stress testing and cutting scenario runtimes by 40%.; [IBM] Launched AWS streaming microservices / streaming analytics ecosystems to validate market data in near real time and increase decision capacity by about 25%.; [IBM] Unified disparate infrastructures under streaming pipelines, enabling real-time risk scoring and reducing downtime by 25%.",
+        "boilerplate_footer": "[Unit] engagement_episode \u00b7 IBM \u00b7 epoch_partner_gtm_revenue_leadership (phase 4, 2017-04 - 2022-10) \u00b7 [Capabilities] AWS Ecosystem; Cloud Data Platform Engineering; Microservices Integration Platform; Reference Architecture Industry Solutions; Regulated Financial Institutions Fluency \u00b7 [Domain] Executive Delivery",
         "relevance_label": null,
-        "dense_rank": 11,
-        "dense_score": 0.636073,
-        "sparse_rank": 9,
-        "sparse_score": 0.195475,
-        "bm25_rank": 32,
-        "bm25_score": 15.871995,
-        "colbert_rank": 7,
-        "colbert_score": 0.512626,
-        "fused_rank": 12,
-        "fused_score": 0.004675,
+        "dense_rank": 8,
+        "dense_score": 0.660934,
+        "sparse_rank": 15,
+        "sparse_score": 0.177146,
+        "bm25_rank": 40,
+        "bm25_score": 11.709334,
+        "colbert_rank": 8,
+        "colbert_score": 0.508969,
+        "fused_rank": 11,
+        "fused_score": 0.004851,
         "inclusion_prob": 0.1
       }
     ],
-    "corpus_digest": "bfddcb8f7b9aeb535a6c179a4defd80d18c941df6a41d931dc42d6d339c25487"
+    "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1"
   },
   {
     "qrel_id": "anchor-06",
@@ -498,7 +498,7 @@
         "sparse_rank": 1,
         "sparse_score": 0.164469,
         "bm25_rank": 1,
-        "bm25_score": 12.435918,
+        "bm25_score": 12.438091,
         "colbert_rank": 5,
         "colbert_score": 0.476801,
         "fused_rank": 1,
@@ -514,14 +514,14 @@
         "relevance_label": null,
         "dense_rank": 29,
         "dense_score": 0.55354,
-        "sparse_rank": 32,
+        "sparse_rank": 31,
         "sparse_score": 0.068677,
         "bm25_rank": 28,
-        "bm25_score": 5.672661,
-        "colbert_rank": 9,
+        "bm25_score": 5.673322,
+        "colbert_rank": 8,
         "colbert_score": 0.473378,
         "fused_rank": 11,
-        "fused_score": 0.003165,
+        "fused_score": 0.003177,
         "inclusion_prob": 0.1
       },
       {
@@ -534,12 +534,12 @@
         "dense_score": 0.579795,
         "sparse_rank": 190,
         "sparse_score": 0.024743,
-        "bm25_rank": 37,
-        "bm25_score": 5.287731,
+        "bm25_rank": 36,
+        "bm25_score": 5.288098,
         "colbert_rank": 1,
         "colbert_score": 0.493127,
         "fused_rank": 8,
-        "fused_score": 0.003318,
+        "fused_score": 0.003333,
         "inclusion_prob": 0.1
       },
       {
@@ -548,20 +548,20 @@
         "core_statement": "[Claim] Packaged BCBS 239-aligned AWS partner solution blueprints and reusable migration accelerators sustaining 99.9% production uptime across regulated banking and insurance institutions. | [Outcomes] BCBS 239-aligned AWS partner solution blueprints and reusable migration accelerators sustaining 99.9% production uptime across regulated banking and insurance accounts | [Evidence] [IBM] Held executive responsibility for expanding AI and cloud-focused revenue streams within the IBM-AWS alliance for financial services and designed AI-driven sales frameworks that boosted joint revenue by 20%.; [IBM] Launched AWS streaming microservices / streaming analytics ecosystems to validate market data in near real time and increase decision capacity by about 25%.; [IBM] Oversaw strategic sales engagements for top-tier financial institutions across EMEA, APAC, and North America, guiding a 20-member distributed sales team and securing multimillion-dollar transactions.",
         "boilerplate_footer": "[Unit] metric_outcome_story \u00b7 IBM \u00b7 epoch_partner_gtm_revenue_leadership \u00b7 [Capabilities] AWS Ecosystem; Cloud Partner Ecosystem; Regulated Financial Institutions Fluency",
         "relevance_label": null,
-        "dense_rank": 43,
+        "dense_rank": 44,
         "dense_score": 0.545201,
         "sparse_rank": 14,
         "sparse_score": 0.087289,
         "bm25_rank": 13,
-        "bm25_score": 6.804049,
+        "bm25_score": 6.805436,
         "colbert_rank": 48,
         "colbert_score": 0.45356,
         "fused_rank": 10,
-        "fused_score": 0.003235,
+        "fused_score": 0.003229,
         "inclusion_prob": 0.1
       }
     ],
-    "corpus_digest": "bfddcb8f7b9aeb535a6c179a4defd80d18c941df6a41d931dc42d6d339c25487"
+    "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1"
   },
   {
     "qrel_id": "anchor-07",
@@ -586,10 +586,10 @@
         "relevance_label": null,
         "dense_rank": 4,
         "dense_score": 0.481772,
-        "sparse_rank": 173,
+        "sparse_rank": 172,
         "sparse_score": 0.017325,
         "bm25_rank": 66,
-        "bm25_score": 0.950955,
+        "bm25_score": 0.951048,
         "colbert_rank": 15,
         "colbert_score": 0.36148,
         "fused_rank": 12,
@@ -602,16 +602,16 @@
         "core_statement": "[Claim] Architected ERM operating models and BCBS 239-aligned risk-data aggregation by defining three-lines-of-defense accountability, metadata standards, and auditable risk metrics. | [Outcomes] BCBS 239 risk-data domains with lineage, metadata, and aggregation controls; risk metric definitions standardized across business units, control owners, and reporting stakeholders; control-owner handoffs defined across first, second, and third lines of defense | [Evidence] [EY / IBM] Directed large-scale regulatory IT transformations and legacy-modernization programs for major financial institutions across risk, compliance, data, cloud, and architecture domains.; [EY] Facilitated post-M&A risk-model consolidation for a $1B asset portfolio, ensuring cohesive compliance controls and unified governance.",
         "boilerplate_footer": "[Unit] engagement_episode \u00b7 Ernst & Young \u00b7 epoch_actuarial_financial_engineering (phase 2, 2002-10 - 2014-03) \u00b7 [Capabilities] Credit Risk and Adjudication; Enterprise Risk Management (ERM) Controls; Model Risk; Risk Data Aggregation (BCBS 239); Three Lines of Defense Risk Governance \u00b7 [Domain] Executive Delivery",
         "relevance_label": null,
-        "dense_rank": 139,
+        "dense_rank": 138,
         "dense_score": 0.423663,
         "sparse_rank": 5,
         "sparse_score": 0.074586,
         "bm25_rank": 9,
-        "bm25_score": 4.918659,
+        "bm25_score": 4.919389,
         "colbert_rank": 125,
         "colbert_score": 0.322471,
         "fused_rank": 15,
-        "fused_score": 0.001768,
+        "fused_score": 0.001769,
         "inclusion_prob": 0.102564
       },
       {
@@ -625,7 +625,7 @@
         "sparse_rank": 32,
         "sparse_score": 0.043118,
         "bm25_rank": 7,
-        "bm25_score": 5.405909,
+        "bm25_score": 5.406767,
         "colbert_rank": 36,
         "colbert_score": 0.347119,
         "fused_rank": 8,
@@ -643,7 +643,7 @@
         "sparse_rank": 105,
         "sparse_score": 0.019653,
         "bm25_rank": 181,
-        "bm25_score": 0.640543,
+        "bm25_score": 0.640663,
         "colbert_rank": 2,
         "colbert_score": 0.389299,
         "fused_rank": 18,
@@ -651,7 +651,7 @@
         "inclusion_prob": 0.102564
       }
     ],
-    "corpus_digest": "bfddcb8f7b9aeb535a6c179a4defd80d18c941df6a41d931dc42d6d339c25487"
+    "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1"
   },
   {
     "qrel_id": "anchor-08",
@@ -679,11 +679,11 @@
         "sparse_rank": 8,
         "sparse_score": 0.071519,
         "bm25_rank": 5,
-        "bm25_score": 9.398184,
-        "colbert_rank": 42,
+        "bm25_score": 9.400151,
+        "colbert_rank": 43,
         "colbert_score": 0.419236,
         "fused_rank": 7,
-        "fused_score": 0.00399,
+        "fused_score": 0.003988,
         "inclusion_prob": 0.1
       },
       {
@@ -695,11 +695,11 @@
         "dense_rank": 10,
         "dense_score": 0.575198,
         "sparse_rank": 12,
-        "sparse_score": 0.062703,
+        "sparse_score": 0.062653,
         "bm25_rank": 22,
-        "bm25_score": 7.01883,
+        "bm25_score": 7.020236,
         "colbert_rank": 18,
-        "colbert_score": 0.433601,
+        "colbert_score": 0.433728,
         "fused_rank": 11,
         "fused_score": 0.003849,
         "inclusion_prob": 0.1
@@ -714,12 +714,12 @@
         "dense_score": 0.568117,
         "sparse_rank": 4,
         "sparse_score": 0.087278,
-        "bm25_rank": 28,
-        "bm25_score": 6.52786,
+        "bm25_rank": 27,
+        "bm25_score": 6.528363,
         "colbert_rank": 20,
         "colbert_score": 0.431517,
         "fused_rank": 15,
-        "fused_score": 0.003631,
+        "fused_score": 0.003648,
         "inclusion_prob": 0.1
       },
       {
@@ -733,7 +733,7 @@
         "sparse_rank": 1,
         "sparse_score": 0.122551,
         "bm25_rank": 1,
-        "bm25_score": 16.1162,
+        "bm25_score": 16.119614,
         "colbert_rank": 2,
         "colbert_score": 0.462892,
         "fused_rank": 1,
@@ -741,7 +741,7 @@
         "inclusion_prob": 1.0
       }
     ],
-    "corpus_digest": "bfddcb8f7b9aeb535a6c179a4defd80d18c941df6a41d931dc42d6d339c25487"
+    "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1"
   },
   {
     "qrel_id": "anchor-09",
@@ -769,7 +769,7 @@
         "sparse_rank": 32,
         "sparse_score": 0.069375,
         "bm25_rank": 83,
-        "bm25_score": 5.019195,
+        "bm25_score": 5.019915,
         "colbert_rank": 4,
         "colbert_score": 0.477947,
         "fused_rank": 12,
@@ -787,7 +787,7 @@
         "sparse_rank": 11,
         "sparse_score": 0.106485,
         "bm25_rank": 67,
-        "bm25_score": 6.364637,
+        "bm25_score": 6.365494,
         "colbert_rank": 8,
         "colbert_score": 0.455212,
         "fused_rank": 13,
@@ -805,7 +805,7 @@
         "sparse_rank": 5,
         "sparse_score": 0.128619,
         "bm25_rank": 9,
-        "bm25_score": 10.343472,
+        "bm25_score": 10.344822,
         "colbert_rank": 25,
         "colbert_score": 0.426166,
         "fused_rank": 9,
@@ -823,7 +823,7 @@
         "sparse_rank": 3,
         "sparse_score": 0.209981,
         "bm25_rank": 3,
-        "bm25_score": 22.98612,
+        "bm25_score": 22.989122,
         "colbert_rank": 2,
         "colbert_score": 0.545692,
         "fused_rank": 2,
@@ -831,7 +831,7 @@
         "inclusion_prob": 1.0
       }
     ],
-    "corpus_digest": "bfddcb8f7b9aeb535a6c179a4defd80d18c941df6a41d931dc42d6d339c25487"
+    "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1"
   },
   {
     "qrel_id": "anchor-10",
@@ -856,14 +856,14 @@
         "relevance_label": null,
         "dense_rank": 8,
         "dense_score": 0.606363,
-        "sparse_rank": 64,
+        "sparse_rank": 63,
         "sparse_score": 0.095339,
         "bm25_rank": 83,
-        "bm25_score": 7.42902,
+        "bm25_score": 7.430026,
         "colbert_rank": 4,
         "colbert_score": 0.54476,
         "fused_rank": 17,
-        "fused_score": 0.003342,
+        "fused_score": 0.003346,
         "inclusion_prob": 0.1
       },
       {
@@ -877,7 +877,7 @@
         "sparse_rank": 27,
         "sparse_score": 0.146544,
         "bm25_rank": 18,
-        "bm25_score": 13.837003,
+        "bm25_score": 13.8393,
         "colbert_rank": 7,
         "colbert_score": 0.537967,
         "fused_rank": 9,
@@ -895,7 +895,7 @@
         "sparse_rank": 1,
         "sparse_score": 0.551702,
         "bm25_rank": 1,
-        "bm25_score": 44.685258,
+        "bm25_score": 44.69324,
         "colbert_rank": 2,
         "colbert_score": 0.557022,
         "fused_rank": 1,
@@ -913,7 +913,7 @@
         "sparse_rank": 6,
         "sparse_score": 0.202754,
         "bm25_rank": 6,
-        "bm25_score": 15.665013,
+        "bm25_score": 15.667098,
         "colbert_rank": 19,
         "colbert_score": 0.514309,
         "fused_rank": 11,
@@ -921,7 +921,7 @@
         "inclusion_prob": 0.1
       }
     ],
-    "corpus_digest": "bfddcb8f7b9aeb535a6c179a4defd80d18c941df6a41d931dc42d6d339c25487"
+    "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1"
   },
   {
     "qrel_id": "anchor-11",
@@ -940,24 +940,6 @@
     "candidates": [
       {
         "slot": "A",
-        "record_id": "skill_evidence_cluster:f4a45bbf81a62a1f",
-        "core_statement": "[Claim] integrating CPQ automations with real-time data ingestion, collaborating with AWS to unify customer intelligence across finance, risk, and compliance teams | [Outcomes] CFO-aligned enterprise adoption motions tied to reusable AI platform commercialization; $5M ACV from CFO-aligned enterprise AI workflow adoption; 93% annual renewal rate via consumption-based SaaS licensing | [Evidence] [IBM] Designed analytics in Salesforce to prioritize high-potential deals, generating $10M in new annual recurring revenue and refining GTM strategies.; [Unify Consulting] Developed AI-enhanced usage-based forecasting models to optimize subscription pricing and renewals, adding $5M in recurring revenue.",
-        "boilerplate_footer": "[Unit] skill_evidence_cluster \u00b7 IBM \u00b7 epoch_ai_platform_commercialization (phase 6) \u00b7 [Capabilities] CPQ and Deal Automation \u00b7 [Domain] pillar_revenue_operations / domain_revenue_operations",
-        "relevance_label": null,
-        "dense_rank": 9,
-        "dense_score": 0.474628,
-        "sparse_rank": 36,
-        "sparse_score": 0.0342,
-        "bm25_rank": 244,
-        "bm25_score": 0.741643,
-        "colbert_rank": 3,
-        "colbert_score": 0.396996,
-        "fused_rank": 19,
-        "fused_score": 0.001738,
-        "inclusion_prob": 0.1
-      },
-      {
-        "slot": "B",
         "record_id": "metric_outcome_story:0255d231b81ce295",
         "core_statement": "[Claim] commercial SOW delivering automated image extraction, feature processing, and cloud ingestion for visual asset intelligence | [Outcomes] six-figure multi-modal visual asset intelligence platform SOW delivered for power generation infrastructure | [Evidence] [Slalom] Directed the technical architecture and delivery of Project Lens, a visual asset intelligence platform productizing multi-modal image processing, automated asset extraction, and scalable cloud ingestion for power generation infrastructure.",
         "boilerplate_footer": "[Unit] metric_outcome_story \u00b7 Slalom \u00b7 epoch_ai_platform_commercialization \u00b7 [Capabilities] AI platform commercialization; Agentic platform productization; Dense sparse exact retrieval design",
@@ -967,11 +949,29 @@
         "sparse_rank": 8,
         "sparse_score": 0.04185,
         "bm25_rank": 29,
-        "bm25_score": 3.27034,
-        "colbert_rank": 36,
+        "bm25_score": 3.270801,
+        "colbert_rank": 35,
         "colbert_score": 0.364272,
         "fused_rank": 13,
-        "fused_score": 0.001762,
+        "fused_score": 0.001764,
+        "inclusion_prob": 0.1
+      },
+      {
+        "slot": "B",
+        "record_id": "skill_evidence_cluster:f4a45bbf81a62a1f",
+        "core_statement": "[Claim] integrating CPQ automations with real-time data ingestion, collaborating with AWS to unify customer intelligence across finance, risk, and compliance teams | [Outcomes] CFO-aligned enterprise adoption motions tied to reusable AI platform commercialization; $5M ACV from CFO-aligned enterprise AI workflow adoption; 93% annual renewal rate via consumption-based SaaS licensing | [Evidence] [IBM] Designed analytics in Salesforce to prioritize high-potential deals, generating $10M in new annual recurring revenue and refining GTM strategies.; [Unify Consulting] Developed AI-enhanced usage-based forecasting models to optimize subscription pricing and renewals, adding $5M in recurring revenue.",
+        "boilerplate_footer": "[Unit] skill_evidence_cluster \u00b7 IBM \u00b7 epoch_ai_platform_commercialization (phase 6) \u00b7 [Capabilities] CPQ and Deal Automation \u00b7 [Domain] pillar_revenue_operations / domain_revenue_operations",
+        "relevance_label": null,
+        "dense_rank": 9,
+        "dense_score": 0.474628,
+        "sparse_rank": 36,
+        "sparse_score": 0.0342,
+        "bm25_rank": 244,
+        "bm25_score": 0.741757,
+        "colbert_rank": 3,
+        "colbert_score": 0.396996,
+        "fused_rank": 19,
+        "fused_score": 0.001738,
         "inclusion_prob": 0.1
       },
       {
@@ -983,11 +983,11 @@
         "dense_rank": 106,
         "dense_score": 0.434573,
         "sparse_rank": 4,
-        "sparse_score": 0.045904,
+        "sparse_score": 0.045934,
         "bm25_rank": 221,
-        "bm25_score": 0.859009,
+        "bm25_score": 0.85911,
         "colbert_rank": 4,
-        "colbert_score": 0.393181,
+        "colbert_score": 0.393182,
         "fused_rank": 49,
         "fused_score": 0.001293,
         "inclusion_prob": 0.1
@@ -1003,15 +1003,15 @@
         "sparse_rank": 2,
         "sparse_score": 0.049135,
         "bm25_rank": 33,
-        "bm25_score": 3.074593,
-        "colbert_rank": 38,
+        "bm25_score": 3.075113,
+        "colbert_rank": 37,
         "colbert_score": 0.362487,
         "fused_rank": 11,
-        "fused_score": 0.001822,
+        "fused_score": 0.001824,
         "inclusion_prob": 0.1
       }
     ],
-    "corpus_digest": "bfddcb8f7b9aeb535a6c179a4defd80d18c941df6a41d931dc42d6d339c25487"
+    "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1"
   },
   {
     "qrel_id": "anchor-12",
@@ -1039,7 +1039,7 @@
         "sparse_rank": 19,
         "sparse_score": 0.136936,
         "bm25_rank": 22,
-        "bm25_score": 12.16075,
+        "bm25_score": 12.162546,
         "colbert_rank": 9,
         "colbert_score": 0.48773,
         "fused_rank": 11,
@@ -1057,7 +1057,7 @@
         "sparse_rank": 15,
         "sparse_score": 0.140216,
         "bm25_rank": 14,
-        "bm25_score": 21.567845,
+        "bm25_score": 21.570029,
         "colbert_rank": 42,
         "colbert_score": 0.384486,
         "fused_rank": 25,
@@ -1075,7 +1075,7 @@
         "sparse_rank": 1,
         "sparse_score": 0.347968,
         "bm25_rank": 1,
-        "bm25_score": 40.112298,
+        "bm25_score": 40.140658,
         "colbert_rank": 1,
         "colbert_score": 0.539668,
         "fused_rank": 1,
@@ -1093,7 +1093,7 @@
         "sparse_rank": 20,
         "sparse_score": 0.135743,
         "bm25_rank": 26,
-        "bm25_score": 11.747451,
+        "bm25_score": 11.749836,
         "colbert_rank": 11,
         "colbert_score": 0.486481,
         "fused_rank": 7,
@@ -1101,7 +1101,7 @@
         "inclusion_prob": 0.1
       }
     ],
-    "corpus_digest": "bfddcb8f7b9aeb535a6c179a4defd80d18c941df6a41d931dc42d6d339c25487",
+    "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1",
     "low_leverage_reason": "fewer_than_3_swing_candidates_available:2"
   },
   {
@@ -1130,7 +1130,7 @@
         "sparse_rank": 8,
         "sparse_score": 0.142786,
         "bm25_rank": 7,
-        "bm25_score": 10.693529,
+        "bm25_score": 10.695093,
         "colbert_rank": 36,
         "colbert_score": 0.446868,
         "fused_rank": 20,
@@ -1148,7 +1148,7 @@
         "sparse_rank": 5,
         "sparse_score": 0.156071,
         "bm25_rank": 31,
-        "bm25_score": 8.415041,
+        "bm25_score": 8.416072,
         "colbert_rank": 23,
         "colbert_score": 0.462106,
         "fused_rank": 8,
@@ -1166,7 +1166,7 @@
         "sparse_rank": 24,
         "sparse_score": 0.106886,
         "bm25_rank": 117,
-        "bm25_score": 3.777889,
+        "bm25_score": 3.778326,
         "colbert_rank": 4,
         "colbert_score": 0.512096,
         "fused_rank": 11,
@@ -1184,7 +1184,7 @@
         "sparse_rank": 1,
         "sparse_score": 0.316056,
         "bm25_rank": 1,
-        "bm25_score": 34.051361,
+        "bm25_score": 34.057983,
         "colbert_rank": 1,
         "colbert_score": 0.549598,
         "fused_rank": 1,
@@ -1192,7 +1192,7 @@
         "inclusion_prob": 1.0
       }
     ],
-    "corpus_digest": "bfddcb8f7b9aeb535a6c179a4defd80d18c941df6a41d931dc42d6d339c25487"
+    "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1"
   },
   {
     "qrel_id": "anchor-14",
@@ -1220,7 +1220,7 @@
         "sparse_rank": 1,
         "sparse_score": 0.26507,
         "bm25_rank": 1,
-        "bm25_score": 28.562663,
+        "bm25_score": 28.524556,
         "colbert_rank": 2,
         "colbert_score": 0.47205,
         "fused_rank": 1,
@@ -1238,15 +1238,33 @@
         "sparse_rank": 10,
         "sparse_score": 0.166409,
         "bm25_rank": 2,
-        "bm25_score": 21.842415,
+        "bm25_score": 21.794578,
         "colbert_rank": 14,
         "colbert_score": 0.426582,
-        "fused_rank": 12,
+        "fused_rank": 13,
         "fused_score": 0.003896,
-        "inclusion_prob": 0.103448
+        "inclusion_prob": 0.1
       },
       {
         "slot": "C",
+        "record_id": "skill_evidence_cluster:ba3fe64ab136490c",
+        "core_statement": "[Claim] Regulatory IT transformations for top banks and insurers with Basel and CCAR compliance emphasis. | [Outcomes] near-real-time AWS streaming analytics and partner data-provider co-sell ecosystems across 3 regulated banking business units; explainable AI/ML anomaly and risk models packaged for compliance officers (reducing false positives by 20%); traceable M&A technology-integration synergy and risk-model consolidation across a $1B regulated financial portfolio | [Evidence] [EY / IBM] Implemented Basel III / CCAR data lineage, cataloging, and automated validation frameworks that cut regulatory reporting errors by 40%.; [IBM] Oversaw strategic sales engagements for top-tier financial institutions across EMEA, APAC, and North America, guiding a 20-member distributed sales team and securing multimillion-dollar transactions.",
+        "boilerplate_footer": "[Unit] skill_evidence_cluster \u00b7 IBM \u00b7 epoch_enterprise_risk_governance (phase 2) \u00b7 [Capabilities] Regulated Financial Institutions Fluency \u00b7 [Domain] pillar_banking_platform_responsible_ai / domain_senior_role_w8_w11",
+        "relevance_label": null,
+        "dense_rank": 9,
+        "dense_score": 0.589002,
+        "sparse_rank": 15,
+        "sparse_score": 0.157277,
+        "bm25_rank": 31,
+        "bm25_score": 9.436772,
+        "colbert_rank": 6,
+        "colbert_score": 0.435942,
+        "fused_rank": 12,
+        "fused_score": 0.003924,
+        "inclusion_prob": 0.1
+      },
+      {
+        "slot": "D",
         "record_id": "engagement_episode:345aef7d33756e6a",
         "core_statement": "[Claim] Translated analytics and ML-enabled decision support into executive decision workflows for regulated banking and insurance clients | [Outcomes] CCAR and derivative stress-test cycles compressed from weeks to hours across containerized HPC risk workflows; 100% audit-traceable CCAR and Basel III risk-scenario lineage unified across 3 banking business units | [Evidence] [IBM] Re-architected monolithic risk analytics with containerized microservices and HPC, trimming calculation or stress-testing cycles by 40% and enabling real-time stress testing.; [IBM] Unified data latency governance processes across three business units, enabling standardized risk metrics and more consistent CCAR compliance.",
         "boilerplate_footer": "[Unit] engagement_episode \u00b7 IBM \u00b7 epoch_partner_gtm_revenue_leadership (phase 4, 2017-04 - 2022-10) \u00b7 [Capabilities] Cloud Data Platform Engineering; Greek Stress Testing; Regulated Financial Institutions Fluency \u00b7 [Domain] Executive Delivery",
@@ -1256,33 +1274,15 @@
         "sparse_rank": 8,
         "sparse_score": 0.173801,
         "bm25_rank": 13,
-        "bm25_score": 14.503799,
+        "bm25_score": 14.505568,
         "colbert_rank": 12,
         "colbert_score": 0.429175,
         "fused_rank": 6,
         "fused_score": 0.004797,
-        "inclusion_prob": 0.103448
-      },
-      {
-        "slot": "D",
-        "record_id": "engagement_episode:f96823b110c6a709",
-        "core_statement": "[Claim] Led quantitative derivatives, variable-annuity hedging, and insurance-capital work using exotic pricing, liability Greeks, higher-order stress testing, and hedge design. | [Outcomes] derivative pricing model families reviewed across exotics, structured derivatives, and liability guarantees; Greek, higher-order Greek, and cross-Greek stress scenarios run for hedge design; variable-annuity and liability hedge design programs led using liability Greeks and capital stress testing | [Evidence] [Ernst & Young] Contributed to the sale and rollout of specialized actuarial/insurance software, expanding adoption of advanced risk solutions for leading insurers.; [Ernst & Young] Led insurance regulatory IT modernization aligned to Solvency II capital-adequacy and AG43 actuarial-reporting requirements across property & casualty and life insurers.",
-        "boilerplate_footer": "[Unit] engagement_episode \u00b7 Ernst & Young \u00b7 epoch_actuarial_financial_engineering (phase 2, 2002-10 - 2014-03) \u00b7 [Capabilities] Actuarial Software; Capital Modeling; Derivatives Pricing; Exotic Options; Greek Stress Testing; HPC Valuation and Capital Adequacy \u00b7 [Domain] Executive Delivery",
-        "relevance_label": null,
-        "dense_rank": 13,
-        "dense_score": 0.572082,
-        "sparse_rank": 18,
-        "sparse_score": 0.137364,
-        "bm25_rank": 16,
-        "bm25_score": 13.794535,
-        "colbert_rank": 7,
-        "colbert_score": 0.434853,
-        "fused_rank": 13,
-        "fused_score": 0.003891,
-        "inclusion_prob": 0.103448
+        "inclusion_prob": 0.1
       }
     ],
-    "corpus_digest": "bfddcb8f7b9aeb535a6c179a4defd80d18c941df6a41d931dc42d6d339c25487"
+    "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1"
   },
   {
     "qrel_id": "anchor-15",
@@ -1310,7 +1310,7 @@
         "sparse_rank": 1,
         "sparse_score": 0.094961,
         "bm25_rank": 44,
-        "bm25_score": 3.836149,
+        "bm25_score": 3.837168,
         "colbert_rank": 8,
         "colbert_score": 0.475429,
         "fused_rank": 1,
@@ -1326,11 +1326,11 @@
         "dense_rank": 93,
         "dense_score": 0.531247,
         "sparse_rank": 3,
-        "sparse_score": 0.076591,
+        "sparse_score": 0.076573,
         "bm25_rank": 19,
-        "bm25_score": 7.688204,
+        "bm25_score": 7.689479,
         "colbert_rank": 28,
-        "colbert_score": 0.455684,
+        "colbert_score": 0.455509,
         "fused_rank": 16,
         "fused_score": 0.002928,
         "inclusion_prob": 0.1
@@ -1346,7 +1346,7 @@
         "sparse_rank": 12,
         "sparse_score": 0.064998,
         "bm25_rank": 13,
-        "bm25_score": 8.828847,
+        "bm25_score": 8.830647,
         "colbert_rank": 68,
         "colbert_score": 0.433797,
         "fused_rank": 6,
@@ -1363,16 +1363,16 @@
         "dense_score": 0.543603,
         "sparse_rank": 2,
         "sparse_score": 0.076881,
-        "bm25_rank": 12,
-        "bm25_score": 8.954429,
+        "bm25_rank": 11,
+        "bm25_score": 8.955698,
         "colbert_rank": 67,
         "colbert_score": 0.434629,
         "fused_rank": 5,
-        "fused_score": 0.003194,
+        "fused_score": 0.003217,
         "inclusion_prob": 0.1
       }
     ],
-    "corpus_digest": "bfddcb8f7b9aeb535a6c179a4defd80d18c941df6a41d931dc42d6d339c25487"
+    "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1"
   },
   {
     "qrel_id": "anchor-16",
@@ -1400,7 +1400,7 @@
         "sparse_rank": 1,
         "sparse_score": 0.20802,
         "bm25_rank": 1,
-        "bm25_score": 14.538478,
+        "bm25_score": 14.540718,
         "colbert_rank": 1,
         "colbert_score": 0.567708,
         "fused_rank": 1,
@@ -1418,7 +1418,7 @@
         "sparse_rank": 43,
         "sparse_score": 0.109251,
         "bm25_rank": 5,
-        "bm25_score": 6.973436,
+        "bm25_score": 6.974704,
         "colbert_rank": 78,
         "colbert_score": 0.462138,
         "fused_rank": 30,
@@ -1436,7 +1436,7 @@
         "sparse_rank": 18,
         "sparse_score": 0.120014,
         "bm25_rank": 54,
-        "bm25_score": 4.026085,
+        "bm25_score": 4.026702,
         "colbert_rank": 5,
         "colbert_score": 0.531553,
         "fused_rank": 17,
@@ -1454,7 +1454,7 @@
         "sparse_rank": 10,
         "sparse_score": 0.124639,
         "bm25_rank": 14,
-        "bm25_score": 5.672713,
+        "bm25_score": 5.673306,
         "colbert_rank": 32,
         "colbert_score": 0.484547,
         "fused_rank": 10,
@@ -1462,7 +1462,7 @@
         "inclusion_prob": 0.1
       }
     ],
-    "corpus_digest": "bfddcb8f7b9aeb535a6c179a4defd80d18c941df6a41d931dc42d6d339c25487"
+    "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1"
   },
   {
     "qrel_id": "anchor-17",
@@ -1490,7 +1490,7 @@
         "sparse_rank": 6,
         "sparse_score": 0.156861,
         "bm25_rank": 26,
-        "bm25_score": 6.228319,
+        "bm25_score": 6.229386,
         "colbert_rank": 13,
         "colbert_score": 0.501373,
         "fused_rank": 15,
@@ -1508,7 +1508,7 @@
         "sparse_rank": 5,
         "sparse_score": 0.157661,
         "bm25_rank": 30,
-        "bm25_score": 5.825266,
+        "bm25_score": 5.825861,
         "colbert_rank": 19,
         "colbert_score": 0.49909,
         "fused_rank": 9,
@@ -1526,7 +1526,7 @@
         "sparse_rank": 9,
         "sparse_score": 0.154595,
         "bm25_rank": 12,
-        "bm25_score": 6.747553,
+        "bm25_score": 6.748479,
         "colbert_rank": 34,
         "colbert_score": 0.488495,
         "fused_rank": 10,
@@ -1544,7 +1544,7 @@
         "sparse_rank": 59,
         "sparse_score": 0.130953,
         "bm25_rank": 3,
-        "bm25_score": 8.006558,
+        "bm25_score": 8.007439,
         "colbert_rank": 18,
         "colbert_score": 0.49942,
         "fused_rank": 3,
@@ -1553,7 +1553,7 @@
         "label_status": "COMPLETE"
       }
     ],
-    "corpus_digest": "bfddcb8f7b9aeb535a6c179a4defd80d18c941df6a41d931dc42d6d339c25487"
+    "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1"
   },
   {
     "qrel_id": "anchor-18",
@@ -1572,24 +1572,6 @@
     "candidates": [
       {
         "slot": "A",
-        "record_id": "skill_evidence_cluster:f104b10ee2f60e34",
-        "core_statement": "[Claim] Regulatory IT transformations for top banks and insurers with Basel and CCAR compliance emphasis. | [Outcomes] near-real-time AWS streaming analytics and partner data-provider co-sell ecosystems across 3 regulated banking business units; BCBS 239-aligned AWS partner solution blueprints and reusable migration accelerators sustaining 99.9% production uptime across regulated banking and insurance accounts | [Evidence] [EY / IBM] Implemented Basel III / CCAR data lineage, cataloging, and automated validation frameworks that cut regulatory reporting errors by 40%.; [IBM] Oversaw strategic sales engagements for top-tier financial institutions across EMEA, APAC, and North America, guiding a 20-member distributed sales team and securing multimillion-dollar transactions.",
-        "boilerplate_footer": "[Unit] skill_evidence_cluster \u00b7 IBM \u00b7 epoch_enterprise_risk_governance (phase 2) \u00b7 [Capabilities] Regulated Financial Institutions Fluency \u00b7 [Domain] pillar_banking_platform_responsible_ai / domain_senior_role_w8_w11",
-        "relevance_label": null,
-        "dense_rank": 10,
-        "dense_score": 0.605218,
-        "sparse_rank": 10,
-        "sparse_score": 0.139139,
-        "bm25_rank": 37,
-        "bm25_score": 6.700622,
-        "colbert_rank": 2,
-        "colbert_score": 0.501217,
-        "fused_rank": 12,
-        "fused_score": 0.004181,
-        "inclusion_prob": 0.107143
-      },
-      {
-        "slot": "B",
         "record_id": "skill_evidence_cluster:56852519f9c13483",
         "core_statement": "[Claim] validating measurable ROI for clients through pilot engagements | [Outcomes] BCBS 239 risk-data domains with lineage, metadata, and aggregation controls; risk metric definitions standardized across business units, control owners, and reporting stakeholders; control-owner handoffs defined across first, second, and third lines of defense | [Evidence] [EY / IBM] Directed large-scale regulatory IT transformations and legacy-modernization programs for major financial institutions across risk, compliance, data, cloud, and architecture domains.",
         "boilerplate_footer": "[Unit] skill_evidence_cluster \u00b7 Ernst & Young / Early Career Roles \u00b7 epoch_partner_gtm_revenue_leadership (phase 4) \u00b7 [Capabilities] Commercial Validation Pilots \u00b7 [Domain] pillar_gtm_presales_motion / domain_gtm_presales_motion",
@@ -1599,12 +1581,30 @@
         "sparse_rank": 9,
         "sparse_score": 0.146275,
         "bm25_rank": 4,
-        "bm25_score": 12.300599,
+        "bm25_score": 12.302995,
         "colbert_rank": 143,
         "colbert_score": 0.393003,
         "fused_rank": 23,
         "fused_score": 0.003239,
-        "inclusion_prob": 0.107143
+        "inclusion_prob": 0.103448
+      },
+      {
+        "slot": "B",
+        "record_id": "engagement_episode:33741e16d3943a51",
+        "core_statement": "[Claim] Led AWS modernization architecture for regulated banking and insurance workloads moving from on-prem constraints to cloud-native delivery patterns | [Outcomes] BCBS 239-aligned cloud reference architectures sustaining 99.9% production uptime across regulated financial environments | [Evidence] [IBM] Closed multi-year modernization deals exceeding $15M by demonstrating ROI on HPC simulations for stress testing and cutting scenario runtimes by 40%.; [IBM] Launched AWS streaming microservices / streaming analytics ecosystems to validate market data in near real time and increase decision capacity by about 25%.; [IBM] Unified disparate infrastructures under streaming pipelines, enabling real-time risk scoring and reducing downtime by 25%.",
+        "boilerplate_footer": "[Unit] engagement_episode \u00b7 IBM \u00b7 epoch_partner_gtm_revenue_leadership (phase 4, 2017-04 - 2022-10) \u00b7 [Capabilities] AWS Ecosystem; Cloud Data Platform Engineering; Microservices Integration Platform; Reference Architecture Industry Solutions; Regulated Financial Institutions Fluency \u00b7 [Domain] Executive Delivery",
+        "relevance_label": null,
+        "dense_rank": 5,
+        "dense_score": 0.622242,
+        "sparse_rank": 4,
+        "sparse_score": 0.170572,
+        "bm25_rank": 34,
+        "bm25_score": 6.861324,
+        "colbert_rank": 4,
+        "colbert_score": 0.487263,
+        "fused_rank": 4,
+        "fused_score": 0.004629,
+        "inclusion_prob": 0.103448
       },
       {
         "slot": "C",
@@ -1617,33 +1617,33 @@
         "sparse_rank": 1,
         "sparse_score": 0.328881,
         "bm25_rank": 1,
-        "bm25_score": 19.634143,
-        "colbert_rank": 3,
+        "bm25_score": 19.637758,
+        "colbert_rank": 2,
         "colbert_score": 0.492294,
         "fused_rank": 2,
-        "fused_score": 0.00588,
+        "fused_score": 0.00589,
         "inclusion_prob": 1.0
       },
       {
         "slot": "D",
-        "record_id": "skill_evidence_cluster:d1eee0df353228fd",
-        "core_statement": "[Claim] IBM\u2013AWS alliance for financial services | [Outcomes] 20% joint revenue growth across the IBM-AWS regulated financial-services alliance portfolio; AI-driven Salesforce account-scoring and cloud GTM frameworks driving 20% joint alliance revenue growth and $10M in new ARR; near-real-time AWS streaming analytics and partner data-provider co-sell ecosystems across 3 regulated banking business units | [Evidence] [IBM] Held executive responsibility for expanding AI and cloud-focused revenue streams within the IBM-AWS alliance for financial services and designed AI-driven sales frameworks that boosted joint revenue by 20%.; [Slalom] Championed joint partner co-sell initiatives and alliance solutions with Google Cloud, AWS, and Databricks, curating reusable agentic IP accelerators that compressed client adoption timeframes from months to weeks.",
-        "boilerplate_footer": "[Unit] skill_evidence_cluster \u00b7 IBM \u00b7 epoch_partner_gtm_revenue_leadership (phase 4) \u00b7 [Capabilities] Cloud Partner Ecosystem \u00b7 [Domain] pillar_cloud_data_aws / domain_partner_gtm",
+        "record_id": "skill_evidence_cluster:6e7a6eac2925bb4b",
+        "core_statement": "[Claim] Held executive responsibility for expanding AI and cloud-focused revenue streams within the IBM\u2013AWS alliance for financial services and designed AI-driven sales frameworks that boosted joint revenue by 20% | [Outcomes] 20% joint revenue growth across the IBM-AWS regulated financial-services alliance portfolio; AI-driven Salesforce account-scoring and cloud GTM frameworks driving 20% joint alliance revenue growth and $10M in new ARR | [Evidence] [IBM] Held executive responsibility for expanding AI and cloud-focused revenue streams within the IBM-AWS alliance for financial services and designed AI-driven sales frameworks that boosted joint revenue by 20%.",
+        "boilerplate_footer": "[Unit] skill_evidence_cluster \u00b7 IBM \u00b7 epoch_partner_gtm_revenue_leadership (phase 4) \u00b7 [Capabilities] IBM AWS Alliance Joint Revenue \u00b7 [Domain] pillar_partner_gtm_alliances / domain_commercial_expansion",
         "relevance_label": null,
-        "dense_rank": 8,
-        "dense_score": 0.611422,
-        "sparse_rank": 16,
-        "sparse_score": 0.130356,
-        "bm25_rank": 27,
-        "bm25_score": 7.18831,
-        "colbert_rank": 6,
-        "colbert_score": 0.484471,
-        "fused_rank": 10,
-        "fused_score": 0.004357,
-        "inclusion_prob": 0.107143
+        "dense_rank": 12,
+        "dense_score": 0.586469,
+        "sparse_rank": 17,
+        "sparse_score": 0.127683,
+        "bm25_rank": 7,
+        "bm25_score": 9.504613,
+        "colbert_rank": 24,
+        "colbert_score": 0.457517,
+        "fused_rank": 11,
+        "fused_score": 0.004286,
+        "inclusion_prob": 0.103448
       }
     ],
-    "corpus_digest": "bfddcb8f7b9aeb535a6c179a4defd80d18c941df6a41d931dc42d6d339c25487"
+    "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1"
   },
   {
     "qrel_id": "anchor-19",
@@ -1671,7 +1671,7 @@
         "sparse_rank": 5,
         "sparse_score": 0.124074,
         "bm25_rank": 19,
-        "bm25_score": 11.183933,
+        "bm25_score": 11.185351,
         "colbert_rank": 35,
         "colbert_score": 0.495033,
         "fused_rank": 11,
@@ -1689,7 +1689,7 @@
         "sparse_rank": 2,
         "sparse_score": 0.132827,
         "bm25_rank": 16,
-        "bm25_score": 13.536127,
+        "bm25_score": 13.538323,
         "colbert_rank": 2,
         "colbert_score": 0.562923,
         "fused_rank": 4,
@@ -1707,7 +1707,7 @@
         "sparse_rank": 29,
         "sparse_score": 0.078373,
         "bm25_rank": 2,
-        "bm25_score": 16.314468,
+        "bm25_score": 16.317035,
         "colbert_rank": 42,
         "colbert_score": 0.481902,
         "fused_rank": 14,
@@ -1725,7 +1725,7 @@
         "sparse_rank": 14,
         "sparse_score": 0.098908,
         "bm25_rank": 34,
-        "bm25_score": 7.480209,
+        "bm25_score": 7.481637,
         "colbert_rank": 13,
         "colbert_score": 0.522117,
         "fused_rank": 21,
@@ -1733,7 +1733,7 @@
         "inclusion_prob": 0.1
       }
     ],
-    "corpus_digest": "bfddcb8f7b9aeb535a6c179a4defd80d18c941df6a41d931dc42d6d339c25487"
+    "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1"
   },
   {
     "qrel_id": "anchor-20",
@@ -1760,13 +1760,13 @@
         "dense_score": 0.645485,
         "sparse_rank": 16,
         "sparse_score": 0.200448,
-        "bm25_rank": 35,
-        "bm25_score": 8.409158,
+        "bm25_rank": 34,
+        "bm25_score": 8.40998,
         "colbert_rank": 7,
         "colbert_score": 0.549235,
-        "fused_rank": 11,
-        "fused_score": 0.004733,
-        "inclusion_prob": 0.111111
+        "fused_rank": 10,
+        "fused_score": 0.004752,
+        "inclusion_prob": 0.107143
       },
       {
         "slot": "B",
@@ -1774,17 +1774,17 @@
         "core_statement": "[Claim] Enabled real-time ingestion, BI, underwriting analytics, and pricing decision support for insurer operations. | [Outcomes] 65% actuarial and underwriting reporting latency reduction (compressing overnight 12-hour batch runs to <45 minutes); 9 real-time Kinesis and S3 ingestion feeds streaming policy, claim, MVR, and catastrophe-risk signals; 52% commercial underwriting turnaround compression across Multi-AZ AWS architectures | [Evidence] [InsurTech Cloud Solutions] Drove early-stage AWS cloud modernization, re-hosting legacy relational database systems to AWS - establishing the cloud-migration foundation for insurance-technology platforms.",
         "boilerplate_footer": "[Unit] engagement_episode \u00b7 InsurTech Cloud Solutions \u00b7 epoch_cloud_data_platform_engineering (phase 3, 2014-04 - 2017-03) \u00b7 [Capabilities] Guidewire Datahub Infocenter Bi; Pc Insurance Data Warehouse Design; Pricing Loss Ratio Reporting; Underwriting Analytics Enablement \u00b7 [Domain] Executive Delivery",
         "relevance_label": null,
-        "dense_rank": 42,
+        "dense_rank": 41,
         "dense_score": 0.601088,
         "sparse_rank": 23,
         "sparse_score": 0.184899,
-        "bm25_rank": 21,
-        "bm25_score": 9.649516,
+        "bm25_rank": 20,
+        "bm25_score": 9.677731,
         "colbert_rank": 9,
         "colbert_score": 0.543256,
-        "fused_rank": 23,
-        "fused_score": 0.003895,
-        "inclusion_prob": 0.111111
+        "fused_rank": 22,
+        "fused_score": 0.003926,
+        "inclusion_prob": 0.107143
       },
       {
         "slot": "C",
@@ -1797,7 +1797,7 @@
         "sparse_rank": 1,
         "sparse_score": 0.428289,
         "bm25_rank": 1,
-        "bm25_score": 27.314982,
+        "bm25_score": 27.561745,
         "colbert_rank": 1,
         "colbert_score": 0.586255,
         "fused_rank": 1,
@@ -1814,16 +1814,16 @@
         "dense_score": 0.634022,
         "sparse_rank": 12,
         "sparse_score": 0.20884,
-        "bm25_rank": 12,
-        "bm25_score": 10.78038,
+        "bm25_rank": 11,
+        "bm25_score": 10.781773,
         "colbert_rank": 21,
         "colbert_score": 0.520533,
         "fused_rank": 9,
-        "fused_score": 0.004958,
-        "inclusion_prob": 0.111111
+        "fused_score": 0.00499,
+        "inclusion_prob": 0.107143
       }
     ],
-    "corpus_digest": "bfddcb8f7b9aeb535a6c179a4defd80d18c941df6a41d931dc42d6d339c25487"
+    "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1"
   },
   {
     "qrel_id": "anchor-21",
@@ -1851,7 +1851,7 @@
         "sparse_rank": 1,
         "sparse_score": 0.179074,
         "bm25_rank": 1,
-        "bm25_score": 24.318565,
+        "bm25_score": 24.322215,
         "colbert_rank": 1,
         "colbert_score": 0.481338,
         "fused_rank": 1,
@@ -1869,7 +1869,7 @@
         "sparse_rank": 4,
         "sparse_score": 0.103841,
         "bm25_rank": 3,
-        "bm25_score": 18.897131,
+        "bm25_score": 18.89996,
         "colbert_rank": 32,
         "colbert_score": 0.415535,
         "fused_rank": 19,
@@ -1887,11 +1887,11 @@
         "sparse_rank": 8,
         "sparse_score": 0.080388,
         "bm25_rank": 63,
-        "bm25_score": 5.56952,
-        "colbert_rank": 50,
+        "bm25_score": 5.570443,
+        "colbert_rank": 51,
         "colbert_score": 0.405206,
         "fused_rank": 9,
-        "fused_score": 0.003006,
+        "fused_score": 0.003004,
         "inclusion_prob": 0.1
       },
       {
@@ -1905,7 +1905,7 @@
         "sparse_rank": 2,
         "sparse_score": 0.11633,
         "bm25_rank": 4,
-        "bm25_score": 17.518398,
+        "bm25_score": 17.52218,
         "colbert_rank": 67,
         "colbert_score": 0.399462,
         "fused_rank": 26,
@@ -1913,7 +1913,7 @@
         "inclusion_prob": 0.1
       }
     ],
-    "corpus_digest": "bfddcb8f7b9aeb535a6c179a4defd80d18c941df6a41d931dc42d6d339c25487"
+    "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1"
   },
   {
     "qrel_id": "anchor-22",
@@ -1941,7 +1941,7 @@
         "sparse_rank": 15,
         "sparse_score": 0.185918,
         "bm25_rank": 9,
-        "bm25_score": 15.212777,
+        "bm25_score": 15.214958,
         "colbert_rank": 5,
         "colbert_score": 0.541408,
         "fused_rank": 8,
@@ -1959,7 +1959,7 @@
         "sparse_rank": 1,
         "sparse_score": 0.394097,
         "bm25_rank": 2,
-        "bm25_score": 30.273157,
+        "bm25_score": 30.277515,
         "colbert_rank": 1,
         "colbert_score": 0.574497,
         "fused_rank": 1,
@@ -1977,7 +1977,7 @@
         "sparse_rank": 9,
         "sparse_score": 0.205777,
         "bm25_rank": 21,
-        "bm25_score": 9.511295,
+        "bm25_score": 9.513049,
         "colbert_rank": 44,
         "colbert_score": 0.464249,
         "fused_rank": 18,
@@ -1995,7 +1995,7 @@
         "sparse_rank": 7,
         "sparse_score": 0.277113,
         "bm25_rank": 7,
-        "bm25_score": 22.720556,
+        "bm25_score": 22.725125,
         "colbert_rank": 97,
         "colbert_score": 0.437522,
         "fused_rank": 16,
@@ -2003,7 +2003,7 @@
         "inclusion_prob": 0.1
       }
     ],
-    "corpus_digest": "bfddcb8f7b9aeb535a6c179a4defd80d18c941df6a41d931dc42d6d339c25487",
+    "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1",
     "low_leverage_reason": "fewer_than_3_swing_candidates_available:2"
   },
   {
@@ -2030,13 +2030,13 @@
         "dense_rank": 1,
         "dense_score": 0.779079,
         "sparse_rank": 1,
-        "sparse_score": 0.393731,
+        "sparse_score": 0.393301,
         "bm25_rank": 1,
-        "bm25_score": 32.449712,
+        "bm25_score": 32.417612,
         "colbert_rank": 1,
-        "colbert_score": 0.597154,
+        "colbert_score": 0.596939,
         "fused_rank": 1,
-        "fused_score": 0.009149,
+        "fused_score": 0.009148,
         "inclusion_prob": 1.0
       },
       {
@@ -2050,7 +2050,7 @@
         "sparse_rank": 2,
         "sparse_score": 0.259645,
         "bm25_rank": 2,
-        "bm25_score": 23.612002,
+        "bm25_score": 23.568101,
         "colbert_rank": 20,
         "colbert_score": 0.493057,
         "fused_rank": 4,
@@ -2063,16 +2063,16 @@
         "core_statement": "[Claim] Organizes the Enterprise Risk & Governance career phase around Banking Platform & Responsible AI (Regulated), Enterprise Portfolio & Data Governance, Enterprise Risk / Controls, Regulatory Governance, and 1 more; the epoch scopes chronology and does not independently prove a claim.",
         "boilerplate_footer": "[Unit] career_epoch_summary \u00b7 Enterprise Risk & Governance \u00b7 Enterprise Risk & Governance (phase 2) \u00b7 [Capabilities] Banking AI Governance Controls; Basel CCAR Lineage Regulatory; Cloud Security Compliance; Credit Risk and Adjudication; Enterprise Portfolio Data Governance; Regulated Financial Institutions Fluency \u00b7 [Domain] Enterprise Risk & Governance",
         "relevance_label": null,
-        "dense_rank": 75,
+        "dense_rank": 76,
         "dense_score": 0.522737,
         "sparse_rank": 16,
         "sparse_score": 0.139898,
         "bm25_rank": 8,
-        "bm25_score": 10.91864,
+        "bm25_score": 10.900627,
         "colbert_rank": 47,
         "colbert_score": 0.413747,
         "fused_rank": 28,
-        "fused_score": 0.002903,
+        "fused_score": 0.0029,
         "inclusion_prob": 0.1
       },
       {
@@ -2086,7 +2086,7 @@
         "sparse_rank": 4,
         "sparse_score": 0.206576,
         "bm25_rank": 9,
-        "bm25_score": 10.910634,
+        "bm25_score": 10.893955,
         "colbert_rank": 86,
         "colbert_score": 0.383538,
         "fused_rank": 23,
@@ -2094,7 +2094,7 @@
         "inclusion_prob": 0.1
       }
     ],
-    "corpus_digest": "bfddcb8f7b9aeb535a6c179a4defd80d18c941df6a41d931dc42d6d339c25487"
+    "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1"
   },
   {
     "qrel_id": "anchor-24",
@@ -2122,7 +2122,7 @@
         "sparse_rank": 1,
         "sparse_score": 0.400526,
         "bm25_rank": 1,
-        "bm25_score": 35.390156,
+        "bm25_score": 35.518986,
         "colbert_rank": 1,
         "colbert_score": 0.573461,
         "fused_rank": 1,
@@ -2140,7 +2140,7 @@
         "sparse_rank": 26,
         "sparse_score": 0.210913,
         "bm25_rank": 22,
-        "bm25_score": 16.683393,
+        "bm25_score": 16.686198,
         "colbert_rank": 129,
         "colbert_score": 0.452804,
         "fused_rank": 42,
@@ -2155,14 +2155,14 @@
         "relevance_label": null,
         "dense_rank": 62,
         "dense_score": 0.583135,
-        "sparse_rank": 50,
+        "sparse_rank": 51,
         "sparse_score": 0.128944,
         "bm25_rank": 24,
-        "bm25_score": 16.554443,
+        "bm25_score": 16.556201,
         "colbert_rank": 138,
         "colbert_score": 0.449146,
         "fused_rank": 44,
-        "fused_score": 0.002944,
+        "fused_score": 0.002939,
         "inclusion_prob": 0.1
       },
       {
@@ -2176,7 +2176,7 @@
         "sparse_rank": 206,
         "sparse_score": 0.026514,
         "bm25_rank": 44,
-        "bm25_score": 6.916461,
+        "bm25_score": 6.917238,
         "colbert_rank": 267,
         "colbert_score": 0.375846,
         "fused_rank": 168,
@@ -2184,7 +2184,7 @@
         "inclusion_prob": 0.1
       }
     ],
-    "corpus_digest": "bfddcb8f7b9aeb535a6c179a4defd80d18c941df6a41d931dc42d6d339c25487",
+    "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1",
     "low_leverage_reason": "zero_swing_candidates_available"
   },
   {
@@ -2213,7 +2213,7 @@
         "sparse_rank": 15,
         "sparse_score": 0.138301,
         "bm25_rank": 12,
-        "bm25_score": 11.241893,
+        "bm25_score": 11.24367,
         "colbert_rank": 4,
         "colbert_score": 0.547847,
         "fused_rank": 9,
@@ -2231,7 +2231,7 @@
         "sparse_rank": 76,
         "sparse_score": 0.088732,
         "bm25_rank": 83,
-        "bm25_score": 2.995928,
+        "bm25_score": 2.996379,
         "colbert_rank": 5,
         "colbert_score": 0.545998,
         "fused_rank": 22,
@@ -2249,7 +2249,7 @@
         "sparse_rank": 1,
         "sparse_score": 0.209781,
         "bm25_rank": 2,
-        "bm25_score": 16.105716,
+        "bm25_score": 16.108153,
         "colbert_rank": 10,
         "colbert_score": 0.533088,
         "fused_rank": 1,
@@ -2267,7 +2267,7 @@
         "sparse_rank": 12,
         "sparse_score": 0.15017,
         "bm25_rank": 16,
-        "bm25_score": 7.741988,
+        "bm25_score": 7.736027,
         "colbert_rank": 14,
         "colbert_score": 0.527217,
         "fused_rank": 15,
@@ -2275,7 +2275,7 @@
         "inclusion_prob": 0.1
       }
     ],
-    "corpus_digest": "bfddcb8f7b9aeb535a6c179a4defd80d18c941df6a41d931dc42d6d339c25487"
+    "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1"
   },
   {
     "qrel_id": "anchor-26",
@@ -2301,13 +2301,13 @@
         "dense_rank": 7,
         "dense_score": 0.475269,
         "sparse_rank": 131,
-        "sparse_score": 0.001324,
+        "sparse_score": 0.001305,
         "bm25_rank": 134,
-        "bm25_score": 2.383522,
-        "colbert_rank": 8,
-        "colbert_score": 0.403769,
+        "bm25_score": 2.383867,
+        "colbert_rank": 7,
+        "colbert_score": 0.403896,
         "fused_rank": 15,
-        "fused_score": 0.001705,
+        "fused_score": 0.001709,
         "inclusion_prob": 0.1
       },
       {
@@ -2321,10 +2321,10 @@
         "sparse_rank": 68,
         "sparse_score": 0.029318,
         "bm25_rank": 110,
-        "bm25_score": 2.740704,
+        "bm25_score": 2.741273,
         "colbert_rank": 19,
         "colbert_score": 0.391947,
-        "fused_rank": 9,
+        "fused_rank": 10,
         "fused_score": 0.001788,
         "inclusion_prob": 0.1
       },
@@ -2338,12 +2338,12 @@
         "dense_score": 0.497154,
         "sparse_rank": 179,
         "sparse_score": 0.0,
-        "bm25_rank": 191,
-        "bm25_score": 1.777302,
+        "bm25_rank": 192,
+        "bm25_score": 1.777539,
         "colbert_rank": 3,
         "colbert_score": 0.421652,
         "fused_rank": 36,
-        "fused_score": 0.001406,
+        "fused_score": 0.001405,
         "inclusion_prob": 0.1
       },
       {
@@ -2357,15 +2357,15 @@
         "sparse_rank": 2,
         "sparse_score": 0.061283,
         "bm25_rank": 17,
-        "bm25_score": 4.319464,
-        "colbert_rank": 115,
+        "bm25_score": 4.320254,
+        "colbert_rank": 114,
         "colbert_score": 0.361258,
         "fused_rank": 13,
-        "fused_score": 0.001737,
+        "fused_score": 0.001738,
         "inclusion_prob": 0.1
       }
     ],
-    "corpus_digest": "bfddcb8f7b9aeb535a6c179a4defd80d18c941df6a41d931dc42d6d339c25487"
+    "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1"
   },
   {
     "qrel_id": "anchor-27",
@@ -2393,11 +2393,11 @@
         "sparse_rank": 5,
         "sparse_score": 0.125937,
         "bm25_rank": 23,
-        "bm25_score": 12.409246,
-        "colbert_rank": 22,
+        "bm25_score": 12.425975,
+        "colbert_rank": 21,
         "colbert_score": 0.422204,
-        "fused_rank": 13,
-        "fused_score": 0.003783,
+        "fused_rank": 12,
+        "fused_score": 0.003787,
         "inclusion_prob": 0.1
       },
       {
@@ -2411,7 +2411,7 @@
         "sparse_rank": 92,
         "sparse_score": 0.039864,
         "bm25_rank": 1,
-        "bm25_score": 19.840642,
+        "bm25_score": 19.843786,
         "colbert_rank": 282,
         "colbert_score": 0.317161,
         "fused_rank": 40,
@@ -2429,10 +2429,10 @@
         "sparse_rank": 24,
         "sparse_score": 0.072969,
         "bm25_rank": 7,
-        "bm25_score": 16.54436,
+        "bm25_score": 16.547479,
         "colbert_rank": 163,
         "colbert_score": 0.346881,
-        "fused_rank": 50,
+        "fused_rank": 51,
         "fused_score": 0.002036,
         "inclusion_prob": 0.1
       },
@@ -2447,7 +2447,7 @@
         "sparse_rank": 7,
         "sparse_score": 0.112938,
         "bm25_rank": 30,
-        "bm25_score": 8.599765,
+        "bm25_score": 8.61411,
         "colbert_rank": 5,
         "colbert_score": 0.446237,
         "fused_rank": 7,
@@ -2455,7 +2455,7 @@
         "inclusion_prob": 1.0
       }
     ],
-    "corpus_digest": "bfddcb8f7b9aeb535a6c179a4defd80d18c941df6a41d931dc42d6d339c25487"
+    "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1"
   },
   {
     "qrel_id": "anchor-28",
@@ -2483,7 +2483,7 @@
         "sparse_rank": 4,
         "sparse_score": 0.143778,
         "bm25_rank": 8,
-        "bm25_score": 9.428298,
+        "bm25_score": 9.418011,
         "colbert_rank": 71,
         "colbert_score": 0.333328,
         "fused_rank": 15,
@@ -2501,7 +2501,7 @@
         "sparse_rank": 1,
         "sparse_score": 0.191546,
         "bm25_rank": 1,
-        "bm25_score": 31.641863,
+        "bm25_score": 31.641783,
         "colbert_rank": 1,
         "colbert_score": 0.471573,
         "fused_rank": 1,
@@ -2516,14 +2516,14 @@
         "relevance_label": null,
         "dense_rank": 82,
         "dense_score": 0.416389,
-        "sparse_rank": 171,
+        "sparse_rank": 172,
         "sparse_score": 0.022804,
         "bm25_rank": 2,
-        "bm25_score": 16.977068,
+        "bm25_score": 16.989099,
         "colbert_rank": 217,
         "colbert_score": 0.283531,
         "fused_rank": 48,
-        "fused_score": 0.001522,
+        "fused_score": 0.001521,
         "inclusion_prob": 0.1
       },
       {
@@ -2534,7 +2534,7 @@
         "relevance_label": null,
         "dense_rank": 195,
         "dense_score": 0.379852,
-        "sparse_rank": 194,
+        "sparse_rank": 195,
         "sparse_score": 0.0,
         "bm25_rank": 307,
         "bm25_score": 0.0,
@@ -2545,7 +2545,7 @@
         "inclusion_prob": 0.1
       }
     ],
-    "corpus_digest": "bfddcb8f7b9aeb535a6c179a4defd80d18c941df6a41d931dc42d6d339c25487",
+    "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1",
     "low_leverage_reason": "fewer_than_3_swing_candidates_available:2"
   },
   {
@@ -2574,7 +2574,7 @@
         "sparse_rank": 1,
         "sparse_score": 0.269336,
         "bm25_rank": 1,
-        "bm25_score": 45.313061,
+        "bm25_score": 45.32037,
         "colbert_rank": 2,
         "colbert_score": 0.614134,
         "fused_rank": 1,
@@ -2592,7 +2592,7 @@
         "sparse_rank": 6,
         "sparse_score": 0.147674,
         "bm25_rank": 12,
-        "bm25_score": 9.527345,
+        "bm25_score": 9.528368,
         "colbert_rank": 32,
         "colbert_score": 0.534841,
         "fused_rank": 19,
@@ -2610,7 +2610,7 @@
         "sparse_rank": 8,
         "sparse_score": 0.1461,
         "bm25_rank": 10,
-        "bm25_score": 9.876347,
+        "bm25_score": 9.877368,
         "colbert_rank": 26,
         "colbert_score": 0.543242,
         "fused_rank": 11,
@@ -2628,7 +2628,7 @@
         "sparse_rank": 23,
         "sparse_score": 0.11946,
         "bm25_rank": 3,
-        "bm25_score": 12.596624,
+        "bm25_score": 12.59749,
         "colbert_rank": 53,
         "colbert_score": 0.515201,
         "fused_rank": 25,
@@ -2636,7 +2636,7 @@
         "inclusion_prob": 0.1
       }
     ],
-    "corpus_digest": "bfddcb8f7b9aeb535a6c179a4defd80d18c941df6a41d931dc42d6d339c25487"
+    "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1"
   },
   {
     "qrel_id": "anchor-30",
@@ -2661,14 +2661,14 @@
         "relevance_label": null,
         "dense_rank": 16,
         "dense_score": 0.563426,
-        "sparse_rank": 43,
+        "sparse_rank": 42,
         "sparse_score": 0.110301,
         "bm25_rank": 6,
-        "bm25_score": 11.465354,
+        "bm25_score": 11.479422,
         "colbert_rank": 29,
         "colbert_score": 0.415744,
         "fused_rank": 11,
-        "fused_score": 0.003693,
+        "fused_score": 0.003698,
         "inclusion_prob": 0.1
       },
       {
@@ -2682,7 +2682,7 @@
         "sparse_rank": 1,
         "sparse_score": 0.186682,
         "bm25_rank": 1,
-        "bm25_score": 14.127981,
+        "bm25_score": 14.141634,
         "colbert_rank": 7,
         "colbert_score": 0.50571,
         "fused_rank": 3,
@@ -2691,6 +2691,24 @@
       },
       {
         "slot": "C",
+        "record_id": "engagement_episode:b8cd4b846143beb0",
+        "core_statement": "[Claim] Combines Fellow of the Society of Actuaries (FSA) charter and Columbia University M.S. in Biostatistics (with Distinction) alongside Brown University B.A. (Cum Laude) and AWS Solutions Architect Professional credentials for regulated insurance, healthcare payer, and financial AI leadership. | [Outcomes] FSA Charter + Columbia M.S. Biostatistics (with Distinction) + AWS Solutions Architect Professional | [Evidence] [Credentials] Holds AWS Certified Machine Learning Engineer - Associate, AWS Certified Solutions Architect - Professional, Databricks Lakehouse Fundamentals, and Fellow of the Society of Actuaries credentials.; [Early Career - Actuarial] As a credentialed actuary (Fellow of the Society of Actuaries), priced exotic derivatives and structured multi-Greek hedging strategies - building the quantitative foundation later applied to AI-driven risk and trading systems.",
+        "boilerplate_footer": "[Unit] engagement_episode \u00b7 Early Career Roles (Towers Perrin, ING, Aetna) \u00b7 epoch_actuarial_financial_engineering (phase 2, 2002-10 - 2014-03) \u00b7 [Capabilities] FSA Fellowship; Insurance Solvency Regimes; Pricing Actuarial; Stochastic Modeling \u00b7 [Domain] Executive Delivery",
+        "relevance_label": null,
+        "dense_rank": 39,
+        "dense_score": 0.527759,
+        "sparse_rank": 36,
+        "sparse_score": 0.120909,
+        "bm25_rank": 36,
+        "bm25_score": 7.610927,
+        "colbert_rank": 30,
+        "colbert_score": 0.408368,
+        "fused_rank": 39,
+        "fused_score": 0.002556,
+        "inclusion_prob": 0.1
+      },
+      {
+        "slot": "D",
         "record_id": "skill_evidence_cluster:9fd9758d2e08520c",
         "core_statement": "[Claim] InsurTech 2014-2017 role episode skill: Founder Resource Constraint Tradeoffs. | [Evidence] Locked resume achievement bullet evidence: Insurtech 001.",
         "boilerplate_footer": "[Unit] skill_evidence_cluster \u00b7 InsurTech Cloud Solutions \u00b7 epoch_cloud_data_platform_engineering (phase 3) \u00b7 [Capabilities] Founder Resource Constraint Tradeoffs \u00b7 [Domain] pillar_insurance_carrier_transformation / domain_senior_role_w8_w11",
@@ -2700,33 +2718,16 @@
         "sparse_rank": 115,
         "sparse_score": 0.052313,
         "bm25_rank": 4,
-        "bm25_score": 11.722678,
+        "bm25_score": 11.734525,
         "colbert_rank": 96,
         "colbert_score": 0.34776,
-        "fused_rank": 57,
+        "fused_rank": 56,
         "fused_score": 0.00178,
-        "inclusion_prob": 0.1
-      },
-      {
-        "slot": "D",
-        "record_id": "engagement_episode:33741e16d3943a51",
-        "core_statement": "[Claim] Led AWS modernization architecture for regulated banking and insurance workloads moving from on-prem constraints to cloud-native delivery patterns | [Outcomes] BCBS 239-aligned cloud reference architectures sustaining 99.9% production uptime across regulated financial environments | [Evidence] [IBM] Closed multi-year modernization deals exceeding $15M by demonstrating ROI on HPC simulations for stress testing and cutting scenario runtimes by 40%.; [IBM] Launched AWS streaming microservices / streaming analytics ecosystems to validate market data in near real time and increase decision capacity by about 25%.; [IBM] Unified disparate infrastructures under streaming pipelines, enabling real-time risk scoring and reducing downtime by 25%.",
-        "boilerplate_footer": "[Unit] engagement_episode \u00b7 IBM \u00b7 epoch_partner_gtm_revenue_leadership (phase 4, 2017-04 - 2022-10) \u00b7 [Capabilities] AWS Ecosystem; Cloud Data Platform Engineering; Microservices Integration Platform; Reference Architecture Industry Solutions; Regulated Financial Institutions Fluency \u00b7 [Domain] Executive Delivery",
-        "relevance_label": null,
-        "dense_rank": 49,
-        "dense_score": 0.512277,
-        "sparse_rank": 8,
-        "sparse_score": 0.152936,
-        "bm25_rank": 12,
-        "bm25_score": 9.961523,
-        "colbert_rank": 190,
-        "colbert_score": 0.320212,
-        "fused_rank": 32,
-        "fused_score": 0.002695,
         "inclusion_prob": 0.1
       }
     ],
-    "corpus_digest": "bfddcb8f7b9aeb535a6c179a4defd80d18c941df6a41d931dc42d6d339c25487"
+    "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1",
+    "low_leverage_reason": "fewer_than_3_swing_candidates_available:2"
   },
   {
     "qrel_id": "anchor-31",
@@ -2754,7 +2755,7 @@
         "sparse_rank": 28,
         "sparse_score": 0.038421,
         "bm25_rank": 1,
-        "bm25_score": 8.128687,
+        "bm25_score": 8.129929,
         "colbert_rank": 49,
         "colbert_score": 0.349015,
         "fused_rank": 17,
@@ -2772,7 +2773,7 @@
         "sparse_rank": 23,
         "sparse_score": 0.043342,
         "bm25_rank": 39,
-        "bm25_score": 5.080455,
+        "bm25_score": 5.08121,
         "colbert_rank": 3,
         "colbert_score": 0.442511,
         "fused_rank": 2,
@@ -2790,7 +2791,7 @@
         "sparse_rank": 69,
         "sparse_score": 0.023462,
         "bm25_rank": 186,
-        "bm25_score": 1.835291,
+        "bm25_score": 1.835608,
         "colbert_rank": 4,
         "colbert_score": 0.395911,
         "fused_rank": 39,
@@ -2808,7 +2809,7 @@
         "sparse_rank": 3,
         "sparse_score": 0.08564,
         "bm25_rank": 7,
-        "bm25_score": 7.247492,
+        "bm25_score": 7.24855,
         "colbert_rank": 161,
         "colbert_score": 0.326831,
         "fused_rank": 11,
@@ -2816,7 +2817,7 @@
         "inclusion_prob": 0.1
       }
     ],
-    "corpus_digest": "bfddcb8f7b9aeb535a6c179a4defd80d18c941df6a41d931dc42d6d339c25487"
+    "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1"
   },
   {
     "qrel_id": "anchor-32",
@@ -2844,7 +2845,7 @@
         "sparse_rank": 10,
         "sparse_score": 0.102494,
         "bm25_rank": 25,
-        "bm25_score": 8.952637,
+        "bm25_score": 8.954384,
         "colbert_rank": 15,
         "colbert_score": 0.439485,
         "fused_rank": 11,
@@ -2862,7 +2863,7 @@
         "sparse_rank": 1,
         "sparse_score": 0.382728,
         "bm25_rank": 1,
-        "bm25_score": 58.440658,
+        "bm25_score": 58.448403,
         "colbert_rank": 1,
         "colbert_score": 0.494309,
         "fused_rank": 1,
@@ -2880,11 +2881,11 @@
         "sparse_rank": 7,
         "sparse_score": 0.126381,
         "bm25_rank": 22,
-        "bm25_score": 9.364516,
-        "colbert_rank": 199,
+        "bm25_score": 9.365174,
+        "colbert_rank": 200,
         "colbert_score": 0.363276,
-        "fused_rank": 41,
-        "fused_score": 0.002313,
+        "fused_rank": 40,
+        "fused_score": 0.002312,
         "inclusion_prob": 0.1
       },
       {
@@ -2893,20 +2894,20 @@
         "core_statement": "[Claim] integrating CPQ automations with real-time data ingestion, collaborating with AWS to unify customer intelligence | [Outcomes] BCBS 239-aligned cloud reference architectures sustaining 99.9% production uptime across regulated financial environments; 100% automated CI/CD security release-gate scanning across regulated banking pipelines (sustaining 99.9% production uptime) | [Evidence] [IBM] Unified disparate infrastructures under streaming pipelines, enabling real-time risk scoring and reducing downtime by 25%.",
         "boilerplate_footer": "[Unit] skill_evidence_cluster \u00b7 IBM \u00b7 epoch_cloud_data_platform_engineering (phase 3) \u00b7 [Capabilities] Streaming Data Platforms \u00b7 [Domain] pillar_interoperability_integration_ecosystem / domain_interoperability_integration_ecosystem",
         "relevance_label": null,
-        "dense_rank": 116,
+        "dense_rank": 117,
         "dense_score": 0.475743,
         "sparse_rank": 38,
         "sparse_score": 0.082531,
         "bm25_rank": 7,
-        "bm25_score": 16.251148,
+        "bm25_score": 16.253567,
         "colbert_rank": 283,
         "colbert_score": 0.340619,
         "fused_rank": 49,
-        "fused_score": 0.002057,
+        "fused_score": 0.002055,
         "inclusion_prob": 0.1
       }
     ],
-    "corpus_digest": "bfddcb8f7b9aeb535a6c179a4defd80d18c941df6a41d931dc42d6d339c25487"
+    "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1"
   },
   {
     "qrel_id": "anchor-33",
@@ -2925,20 +2926,20 @@
     "candidates": [
       {
         "slot": "A",
-        "record_id": "career_epoch_summary:9f8cb548c53d9e2a",
-        "core_statement": "[Claim] Organizes the Agentic AI Runtime Architecture career phase around Agentic AI Platforms, Insurance Carrier Technology Transformation; the epoch scopes chronology and does not independently prove a claim. | [Outcomes] 20% gross margin expansion; $22M IP-led revenue; GraphRAG context-pack grounding surface for evidence-bound agent outputs",
-        "boilerplate_footer": "[Unit] career_epoch_summary \u00b7 Agentic AI Runtime Architecture \u00b7 Agentic AI Runtime Architecture (phase 5) \u00b7 [Capabilities] AI governance certification; Agent to human handoff design; App overlay runtime binding; Approval gated workflow design; Authority and registry binding; Authority ordered prompt packaging \u00b7 [Domain] Agentic AI Runtime Architecture",
+        "record_id": "skill_evidence_cluster:ea0be76d63bda90a",
+        "core_statement": "[Claim] AWS Partner: Advanced Migration and Modernization Sales Training | [Outcomes] 20% joint revenue growth across the IBM-AWS regulated financial-services alliance portfolio; AI-driven Salesforce account-scoring and cloud GTM frameworks driving 20% joint alliance revenue growth and $10M in new ARR; near-real-time AWS streaming analytics and partner data-provider co-sell ecosystems across 3 regulated banking business units | [Evidence] [IBM] Held executive responsibility for expanding AI and cloud-focused revenue streams within the IBM-AWS alliance for financial services and designed AI-driven sales frameworks that boosted joint revenue by 20%.; [Slalom] Championed joint partner co-sell initiatives and alliance solutions with Google Cloud, AWS, and Databricks, curating reusable agentic IP accelerators that compressed client adoption timeframes from months to weeks.",
+        "boilerplate_footer": "[Unit] skill_evidence_cluster \u00b7 IBM \u00b7 epoch_partner_gtm_revenue_leadership (phase 4) \u00b7 [Capabilities] AWS Ecosystem \u00b7 [Domain] pillar_cloud_data_aws / domain_partner_gtm",
         "relevance_label": null,
-        "dense_rank": 64,
-        "dense_score": 0.450702,
-        "sparse_rank": 263,
-        "sparse_score": 0.0,
-        "bm25_rank": 52,
-        "bm25_score": 3.1135,
-        "colbert_rank": 1,
-        "colbert_score": 0.422572,
-        "fused_rank": 77,
-        "fused_score": 0.001153,
+        "dense_rank": 53,
+        "dense_score": 0.453789,
+        "sparse_rank": 2,
+        "sparse_score": 0.054465,
+        "bm25_rank": 31,
+        "bm25_score": 4.866056,
+        "colbert_rank": 60,
+        "colbert_score": 0.363397,
+        "fused_rank": 22,
+        "fused_score": 0.002016,
         "inclusion_prob": 0.1
       },
       {
@@ -2952,7 +2953,7 @@
         "sparse_rank": 104,
         "sparse_score": 0.018005,
         "bm25_rank": 23,
-        "bm25_score": 5.082787,
+        "bm25_score": 5.115031,
         "colbert_rank": 14,
         "colbert_score": 0.380148,
         "fused_rank": 5,
@@ -2970,7 +2971,7 @@
         "sparse_rank": 66,
         "sparse_score": 0.022535,
         "bm25_rank": 96,
-        "bm25_score": 2.448601,
+        "bm25_score": 2.448999,
         "colbert_rank": 4,
         "colbert_score": 0.404111,
         "fused_rank": 27,
@@ -2983,20 +2984,20 @@
         "core_statement": "[Claim] Confidence-based escalation for NEEDS_VERIFICATION and MEDIUM rows. | [Outcomes] human-in-the-loop (HITL) ambiguity gating with a 20% confidence margin and 65% floor; multi-stage decision evaluation workflows across specialized reasoning roles; independent multi-model evaluation adjudication with closed-loop rubric calibration | [Evidence] Domain architecture concept: Confidenceescalation; Domain architecture concept: Needs Verification; Production implementation evidence: Resume Graph Candidate Fact Ledger (apps_rg/fact_inventory/candidate_fact_ledger.py)",
         "boilerplate_footer": "[Unit] skill_evidence_cluster \u00b7 Unify Consulting \u00b7 epoch_agentic_ai_runtime_architecture (phase 5) \u00b7 [Capabilities] Confidence based escalation \u00b7 [Domain] pillar_regulatory_governance / domain_hitl_escalation",
         "relevance_label": null,
-        "dense_rank": 51,
+        "dense_rank": 50,
         "dense_score": 0.454963,
-        "sparse_rank": 17,
+        "sparse_rank": 16,
         "sparse_score": 0.031976,
         "bm25_rank": 1,
-        "bm25_score": 10.230421,
-        "colbert_rank": 49,
+        "bm25_score": 10.231963,
+        "colbert_rank": 47,
         "colbert_score": 0.365741,
         "fused_rank": 9,
-        "fused_score": 0.002376,
+        "fused_score": 0.002389,
         "inclusion_prob": 0.1
       }
     ],
-    "corpus_digest": "bfddcb8f7b9aeb535a6c179a4defd80d18c941df6a41d931dc42d6d339c25487"
+    "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1"
   },
   {
     "qrel_id": "anchor-34",
@@ -3024,7 +3025,7 @@
         "sparse_rank": 4,
         "sparse_score": 0.069133,
         "bm25_rank": 24,
-        "bm25_score": 7.685611,
+        "bm25_score": 7.687028,
         "colbert_rank": 19,
         "colbert_score": 0.429051,
         "fused_rank": 11,
@@ -3042,11 +3043,11 @@
         "sparse_rank": 11,
         "sparse_score": 0.062641,
         "bm25_rank": 16,
-        "bm25_score": 8.345035,
-        "colbert_rank": 30,
+        "bm25_score": 8.345892,
+        "colbert_rank": 31,
         "colbert_score": 0.418614,
         "fused_rank": 10,
-        "fused_score": 0.003506,
+        "fused_score": 0.003502,
         "inclusion_prob": 0.1
       },
       {
@@ -3060,7 +3061,7 @@
         "sparse_rank": 6,
         "sparse_score": 0.06696,
         "bm25_rank": 1,
-        "bm25_score": 11.72994,
+        "bm25_score": 11.732105,
         "colbert_rank": 1,
         "colbert_score": 0.486165,
         "fused_rank": 1,
@@ -3079,15 +3080,15 @@
         "sparse_rank": 2,
         "sparse_score": 0.071195,
         "bm25_rank": 14,
-        "bm25_score": 8.848998,
-        "colbert_rank": 28,
+        "bm25_score": 8.850085,
+        "colbert_rank": 29,
         "colbert_score": 0.419561,
         "fused_rank": 8,
-        "fused_score": 0.003568,
+        "fused_score": 0.003564,
         "inclusion_prob": 0.1
       }
     ],
-    "corpus_digest": "bfddcb8f7b9aeb535a6c179a4defd80d18c941df6a41d931dc42d6d339c25487"
+    "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1"
   },
   {
     "qrel_id": "anchor-35",
@@ -3115,11 +3116,11 @@
         "sparse_rank": 22,
         "sparse_score": 0.163592,
         "bm25_rank": 8,
-        "bm25_score": 18.442957,
-        "colbert_rank": 153,
+        "bm25_score": 18.446058,
+        "colbert_rank": 152,
         "colbert_score": 0.359682,
         "fused_rank": 30,
-        "fused_score": 0.002347,
+        "fused_score": 0.002348,
         "inclusion_prob": 0.103448
       },
       {
@@ -3133,7 +3134,7 @@
         "sparse_rank": 1,
         "sparse_score": 0.375091,
         "bm25_rank": 1,
-        "bm25_score": 28.674105,
+        "bm25_score": 28.676943,
         "colbert_rank": 2,
         "colbert_score": 0.560377,
         "fused_rank": 1,
@@ -3151,7 +3152,7 @@
         "sparse_rank": 10,
         "sparse_score": 0.234399,
         "bm25_rank": 20,
-        "bm25_score": 9.70819,
+        "bm25_score": 9.709468,
         "colbert_rank": 10,
         "colbert_score": 0.527485,
         "fused_rank": 14,
@@ -3169,7 +3170,7 @@
         "sparse_rank": 14,
         "sparse_score": 0.215866,
         "bm25_rank": 13,
-        "bm25_score": 11.70286,
+        "bm25_score": 11.704699,
         "colbert_rank": 15,
         "colbert_score": 0.512176,
         "fused_rank": 9,
@@ -3177,7 +3178,7 @@
         "inclusion_prob": 0.103448
       }
     ],
-    "corpus_digest": "bfddcb8f7b9aeb535a6c179a4defd80d18c941df6a41d931dc42d6d339c25487",
+    "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1",
     "low_leverage_reason": "fewer_than_3_swing_candidates_available:2"
   },
   {
@@ -3206,7 +3207,7 @@
         "sparse_rank": 7,
         "sparse_score": 0.153512,
         "bm25_rank": 14,
-        "bm25_score": 14.466583,
+        "bm25_score": 14.442131,
         "colbert_rank": 22,
         "colbert_score": 0.397654,
         "fused_rank": 11,
@@ -3224,7 +3225,7 @@
         "sparse_rank": 1,
         "sparse_score": 0.237718,
         "bm25_rank": 1,
-        "bm25_score": 46.919412,
+        "bm25_score": 46.894745,
         "colbert_rank": 1,
         "colbert_score": 0.504029,
         "fused_rank": 1,
@@ -3242,7 +3243,7 @@
         "sparse_rank": 19,
         "sparse_score": 0.096498,
         "bm25_rank": 19,
-        "bm25_score": 12.667492,
+        "bm25_score": 12.669318,
         "colbert_rank": 9,
         "colbert_score": 0.416812,
         "fused_rank": 9,
@@ -3260,7 +3261,7 @@
         "sparse_rank": 9,
         "sparse_score": 0.112989,
         "bm25_rank": 7,
-        "bm25_score": 15.950663,
+        "bm25_score": 15.95297,
         "colbert_rank": 6,
         "colbert_score": 0.430004,
         "fused_rank": 20,
@@ -3268,7 +3269,7 @@
         "inclusion_prob": 0.103448
       }
     ],
-    "corpus_digest": "bfddcb8f7b9aeb535a6c179a4defd80d18c941df6a41d931dc42d6d339c25487"
+    "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1"
   },
   {
     "qrel_id": "anchor-37",
@@ -3296,7 +3297,7 @@
         "sparse_rank": 22,
         "sparse_score": 0.105754,
         "bm25_rank": 11,
-        "bm25_score": 6.488305,
+        "bm25_score": 6.489489,
         "colbert_rank": 19,
         "colbert_score": 0.369895,
         "fused_rank": 14,
@@ -3313,30 +3314,30 @@
         "dense_score": 0.497985,
         "sparse_rank": 48,
         "sparse_score": 0.078064,
-        "bm25_rank": 22,
-        "bm25_score": 5.926271,
+        "bm25_rank": 23,
+        "bm25_score": 5.92705,
         "colbert_rank": 8,
         "colbert_score": 0.38128,
         "fused_rank": 11,
-        "fused_score": 0.002669,
+        "fused_score": 0.002655,
         "inclusion_prob": 0.1
       },
       {
         "slot": "C",
-        "record_id": "metric_outcome_story:78c43a65839529c6",
+        "record_id": "metric_outcome_story:11fce89f5a422ea9",
         "core_statement": "[Claim] Governed M&A technology-integration synergy and risk-model consolidation across a $1B regulated financial portfolio. | [Outcomes] traceable M&A technology-integration synergy and risk-model consolidation across a $1B regulated financial portfolio | [Evidence] [EY / IBM] Implemented Basel III / CCAR data lineage, cataloging, and automated validation frameworks that cut regulatory reporting errors by 40%.; [IBM] Conducted preliminary M&A due diligence and developed synergy models to quantify technology integration costs and revenue opportunities.; [IBM] Deployed transparent budget dashboards and microservices to reallocate underused resources and drive 30% cost optimization for senior finance teams.",
-        "boilerplate_footer": "[Unit] metric_outcome_story \u00b7 IBM \u00b7 epoch_partner_gtm_revenue_leadership \u00b7 [Capabilities] Agent to human handoff design; Approval gated workflow design; Exit disposition governance; Fail closed gate semantics; Regulatory Capital",
+        "boilerplate_footer": "[Unit] metric_outcome_story \u00b7 IBM \u00b7 epoch_partner_gtm_revenue_leadership \u00b7 [Capabilities] Agent to human handoff design; Approval gated workflow design; Exit disposition governance; Fail closed gate semantics; Regulated Financial Institutions Fluency; Regulatory Capital",
         "relevance_label": null,
         "dense_rank": 6,
-        "dense_score": 0.51344,
+        "dense_score": 0.515081,
         "sparse_rank": 25,
-        "sparse_score": 0.103217,
+        "sparse_score": 0.103665,
         "bm25_rank": 45,
-        "bm25_score": 4.731406,
-        "colbert_rank": 13,
-        "colbert_score": 0.37314,
+        "bm25_score": 4.694696,
+        "colbert_rank": 11,
+        "colbert_score": 0.376632,
         "fused_rank": 9,
-        "fused_score": 0.00272,
+        "fused_score": 0.002748,
         "inclusion_prob": 0.1
       },
       {
@@ -3350,7 +3351,7 @@
         "sparse_rank": 1,
         "sparse_score": 0.249487,
         "bm25_rank": 1,
-        "bm25_score": 15.936479,
+        "bm25_score": 15.939666,
         "colbert_rank": 1,
         "colbert_score": 0.424683,
         "fused_rank": 1,
@@ -3358,7 +3359,7 @@
         "inclusion_prob": 1.0
       }
     ],
-    "corpus_digest": "bfddcb8f7b9aeb535a6c179a4defd80d18c941df6a41d931dc42d6d339c25487"
+    "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1"
   },
   {
     "qrel_id": "anchor-38",
@@ -3383,14 +3384,14 @@
         "relevance_label": null,
         "dense_rank": 33,
         "dense_score": 0.501241,
-        "sparse_rank": 10,
+        "sparse_rank": 9,
         "sparse_score": 0.106464,
         "bm25_rank": 9,
-        "bm25_score": 8.302719,
+        "bm25_score": 8.318883,
         "colbert_rank": 31,
         "colbert_score": 0.389529,
         "fused_rank": 8,
-        "fused_score": 0.002904,
+        "fused_score": 0.002913,
         "inclusion_prob": 0.1
       },
       {
@@ -3404,11 +3405,11 @@
         "sparse_rank": 6,
         "sparse_score": 0.126014,
         "bm25_rank": 20,
-        "bm25_score": 6.506057,
-        "colbert_rank": 51,
+        "bm25_score": 6.514352,
+        "colbert_rank": 52,
         "colbert_score": 0.368087,
         "fused_rank": 11,
-        "fused_score": 0.002885,
+        "fused_score": 0.002883,
         "inclusion_prob": 0.1
       },
       {
@@ -3422,7 +3423,7 @@
         "sparse_rank": 39,
         "sparse_score": 0.076109,
         "bm25_rank": 1,
-        "bm25_score": 18.902244,
+        "bm25_score": 18.914405,
         "colbert_rank": 8,
         "colbert_score": 0.427756,
         "fused_rank": 2,
@@ -3440,7 +3441,7 @@
         "sparse_rank": 64,
         "sparse_score": 0.05838,
         "bm25_rank": 43,
-        "bm25_score": 4.653497,
+        "bm25_score": 4.662844,
         "colbert_rank": 3,
         "colbert_score": 0.438418,
         "fused_rank": 9,
@@ -3448,7 +3449,7 @@
         "inclusion_prob": 0.1
       }
     ],
-    "corpus_digest": "bfddcb8f7b9aeb535a6c179a4defd80d18c941df6a41d931dc42d6d339c25487"
+    "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1"
   },
   {
     "qrel_id": "anchor-39",
@@ -3476,7 +3477,7 @@
         "sparse_rank": 26,
         "sparse_score": 0.117131,
         "bm25_rank": 29,
-        "bm25_score": 8.477193,
+        "bm25_score": 8.467491,
         "colbert_rank": 108,
         "colbert_score": 0.347817,
         "fused_rank": 68,
@@ -3494,7 +3495,7 @@
         "sparse_rank": 3,
         "sparse_score": 0.202511,
         "bm25_rank": 3,
-        "bm25_score": 20.235091,
+        "bm25_score": 20.252823,
         "colbert_rank": 35,
         "colbert_score": 0.395515,
         "fused_rank": 20,
@@ -3503,20 +3504,20 @@
       },
       {
         "slot": "C",
-        "record_id": "skill_evidence_cluster:2fa276d755db4fc5",
-        "core_statement": "[Claim] Agent-to-human handoff design on confidence and policy triggers. | [Outcomes] explainable AI/ML anomaly and risk models packaged for compliance officers (reducing false positives by 20%); traceable M&A technology-integration synergy and risk-model consolidation across a $1B regulated financial portfolio; human-in-the-loop (HITL) ambiguity gating with a 20% confidence margin and 65% floor | [Evidence] Domain architecture concept: Agenthumanhandoff; Domain architecture concept: Escalationdesign; [EY / IBM] Implemented Basel III / CCAR data lineage, cataloging, and automated validation frameworks that cut regulatory reporting errors by 40%.",
-        "boilerplate_footer": "[Unit] skill_evidence_cluster \u00b7 IBM \u00b7 epoch_agentic_ai_runtime_architecture (phase 5) \u00b7 [Capabilities] Agent to human handoff design \u00b7 [Domain] pillar_regulatory_governance / domain_hitl_escalation",
+        "record_id": "metric_outcome_story:5129be97b7dcaadd",
+        "core_statement": "[Claim] Pioneered consumption-based SaaS licensing for AI products, shortening sales cycles and sustaining a 93% annual renewal rate. | [Outcomes] 93% annual renewal rate via consumption-based SaaS licensing | [Evidence] Positioned technical delivery and stakeholder alignment as adoption levers for AI/cloud programs, with resume variants emphasizing customer success, renewal, and measurable business outcomes.; [Unify Consulting] Designed and operationalized a governed agentic AI platform for regulated enterprise workflows, improving control-plane delivery, validation discipline, and audit-ready execution.; [Unify Consulting] Developed AI-enhanced usage-based forecasting models to optimize subscription pricing and renewals, adding $5M in recurring revenue.",
+        "boilerplate_footer": "[Unit] metric_outcome_story \u00b7 Unify Consulting \u00b7 epoch_agentic_ai_runtime_architecture \u00b7 [Capabilities] CPQ and Deal Automation; Customer Deal Support; Customer Health and Retention; Customer Satisfaction NPS Program; Enterprise Deal Qualification; Enterprise workflow adoption",
         "relevance_label": null,
-        "dense_rank": 210,
-        "dense_score": 0.427613,
-        "sparse_rank": 50,
-        "sparse_score": 0.080115,
-        "bm25_rank": 51,
-        "bm25_score": 5.68348,
-        "colbert_rank": 338,
-        "colbert_score": 0.273488,
-        "fused_rank": 102,
-        "fused_score": 0.001102,
+        "dense_rank": 75,
+        "dense_score": 0.486028,
+        "sparse_rank": 183,
+        "sparse_score": 0.024052,
+        "bm25_rank": 160,
+        "bm25_score": 2.944165,
+        "colbert_rank": 44,
+        "colbert_score": 0.385164,
+        "fused_rank": 91,
+        "fused_score": 0.001177,
         "inclusion_prob": 0.1
       },
       {
@@ -3530,7 +3531,7 @@
         "sparse_rank": 1,
         "sparse_score": 0.248717,
         "bm25_rank": 1,
-        "bm25_score": 24.376565,
+        "bm25_score": 24.370918,
         "colbert_rank": 1,
         "colbert_score": 0.558943,
         "fused_rank": 1,
@@ -3538,7 +3539,7 @@
         "inclusion_prob": 1.0
       }
     ],
-    "corpus_digest": "bfddcb8f7b9aeb535a6c179a4defd80d18c941df6a41d931dc42d6d339c25487",
+    "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1",
     "low_leverage_reason": "fewer_than_3_swing_candidates_available:1"
   },
   {
@@ -3567,11 +3568,11 @@
         "sparse_rank": 27,
         "sparse_score": 0.090461,
         "bm25_rank": 57,
-        "bm25_score": 3.673474,
-        "colbert_rank": 45,
+        "bm25_score": 3.674164,
+        "colbert_rank": 44,
         "colbert_score": 0.416912,
         "fused_rank": 9,
-        "fused_score": 0.002944,
+        "fused_score": 0.002947,
         "inclusion_prob": 0.1
       },
       {
@@ -3585,7 +3586,7 @@
         "sparse_rank": 306,
         "sparse_score": 0.000121,
         "bm25_rank": 304,
-        "bm25_score": 0.202756,
+        "bm25_score": 0.202772,
         "colbert_rank": 1,
         "colbert_score": 0.448172,
         "fused_rank": 38,
@@ -3603,7 +3604,7 @@
         "sparse_rank": 17,
         "sparse_score": 0.101378,
         "bm25_rank": 17,
-        "bm25_score": 6.989323,
+        "bm25_score": 6.990302,
         "colbert_rank": 92,
         "colbert_score": 0.40223,
         "fused_rank": 7,
@@ -3621,7 +3622,7 @@
         "sparse_rank": 1,
         "sparse_score": 0.214893,
         "bm25_rank": 2,
-        "bm25_score": 13.301955,
+        "bm25_score": 13.30471,
         "colbert_rank": 7,
         "colbert_score": 0.439006,
         "fused_rank": 1,
@@ -3629,7 +3630,7 @@
         "inclusion_prob": 1.0
       }
     ],
-    "corpus_digest": "bfddcb8f7b9aeb535a6c179a4defd80d18c941df6a41d931dc42d6d339c25487"
+    "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1"
   },
   {
     "qrel_id": "anchor-41",
@@ -3657,7 +3658,7 @@
         "sparse_rank": 2,
         "sparse_score": 0.394444,
         "bm25_rank": 1,
-        "bm25_score": 44.309957,
+        "bm25_score": 44.315275,
         "colbert_rank": 1,
         "colbert_score": 0.618127,
         "fused_rank": 2,
@@ -3675,7 +3676,7 @@
         "sparse_rank": 76,
         "sparse_score": 0.098398,
         "bm25_rank": 40,
-        "bm25_score": 8.413387,
+        "bm25_score": 8.414662,
         "colbert_rank": 314,
         "colbert_score": 0.310025,
         "fused_rank": 101,
@@ -3693,7 +3694,7 @@
         "sparse_rank": 65,
         "sparse_score": 0.107289,
         "bm25_rank": 80,
-        "bm25_score": 5.553243,
+        "bm25_score": 5.554121,
         "colbert_rank": 8,
         "colbert_score": 0.524338,
         "fused_rank": 20,
@@ -3711,7 +3712,7 @@
         "sparse_rank": 72,
         "sparse_score": 0.10118,
         "bm25_rank": 118,
-        "bm25_score": 4.186446,
+        "bm25_score": 4.187001,
         "colbert_rank": 7,
         "colbert_score": 0.526965,
         "fused_rank": 28,
@@ -3719,7 +3720,7 @@
         "inclusion_prob": 0.1
       }
     ],
-    "corpus_digest": "bfddcb8f7b9aeb535a6c179a4defd80d18c941df6a41d931dc42d6d339c25487",
+    "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1",
     "low_leverage_reason": "fewer_than_3_swing_candidates_available:2"
   },
   {
@@ -3748,7 +3749,7 @@
         "sparse_rank": 1,
         "sparse_score": 0.253805,
         "bm25_rank": 1,
-        "bm25_score": 31.692283,
+        "bm25_score": 31.697583,
         "colbert_rank": 1,
         "colbert_score": 0.52046,
         "fused_rank": 1,
@@ -3773,10 +3774,10 @@
         "sparse_rank": 18,
         "sparse_score": 0.087514,
         "bm25_rank": 4,
-        "bm25_score": 9.741314,
-        "colbert_rank": 162,
+        "bm25_score": 9.742226,
+        "colbert_rank": 163,
         "colbert_score": 0.314337,
-        "fused_rank": 56,
+        "fused_rank": 55,
         "fused_score": 0.001813,
         "inclusion_prob": 0.1,
         "failure_tags": [
@@ -3795,16 +3796,16 @@
         "core_statement": "[Claim] Automated CI/CD security release-gate controls sustained 99.9% production uptime across regulated banking and insurance environments. | [Outcomes] 100% automated CI/CD security release-gate scanning across regulated banking pipelines (sustaining 99.9% production uptime) | [Evidence] [IBM] Launched AWS streaming microservices / streaming analytics ecosystems to validate market data in near real time and increase decision capacity by about 25%.; [IBM] Unified disparate infrastructures under streaming pipelines, enabling real-time risk scoring and reducing downtime by 25%.",
         "boilerplate_footer": "[Unit] metric_outcome_story \u00b7 IBM \u00b7 epoch_partner_gtm_revenue_leadership \u00b7 [Capabilities] Streaming Data Platforms",
         "relevance_label": null,
-        "dense_rank": 28,
+        "dense_rank": 27,
         "dense_score": 0.539358,
         "sparse_rank": 7,
         "sparse_score": 0.112086,
         "bm25_rank": 102,
-        "bm25_score": 3.144361,
-        "colbert_rank": 49,
+        "bm25_score": 3.144966,
+        "colbert_rank": 48,
         "colbert_score": 0.363157,
         "fused_rank": 31,
-        "fused_score": 0.002417,
+        "fused_score": 0.002427,
         "inclusion_prob": 0.1
       },
       {
@@ -3816,17 +3817,17 @@
         "dense_rank": 111,
         "dense_score": 0.459601,
         "sparse_rank": 10,
-        "sparse_score": 0.100405,
+        "sparse_score": 0.100489,
         "bm25_rank": 15,
-        "bm25_score": 6.642736,
+        "bm25_score": 6.644083,
         "colbert_rank": 113,
-        "colbert_score": 0.328807,
-        "fused_rank": 50,
+        "colbert_score": 0.32881,
+        "fused_rank": 49,
         "fused_score": 0.001993,
         "inclusion_prob": 0.1
       }
     ],
-    "corpus_digest": "bfddcb8f7b9aeb535a6c179a4defd80d18c941df6a41d931dc42d6d339c25487"
+    "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1"
   },
   {
     "qrel_id": "anchor-43",
@@ -3853,12 +3854,12 @@
         "dense_score": 0.536674,
         "sparse_rank": 1,
         "sparse_score": 0.143479,
-        "bm25_rank": 31,
-        "bm25_score": 10.436404,
+        "bm25_rank": 30,
+        "bm25_score": 10.41752,
         "colbert_rank": 9,
         "colbert_score": 0.44389,
         "fused_rank": 30,
-        "fused_score": 0.002924,
+        "fused_score": 0.002938,
         "inclusion_prob": 0.1
       },
       {
@@ -3872,7 +3873,7 @@
         "sparse_rank": 41,
         "sparse_score": 0.089364,
         "bm25_rank": 60,
-        "bm25_score": 6.829408,
+        "bm25_score": 6.830485,
         "colbert_rank": 3,
         "colbert_score": 0.455536,
         "fused_rank": 19,
@@ -3890,10 +3891,10 @@
         "sparse_rank": 13,
         "sparse_score": 0.113252,
         "bm25_rank": 64,
-        "bm25_score": 6.520441,
+        "bm25_score": 6.521196,
         "colbert_rank": 13,
         "colbert_score": 0.441478,
-        "fused_rank": 25,
+        "fused_rank": 24,
         "fused_score": 0.00304,
         "inclusion_prob": 0.1
       },
@@ -3908,7 +3909,7 @@
         "sparse_rank": 15,
         "sparse_score": 0.111827,
         "bm25_rank": 4,
-        "bm25_score": 17.305436,
+        "bm25_score": 17.308892,
         "colbert_rank": 189,
         "colbert_score": 0.36094,
         "fused_rank": 29,
@@ -3916,7 +3917,7 @@
         "inclusion_prob": 1.0
       }
     ],
-    "corpus_digest": "bfddcb8f7b9aeb535a6c179a4defd80d18c941df6a41d931dc42d6d339c25487"
+    "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1"
   },
   {
     "qrel_id": "anchor-44",
@@ -3944,7 +3945,7 @@
         "sparse_rank": 29,
         "sparse_score": 0.125114,
         "bm25_rank": 115,
-        "bm25_score": 2.76177,
+        "bm25_score": 2.762171,
         "colbert_rank": 12,
         "colbert_score": 0.4643,
         "fused_rank": 11,
@@ -3962,7 +3963,7 @@
         "sparse_rank": 10,
         "sparse_score": 0.151799,
         "bm25_rank": 16,
-        "bm25_score": 6.754284,
+        "bm25_score": 6.755285,
         "colbert_rank": 17,
         "colbert_score": 0.452007,
         "fused_rank": 9,
@@ -3980,7 +3981,7 @@
         "sparse_rank": 3,
         "sparse_score": 0.173354,
         "bm25_rank": 30,
-        "bm25_score": 5.486038,
+        "bm25_score": 5.48693,
         "colbert_rank": 19,
         "colbert_score": 0.448864,
         "fused_rank": 10,
@@ -3998,7 +3999,7 @@
         "sparse_rank": 1,
         "sparse_score": 0.275032,
         "bm25_rank": 1,
-        "bm25_score": 18.000434,
+        "bm25_score": 18.003153,
         "colbert_rank": 3,
         "colbert_score": 0.496223,
         "fused_rank": 1,
@@ -4006,7 +4007,7 @@
         "inclusion_prob": 1.0
       }
     ],
-    "corpus_digest": "bfddcb8f7b9aeb535a6c179a4defd80d18c941df6a41d931dc42d6d339c25487"
+    "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1"
   },
   {
     "qrel_id": "anchor-45",
@@ -4034,7 +4035,7 @@
         "sparse_rank": 23,
         "sparse_score": 0.055344,
         "bm25_rank": 21,
-        "bm25_score": 10.622491,
+        "bm25_score": 10.623932,
         "colbert_rank": 8,
         "colbert_score": 0.426777,
         "fused_rank": 15,
@@ -4052,7 +4053,7 @@
         "sparse_rank": 1,
         "sparse_score": 0.189624,
         "bm25_rank": 1,
-        "bm25_score": 32.82564,
+        "bm25_score": 32.831149,
         "colbert_rank": 4,
         "colbert_score": 0.438114,
         "fused_rank": 1,
@@ -4070,7 +4071,7 @@
         "sparse_rank": 10,
         "sparse_score": 0.097514,
         "bm25_rank": 13,
-        "bm25_score": 12.625587,
+        "bm25_score": 12.626751,
         "colbert_rank": 22,
         "colbert_score": 0.374981,
         "fused_rank": 14,
@@ -4088,7 +4089,7 @@
         "sparse_rank": 18,
         "sparse_score": 0.073786,
         "bm25_rank": 9,
-        "bm25_score": 16.32016,
+        "bm25_score": 16.321957,
         "colbert_rank": 5,
         "colbert_score": 0.437741,
         "fused_rank": 5,
@@ -4096,7 +4097,7 @@
         "inclusion_prob": 0.111111
       }
     ],
-    "corpus_digest": "bfddcb8f7b9aeb535a6c179a4defd80d18c941df6a41d931dc42d6d339c25487"
+    "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1"
   },
   {
     "qrel_id": "anchor-46",
@@ -4124,7 +4125,7 @@
         "sparse_rank": 13,
         "sparse_score": 0.069919,
         "bm25_rank": 21,
-        "bm25_score": 10.606075,
+        "bm25_score": 10.606985,
         "colbert_rank": 9,
         "colbert_score": 0.43995,
         "fused_rank": 27,
@@ -4133,20 +4134,20 @@
       },
       {
         "slot": "B",
-        "record_id": "engagement_episode:b8cd4b846143beb0",
-        "core_statement": "[Claim] Combines Fellow of the Society of Actuaries (FSA) charter and Columbia University M.S. in Biostatistics (with Distinction) alongside Brown University B.A. (Cum Laude) and AWS Solutions Architect Professional credentials for regulated insurance, healthcare payer, and financial AI leadership. | [Outcomes] FSA Charter + Columbia M.S. Biostatistics (with Distinction) + AWS Solutions Architect Professional | [Evidence] [Credentials] Holds AWS Certified Machine Learning Engineer - Associate, AWS Certified Solutions Architect - Professional, Databricks Lakehouse Fundamentals, and Fellow of the Society of Actuaries credentials.; [Early Career - Actuarial] As a credentialed actuary (Fellow of the Society of Actuaries), priced exotic derivatives and structured multi-Greek hedging strategies - building the quantitative foundation later applied to AI-driven risk and trading systems.",
-        "boilerplate_footer": "[Unit] engagement_episode \u00b7 Early Career Roles (Towers Perrin, ING, Aetna) \u00b7 epoch_actuarial_financial_engineering (phase 2, 2002-10 - 2014-03) \u00b7 [Capabilities] FSA Fellowship; Insurance Solvency Regimes; Pricing Actuarial; Stochastic Modeling \u00b7 [Domain] Executive Delivery",
+        "record_id": "engagement_episode:a35202b80ad6e1be",
+        "core_statement": "[Claim] Executed actuarial pricing, statutory and economic reserving, and embedded-option insurance liability modeling across Towers Perrin, ING, and Aetna under life, annuity, and health insurance solvency regimes. | [Outcomes] Fellow of the Society of Actuaries (FSA) charter across life, annuity, and health pricing and reserving; Embedded-option insurance liability valuation and statutory/economic reserving across 3 institutional carriers and consultancies | [Evidence] [Credentials] Holds AWS Certified Machine Learning Engineer - Associate, AWS Certified Solutions Architect - Professional, Databricks Lakehouse Fundamentals, and Fellow of the Society of Actuaries credentials.; [Early Career - Actuarial] Applied actuarial and derivative-pricing methods to insurance liability modeling and embedded-option valuation at major insurers.; [Early Career - Actuarial] As a credentialed actuary (Fellow of the Society of Actuaries), priced exotic derivatives and structured multi-Greek hedging strategies - building the quantitative foundation later applied to AI-driven risk and trading systems.",
+        "boilerplate_footer": "[Unit] engagement_episode \u00b7 Early Career Roles (Towers Perrin, ING, Aetna) \u00b7 epoch_actuarial_financial_engineering (phase 2, 2002-10 - 2014-03) \u00b7 [Capabilities] Actuarial Software; Embedded Options; FSA Fellowship; Insurance Liabilities; Insurance Solvency Regimes; Pricing Actuarial \u00b7 [Domain] Executive Delivery",
         "relevance_label": null,
-        "dense_rank": 7,
-        "dense_score": 0.628431,
-        "sparse_rank": 5,
-        "sparse_score": 0.166377,
-        "bm25_rank": 8,
-        "bm25_score": 19.249493,
-        "colbert_rank": 3,
-        "colbert_score": 0.497176,
-        "fused_rank": 7,
-        "fused_score": 0.005333,
+        "dense_rank": 2,
+        "dense_score": 0.722646,
+        "sparse_rank": 3,
+        "sparse_score": 0.186611,
+        "bm25_rank": 4,
+        "bm25_score": 25.117109,
+        "colbert_rank": 1,
+        "colbert_score": 0.545909,
+        "fused_rank": 2,
+        "fused_score": 0.007538,
         "inclusion_prob": 0.115385
       },
       {
@@ -4160,7 +4161,7 @@
         "sparse_rank": 7,
         "sparse_score": 0.158753,
         "bm25_rank": 5,
-        "bm25_score": 21.945701,
+        "bm25_score": 21.950464,
         "colbert_rank": 5,
         "colbert_score": 0.48271,
         "fused_rank": 8,
@@ -4178,7 +4179,7 @@
         "sparse_rank": 1,
         "sparse_score": 0.203786,
         "bm25_rank": 1,
-        "bm25_score": 28.863353,
+        "bm25_score": 28.867424,
         "colbert_rank": 4,
         "colbert_score": 0.488434,
         "fused_rank": 1,
@@ -4186,7 +4187,7 @@
         "inclusion_prob": 1.0
       }
     ],
-    "corpus_digest": "bfddcb8f7b9aeb535a6c179a4defd80d18c941df6a41d931dc42d6d339c25487",
+    "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1",
     "low_leverage_reason": "fewer_than_3_swing_candidates_available:1"
   },
   {
@@ -4215,7 +4216,7 @@
         "sparse_rank": 15,
         "sparse_score": 0.151708,
         "bm25_rank": 15,
-        "bm25_score": 18.483651,
+        "bm25_score": 18.485858,
         "colbert_rank": 2,
         "colbert_score": 0.555723,
         "fused_rank": 17,
@@ -4233,7 +4234,7 @@
         "sparse_rank": 22,
         "sparse_score": 0.12821,
         "bm25_rank": 17,
-        "bm25_score": 15.002725,
+        "bm25_score": 15.00542,
         "colbert_rank": 4,
         "colbert_score": 0.523595,
         "fused_rank": 14,
@@ -4251,7 +4252,7 @@
         "sparse_rank": 1,
         "sparse_score": 0.224798,
         "bm25_rank": 7,
-        "bm25_score": 22.693145,
+        "bm25_score": 22.695888,
         "colbert_rank": 1,
         "colbert_score": 0.616017,
         "fused_rank": 1,
@@ -4269,7 +4270,7 @@
         "sparse_rank": 7,
         "sparse_score": 0.191163,
         "bm25_rank": 2,
-        "bm25_score": 24.53947,
+        "bm25_score": 24.542129,
         "colbert_rank": 31,
         "colbert_score": 0.429132,
         "fused_rank": 7,
@@ -4277,7 +4278,7 @@
         "inclusion_prob": 0.1
       }
     ],
-    "corpus_digest": "bfddcb8f7b9aeb535a6c179a4defd80d18c941df6a41d931dc42d6d339c25487"
+    "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1"
   },
   {
     "qrel_id": "anchor-48",
@@ -4305,8 +4306,8 @@
         "sparse_rank": 1,
         "sparse_score": 0.032147,
         "bm25_rank": 6,
-        "bm25_score": 10.230421,
-        "colbert_rank": 185,
+        "bm25_score": 10.231963,
+        "colbert_rank": 184,
         "colbert_score": 0.251306,
         "fused_rank": 20,
         "fused_score": 0.001176,
@@ -4323,7 +4324,7 @@
         "sparse_rank": 148,
         "sparse_score": 0.00012,
         "bm25_rank": 171,
-        "bm25_score": 1.550197,
+        "bm25_score": 1.550444,
         "colbert_rank": 8,
         "colbert_score": 0.315716,
         "fused_rank": 21,
@@ -4341,7 +4342,7 @@
         "sparse_rank": 7,
         "sparse_score": 0.025844,
         "bm25_rank": 2,
-        "bm25_score": 12.347363,
+        "bm25_score": 12.349425,
         "colbert_rank": 145,
         "colbert_score": 0.257602,
         "fused_rank": 7,
@@ -4359,7 +4360,7 @@
         "sparse_rank": 4,
         "sparse_score": 0.029216,
         "bm25_rank": 41,
-        "bm25_score": 3.840295,
+        "bm25_score": 3.841073,
         "colbert_rank": 26,
         "colbert_score": 0.295097,
         "fused_rank": 8,
@@ -4367,7 +4368,7 @@
         "inclusion_prob": 0.111111
       }
     ],
-    "corpus_digest": "bfddcb8f7b9aeb535a6c179a4defd80d18c941df6a41d931dc42d6d339c25487"
+    "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1"
   },
   {
     "qrel_id": "anchor-49",
@@ -4395,7 +4396,7 @@
         "sparse_rank": 1,
         "sparse_score": 0.263427,
         "bm25_rank": 1,
-        "bm25_score": 20.393858,
+        "bm25_score": 20.37041,
         "colbert_rank": 1,
         "colbert_score": 0.551731,
         "fused_rank": 1,
@@ -4417,16 +4418,16 @@
         "core_statement": "[Claim] Connected AWS modernization to policy administration, Guidewire-adjacent workflows, and core insurance data models. | [Outcomes] 18 Guidewire PolicyCenter, ClaimCenter, and BillingCenter workflows mapped and decoupled into AWS microservices | [Evidence] [InsurTech Cloud Solutions] Drove early-stage AWS cloud modernization, re-hosting legacy relational database systems to AWS - establishing the cloud-migration foundation for insurance-technology platforms.",
         "boilerplate_footer": "[Unit] engagement_episode \u00b7 InsurTech Cloud Solutions \u00b7 epoch_cloud_data_platform_engineering (phase 3, 2014-04 - 2017-03) \u00b7 [Capabilities] Claimcenter Billingcenter Integration; Guidewire Insurancesuite Modernization; Insurance Core Data Model Mapping; Policycenter Workflow Mapping \u00b7 [Domain] Executive Delivery",
         "relevance_label": null,
-        "dense_rank": 23,
+        "dense_rank": 24,
         "dense_score": 0.577291,
         "sparse_rank": 9,
         "sparse_score": 0.138634,
         "bm25_rank": 3,
-        "bm25_score": 10.837852,
+        "bm25_score": 10.817008,
         "colbert_rank": 75,
         "colbert_score": 0.411791,
         "fused_rank": 9,
-        "fused_score": 0.004056,
+        "fused_score": 0.004046,
         "inclusion_prob": 0.1
       },
       {
@@ -4440,10 +4441,10 @@
         "sparse_rank": 4,
         "sparse_score": 0.162313,
         "bm25_rank": 4,
-        "bm25_score": 10.182004,
+        "bm25_score": 10.166315,
         "colbert_rank": 281,
         "colbert_score": 0.322403,
-        "fused_rank": 49,
+        "fused_rank": 50,
         "fused_score": 0.002337,
         "inclusion_prob": 0.1,
         "failure_tags": [
@@ -4467,7 +4468,7 @@
         "sparse_rank": 10,
         "sparse_score": 0.130348,
         "bm25_rank": 59,
-        "bm25_score": 6.359844,
+        "bm25_score": 6.361097,
         "colbert_rank": 4,
         "colbert_score": 0.517504,
         "fused_rank": 11,
@@ -4475,7 +4476,7 @@
         "inclusion_prob": 0.1
       }
     ],
-    "corpus_digest": "bfddcb8f7b9aeb535a6c179a4defd80d18c941df6a41d931dc42d6d339c25487"
+    "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1"
   },
   {
     "qrel_id": "anchor-50",
@@ -4494,20 +4495,20 @@
     "candidates": [
       {
         "slot": "A",
-        "record_id": "metric_outcome_story:84e68004516c980f",
-        "core_statement": "[Claim] Graph evidence supports production-readiness gates across the AI solution lifecycle. | [Outcomes] production-readiness gates across the AI solution lifecycle | [Evidence] [Unify Consulting] Standardized AI lifecycle practices across intake, validation, execution, monitoring, and remediation, reducing lab-to-production cycle time from six months to three weeks while preserving auditability and runtime stability.",
-        "boilerplate_footer": "[Unit] metric_outcome_story \u00b7 Unify Consulting \u00b7 epoch_agentic_ai_runtime_architecture \u00b7 [Capabilities] AI platform commercialization; Audit grade observability; Automated Release Pipelines",
+        "record_id": "skill_evidence_cluster:b42bf2da6aed114a",
+        "core_statement": "[Claim] Enterprise workflow adoption with auditability and stakeholder alignment. | [Outcomes] 105 software engineers and data leaders directed across a leading energy and utility company, managing all client relationships, delivery execution, and sales pipeline; typed contracts for inter-agent communication, context handoffs, and workflow boundary validation; CFO-aligned enterprise adoption motions tied to reusable AI platform commercialization | [Evidence] Domain architecture concept: Enterpriseadoption; Domain architecture concept: Operatingmodel; [Slalom] Led 105 software engineers and data leaders across a leading energy and utility company, managing all client relationships, delivery execution, and sales pipeline across advanced analytics and digital operations.",
+        "boilerplate_footer": "[Unit] skill_evidence_cluster \u00b7 Unify Consulting \u00b7 epoch_ai_platform_commercialization (phase 6) \u00b7 [Capabilities] Enterprise workflow adoption \u00b7 [Domain] pillar_revenue_commercialization / domain_productization_enterprise_adoption",
         "relevance_label": null,
-        "dense_rank": 41,
-        "dense_score": 0.590984,
-        "sparse_rank": 24,
-        "sparse_score": 0.132488,
-        "bm25_rank": 4,
-        "bm25_score": 12.888752,
-        "colbert_rank": 33,
-        "colbert_score": 0.461174,
-        "fused_rank": 13,
-        "fused_score": 0.004039,
+        "dense_rank": 45,
+        "dense_score": 0.587873,
+        "sparse_rank": 7,
+        "sparse_score": 0.164102,
+        "bm25_rank": 25,
+        "bm25_score": 8.834872,
+        "colbert_rank": 8,
+        "colbert_score": 0.485616,
+        "fused_rank": 19,
+        "fused_score": 0.003761,
         "inclusion_prob": 0.1
       },
       {
@@ -4521,7 +4522,7 @@
         "sparse_rank": 1,
         "sparse_score": 0.214498,
         "bm25_rank": 1,
-        "bm25_score": 15.727674,
+        "bm25_score": 15.730411,
         "colbert_rank": 16,
         "colbert_score": 0.476274,
         "fused_rank": 1,
@@ -4536,35 +4537,35 @@
         "relevance_label": null,
         "dense_rank": 13,
         "dense_score": 0.619912,
-        "sparse_rank": 17,
+        "sparse_rank": 16,
         "sparse_score": 0.145482,
         "bm25_rank": 59,
-        "bm25_score": 6.536272,
+        "bm25_score": 6.537139,
         "colbert_rank": 7,
         "colbert_score": 0.485625,
         "fused_rank": 16,
-        "fused_score": 0.003894,
+        "fused_score": 0.003906,
         "inclusion_prob": 0.1
       },
       {
         "slot": "D",
-        "record_id": "skill_evidence_cluster:b42bf2da6aed114a",
-        "core_statement": "[Claim] Enterprise workflow adoption with auditability and stakeholder alignment. | [Outcomes] 105 software engineers and data leaders directed across a leading energy and utility company, managing all client relationships, delivery execution, and sales pipeline; typed contracts for inter-agent communication, context handoffs, and workflow boundary validation; CFO-aligned enterprise adoption motions tied to reusable AI platform commercialization | [Evidence] Domain architecture concept: Enterpriseadoption; Domain architecture concept: Operatingmodel; [Slalom] Led 105 software engineers and data leaders across a leading energy and utility company, managing all client relationships, delivery execution, and sales pipeline across advanced analytics and digital operations.",
-        "boilerplate_footer": "[Unit] skill_evidence_cluster \u00b7 Unify Consulting \u00b7 epoch_ai_platform_commercialization (phase 6) \u00b7 [Capabilities] Enterprise workflow adoption \u00b7 [Domain] pillar_revenue_commercialization / domain_productization_enterprise_adoption",
+        "record_id": "career_epoch_summary:9f8cb548c53d9e2a",
+        "core_statement": "[Claim] Organizes the Agentic AI Runtime Architecture career phase around Agentic AI Platforms, Insurance Carrier Technology Transformation; the epoch scopes chronology and does not independently prove a claim. | [Outcomes] 20% gross margin expansion; $22M IP-led revenue; GraphRAG context-pack grounding surface for evidence-bound agent outputs",
+        "boilerplate_footer": "[Unit] career_epoch_summary \u00b7 Agentic AI Runtime Architecture \u00b7 Agentic AI Runtime Architecture (phase 5) \u00b7 [Capabilities] AI governance certification; Agent to human handoff design; App overlay runtime binding; Approval gated workflow design; Authority and registry binding; Authority ordered prompt packaging \u00b7 [Domain] Agentic AI Runtime Architecture",
         "relevance_label": null,
-        "dense_rank": 45,
-        "dense_score": 0.587873,
-        "sparse_rank": 7,
-        "sparse_score": 0.164102,
-        "bm25_rank": 25,
-        "bm25_score": 8.833385,
-        "colbert_rank": 8,
-        "colbert_score": 0.485616,
-        "fused_rank": 19,
-        "fused_score": 0.003761,
+        "dense_rank": 20,
+        "dense_score": 0.612815,
+        "sparse_rank": 10,
+        "sparse_score": 0.158663,
+        "bm25_rank": 79,
+        "bm25_score": 5.564763,
+        "colbert_rank": 2,
+        "colbert_score": 0.503155,
+        "fused_rank": 21,
+        "fused_score": 0.003664,
         "inclusion_prob": 0.1
       }
     ],
-    "corpus_digest": "bfddcb8f7b9aeb535a6c179a4defd80d18c941df6a41d931dc42d6d339c25487"
+    "corpus_digest": "29abcee0ea989678d2a8874f92440ca8654f11a836f26b2d72f27e913d044ba1"
   }
 ]
