@@ -10,9 +10,9 @@ rubric_version: "0.1.0"
 applies_to_spec_versions: ">=0.1.0,<1.0.0"
 
 judge_model_pin:
-  provider: anthropic
-  model: claude-sonnet-5
-  version: "20260901"
+  provider: openai
+  model: gpt-6.2-sol
+  version: "6.2"
   temperature: 0
 
 human_calibration:

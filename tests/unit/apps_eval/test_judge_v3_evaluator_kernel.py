@@ -100,7 +100,9 @@ def test_stage_b_v3_evaluator_enforces_cold_read_first_critical_veto_and_verbati
     assert card_ok.normalized_unit_score == 1.0
     assert card_ok.critical_veto_triggered is False
 
-    # 2. Critical check NO forces passed=False even when remaining weights == 0.80 >= pass_threshold (0.80)
+    # 2. Critical check NO forces passed=False even when the remaining weights still reach the pass threshold
+    remaining = round(sum(c.weight for c in profile.checks if c.id != "proof_boundary_integrity"), 4)
+    assert remaining >= profile.pass_threshold
     crit_no = {
         "cold_read_takeaway": "Contains unverified Basel III treasury claim.",
         "checks": {
@@ -122,7 +124,7 @@ def test_stage_b_v3_evaluator_enforces_cold_read_first_critical_veto_and_verbati
         artifact_disk_path=art_file,
         verify_verbatim_in=candidate_text,
     )
-    assert card_veto.normalized_unit_score == 0.80
+    assert card_veto.normalized_unit_score == remaining
     assert card_veto.critical_veto_triggered is True
     assert card_veto.passed is False
     assert "UNSUPPORTED_EXTRAPOLATION" in card_veto.failure_tags
