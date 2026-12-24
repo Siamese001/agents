@@ -182,7 +182,7 @@ def audit_cross_subsystem_encapsulation(
             entry = _get_parsed_py(py, cache)
             if entry.tree is None:
                 continue
-            for node in tree_nodes(entry.tree):
+            for node in tree_nodes(entry.tree, ast.Import, ast.ImportFrom):
                 mods: list[str] = []
                 if isinstance(node, ast.ImportFrom) and node.module:
                     mods.append(node.module)
@@ -234,7 +234,7 @@ def audit_constitutional_ast_floor(
                 continue
             lines = entry.lines
             rel_str = str(py.relative_to(repo_root))
-            for node in tree_nodes(entry.tree):
+            for node in tree_nodes(entry.tree, ast.Call, ast.ExceptHandler):
                 if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
                     if (
                         isinstance(node.func.value, ast.Name)
