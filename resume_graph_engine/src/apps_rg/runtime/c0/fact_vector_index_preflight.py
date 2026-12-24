@@ -21,6 +21,7 @@ from apps_rg.runtime.c0.section_authority_profile import (
 )
 from apps_rg.runtime.chroma_precomputed_collection import EXPECTED_BGE_DIMENSION
 from apps_rg.runtime.fact_vectors_bootstrap import GENERATED_LANES, MANIFEST_REL
+from apps_rg.runtime.vector_cache_paths import default_chroma_dir
 
 FACT_VECTOR_INDEX_PREFLIGHT_ARTIFACT = "c02_fact_vector_index_preflight.json"
 FACT_VECTOR_INDEX_PREFLIGHT_SCHEMA = "c02_fact_vector_index_preflight_v1"
@@ -721,7 +722,7 @@ def build_fact_vector_index_preflight(
     resolved_chroma_path = (
         (chroma_path or "").strip()
         or str(settings.chroma_persist_dir or "").strip()
-        or str((root / "data" / "cache" / "chromadb").resolve())
+        or str(default_chroma_dir(root).resolve())
     )
     receipt: dict[str, Any] = {
         "schema_version": FACT_VECTOR_INDEX_PREFLIGHT_SCHEMA,

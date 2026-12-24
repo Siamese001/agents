@@ -14,7 +14,6 @@ import math
 import os
 from pathlib import Path
 import sqlite3
-import subprocess
 import sys
 import threading
 import time
@@ -35,6 +34,7 @@ from apps_rg.runtime.chroma_precomputed_collection import (
 )
 from apps_rg.runtime.embedding_settings import CANONICAL_BGE_HF_ID, _resolve_local_bge_path
 from tools.bounded_execution import remaining_budget
+from tools.vector_store_location import CHROMA_STORE_REL, primary_checkout, resolve_configured_chroma_path
 
 _WORKER_SEM_LOCK = threading.Lock()
 _WORKER_SEMAPHORE: threading.BoundedSemaphore | None = None
@@ -52,26 +52,6 @@ VECTOR_DB_STEP_DEFAULTS_S: dict[str, float] = {
     "VECTOR_DB_MODEL_LOAD_TIMEOUT": 150.0,
     "VECTOR_DB_SEARCH_PER_COLLECTION_TIMEOUT": 15.0,
 }
-
-
-def _resolve_primary_repo_root(start: Path = REPO_ROOT) -> Path:
-    try:
-        proc = subprocess.run(
-            ["git", "-C", str(start), "rev-parse", "--git-common-dir"],
-            capture_output=True,
-            text=True,
-            shell=False,
-            timeout=5,
-            check=False,
-        )
-        if proc.returncode == 0 and proc.stdout.strip():
-            common = Path(proc.stdout.strip())
-            resolved = (common if common.is_absolute() else (start / common)).resolve()
-            if resolved.name == ".git":
-                return resolved.parent
-    except (OSError, subprocess.SubprocessError):
-        pass
-    return start.resolve()
 
 
 def _parse_positive_float(env_key: str, default: float) -> float:
@@ -153,28 +133,29 @@ def _apply_offline_and_chroma_guards() -> None:
 
 
 def _resolve_effective_chroma_path() -> tuple[str, bool]:
-    """Return (chroma_path_str, explicitly_configured)."""
+    """Return (chroma_path_str, explicitly_configured).
+
+    The repo-relative default of `.mcp.json` means the canonical store, so a small store left in a worktree cannot
+    shadow the primary checkout's. An absolute path is used as given.
+    """
     if "VECTOR_DB_CHROMA_PATH" in os.environ:
         raw = os.environ.get("VECTOR_DB_CHROMA_PATH", "").strip()
-        return raw, True
+        return resolve_configured_chroma_path(raw, REPO_ROOT), True
     if os.environ.get("CHROMA_PERSIST_DIR", "").strip():
         return os.environ["CHROMA_PERSIST_DIR"].strip(), True
     mcp_cfg = REPO_ROOT / ".mcp.json"
     if mcp_cfg.is_file():
         try:
             doc = json.loads(mcp_cfg.read_text(encoding="utf-8"))
-            cfg_path = (
-                ((doc.get("mcpServers") or {}).get("vector_db") or {}).get("env") or {}
-            ).get("VECTOR_DB_CHROMA_PATH", "")
-            if cfg_path and Path(str(cfg_path)).exists():
-                return str(Path(str(cfg_path)).resolve()), False
+            cfg_path = str(
+                (((doc.get("mcpServers") or {}).get("vector_db") or {}).get("env") or {}).get("VECTOR_DB_CHROMA_PATH", "")
+            )
+            resolved = resolve_configured_chroma_path(cfg_path, REPO_ROOT)
+            if resolved and Path(resolved).exists():
+                return str(Path(resolved).resolve()), False
         except (OSError, json.JSONDecodeError):
             pass
-    for base in (REPO_ROOT, _resolve_primary_repo_root(REPO_ROOT)):
-        cand = base / "resume_graph_engine" / "data" / "cache" / "chromadb"
-        if cand.is_dir():
-            return str(cand.resolve()), False
-    return str((REPO_ROOT / "resume_graph_engine" / "data" / "cache" / "chromadb").resolve()), False
+    return resolve_configured_chroma_path(CHROMA_STORE_REL, REPO_ROOT), False
 
 
 def _inspect_collection_dimension(col: Any) -> int | None:
@@ -196,7 +177,7 @@ def _inspect_collection_dimension(col: Any) -> int | None:
 
 
 def _inspect_c03_sqlite_graph_summary() -> dict[str, Any]:
-    for base in (REPO_ROOT, _resolve_primary_repo_root(REPO_ROOT)):
+    for base in (REPO_ROOT, primary_checkout(REPO_ROOT)):
         db_file = base / "resume_graph_engine" / "artifacts" / "apps_rg" / "fact_inventory" / "augmented_skills_graph.sqlite"
         if db_file.is_file():
             try:
@@ -264,7 +245,7 @@ def _tool_list_collections() -> dict[str, Any]:
 
 
 def _resolve_bge_model_dir(model_name: str) -> tuple[str | None, bool, str]:
-    for base in (REPO_ROOT, _resolve_primary_repo_root(REPO_ROOT)):
+    for base in (REPO_ROOT, primary_checkout(REPO_ROOT)):
         m_path, m_ok, m_src = _resolve_local_bge_path(model_name, repo_root=base)
         if m_ok and m_path:
             return m_path, True, str(m_src)

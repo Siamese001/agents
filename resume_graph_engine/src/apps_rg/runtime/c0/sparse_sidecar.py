@@ -33,6 +33,7 @@ from apps_rg.runtime.local_retrieval import (
 )
 
 from apps_rg.repository_layout import repository_root
+from apps_rg.runtime.vector_cache_paths import default_chroma_dir, default_sparse_dir
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -55,6 +56,9 @@ def _collection_name(value: str) -> str:
 def _target_dir(sparse_dir: str | Path | None = None) -> Path:
     if sparse_dir is not None:
         return Path(sparse_dir)
+    default_dir = default_sparse_dir()
+    if default_dir != SPARSE_PATH:  # an isolated run neither reads nor writes the checkout's sidecar
+        return default_dir
     if SPARSE_PATH.is_dir():
         return SPARSE_PATH
     from apps_rg.runtime.worktree_path_resolution import resolve_existing_trusted_rel_path
@@ -258,7 +262,7 @@ def build_for_collection(
     name = _collection_name(collection_name)
     from apps_rg.runtime.c0.chroma_persistent_client import ensure_apps_rg_chroma_client
 
-    resolved_chroma = str(chroma_path or (repository_root(Path(__file__)) / "data" / "cache" / "chromadb"))
+    resolved_chroma = str(chroma_path or default_chroma_dir())
     client = ensure_apps_rg_chroma_client(resolved_chroma)
     try:
         collection = client.get_collection(name)

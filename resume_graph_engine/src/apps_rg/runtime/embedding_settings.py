@@ -19,6 +19,7 @@ from apps_rg.runtime.core_model_catalog import (
     BGE_M3_EMBEDDING_DIMENSION,
     BGE_M3_MODEL_ID,
 )
+from apps_rg.runtime.vector_cache_paths import default_chroma_dir
 
 _logger = logging.getLogger(__name__)
 
@@ -238,7 +239,7 @@ def bootstrap_apps_rg_embedding_env(
     """Apply apps_rg SSOT defaults for Chroma + BGE on every CLI invocation.
 
     Defaults (no manual env required):
-    - ``CHROMA_PERSIST_DIR`` → ``<repo>/data/cache/chromadb``
+    - ``CHROMA_PERSIST_DIR`` → ``<repo>/data/cache/chromadb`` (an isolated gate or test run substitutes its own folder)
     - ``EMBEDDING_ENABLED`` / ``APPS_RG_EMBEDDING_ENABLED`` → ``true`` when not explicitly disabled
     - Local BGE path when HF cache or repo artifacts exist
 
@@ -259,8 +260,7 @@ def bootstrap_apps_rg_embedding_env(
     _sync_embedding_enabled_aliases(applied)
 
     if not os.environ.get("CHROMA_PERSIST_DIR", "").strip():
-        chroma = (repo / "data" / "cache" / "chromadb").resolve()
-        os.environ["CHROMA_PERSIST_DIR"] = str(chroma)
+        os.environ["CHROMA_PERSIST_DIR"] = str(default_chroma_dir(repo).resolve())
         applied["CHROMA_PERSIST_DIR"] = os.environ["CHROMA_PERSIST_DIR"]
 
     if _embedding_env_unset():

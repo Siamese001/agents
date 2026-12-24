@@ -16,6 +16,7 @@ import pytest
 from tools.bounded_execution import DEADLINE_ENV
 from tools.live_canary_release_auditor import VECTOR_DB_PROBE_TIMEOUT_S
 from tools.mcp.vector_db_server import handle_mcp_request
+from tools.vector_store_location import canonical_chroma_dir
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SERVER_SCRIPT = REPO_ROOT / "tools" / "mcp" / "vector_db_server.py"
@@ -29,9 +30,9 @@ def _load_mcp_vector_env() -> dict[str, str]:
         v_env = ((cfg.get("mcpServers") or {}).get("vector_db") or {}).get("env") or {}
         for k, v in v_env.items():
             env[str(k)] = str(v)
-    local_chroma = REPO_ROOT / "resume_graph_engine" / "data" / "cache" / "chromadb"
-    if local_chroma.exists():
-        env["VECTOR_DB_CHROMA_PATH"] = str(local_chroma.resolve())
+    store = canonical_chroma_dir(REPO_ROOT)
+    if store is not None:
+        env["VECTOR_DB_CHROMA_PATH"] = str(store)
     env["PYTHONPATH"] = f"{REPO_ROOT}:{REPO_ROOT / 'resume_graph_engine' / 'src'}:{REPO_ROOT / 'outreach_engine' / 'src'}"
     return env
 
