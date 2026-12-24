@@ -619,7 +619,7 @@
       "claim_text": "Enabled real-time ingestion, BI, underwriting analytics, and pricing decision support for insurer operations.",
       "claim_action": "Enabled real-time ingestion, BI, underwriting analytics, and pricing decision support for insurer operations.",
       "claim_scope": "2014-2017 InsurTech Co-Founder & VP of Engineering stealth-startup role episode for AWS modernization of regulated insurance workloads.",
-      "claim_outcome": "cutting batch reporting latency by 65% (12 hours to <45 minutes), and compressing commercial underwriting turnaround by 52%",
+      "claim_outcome": "cutting batch reporting from 12 hours to under 45 minutes, and compressing commercial underwriting turnaround by 52%",
       "support_level": "verified_base_resume",
       "executive_scope_signals": [
         "Enabled real-time ingestion, BI, underwriting analytics, and pricing decision support for insurer operations.",
@@ -1353,7 +1353,7 @@
     },
     "metric_insurtech_reporting_latency_reduction": {
       "metric_outcome_id": "metric_insurtech_reporting_latency_reduction",
-      "metric": "65% actuarial and underwriting reporting latency reduction (compressing overnight 12-hour batch runs to <45 minutes)",
+      "metric": "actuarial and underwriting batch reporting cut from 12 hours to under 45 minutes",
       "metric_type": "latency_reduction_metric",
       "employer": "InsurTech Cloud Solutions",
       "approved": true,
@@ -1362,10 +1362,10 @@
       "bundle_bindings": [
         "reb_insurtech_insurance_data_bi_decisioning"
       ],
-      "claim_text": "65% insurer reporting latency reduction (12-hour batch runs compressed to <45 minutes) for underwriting, pricing, and operations decision support.",
+      "claim_text": "Cut batch reporting from 12 hours to under 45 minutes for underwriting, pricing, and operations decision support.",
       "surface_tokens": [
-        "65% reporting latency reduction",
-        "12-hour batch to <45 minutes",
+        "12 hours to under 45 minutes",
+        "batch reporting",
         "underwriting pricing operations"
       ],
       "section_eligibility": [
@@ -1560,7 +1560,7 @@
     "metric_insurtech_audit_logging_coverage_pct": "100% immutable CloudTrail, AWS Config, and VPC Flow Log audit coverage across regulated carrier workloads",
     "metric_insurtech_sensitive_data_controls_count": "field-level KMS encryption and PII tokenization controls protecting 2.8M+ policyholder records",
     "metric_insurtech_guidewire_workflows_mapped_count": "18 Guidewire PolicyCenter, ClaimCenter, and BillingCenter workflows mapped and decoupled into AWS microservices",
-    "metric_insurtech_reporting_latency_reduction": "65% actuarial and underwriting reporting latency reduction (compressing overnight 12-hour batch runs to <45 minutes)",
+    "metric_insurtech_reporting_latency_reduction": "actuarial and underwriting batch reporting cut from 12 hours to under 45 minutes",
     "metric_insurtech_real_time_ingestion_feeds_count": "9 real-time Kinesis and S3 ingestion feeds streaming policy, claim, MVR, and catastrophe-risk signals",
     "metric_insurtech_decision_cycle_time_reduction": "52% commercial underwriting turnaround compression across Multi-AZ AWS architectures",
     "metric_insurtech_aws_tco_reduction_pct": "40% lower client infrastructure cost through monolith-to-AWS transformation",

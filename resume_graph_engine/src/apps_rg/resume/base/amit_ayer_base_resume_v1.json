@@ -282,7 +282,7 @@
           },
           {
             "bullet_id": "bul_insurtech_003",
-            "text": "Operational Resilience: Decoupled 18 Guidewire PolicyCenter, ClaimCenter, and BillingCenter workflows and 9 real-time Kinesis/Redshift ingestion feeds across Multi-AZ AWS architectures, achieving 99.99% underwriting availability, cutting batch reporting latency by 65% (12 hours to <45 minutes), and compressing commercial underwriting turnaround by 52%.",
+            "text": "Operational Resilience: Decoupled 18 Guidewire PolicyCenter, ClaimCenter, and BillingCenter workflows and 9 real-time Kinesis/Redshift ingestion feeds across Multi-AZ AWS architectures, achieving 99.99% underwriting availability, cutting batch reporting from 12 hours to under 45 minutes, and compressing commercial underwriting turnaround by 52%.",
             "has_metric": true,
             "metric_raw": "99.99% uptime",
             "technologies": [

@@ -366,7 +366,7 @@
       "audit_status": "PARTLY",
       "not_backed": "\"accelerated pricing decisions\"",
       "held_text": "Enabled real-time ingestion feeds and governed BI/underwriting analytics that cut reporting latency and accelerated pricing decisions.",
-      "text_in_use": "cutting batch reporting latency by 65% (12 hours to <45 minutes), and compressing commercial underwriting turnaround by 52%"
+      "text_in_use": "cutting batch reporting from 12 hours to under 45 minutes, and compressing commercial underwriting turnaround by 52%"
     },
     {
       "id": "reb_insurtech_resilient_core_operations",

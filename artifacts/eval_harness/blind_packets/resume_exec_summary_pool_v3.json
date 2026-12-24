@@ -480,7 +480,7 @@
         {
           "source": "resume_engine:InsurTech Cloud Solutions",
           "date": "",
-          "excerpt": "Enabled real-time ingestion, BI, underwriting analytics, and pricing decision support for insurer operations. Drove early-stage AWS cloud modernization, re-hosting legacy relational database systems to AWS - establishing the cloud-migration foundation for insurance-technology platforms. InsurTech Co-Founder & VP of Engineering (2014-2017): first-wave AWS adoption; re-hosted legacy relational databases to AWS for insurance technology platforms. 2014-2017 InsurTech Co-Founder & VP of Engineering stealth-startup role episode for AWS modernization of regulated insurance workloads. Cutting batch reporting latency by 65% (12 hours to <45 minutes), and compressing commercial underwriting turnaround by 52%. Delivering 9 real-time Kinesis and S3 ingestion feeds streaming policy, claim, MVR, and catastrophe-risk signals."
+          "excerpt": "Enabled real-time ingestion, BI, underwriting analytics, and pricing decision support for insurer operations. Drove early-stage AWS cloud modernization, re-hosting legacy relational database systems to AWS - establishing the cloud-migration foundation for insurance-technology platforms. InsurTech Co-Founder & VP of Engineering (2014-2017): first-wave AWS adoption; re-hosted legacy relational databases to AWS for insurance technology platforms. 2014-2017 InsurTech Co-Founder & VP of Engineering stealth-startup role episode for AWS modernization of regulated insurance workloads. Cutting batch reporting from 12 hours to under 45 minutes, and compressing commercial underwriting turnaround by 52%. Delivering 9 real-time Kinesis and S3 ingestion feeds streaming policy, claim, MVR, and catastrophe-risk signals."
         },
         {
           "source": "resume_engine:Slalom",
@@ -493,7 +493,7 @@
           "excerpt": "Established regulated financial-services AI governance, model-risk controls, and automated compliance verification workflows. Steered enterprise AI rollout for regulated banking and financial-services clients, establishing data usage controls, compliance checkpoints, executive AI governance councils, and LLM document intelligence that lowered regulatory findings by 35% and accelerated regulatory submissions by 40%. Deployed LLM-based document intelligence to automate compliance reviews and accelerate regulatory submissions by 40%. Delivering 35% reduction in regulatory findings across banking AI rollouts."
         }
       ],
-      "evidence_context_sha256": "d05d15df9cee143e3de32b1efd643215c689a67a633189254a4b3e556012d8f5",
+      "evidence_context_sha256": "6faba77adafd47bbafecb4ef6f77cd302ca2c504c1e866c5edc02f3e5d6fd0bc",
       "artifact_sha256": "bfc73f6cdec86dc4bccc6fa084c73f9df7916ecdfe677a53b36147f8213ce6d2",
       "blinded_text": "Enterprise AI and data executive who scales governed agentic systems and real-time analytics across regulated insurance and banking institutions. Engineered fail-closed validation meshes and OpenTelemetry lineage that enforce 100% deterministic gate conformance across safety-critical agentic workflows. Established enterprise AI governance and automated compliance workflows that cut regulatory findings by 35% across banking AI rollouts. Delivered 9 real-time Kinesis and S3 feeds powering insurer underwriting analytics and pricing decisions.",
       "core_answer_sha256": "bfc73f6cdec86dc4bccc6fa084c73f9df7916ecdfe677a53b36147f8213ce6d2"
