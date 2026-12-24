@@ -1,0 +1,10 @@
+{
+ "judges": [
+  {
+   "provider_key": "slot1_judge"
+  },
+  {
+   "provider_key": "openai_chatgpt"
+  }
+ ]
+}

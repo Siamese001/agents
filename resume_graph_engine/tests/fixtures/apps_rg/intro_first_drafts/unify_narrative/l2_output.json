@@ -1,0 +1,11 @@
+{
+ "claim_ledger": [
+  {
+   "claim_text": "Directed an engineering organization that grew from 8 to 28 people, turned core functions of the agentic AI platform into reusable commercial products, and established AI oversight and automatic compliance checks for regulated financial institutions.",
+   "source_fact_ids": [
+    "reb_unify_platform_commercialization_leadership",
+    "reb_unify_regulated_enterprise_ai_governance"
+   ]
+  }
+ ]
+}

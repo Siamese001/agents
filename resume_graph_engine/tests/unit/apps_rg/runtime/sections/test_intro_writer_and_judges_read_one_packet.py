@@ -112,6 +112,8 @@ def test_the_shared_role_lane_offers_only_ids_its_judges_hold_a_row_for(
     (payload,) = prompts
     packet = role_episode_judge_fact_packet(payload["selected_fact_plan"], payload["allowed_fact_ids"], {})
     assert payload["allowed_fact_ids"] == [f"reb_{key}_scope"]
+    # The checks of the evidence contract still read every id the contract holds.
+    assert payload["evidence_contract_fact_ids"] == [f"reb_{key}_scope", f"reb_{key}_bare", "skill_x"]
     assert set(packet["allowed_fact_ids"]) <= fact_ids_with_text(packet["facts"])
 
 

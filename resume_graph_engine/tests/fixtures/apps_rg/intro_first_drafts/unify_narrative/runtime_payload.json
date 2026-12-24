@@ -1,0 +1,159 @@
+{
+ "proof_pool_metadata": {
+  "selected_graph_evidence_plan": {
+   "detail_ownership": {
+    "reserved_details": [
+     {
+      "key": "num:40%",
+      "context": [
+       "accelerate",
+       "regulatory",
+       "submission"
+      ],
+      "label": "40% (accelerate regulatory submissions)",
+      "owner_section_id": "executive_summary",
+      "rule": "stated_by_summary_allocated_fact"
+     }
+    ],
+    "role_scope": {
+     "led": [
+      "engineering organization from 8 to 28"
+     ]
+    }
+   },
+   "required_fact_ids": [
+    "reb_unify_enterprise_adoption_revenue"
+   ]
+  },
+  "unify_role_episode_section_packet": {
+   "flat_skill_only_forbidden": true
+  },
+  "role_episode_bundles": [
+   {
+    "graph_skill_node_ids": [
+     "skill_risk_enterprise_risk_controls"
+    ],
+    "linked_source_fact_ids": [
+     "fact_governance_001",
+     "fact_governance_002",
+     "fact_governance_005",
+     "fact_rag_insurance_001"
+    ],
+    "role_episode_bundle_id": "reb_unify_regulated_enterprise_ai_governance"
+   }
+  ],
+  "proof_pool_type": "augmented_skills_graph",
+  "role_episode_bundle_consumption": true
+ },
+ "selected_fact_plan": {
+  "allocation_assignments": [
+   {
+    "root_id": "reb_unify_platform_commercialization_leadership",
+    "section_id": "unify_narrative"
+   },
+   {
+    "root_id": "reb_unify_regulated_enterprise_ai_governance",
+    "claim_unit_id": "unify_narrative:derived:06",
+    "section_id": "unify_narrative"
+   }
+  ],
+  "allocation_plan_digest": "47067c72e076a06dfd711083d3d9650b3db61bab0e0e158d2f56d45d96741076"
+ },
+ "section_fec_bridge": {
+  "allowed_fact_ids": [
+   "fact_governance_002"
+  ]
+ },
+ "jd_text": "Chief AI Officer — SteerSuite (Miami, FL, Hybrid). Executive, Full-time. Software Development.\n\nAbout SteerSuite\nSteerSuite HQ is a virtual office where AI agents, the Steeries, take over and improve business processes, side by side with human experts. Startups and small companies get a team on demand instead of filling every role one by one. Launched HQ in Miami in November 2026; onboarding first customers and preparing a funding round targeted to close by end of Q1 2027. US C-corp in Miami with a German GmbH in Düsseldorf. Live product, first users, transatlantic startup and investor network, founding team with large-corporation and digital transformation experience.\n\nThe role\nAs Chief AI Officer (CAIO), you make sure the Steeries do real work reliably and that SteerSuite stays ahead on technology. Part of the executive team, seat on the Board of Directors, reports to the CEO.\n\nWhat you'll do\n- Own the AI strategy and agent architecture of SteerSuite HQ.\n- Build and improve agents: orchestration, tools and connectors, evaluation, quality.\n- Help shape the security, privacy and compliance of our AI systems (EU AI Act, ISO 27001).\n- Lead technical partners and the development team, and assess new models and methods quickly.\n\nWhat you bring\n- You've taken LLM-based products or agents into production.\n- You write code yourself and make architecture decisions.\n- You translate between engineering, product and customers.\n- You have a track record that speaks for itself and take ownership like a founder.\n- You work confidently with AI tools and can show us an agent or AI workflow you already use.\n\nNice to have\n- Experience with Azure, the Anthropic or OpenAI APIs, or multi-agent systems.\n\nWhat we offer\nSalary plus equity (stock options, 4-year vesting). Direct influence on strategy, growth and fundraising. Hybrid in Miami, FL. Start March or April 2027.\n\nHow to apply\nA few sentences on why you want to help build SteerSuite, what you've built so far, and one agent or AI workflow you use in your own work today. CV or LinkedIn profile is enough.",
+ "canonical_section_evidence_set": {
+  "pool_ids_ordered": [
+   "reb_unify_dependency_graph_accelerator",
+   "fact_engineering_platform_002",
+   "skill_dependency_and_join_control",
+   "metric_unify_dependency_graph_refactor_blast_radius_visibility",
+   "reb_unify_distributed_ecosystem_engineering",
+   "fact_engineering_platform_005",
+   "skill_sr_cloud_data_platform_engineering",
+   "metric_unify_high_availability_distributed_service_patterns",
+   "reb_unify_enterprise_adoption_revenue",
+   "skill_customer_nrr_predictive_analytics_20pct",
+   "skill_customer_satisfaction_nps_25pct",
+   "skill_partner_customer_deal_support",
+   "skill_partner_sales_revenue_targets",
+   "skill_enterprise_workflow_adoption",
+   "metric_unify_consumption_licensing_renewal_93pct",
+   "metric_unify_cfo_aligned_enterprise_adoption_5m_acv",
+   "metric_unify_cfo_aligned_adoption_motion_count",
+   "fact_revenue_ops_003",
+   "reb_unify_platform_commercialization_leadership",
+   "skill_svp_it_strategy_innovation",
+   "skill_ai_platform_commercialization",
+   "skill_engineering_organization_leadership",
+   "skill_agentic_platform_productization",
+   "metric_unify_team_scaled_8_to_28",
+   "metric_unify_20pct_gross_margin_expansion",
+   "metric_unify_22m_ip_led_revenue",
+   "fact_engineering_platform_006",
+   "reb_unify_production_adoption_lifecycle",
+   "skill_managed_workflow_orchestration",
+   "skill_replayable_runtime_design",
+   "metric_unify_cycle_six_months_to_three_weeks",
+   "metric_unify_production_readiness_gate_set",
+   "fact_engineering_platform_004",
+   "reb_unify_regulated_enterprise_ai_governance",
+   "skill_dense_sparse_exact_retrieval_design",
+   "skill_ai_governance_certification",
+   "skill_risk_enterprise_risk_controls",
+   "skill_confidence_based_escalation",
+   "skill_hitl_escalation_architecture",
+   "metric_unify_banking_regulatory_findings_reduction_35pct",
+   "metric_unify_compliance_submission_acceleration_40pct",
+   "fact_governance_002"
+  ]
+ },
+ "evidence_contract_fact_ids": [
+  "fact_governance_002",
+  "reb_unify_dependency_graph_accelerator",
+  "reb_unify_distributed_ecosystem_engineering",
+  "reb_unify_enterprise_adoption_revenue",
+  "reb_unify_platform_commercialization_leadership",
+  "reb_unify_production_adoption_lifecycle",
+  "reb_unify_regulated_enterprise_ai_governance"
+ ],
+ "c0_metrics": {
+  "retrieval_sources": [],
+  "source_class_coverage": {
+   "candidate_profile": false,
+   "project_evidence": false,
+   "approved_examples": false,
+   "rubrics": false,
+   "governance_docs": false,
+   "receipts": false
+  },
+  "final_evidence_digest": "18efe63f89b4cc44665f1bc4f379ee927a7221947412f7499764caee013ff220",
+  "evidence_counts": {
+   "total": 6,
+   "excluded": 0,
+   "blocked": 0
+  },
+  "run_id": "unify_narrative_20261224_051334",
+  "route_id": "R3R4_MANAGED_WORKFLOW",
+  "schema_version": "c0_metrics.v1",
+  "retrieval_mode": "NATIVE_C0",
+  "briefing_source_type": "NATIVE_C0",
+  "support_status": "PASS",
+  "company_brief_provenance": null,
+  "support_target_met": true,
+  "excluded_evidence_refs": [],
+  "blocked_source_refs": [],
+  "freshness_receipts": [],
+  "citation_map": [],
+  "support_score_profile": {}
+ },
+ "allowed_fact_ids": [
+  "reb_unify_platform_commercialization_leadership",
+  "reb_unify_regulated_enterprise_ai_governance"
+ ],
+ "canonical_evidence_set_digest": "e8217c0411338865e0f31f89ac298bcf4a8b945fc5cdf8343c41d82d74d22689",
+ "fec_allowed_fact_ids_digest": "e8217c0411338865e0f31f89ac298bcf4a8b945fc5cdf8343c41d82d74d22689"
+}
