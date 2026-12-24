@@ -1,7 +1,7 @@
 {
   "schema_version": "2.0.0",
   "surface": "outreach_engine",
-  "corpus_digest": "ebb99bd579a16b564f373c579f4754fd87379b87a4624174dbce8d1ae68d79c7",
+  "corpus_digest": "cf00e5e0ec2884205dd65b4a69808805598db55cdb0b916a154c39568917bfbe",
   "total_queries": 73,
   "answerable_count": 66,
   "unanswerable_count": 7,
@@ -112,8 +112,8 @@
       "tier": "tier1_paraphrase_cluster",
       "phrasing_type": "cfo_exec",
       "answerable": true,
-      "target_record_id": "engagement_episode:c877788fa88ec6ce",
-      "ground_truth_summary": "[Claim] Built insurer AWS modernization business cases around workload economics. | [Outcomes] 9 core insurance workloads and 11 legacy Oracle/SQL Server databases (14TB) replatformed onto AWS architecture | [Evidence] [InsurTech Cloud Solutions] Drove early-s",
+      "target_record_id": "engagement_episode:f44bb02511783837",
+      "ground_truth_summary": "[Claim] Built insurer AWS modernization business cases around workload economics. | [Outcomes] 40% lower client infrastructure cost through monolith-to-AWS transformation; 9 core insurance workloads and 11 legacy Oracle/SQL Server databases (14TB) replatformed",
       "query_text": "How can an enterprise platform leader win CFO approval for cloud modernization when legacy technical-debt budgets face freeze risk?"
     },
     {
@@ -126,8 +126,8 @@
       "tier": "tier1_paraphrase_cluster",
       "phrasing_type": "engineering",
       "answerable": true,
-      "target_record_id": "engagement_episode:c877788fa88ec6ce",
-      "ground_truth_summary": "[Claim] Built insurer AWS modernization business cases around workload economics. | [Outcomes] 9 core insurance workloads and 11 legacy Oracle/SQL Server databases (14TB) replatformed onto AWS architecture | [Evidence] [InsurTech Cloud Solutions] Drove early-s",
+      "target_record_id": "engagement_episode:f44bb02511783837",
+      "ground_truth_summary": "[Claim] Built insurer AWS modernization business cases around workload economics. | [Outcomes] 40% lower client infrastructure cost through monolith-to-AWS transformation; 9 core insurance workloads and 11 legacy Oracle/SQL Server databases (14TB) replatformed",
       "query_text": "What business case built on workload economics justifies migrating mission-critical legacy systems to AWS?"
     },
     {
@@ -140,8 +140,8 @@
       "tier": "tier1_paraphrase_cluster",
       "phrasing_type": "shorthand",
       "answerable": true,
-      "target_record_id": "engagement_episode:c877788fa88ec6ce",
-      "ground_truth_summary": "[Claim] Built insurer AWS modernization business cases around workload economics. | [Outcomes] 9 core insurance workloads and 11 legacy Oracle/SQL Server databases (14TB) replatformed onto AWS architecture | [Evidence] [InsurTech Cloud Solutions] Drove early-s",
+      "target_record_id": "engagement_episode:f44bb02511783837",
+      "ground_truth_summary": "[Claim] Built insurer AWS modernization business cases around workload economics. | [Outcomes] 40% lower client infrastructure cost through monolith-to-AWS transformation; 9 core insurance workloads and 11 legacy Oracle/SQL Server databases (14TB) replatformed",
       "query_text": "cloud migration business case workload economics legacy database replatforming"
     },
     {
@@ -197,7 +197,7 @@
       "phrasing_type": "cto_exec",
       "answerable": true,
       "target_record_id": "engagement_episode:1dc6cf482b7719df",
-      "ground_truth_summary": "[Claim] Engineered governed runtime architectures, deterministic proof lineage, and a validation mesh enforcing 100% gate conformance for critical workflows | [Outcomes] governed runtime telemetry and verification mesh coverage for deployed agents; 100% determ",
+      "ground_truth_summary": "[Claim] Engineered governed runtime architectures, deterministic proof lineage, and a validation mesh enforcing 100% gate conformance for critical workflows | [Outcomes] audit-grade execution lineage assurance across multi-agent traces; governed runtime teleme",
       "query_text": "A Chief Risk Officer blocks LLM deployment over unverified hallucinations \u2014 what deterministic validation mesh and audit lineage unlock sign-off?"
     },
     {
@@ -211,7 +211,7 @@
       "phrasing_type": "engineering",
       "answerable": true,
       "target_record_id": "engagement_episode:1dc6cf482b7719df",
-      "ground_truth_summary": "[Claim] Engineered governed runtime architectures, deterministic proof lineage, and a validation mesh enforcing 100% gate conformance for critical workflows | [Outcomes] governed runtime telemetry and verification mesh coverage for deployed agents; 100% determ",
+      "ground_truth_summary": "[Claim] Engineered governed runtime architectures, deterministic proof lineage, and a validation mesh enforcing 100% gate conformance for critical workflows | [Outcomes] audit-grade execution lineage assurance across multi-agent traces; governed runtime teleme",
       "query_text": "How do outcome-based evaluation harnesses and fine-grained execution lineage verify that enterprise AI agents reach the right result?"
     },
     {
@@ -225,7 +225,7 @@
       "phrasing_type": "shorthand",
       "answerable": true,
       "target_record_id": "engagement_episode:1dc6cf482b7719df",
-      "ground_truth_summary": "[Claim] Engineered governed runtime architectures, deterministic proof lineage, and a validation mesh enforcing 100% gate conformance for critical workflows | [Outcomes] governed runtime telemetry and verification mesh coverage for deployed agents; 100% determ",
+      "ground_truth_summary": "[Claim] Engineered governed runtime architectures, deterministic proof lineage, and a validation mesh enforcing 100% gate conformance for critical workflows | [Outcomes] audit-grade execution lineage assurance across multi-agent traces; governed runtime teleme",
       "query_text": "deterministic AI evaluation harnesses fail-closed validation audit traceability"
     },
     {
@@ -238,7 +238,7 @@
       "tier": "tier2_cross_domain_orthogonal",
       "phrasing_type": "cto_exec",
       "answerable": true,
-      "target_record_id": "engagement_episode:0b89bbaf0cbb42fe",
+      "target_record_id": "engagement_episode:52c702a7b6eb3d09",
       "ground_truth_summary": "[Claim] Engineered DevSecOps release resilience frameworks, establishing automated security scanning and deployment blueprints across regulated hybrid-cloud workloads | [Outcomes] 100% automated CI/CD security release-gate scanning across regulated banking pip",
       "query_text": "A bank VP of Platform Engineering suffers release outages after security audit failures \u2014 what automated DevSecOps resilience model reduces deployment defects?"
     },
@@ -253,7 +253,7 @@
       "phrasing_type": "strategy_exec",
       "answerable": true,
       "target_record_id": "engagement_episode:1ac5fd2908284d26",
-      "ground_truth_summary": "[Claim] Established strategic decision intelligence with LLM judge panels and confidence-calibrated human-in-the-loop (HITL) escalation controls | [Outcomes] multi-stage decision evaluation workflows across specialized reasoning roles; human-in-the-loop (HITL)",
+      "ground_truth_summary": "[Claim] Established strategic decision intelligence with LLM judge panels and confidence-calibrated human-in-the-loop (HITL) escalation controls | [Outcomes] human-in-the-loop (HITL) ambiguity gating with a 20% confidence margin and 65% floor; multi-stage deci",
       "query_text": "A C-suite transformation lead struggles with slow ad-hoc strategic vendor evaluations \u2014 what multi-perspective decision engine sharpens executive rigor?"
     },
     {
@@ -267,7 +267,7 @@
       "phrasing_type": "ceo_exec",
       "answerable": true,
       "target_record_id": "engagement_episode:9e888416a01b4cf2",
-      "ground_truth_summary": "[Claim] Productized core agentic AI platform capabilities into repeatable commercial IP and scaled the engineering organization from 8 to 28 | [Outcomes] $22M IP-led revenue; 20% gross margin expansion; engineering team scaled from 8 to 28 | [Evidence] [Unify ",
+      "ground_truth_summary": "[Claim] Productized core agentic AI platform capabilities into repeatable commercial IP and scaled the engineering organization from 8 to 28 | [Outcomes] 20% gross margin expansion; $22M IP-led revenue; engineering team scaled from 8 to 28 | [Evidence] [Unify ",
       "query_text": "A consulting practice head wants to turn bespoke client AI projects into repeatable high-margin software assets \u2014 what IP productization proof transfers?"
     },
     {
@@ -281,7 +281,7 @@
       "phrasing_type": "ciso_exec",
       "answerable": true,
       "target_record_id": "engagement_episode:325cad61d34173a4",
-      "ground_truth_summary": "[Claim] Implemented SOC 2-aligned AWS controls for regulated insurers adopting analytics and ML. | [Outcomes] 78 AWS IAM, KMS, VPC, and Config controls mapped to SOC 2 Type II and NYDFS cybersecurity requirements; 100% immutable CloudTrail, AWS Config, and VPC",
+      "ground_truth_summary": "[Claim] Implemented SOC 2-aligned AWS controls for regulated insurers adopting analytics and ML. | [Outcomes] 100% immutable CloudTrail, AWS Config, and VPC Flow Log audit coverage across regulated carrier workloads; 78 AWS IAM, KMS, VPC, and Config controls m",
       "query_text": "A regulated carrier CISO hesitates to move underwriting data into cloud analytics \u2014 what SOC 2 security boundary accelerates auditor approval?"
     },
     {
@@ -309,7 +309,7 @@
       "phrasing_type": "cdo_exec",
       "answerable": true,
       "target_record_id": "engagement_episode:345aef7d33756e6a",
-      "ground_truth_summary": "[Claim] Translated analytics and ML-enabled decision support into executive decision workflows for regulated banking and insurance clients | [Outcomes] CCAR and derivative stress-test cycles compressed from weeks to hours across containerized HPC risk workflow",
+      "ground_truth_summary": "[Claim] Translated analytics and ML-enabled decision support into executive decision workflows for regulated banking and insurance clients | [Outcomes] data latency governance unified across 3 business units, with standardized risk metrics and more consistent ",
       "query_text": "A financial services executive complains that data science models sit unused by business operators \u2014 how do decision-support workflows close that gap?"
     },
     {
@@ -322,8 +322,8 @@
       "tier": "tier2_cross_domain_orthogonal",
       "phrasing_type": "cro_exec",
       "answerable": true,
-      "target_record_id": "engagement_episode:3b6a2cee65127563",
-      "ground_truth_summary": "[Claim] Built and scaled AI partner co-sell channel motions, joint solution blueprints, and field enablement assets across cloud alliances | [Outcomes] joint partner co-sell motions packaged around reusable AI platform services; reusable partner enablement pla",
+      "target_record_id": "engagement_episode:352cdad1256e89c1",
+      "ground_truth_summary": "[Claim] Built and scaled AI partner co-sell channel motions, joint solution blueprints, and field enablement assets across cloud alliances | [Outcomes] 30% upsell increase via cloud and streaming vendor co-sell bundling; joint partner co-sell motions packaged ",
       "query_text": "A commercial channel VP sees low attach rates from generalist consulting reps \u2014 how do joint solution blueprints and partner co-sell motions grow pipeline?"
     },
     {
@@ -365,7 +365,7 @@
       "phrasing_type": "coo_exec",
       "answerable": true,
       "target_record_id": "engagement_episode:4e0a4f5776f5d501",
-      "ground_truth_summary": "[Claim] Spearheaded AI Product Delivery Lifecycle (AI-PDLC) framework and agentic architecture standards across utility lines of business | [Outcomes] practice scaling for next-generation agentic AI solutions; standardized, verifiable delivery lifecycles acros",
+      "ground_truth_summary": "[Claim] Spearheaded AI Product Delivery Lifecycle (AI-PDLC) framework and agentic architecture standards across utility lines of business | [Outcomes] agentic architecture standards and shared design patterns across utility lines of business; standardized, ver",
       "query_text": "An enterprise AI steering committee sees each business line building agents its own way \u2014 what AI delivery lifecycle framework and shared architecture standards bring consistency?"
     },
     {
@@ -378,8 +378,8 @@
       "tier": "tier2_cross_domain_orthogonal",
       "phrasing_type": "vp_eng",
       "answerable": true,
-      "target_record_id": "engagement_episode:54b88de8308b09c0",
-      "ground_truth_summary": "[Claim] Re-architected insurer underwriting and operational systems for high availability and real-time operations. | [Outcomes] 18 Guidewire PolicyCenter, ClaimCenter, and BillingCenter workflows mapped and decoupled into AWS microservices | [Evidence] [Insur",
+      "target_record_id": "engagement_episode:97441afa6ac02108",
+      "ground_truth_summary": "[Claim] Re-architected insurer underwriting and operational systems for high availability and real-time operations. | [Outcomes] 99.99% underwriting availability across Multi-AZ AWS architectures; 18 Guidewire PolicyCenter, ClaimCenter, and BillingCenter workf",
       "query_text": "A specialty insurer loses broker quotes when legacy policy platforms time out at peak volume \u2014 how can high-availability architecture fix turnaround?"
     },
     {
@@ -392,8 +392,8 @@
       "tier": "tier2_cross_domain_orthogonal",
       "phrasing_type": "cro_exec",
       "answerable": true,
-      "target_record_id": "engagement_episode:80a8de6b0bc70db7",
-      "ground_truth_summary": "[Claim] Led regulatory analytics modernization for global banks by linking predictive risk analytics, audit controls, and lineage-backed regulatory workflows. | [Outcomes] audit-control workflows automated with lineage-backed reconciliation controls; predictiv",
+      "target_record_id": "engagement_episode:66a87fdb28c2cfdf",
+      "ground_truth_summary": "[Claim] Led regulatory analytics modernization for global banks by linking predictive risk analytics, audit controls, and lineage-backed regulatory workflows. | [Outcomes] audit-control workflows automated with lineage-backed reconciliation controls; 20% fewer",
       "query_text": "A banking chief data officer faces regulatory citations over inconsistent capital metrics across subsidiaries \u2014 what centralized lineage model restores audit trust?"
     },
     {
@@ -420,7 +420,7 @@
       "tier": "tier2_cross_domain_orthogonal",
       "phrasing_type": "vp_infra",
       "answerable": true,
-      "target_record_id": "engagement_episode:51776055a60034f4",
+      "target_record_id": "engagement_episode:872521748343bbfe",
       "ground_truth_summary": "[Claim] Architected distributed cloud and data execution infrastructure integrating high-availability services and governed enterprise data pipelines | [Outcomes] cloud data/runtime integration patterns across Databricks, vector services, and API gateways; hig",
       "query_text": "A data platform architect needs dependable enterprise pipelines feeding a Lakehouse alongside AI services \u2014 what distributed microservices architecture keeps the execution layer highly available?"
     },
@@ -435,7 +435,7 @@
       "phrasing_type": "vp_eng",
       "answerable": true,
       "target_record_id": "engagement_episode:6136445d1f6cc4bb",
-      "ground_truth_summary": "[Claim] Engineered runtime reliability governance, automated evaluation harnesses, OpenTelemetry observability, and deterministic rollback controls | [Outcomes] automated evaluation gates, telemetry, and rollback controls for runtime reliability; audit-grade r",
+      "ground_truth_summary": "[Claim] Engineered runtime reliability governance, automated evaluation harnesses, OpenTelemetry observability, and deterministic rollback controls | [Outcomes] audit-grade runtime observability coverage for regulated AI workflows; automated evaluation gates, ",
       "query_text": "An AI engineering director worries autonomous workflows will corrupt production state \u2014 what deterministic rollback and policy control plane keeps agents safe?"
     },
     {
@@ -449,7 +449,7 @@
       "phrasing_type": "cto_exec",
       "answerable": true,
       "target_record_id": "engagement_episode:66b22d32aa0665d1",
-      "ground_truth_summary": "[Claim] Architected and owned a multi-layer agentic AI platform control plane with deterministic route policy, GraphRAG grounding, and sandboxed tool execution | [Outcomes] policy-gated agent execution surface for governed enterprise AI workflows; replayable r",
+      "ground_truth_summary": "[Claim] Architected and owned a multi-layer agentic AI platform control plane with deterministic route policy, GraphRAG grounding, and sandboxed tool execution | [Outcomes] GraphRAG retrieval that grounds agent outputs in evidence; human override and escalatio",
       "query_text": "A VP of AI Platform struggles with ungrounded LLM answers across regulated knowledge bases \u2014 how does GraphRAG routing prevent fabricated claims?"
     },
     {
@@ -462,7 +462,7 @@
       "tier": "tier2_cross_domain_orthogonal",
       "phrasing_type": "csm_exec",
       "answerable": true,
-      "target_record_id": "engagement_episode:6b13f7fbeec64a4b",
+      "target_record_id": "engagement_episode:3bc1e30c4b12f733",
       "ground_truth_summary": "[Claim] Ran client value-realization motions that connected adoption progress, stakeholder alignment, and expansion readiness | [Outcomes] executive AWS partner architecture workshops and adoption-readiness governance across a 20-member distributed global team",
       "query_text": "An enterprise software vendor sees flat expansion on shelfware cloud seats \u2014 how can client value-realization scorecards unlock renewals?"
     },
@@ -476,8 +476,8 @@
       "tier": "tier2_cross_domain_orthogonal",
       "phrasing_type": "cco_exec",
       "answerable": true,
-      "target_record_id": "engagement_episode:7cbdbd4f3ada5636",
-      "ground_truth_summary": "[Claim] Architected NLP and ML decision-support pipelines translating unstructured regulatory and risk signals into actionable compliance workflows for banking and insurance institutions | [Outcomes] explainable AI/ML anomaly and risk models packaged for compl",
+      "target_record_id": "engagement_episode:6899c8231f0d0816",
+      "ground_truth_summary": "[Claim] Architected NLP and ML decision-support pipelines translating unstructured regulatory and risk signals into actionable compliance workflows for banking and insurance institutions | [Evidence] [IBM] Unified data latency governance processes across three",
       "query_text": "A compliance team is buried under manual review of multi-hundred-page regulatory filings \u2014 what NLP document intelligence pipeline compresses review cycles?"
     },
     {
@@ -533,7 +533,7 @@
       "phrasing_type": "cto_exec",
       "answerable": true,
       "target_record_id": "engagement_episode:8fbdf1dd08628564",
-      "ground_truth_summary": "[Claim] Architected and led production agentic AI client delivery and A2A multi-agent orchestration across enterprise accounts | [Outcomes] production agentic AI client engagements delivered across enterprise accounts; agent-to-agent orchestration contract sur",
+      "ground_truth_summary": "[Claim] Architected and led production agentic AI client delivery and A2A multi-agent orchestration across enterprise accounts | [Outcomes] agent-to-agent orchestration contract surface across multi-agent coordination workflows; typed contracts for inter-agent",
       "query_text": "A technology leader needs specialized AI agents across data, policy, and drafting teams to collaborate reliably \u2014 what typed multi-agent protocol applies?"
     },
     {
@@ -546,8 +546,8 @@
       "tier": "tier2_cross_domain_orthogonal",
       "phrasing_type": "cfo_exec",
       "answerable": true,
-      "target_record_id": "engagement_episode:91d3923348221396",
-      "ground_truth_summary": "[Claim] Built decision-support data models and BI views that connected modernization programs to executive operating decisions | [Outcomes] traceable M&A technology-integration synergy and risk-model consolidation across a $1B regulated financial portfolio | [",
+      "target_record_id": "engagement_episode:6e35fd859d95ab01",
+      "ground_truth_summary": "[Claim] Built decision-support data models and BI views that connected modernization programs to executive operating decisions | [Outcomes] preliminary M&A due diligence and models that quantified technology integration costs and revenue opportunities | [Evide",
       "query_text": "A CFO sees engineering modernization spend disconnected from P&L visibility \u2014 what shared financial-operational data model gives near-real-time decision tracking?"
     },
     {
@@ -561,7 +561,7 @@
       "phrasing_type": "vp_platform",
       "answerable": true,
       "target_record_id": "engagement_episode:9b8c4ee38d165044",
-      "ground_truth_summary": "[Claim] Engineered a layered agentic platform and autonomous multi-agent software delivery governed by fail-closed readiness gates | [Outcomes] modular multi-layer agentic platform architecture enforcing strict boundaries between layers; automated multi-stage ",
+      "ground_truth_summary": "[Claim] Engineered a layered agentic platform and autonomous multi-agent software delivery governed by fail-closed readiness gates | [Outcomes] automated multi-stage SDLC readiness gates and governed MCP tool integration workflows; modular multi-layer agentic ",
       "query_text": "A VP of Developer Experience wants autonomous coding governance without slowing release velocity \u2014 what layered agent platform with automated readiness gates works?"
     },
     {
@@ -589,7 +589,7 @@
       "phrasing_type": "vp_actuary",
       "answerable": true,
       "target_record_id": "engagement_episode:afdda99ca8293647",
-      "ground_truth_summary": "[Claim] Enabled real-time ingestion, BI, underwriting analytics, and pricing decision support for insurer operations. | [Outcomes] 65% actuarial and underwriting reporting latency reduction (compressing overnight 12-hour batch runs to <45 minutes); 9 real-time",
+      "ground_truth_summary": "[Claim] Enabled real-time ingestion, BI, underwriting analytics, and pricing decision support for insurer operations. | [Outcomes] 52% commercial underwriting turnaround compression across Multi-AZ AWS architectures; 9 real-time Kinesis and S3 ingestion feeds ",
       "query_text": "An underwriting executive awaits weeks for pricing loss-ratio analytics from batch tables \u2014 how does real-time streaming BI sharpen underwriting speed?"
     },
     {
@@ -602,8 +602,8 @@
       "tier": "tier2_cross_domain_orthogonal",
       "phrasing_type": "gtm_lead",
       "answerable": true,
-      "target_record_id": "engagement_episode:b6819d2c1db77459",
-      "ground_truth_summary": "[Claim] Led AWS Partner pre-sales solution engineering, executive architecture workshops, and commercial pilot validation across global financial-services pursuits | [Outcomes] technical discovery-to-architecture handoffs directed across a 20-member distribute",
+      "target_record_id": "engagement_episode:1a8c87c7ce5b9e42",
+      "ground_truth_summary": "[Claim] Led AWS Partner pre-sales solution engineering, executive architecture workshops, and commercial pilot validation across global financial-services pursuits | [Outcomes] C-suite architecture and ROI alignments driving $10M in net-new revenue; technical ",
       "query_text": "A technical sales director faces stalled mid-funnel enterprise pilots \u2014 what executive architecture workshop and validation blueprint shortens sales cycles?"
     },
     {
@@ -616,7 +616,7 @@
       "tier": "tier2_cross_domain_orthogonal",
       "phrasing_type": "cro_exec",
       "answerable": true,
-      "target_record_id": "engagement_episode:88fe4b0536404213",
+      "target_record_id": "engagement_episode:27010dc83d69fa50",
       "ground_truth_summary": "[Claim] Architected ERM operating models and BCBS 239-aligned risk-data aggregation by defining three-lines-of-defense accountability, metadata standards, and auditable risk metrics. | [Outcomes] BCBS 239 risk-data domains with lineage, metadata, and aggregati",
       "query_text": "A global bank fails external Basel risk-data aggregation audits across silos \u2014 what three-lines-of-defense ERM operating model closes supervisory gaps?"
     },
@@ -631,7 +631,7 @@
       "phrasing_type": "cio_exec",
       "answerable": true,
       "target_record_id": "engagement_episode:c77ea8430f8d5281",
-      "ground_truth_summary": "[Claim] Led AWS modernization execution for monolithic policy administration and insurance platform workloads. | [Outcomes] 7 zero-rollback production AWS migration waves completed across policy, claims, and analytics platforms; 9 core insurance workloads and ",
+      "ground_truth_summary": "[Claim] Led AWS modernization execution for monolithic policy administration and insurance platform workloads. | [Outcomes] 9 core insurance workloads and 11 legacy Oracle/SQL Server databases (14TB) replatformed onto AWS architecture; 7 zero-rollback producti",
       "query_text": "An insurer CTO wants zero-rollback cloud cutovers while retiring legacy relational databases \u2014 what staged cloud migration blueprint protects uptime?"
     },
     {
@@ -644,7 +644,7 @@
       "tier": "tier2_cross_domain_orthogonal",
       "phrasing_type": "alliance_vp",
       "answerable": true,
-      "target_record_id": "engagement_episode:c84a973aab400c60",
+      "target_record_id": "engagement_episode:e359557547175434",
       "ground_truth_summary": "[Claim] Led IBM-AWS alliance co-sell motions, partner solution architecture, and SI/ISV joint GTM programs for regulated financial-services modernization pursuits | [Outcomes] 20% joint revenue growth across the IBM-AWS regulated financial-services alliance po",
       "query_text": "A cloud ISV partner chief struggles to win joint financial-services deals through system integrators \u2014 what co-sell offering architecture closes multi-party pursuits?"
     },
@@ -686,8 +686,8 @@
       "tier": "tier2_cross_domain_orthogonal",
       "phrasing_type": "treasurer",
       "answerable": true,
-      "target_record_id": "metric_outcome_story:a019364c32320f09",
-      "ground_truth_summary": "[Claim] Containerized HPC risk modernization compressed CCAR and derivative stress-test cycles from weeks to hours. | [Outcomes] CCAR and derivative stress-test cycles compressed from weeks to hours across containerized HPC risk workflows | [Evidence] [IBM] Re",
+      "target_record_id": "metric_outcome_story:e3d8144a8843af4b",
+      "ground_truth_summary": "[Claim] Modernized risk systems with containerized high-performance computing, cutting bank capital and derivative stress tests from weeks to hours. | [Outcomes] bank capital and derivative stress tests cut from weeks to hours on containerized high-performance",
       "query_text": "A treasury team takes days to recompute stress-testing scenarios during market volatility \u2014 how do HPC microservices accelerate capital validation?"
     },
     {
@@ -701,7 +701,7 @@
       "phrasing_type": "risk_vp",
       "answerable": true,
       "target_record_id": "metric_outcome_story:1cb65bc905370816",
-      "ground_truth_summary": "[Claim] InsurTech graph evidence supports 7 zero-rollback completed insurer workload migration waves across policy, data, and operations platforms. | [Outcomes] 7 zero-rollback production AWS migration waves completed across policy, claims, and analytics platf",
+      "ground_truth_summary": "[Claim] 7 zero-rollback completed insurer workload migration waves across policy, data, and operations platforms. | [Outcomes] 7 zero-rollback production AWS migration waves completed across policy, claims, and analytics platforms | [Evidence] [InsurTech Cloud",
       "query_text": "A commercial lender faces rising credit default losses from static underwriting scorecards \u2014 how can dynamic risk profiling improve portfolio safety?"
     },
     {
@@ -714,7 +714,7 @@
       "tier": "tier2_cross_domain_orthogonal",
       "phrasing_type": "cro_exec",
       "answerable": true,
-      "target_record_id": "metric_outcome_story:10beac6f04721010",
+      "target_record_id": "metric_outcome_story:32122ea5796a3616",
       "ground_truth_summary": "[Claim] AI-driven Salesforce account-scoring and cloud GTM frameworks drove 20% joint IBM-AWS alliance revenue growth and $10M in new ARR. | [Outcomes] AI-driven Salesforce account-scoring and cloud GTM frameworks driving 20% joint alliance revenue growth and ",
       "query_text": "A B2B revenue leader struggles with noisy CRM forecasts and scattered rep prioritization \u2014 how can AI account-scoring models concentrate seller focus on winnable pipeline?"
     },
@@ -728,8 +728,8 @@
       "tier": "tier2_cross_domain_orthogonal",
       "phrasing_type": "cfo_exec",
       "answerable": true,
-      "target_record_id": "metric_outcome_story:1fe90ea1fb258c2b",
-      "ground_truth_summary": "[Claim] Graph evidence supports CFO-aligned enterprise adoption motions tied to reusable AI platform commercialization. | [Outcomes] CFO-aligned enterprise adoption motions tied to reusable AI platform commercialization | [Evidence] Positioned technical delive",
+      "target_record_id": "metric_outcome_story:f2e10d1886249d8d",
+      "ground_truth_summary": "[Claim] CFO-aligned enterprise adoption motions tied to reusable AI platform commercialization. | [Outcomes] CFO-aligned enterprise adoption motions tied to reusable AI platform commercialization | [Evidence] [Unify Consulting] Designed and operationalized a g",
       "query_text": "A SaaS executive sees enterprise customers churn when seat pricing fails to match AI consumption \u2014 what usage-based licensing model strengthens annual renewals?"
     },
     {
@@ -756,8 +756,8 @@
       "tier": "tier2_cross_domain_orthogonal",
       "phrasing_type": "risk_vp",
       "answerable": true,
-      "target_record_id": "metric_outcome_story:8f21172856fce66e",
-      "ground_truth_summary": "[Claim] Explainable AI/ML anomaly and risk models packaged for compliance teams reduced false positives by 20%. | [Outcomes] explainable AI/ML anomaly and risk models packaged for compliance officers (reducing false positives by 20%) | [Evidence] [EY / IBM] Im",
+      "target_record_id": "metric_outcome_story:d88d05e283f3e213",
+      "ground_truth_summary": "[Claim] Developed or deployed AI/ML anomaly and fraud-detection models that reduced false positives by 20% and surfaced market or derivative irregularities earlier. | [Outcomes] 20% fewer false positives from AI/ML anomaly and fraud-detection models | [Evidenc",
       "query_text": "A financial compliance ops lead gets overwhelmed by false-positive transaction alerts \u2014 what ML anomaly-detection refinement reduces noise?"
     },
     {
@@ -770,8 +770,8 @@
       "tier": "tier2_cross_domain_orthogonal",
       "phrasing_type": "cio_exec",
       "answerable": true,
-      "target_record_id": "metric_outcome_story:11fce89f5a422ea9",
-      "ground_truth_summary": "[Claim] Governed M&A technology-integration synergy and risk-model consolidation across a $1B regulated financial portfolio. | [Outcomes] traceable M&A technology-integration synergy and risk-model consolidation across a $1B regulated financial portfolio | [Ev",
+      "target_record_id": "metric_outcome_story:345ae0279aff52db",
+      "ground_truth_summary": "[Claim] Facilitated post-M&A risk-model consolidation for a $1B asset portfolio, ensuring cohesive compliance controls and unified governance. | [Outcomes] post-M&A risk-model consolidation for a $1B asset portfolio, with cohesive compliance controls and unifi",
       "query_text": "An acquiring financial firm inherits overlapping risk models and fragmented governance after an acquisition \u2014 how do post-merger consolidation frameworks unify control?"
     },
     {
@@ -799,7 +799,7 @@
       "phrasing_type": "gc_exec",
       "answerable": true,
       "target_record_id": "metric_outcome_story:59bcaaf9bc101bf5",
-      "ground_truth_summary": "[Claim] Unify graph evidence supports runtime proof-bundle lineage surface tying agent outputs to graph evidence. | [Outcomes] runtime proof-bundle lineage surface tying agent outputs to graph evidence | [Evidence] [Unify Consulting] Designed and operationaliz",
+      "ground_truth_summary": "[Claim] Lineage records tying agent outputs to the graph evidence behind them. | [Outcomes] lineage records tying agent outputs to the graph evidence behind them | [Evidence] [Unify Consulting] Designed and operationalized a governed agentic AI platform for re",
       "query_text": "General counsel refuses external AI summaries unless every output can be traced back to its supporting evidence \u2014 what runtime proof-lineage design resolves that?"
     },
     {
@@ -827,7 +827,7 @@
       "phrasing_type": "vp_eng",
       "answerable": true,
       "target_record_id": "metric_outcome_story:dbbc4829372b6a49",
-      "ground_truth_summary": "[Claim] Graph evidence supports closed-loop system learning calibration across the agentic platform. | [Outcomes] closed-loop system learning calibration across the agentic platform | [Evidence] [Slalom] Engineered a 7-layer (L0-L6), 119-package agentic platfo",
+      "ground_truth_summary": "[Claim] Closed-loop system learning calibration across the agentic platform. | [Outcomes] closed-loop system learning calibration across the agentic platform | [Evidence] [Slalom] Engineered a 7-layer (L0-L6), 119-package agentic platform governed by 32 fail-c",
       "query_text": "How can closed-loop system learning keep an agentic AI platform calibrated over time?"
     },
     {
@@ -868,8 +868,8 @@
       "tier": "tier2_cross_domain_orthogonal",
       "phrasing_type": "cro_exec",
       "answerable": true,
-      "target_record_id": "metric_outcome_story:04a1fe461902f87a",
-      "ground_truth_summary": "[Claim] Drove enterprise AI adoption by aligning generative-AI workflows with CFO priorities, unlocking $5M in annual contract value. | [Outcomes] $5M ACV from CFO-aligned enterprise AI workflow adoption | [Evidence] Positioned technical delivery and stakehold",
+      "target_record_id": "metric_outcome_story:1ee9662ebf0c5664",
+      "ground_truth_summary": "[Claim] Drove enterprise AI adoption by aligning generative-AI workflows with CFO priorities, unlocking $5M in annual contract value. | [Outcomes] $5M ACV from CFO-aligned enterprise AI workflow adoption | [Evidence] [Unify Consulting] Drove $5M in annual cont",
       "query_text": "How do enterprise AI sellers translate technical workflows into CFO payback metrics that win multi-year budget sign-off?"
     },
     {
@@ -882,7 +882,7 @@
       "tier": "tier2_cross_domain_orthogonal",
       "phrasing_type": "cro_exec",
       "answerable": true,
-      "target_record_id": "engagement_episode:f96823b110c6a709",
+      "target_record_id": "engagement_episode:9c8b937c50b675da",
       "ground_truth_summary": "[Claim] Led quantitative derivatives, variable-annuity hedging, and insurance-capital work using exotic pricing, liability Greeks, higher-order stress testing, and hedge design. | [Outcomes] derivative pricing model families reviewed across exotics, structured",
       "query_text": "How can European and US life insurers align derivative hedging sensitivities with statutory capital and Solvency reporting rules?"
     },
@@ -938,8 +938,8 @@
       "tier": "tier2_cross_domain_orthogonal",
       "phrasing_type": "alliance_vp",
       "answerable": true,
-      "target_record_id": "engagement_episode:fa66e296be4d22bc",
-      "ground_truth_summary": "[Claim] Directed AWS Partner offering and accelerator management, packaging reusable cloud migration blueprints and streaming analytics ecosystems across regulated banking and insurance institutions | [Outcomes] BCBS 239-aligned AWS partner solution blueprints",
+      "target_record_id": "engagement_episode:b1f09e6017594f70",
+      "ground_truth_summary": "[Claim] Directed AWS Partner offering and accelerator management, packaging reusable cloud migration blueprints and streaming analytics ecosystems across regulated banking and insurance institutions | [Outcomes] near-real-time AWS streaming analytics and partn",
       "query_text": "How do reusable cloud-migration and streaming-analytics accelerators compress partner delivery timelines for regulated buyers?"
     },
     {
