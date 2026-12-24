@@ -84,7 +84,7 @@ def check_domain_storage_isolation(
                     violations.append(f"{py_file.name}: AST parse error: {e}")
                     continue
 
-            for node in tree_nodes(tree):
+            for node in tree_nodes(tree, ast.Import, ast.ImportFrom):
                 if isinstance(node, ast.Import):
                     for alias in node.names:
                         if alias.name in FORBIDDEN_STORAGE_MODULES:
@@ -206,7 +206,7 @@ def check_sys_path_purity(
                 except (OSError, SyntaxError, ValueError):
                     continue
 
-            for node in tree_nodes(tree):
+            for node in tree_nodes(tree, ast.Call):
                 if isinstance(node, ast.Call):
                     func = node.func
                     if isinstance(func, ast.Attribute) and func.attr in ("insert", "append"):

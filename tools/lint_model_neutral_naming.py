@@ -18,6 +18,7 @@ _ROOT = Path(__file__).resolve().parent.parent
 if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 from infrastructure.config.core_governance_paths import core_governance_mcp_dir  # noqa: E402
+from tools.ast_nodes import tree_nodes  # noqa: E402
 
 _PLUGIN_FILE = core_governance_mcp_dir() / "boundary_naming_linters.py"
 _CACHED_PLUGIN_MOD: ModuleType | None = None
@@ -138,13 +139,25 @@ def is_production_file(path: Path, repo_root: Path) -> bool:
     return any(rel == prod or rel.startswith(f"{prod}/") for prod in PRODUCTION_DIRECTORIES)
 
 
+def _has_model_literal(tree: ast.AST) -> bool:
+    """True when any string in ``tree`` matches the shared check's model pattern, docstrings included."""
+    matches = _load_backend().AST_MODEL_LITERAL_RE.search
+    return any(isinstance(node.value, str) and matches(node.value.strip()) for node in tree_nodes(tree, ast.Constant))
+
+
 def check_file_model_neutrality(
     file_path: Path,
     repo_root: Path,
     tree: ast.AST | None = None,
     lines: list[str] | None = None,
 ) -> list[tuple[int, str, str]]:
-    """Scan a Python file for hardcoded model literals and filename branding."""
+    """Scan a Python file for hardcoded model literals and filename branding.
+
+    The shared check walks the tree twice to judge string literals. A file where no string matches its own
+    pattern has nothing to judge, so it gets an empty tree and only the file name is checked.
+    """
+    if tree is not None and not _has_model_literal(tree):
+        tree = ast.Module(body=[], type_ignores=[])
     return list(
         _load_backend().check_file_model_neutrality(
             file_path,
