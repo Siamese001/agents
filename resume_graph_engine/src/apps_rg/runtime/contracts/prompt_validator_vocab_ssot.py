@@ -3051,16 +3051,19 @@ BULLET_REPEATED_VERB_GATE_SUFFIX = "bullet_repeated_opening_verb"
 
 
 def bullet_one_work_rule() -> str:
-    """What a bullet's second clause may hold, told to every bullet writer and every bullet rewrite turn.
+    """What one bullet holds, told to every bullet writer and every bullet rewrite turn.
 
-    The repeated-verb half is checked (``bullet_repeated_opening_verbs``); the judges read the rest.
+    The repeated-verb half is checked (``bullet_repeated_opening_verbs``); the whole-resume judges read the rest
+    (``BULLET_ONE_POINT_CHECK``): on 12/23 both refused bullets that passed their own judges, for long part lists.
     """
     return (
-        "ONE PIECE OF WORK PER BULLET: a bullet tells one piece of work and one main idea about it. Its second "
-        "clause states that work's result or how it was achieved, never a second project or a second thing "
+        "ONE PIECE OF WORK, ONE POINT PER BULLET: a bullet tells one piece of work and makes one main point about it, "
+        "clear in a single quick read. Name only the parts that point needs: the evidence often lists more, and leaving "
+        "a listed part out is fine. Its second clause states that work's result or how it was achieved, never a "
+        "second project or a second thing "
         "built. When two statements tell different work, tell the one this bullet's mandatory proof belongs to "
         "and leave the other out. Only when one statement ties them are they one piece of work, and then the "
-        "smaller is named inside the larger ('Built X with Y and Z'), not given a clause of its own. "
+        "smaller is named inside the larger ('Built X with Y'), not given a clause of its own. "
         "NO REPEATED VERB: the verb or verbs a bullet opens with appear once in it; the bullet check fails a "
         "bullet that writes the same word again ('Built X, and built Y')."
     )
@@ -3338,9 +3341,12 @@ BULLET_DISTINCT_MECHANISM_CHECK = WriterTaughtJudgeCheck(
     rule=(
         "ONE MECHANISM AND ONE OUTCOME PER BULLET: pair each bullet's own concrete mechanism (what was "
         "built, changed, or run, and how) with the business outcome that mechanism produced; no two "
-        "bullets of the section repeat a mechanism or an outcome. " + bullet_one_work_rule()
+        "bullets of the section repeat a mechanism or an outcome."
     ),
 )
+# Asked by the whole-resume review, not by a section's own judges: judges/writer_taught_judge_checks.py adds it, with
+# that review's question, to what every bullet writer is taught.
+BULLET_ONE_POINT_CHECK = WriterTaughtJudgeCheck(check_id="consistent_executive_voice", rule=bullet_one_work_rule())
 EMPLOYMENT_BULLET_TAUGHT_JUDGE_CHECKS: tuple[WriterTaughtJudgeCheck, ...] = (
     BULLET_EPISODE_GROUNDING_CHECK,
     BULLET_EPISODE_SCOPE_CHECK,
@@ -4011,11 +4017,12 @@ def bullet_business_outcome_proof_rule(outcome: str) -> str:
         "A result verb says only what this line or the evidence says happened: work moved off old code was moved, "
         "and never becomes old code 'eliminated'. "
         "When this line tells the work and then what it achieved ('Strengthened A, B and C, improving D'), A, B "
-        "and C are the work and only D is the result: open with the work, state D as achieved, and never write "
+        "and C are the work and only D is the result: open with the work (the whole in one plain phrase, or the parts "
+        "this bullet's point needs), state D as achieved, and never write "
         "one piece of that work as the cause of another ('built B, which strengthened A'). "
         "When this line itself names what was built ('Built X'), X is this bullet's work: open with it and state "
         "what its own statement says it did or delivered, never X as a second clause of a bullet about other work. "
-        "When this line lists several results, state every one of them, each in a few plain words. "
+        "When this line lists several results, state the ones this bullet's point needs, at least one, in a few plain words. "
         "Drop figures beyond the figure stacking cap and any detail the executive summary owns, never the "
         "result itself; a bullet that only describes what was built is invalid. State the result in plain "
         "words with its meaning unchanged: a coined label in it is restated, never copied (RESTATE SOURCE "

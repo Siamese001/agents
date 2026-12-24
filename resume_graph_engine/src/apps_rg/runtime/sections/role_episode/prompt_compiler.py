@@ -41,7 +41,8 @@ from apps_rg.runtime.contracts.writer_limits_ssot import (
 )
 from apps_rg.runtime.judges.judge_evidence_statements import judge_evidence_block
 from apps_rg.runtime.judges.section_role_needs_block import render_writer_role_needs_block, section_role_needs
-from apps_rg.runtime.judges.writer_taught_judge_checks import judge_check_questions
+from apps_rg.runtime.validators.narrative_mechanical_x2 import narrative_refused_opening_words_rule
+from apps_rg.runtime.judges.writer_taught_judge_checks import judge_check_questions, whole_resume_bullet_voice_rule
 from apps_rg.runtime.providers.provider_contract import ProviderResult
 from apps_rg.runtime.reasoning.employment_bullet_pool import (
     FINAL_BULLET_COUNT,
@@ -276,12 +277,13 @@ def _compiled_prompt(cfg: RoleEpisodeLaneConfig, runtime_payload: dict[str, Any]
         "that statement names; do not write a role summary "
         f"or narrative sentence in bullet form. {bullet_length_rule()} {bullet_overlap_rule()} "
         f"{bullet_figure_stacking_prompt_rule()} "
-        f"{taught_judge_checks_rule(EMPLOYMENT_BULLET_TAUGHT_JUDGE_CHECKS, judge_check_questions(cfg.section_id))}"
+        f"{taught_judge_checks_rule(EMPLOYMENT_BULLET_TAUGHT_JUDGE_CHECKS, judge_check_questions(cfg.section_id))} {whole_resume_bullet_voice_rule()}"
         if cfg.is_bullet_lane
         else "Return JSON with narrative_sentence, claim_ledger:[{claim_text, source_fact_ids}], "
         "jd_alignment:{targeting_only:true,jd_used_as_proof:false}. The narrative is exactly one crisp, natural executive sentence "
         f"of {narrative_length_rule(min_words=role_episode_narrative_min_words(cfg.section_id))}, "
         f"in first-person-implied resume voice: MUST start with a natural executive ownership verb (e.g. {', '.join(narrative_opener_examples(ROLE_NARRATIVE_OPENER_EXAMPLES, companion_text))}) and NEVER start with 'Led', robotic AI filler ('Operationalized'), or a title fragment ('Senior Director ...', 'Co-Founder ...') or third-person subject. "
+        f"{narrative_refused_opening_words_rule(cfg.section_id)} "
         f"{companion_opener_rule + ' ' if companion_opener_rule else ''}"
         "ROLE SCOPE FRAMING: Open directly with the distinct role charter, leadership scope, and operating context grounded in ROLE_HEADER and the allowed facts, framed toward the FIXED ROLE NEEDS listed with the evidence (name only the scope, client types, domains, programs, and operating models that ROLE_HEADER, ROLE_EPISODE_CONTEXT, or an allowed fact states — never name an operating model, workflow type, regulator, or engagement form that none of them mentions, and never add a mandate, purpose, or driver that no allowed fact states; leave companion-bullet mechanics to the bullets, NEVER echo the job title from ROLE_HEADER, NEVER use synthetic 'remit' or 'stewardship' boilerplate, NEVER inflate into firm-wide ownership, and never repeat companion bullet metrics) without echoing the companion bullets (leave policy-administration alignment, SOC 2/KMS/Guidewire mechanics, SCADA/outage specifics, migration waves, and bullet numbers to the companion bullets). "
         "NATURAL VOICE (ZERO AI FILLER OR KEYWORD DUMPS): Write crisp, first-pass-readable executive English. NEVER write a comma-stacked keyword list of four or more noun phrases, NEVER write synthetic '<Verb> the ... remit' or '... portfolio stewardship' phrasing, NEVER use unexpanded acronyms such as 'SOW' or 'HITL' (write out 'statement-of-work' and only mention 'human-in-the-loop' if entailed by the allowed facts), NEVER open with 'Operationalized', NEVER use vague consulting boilerplate ('an AI transformation charter', 'demanding operating environments', 'complex technology programs', 'complex technical requirements', 'complex technology priorities', 'measurable business value', 'measurable outcomes', 'novel systems', 'durable client value', 'strategic workflow initiatives', 'high-stakes client workflows', 'reducing barriers to enterprise cloud execution', or 'establishing governance discipline') without concrete AI/governance scope, never stack participial tails (', connecting ... while ...'), and never write practice-leadership-only filler without concrete scope and outcome. "

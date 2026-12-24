@@ -36,6 +36,22 @@ NARRATIVE_FORBIDDEN_LEADIN_PREPOSITIONS = frozenset(
 )
 
 
+# First words the shared role-episode narrative check refuses: a title fragment, a third-person subject or a lead-in.
+ROLE_EPISODE_REFUSED_OPENING_WORDS: tuple[str, ...] = (
+    "senior", "director", "vp", "svp", "the", "he", "she", "amit", "candidate", "in", "as",
+)
+
+
+def narrative_refused_opening_words_rule(section_id: str) -> str:
+    """The opening words the opener check of ``section_id`` refuses, told to its writer from the check's own lists."""
+    words = (
+        (*EXEC_SUMMARY_MECHANICAL_OPENERS, *sorted(NARRATIVE_FORBIDDEN_LEADIN_PREPOSITIONS))
+        if section_id in ("unify_narrative", "ibm_narrative")
+        else ROLE_EPISODE_REFUSED_OPENING_WORDS
+    )
+    return f"REFUSED OPENING WORDS: the opener check refuses a sentence whose first word is any of: {', '.join(words)}."
+
+
 def check_narrative_exactly_one_sentence(narrative: str) -> tuple[bool, int, str | None]:
     text = str(narrative or "").strip()
     sentences = split_sentences(text)
@@ -180,6 +196,8 @@ __all__ = [
     "DEFAULT_BULLET_OVERLAP_MIN_WORDS",
     "DEFAULT_NARRATIVE_METRIC_CAP",
     "NARRATIVE_FORBIDDEN_LEADIN_PREPOSITIONS",
+    "ROLE_EPISODE_REFUSED_OPENING_WORDS",
+    "narrative_refused_opening_words_rule",
     "IBM_NARRATIVE_METRIC_PATTERNS",
     "UNIFY_NARRATIVE_METRIC_PATTERNS",
     "check_narrative_bullet_overlap_threshold",

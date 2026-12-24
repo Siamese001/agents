@@ -39,7 +39,10 @@ from apps_rg.runtime.validators.bullet_quality_floor_x2 import (
     repeated_opening_verb_gate_row,
     repeated_outcome_failure_reason,
 )
-from apps_rg.runtime.validators.narrative_mechanical_x2 import check_narrative_exactly_one_sentence
+from apps_rg.runtime.validators.narrative_mechanical_x2 import (
+    ROLE_EPISODE_REFUSED_OPENING_WORDS,
+    check_narrative_exactly_one_sentence,
+)
 from apps_rg.runtime.quality.overlap_engine import (
     evaluate_bullets_section_overlap,
     evaluate_narrative_section_overlap,
@@ -392,8 +395,7 @@ def _x2_gates(
         is_ey_narrative = (cfg.section_id == "ey_narrative")
         words = sent.split()
         first_word = words[0].rstrip(",.:;") if words else ""
-        _FORBIDDEN_OPENERS = {"senior", "director", "vp", "svp", "the", "he", "she", "amit", "candidate", "in", "as"}
-        action_verb_ok = (not sent) or bool(first_word and first_word.lower() not in _FORBIDDEN_OPENERS)
+        action_verb_ok = (not sent) or bool(first_word and first_word.lower() not in ROLE_EPISODE_REFUSED_OPENING_WORDS)
         lane_floor = role_episode_narrative_min_words(cfg.section_id)
         min_words_ok = (len(words) == 0) if is_ey_narrative else (len(words) >= lane_floor if lane_floor else len(words) >= 10)
         word_budget_ok = (

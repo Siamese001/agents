@@ -109,7 +109,6 @@ rewrite_rules:
     bul_unify_001:
       content: "Agentic AI platform architecture — one outcome spine (regulated enterprise platform delivery)"
       key_terms: ["governed agentic AI platform", "regulated enterprise workflows", "production-grade platform"]
-      mechanism_stack_cap: "At most ONE bullet may list dense mechanism vocabulary (routing, orchestration, GraphRAG, sandbox, policy gates, traces). Prefer this bullet for that stack OR distribute outcomes across bullets without comma-stacked machinery."
     bul_unify_002:
       content: "Dependency graph intelligence"
       key_terms: ["AST analysis", "legacy system analysis", "refactor risk"]

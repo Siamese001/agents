@@ -50,6 +50,33 @@ def test_every_bullet_writer_is_told_one_piece_of_work_and_no_repeated_verb(sect
     assert "join work from another statement only with 'and'" not in prompt
 
 
+@pytest.mark.parametrize("section_id", ["ibm_bullets", "unify_bullets", "slalom_bullets", "insurtech_bullets"])
+def test_every_bullet_writer_is_told_one_point_once_with_the_whole_resume_question(section_id: str) -> None:
+    from apps_rg.runtime.judges.v3_section_judge import render_section_v3_rubric
+    from apps_rg.runtime.judges.writer_taught_judge_checks import judge_check_questions
+
+    prompt = _bullet_prompts()[section_id]
+    question = judge_check_questions("full_resume_coherence")["consistent_executive_voice"]
+    assert prompt.count("ONE PIECE OF WORK, ONE POINT PER BULLET:") == 1
+    assert f'{bullet_one_work_rule()} The judges ask: "{question}"' in prompt
+    assert question in render_section_v3_rubric("full_resume_coherence")
+    # Nothing beside it asks for every listed part, or allows one bullet a part list.
+    for text in ("state every one of them", "Dense mechanism inventory", "stays credited to all of them"):
+        assert text not in prompt, (section_id, text)
+
+
+def test_a_review_that_stops_asking_the_voice_check_refuses_the_rule(monkeypatch: pytest.MonkeyPatch) -> None:
+    from apps_rg.runtime.judges import writer_taught_judge_checks as taught
+
+    real = taught.judge_check_questions
+    monkeypatch.setattr(
+        taught, "judge_check_questions",
+        lambda s: {k: v for k, v in real(s).items() if k != "consistent_executive_voice"},
+    )
+    with pytest.raises(ValueError, match="consistent_executive_voice"):
+        taught.whole_resume_bullet_voice_rule()
+
+
 def test_every_bullet_rewrite_turn_is_told_the_rule() -> None:
     assert bullet_one_work_rule() in _bullet_line_limits()
     assert lane_generation.bullet_one_work_rule is bullet_one_work_rule

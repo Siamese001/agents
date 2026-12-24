@@ -28,6 +28,7 @@ from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
 )
 from apps_rg.runtime.judges.section_role_needs_block import plan_with_role_needs, section_role_needs, writer_role_needs_text
 from apps_rg.runtime.judges.writer_taught_judge_checks import judge_check_questions
+from apps_rg.runtime.validators.narrative_mechanical_x2 import narrative_refused_opening_words_rule
 from apps_rg.runtime.contracts.writer_limits_ssot import role_narrative_comma_rule, narrative_bullet_cosine_rule, narrative_length_rule
 from apps_rg.runtime.dispatch.input_authority_prompt_block import finalize_section_compiled_with_proof_pool
 from apps_rg.runtime.dispatch.unify_ibm_pa_common import (
@@ -216,10 +217,8 @@ def _theme_budget_block(companion_text: str = "") -> str:
         "verb is essential, that row may cite exactly one bullet root.\n"
         "- OPENER LAW (deterministic opener gate; PRODUCT_SHAPE carries the gate ID): the sentence "
         "MUST begin with a past-tense action verb that is NOT used to open any companion bullet. "
-        "NEVER open with a preposition or scene-setting lead-in (At/In/As/With/During/While/"
-        "Throughout/Across/Within/From/Upon/Amid) - 'At IBM, ...' is auto-rejected. Avoid mechanical "
-        "openers led/successfully/also/built/delivered/designed/implemented/architected/scaled/"
-        "productized and avoid robotic AI filler openers like 'Operationalized'; "
+        f"{narrative_refused_opening_words_rule('ibm_narrative')} "
+        "Avoid robotic AI filler openers like 'Operationalized'; "
         f"prefer {', '.join(allowed_openers)}.{used_openers_clause} "
         "Keep the employer anchor 'IBM' mid-sentence, never as the opener.",
     ]

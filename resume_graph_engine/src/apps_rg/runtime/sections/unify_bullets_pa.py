@@ -31,7 +31,7 @@ from apps_rg.runtime.contracts.writer_limits_ssot import (
     limit_text,
 )
 from apps_rg.runtime.dispatch.input_authority_prompt_block import finalize_section_compiled_with_proof_pool
-from apps_rg.runtime.judges.writer_taught_judge_checks import judge_check_questions
+from apps_rg.runtime.judges.writer_taught_judge_checks import judge_check_questions, whole_resume_bullet_voice_rule
 from apps_rg.runtime.judges.section_role_needs_block import render_writer_role_needs_block, section_role_needs
 from apps_rg.runtime.sections.executive_summary_pa import (
     _ordered_allowed_source_fact_ids,
@@ -218,9 +218,8 @@ def _legacy_i0(
         f"{bullet_banned_words_rule('unify_bullets')} "
         f"{bullet_figure_stacking_prompt_rule()} {bullet_overlap_rule()} "
         f"{taught_judge_checks_rule(EMPLOYMENT_BULLET_TAUGHT_JUDGE_CHECKS, judge_check_questions('unify_bullets'))} "
-        "Dense mechanism "
-        "inventory is allowed in at most one bullet (no comma-stack of routing/orchestration/gating/"
-        "traces across bullets). CROSS-SECTION DIFFERENTIATION: Slalom owns bi-temporal knowledge-graph "
+        f"{whole_resume_bullet_voice_rule()} "
+        "CROSS-SECTION DIFFERENTIATION: Slalom owns bi-temporal knowledge-graph "
         "and 'GraphRAG' retrieval; NEVER emit the term 'GraphRAG' in Unify bullets (even if a graph skill ID "
         "contains that substring). For Unify's agentic platform control-plane slot, foreground deterministic "
         "route policies, sandboxed tool execution, and replayable audit "

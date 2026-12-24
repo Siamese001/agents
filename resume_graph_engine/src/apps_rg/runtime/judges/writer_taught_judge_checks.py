@@ -10,6 +10,7 @@ from __future__ import annotations
 from typing import Any, Mapping, Sequence
 
 from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
+    BULLET_ONE_POINT_CHECK,
     COMPETENCIES_TAUGHT_JUDGE_CHECKS,
     EMPLOYMENT_BULLET_TAUGHT_JUDGE_CHECKS,
     EXECUTIVE_SUMMARY_TAUGHT_JUDGE_CHECKS,
@@ -60,6 +61,16 @@ def assert_writer_taught_checks_are_judged(
 
 assert_writer_taught_checks_are_judged(EMPLOYMENT_BULLETS_PROFILE_SECTION, EMPLOYMENT_BULLET_TAUGHT_JUDGE_CHECKS)
 assert_writer_taught_checks_are_judged(ROLE_NARRATIVE_PROFILE_SECTION, ROLE_NARRATIVE_TAUGHT_JUDGE_CHECKS)
+
+WHOLE_RESUME_PROFILE_SECTION = "full_resume_coherence"
+
+
+def whole_resume_bullet_voice_rule() -> str:
+    """The one-point rule every bullet writer is told, with the voice question the whole-resume review asks.
+    A review that stops asking it is refused, so writer and judge stay together."""
+    return taught_judge_checks_rule((BULLET_ONE_POINT_CHECK,), judge_check_questions(WHOLE_RESUME_PROFILE_SECTION))
+
+
 def executive_summary_taught_checks_rule() -> str:
     """The executive summary writer's taught checks, each with the question its judges ask."""
     return taught_judge_checks_rule(EXECUTIVE_SUMMARY_TAUGHT_JUDGE_CHECKS, judge_check_questions("executive_summary"))
@@ -101,6 +112,8 @@ __all__ = [
     "executive_summary_judge_evidence_block",
     "EMPLOYMENT_BULLETS_PROFILE_SECTION",
     "ROLE_NARRATIVE_PROFILE_SECTION",
+    "WHOLE_RESUME_PROFILE_SECTION",
+    "whole_resume_bullet_voice_rule",
     "assert_writer_taught_checks_are_judged",
     "executive_summary_taught_checks_rule",
     "judge_check_questions",

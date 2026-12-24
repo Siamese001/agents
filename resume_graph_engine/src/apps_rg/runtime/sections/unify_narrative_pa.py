@@ -25,6 +25,7 @@ from apps_rg.runtime.judges.section_role_needs_block import writer_role_needs_te
 from apps_rg.runtime.judges.writer_taught_judge_checks import judge_check_questions
 from apps_rg.runtime.dispatch.input_authority_prompt_block import finalize_section_compiled_with_proof_pool
 from apps_rg.runtime.sections.executive_summary_pa import format_selected_facts_for_c0
+from apps_rg.runtime.validators.narrative_mechanical_x2 import narrative_refused_opening_words_rule
 from apps_rg.runtime.contracts.writer_limits_ssot import narrative_bullet_cosine_rule, narrative_length_rule, role_narrative_comma_rule
 from apps_rg.runtime.dispatch.unify_ibm_pa_common import (
     NARRATIVE_R0,
@@ -170,9 +171,8 @@ def _legacy_i0(runtime_payload: dict[str, Any], companion_text: str = "") -> str
         "Default zero metrics; at most one cluster if C0-supported and non-redundant.\n"
         "Forbidden labels: Enterprise Agentic AI Platform Architecture; Dependency Graph Accelerator; Governed Runtime Reliability; "
         "Production Adoption; Distributed Ecosystem Engineering; Platform Commercialization and Engineering Leadership.\n"
-        "Do not open with At Unify Consulting, the / At Unify, the; no mechanism comma-stacks (routing, GraphRAG, gating, traces).\n"
-        "FORBIDDEN MECHANICAL OPENERS — narrative MUST NOT begin with any of (case-insensitive): "
-        "led, successfully, also, built, delivered, designed, implemented, architected, scaled, productized. "
+        "No mechanism comma-stacks (routing, GraphRAG, gating, traces).\n"
+        f"{narrative_refused_opening_words_rule('unify_narrative')} "
         "Use substantive openers instead: "
         f"{', '.join(narrative_opener_examples(UNIFY_NARRATIVE_SUBSTANTIVE_OPENERS, companion_text))}.\n"
         + (f"{narrative_companion_opener_rule(companion_text)}\n" if companion_text.strip() else "")

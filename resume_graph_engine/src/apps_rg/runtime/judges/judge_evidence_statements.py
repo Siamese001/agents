@@ -135,10 +135,16 @@ def statements_missing_from(prompt_text: str, statements: tuple[EvidenceStatemen
     return tuple(s for s in statements if f" {s.key} " not in prompt_key)
 
 
+_CREDITED_TO_ALL = "stays credited to all of them, never to the last one alone ('A, B and C, together cutting X', not"
+# A bullet names only the parts its point needs, so it may tell the credited work as a whole instead of listing it.
+_BULLET_CREDITS_THE_WHOLE = (
+    "stays credited to that work as a whole, never to one piece of it alone ('A, B and C, together cutting X', or the "
+    "whole in one plain phrase, not"
+)
 _JOIN_OTHER_WORK = "join work from another statement only with 'and' in its own clause, never with"
 # A bullet holds one piece of work: told to join other work with 'and', a rewrite put two projects in one bullet.
 _BULLET_LEAVES_OTHER_WORK_OUT = (
-    "leave work only another statement tells out of the bullet (ONE PIECE OF WORK PER BULLET), and never tie it on with"
+    "leave work only another statement tells out of the bullet (ONE PIECE OF WORK, ONE POINT PER BULLET), and never tie it on with"
 )
 RESULT_BINDING_RULE = (
     "RESULT BINDING: a result, figure or outcome belongs to the statement that states it. Write an action "
@@ -146,14 +152,14 @@ RESULT_BINDING_RULE = (
     "from different statements, give them as separate facts and never as cause and effect, and never add a "
     "result, purpose or effect that no statement states. A figure keeps the work its own statement credits "
     f"with it: name that work beside the figure, and {_JOIN_OTHER_WORK} a linking word that makes it the cause ('which', 'enabling', 'establishing', "
-    "'driving', 'by'). A result a statement credits to several pieces of work together stays credited to all of "
-    "them, never to the last one alone ('A, B and C, together cutting X', not 'A, B and C that cut X'). Each statement below carries an id (fact_id#n); a sentence or bullet that states a "
+    "'driving', 'by'). A result a statement credits to several pieces of work together "
+    f"{_CREDITED_TO_ALL} 'A, B and C that cut X'). Each statement below carries an id (fact_id#n); a sentence or bullet that states a "
     "figure names, in its result_statement_id field when its output has one, the one statement that figure "
     "comes from."
 )
 BULLET_RESULT_BINDING_RULE = RESULT_BINDING_RULE.replace(_JOIN_OTHER_WORK, _BULLET_LEAVES_OTHER_WORK_OUT).replace(
     "give them as separate facts and never as cause and effect", "never give them as cause and effect"
-)
+).replace(_CREDITED_TO_ALL, _BULLET_CREDITS_THE_WHOLE)
 ROLE_ASK_COVERAGE_RULE = (
     "ROLE ASK COVERAGE: before choosing what to say, read the job description and brief for what this role "
     "must do and how its work is run (for example who approves work, how it is checked, and what is "
