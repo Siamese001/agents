@@ -28,8 +28,8 @@ from apps_rg.runtime.validators.exec_summary_x2.constants import GENERIC_FILLER
 from apps_rg.runtime.validators.ibm_x2 import UNIFY_RUNTIME_TERM_PATTERNS, _ibm_metric_anchors_on_assigned_bullets
 from tests.unit.apps_rg.test_bullet_cliche_opener import _bullet_prompts
 
-_LABEL = "CCAR and derivative stress-test cycles compressed from weeks to hours across containerized HPC risk workflows"
-_SENTENCE = "Containerized HPC risk modernization compressed CCAR and derivative stress-test cycles from weeks to hours"
+_LABEL = "bank capital and derivative stress tests cut from weeks to hours on containerized high-performance computing"
+_SENTENCE = "Modernized risk systems with containerized high-performance computing, cutting bank capital and derivative stress tests from weeks to hours"
 
 
 @pytest.mark.parametrize("section_id", ["ibm_bullets", "unify_bullets", "slalom_bullets", "insurtech_bullets"])
@@ -56,7 +56,10 @@ def test_the_writer_is_given_the_approved_sentence_of_a_result_with_no_figure() 
     note = bullet_quantified_proof_note(_LABEL, _SENTENCE + ".")
     # Offered the label too, a writer joined it on with "and" and three judges called the bullet hard to read.
     assert f'"{_SENTENCE}"' in note and _LABEL not in note and "word for word" in note
-    assert "ordinary sentence" in note
+    assert "opens with this approved sentence" in note
+    # A sentence that does not open with a verb cannot open a bullet, so the writer is told to give it its own sentence.
+    noun_led = "Risk modernization cut bank capital stress tests from weeks to hours"
+    assert "ordinary sentence" in bullet_quantified_proof_note(_LABEL, noun_led + ".")
 
 
 def test_a_result_with_a_figure_has_no_word_for_word_text_and_an_unknown_one_only_its_own() -> None:
@@ -71,7 +74,7 @@ def test_a_result_with_a_figure_has_no_word_for_word_text_and_an_unknown_one_onl
         (f"Modernized risk computing for US banks: {_SENTENCE[0].lower()}{_SENTENCE[1:]}.", True),
         (f"Modernized AWS risk computing for US banks, with {_LABEL}.", True),
         ("Modernized AWS risk computing so stress tests ran in hours instead of weeks.", False),
-        (f"Modernized risk computing for US banks: {_SENTENCE.replace('compressed', 'shrank')}.", False),
+        (f"Modernized risk computing for US banks: {_SENTENCE.replace('cutting', 'trimming')}.", False),
     ],
 )
 def test_the_check_takes_either_approved_wording_and_nothing_else(text: str, passes: bool) -> None:

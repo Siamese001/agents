@@ -72,16 +72,16 @@ def test_a_skill_row_is_read_by_the_facts_its_skill_is_bound_to(packet_for: Any)
 
 
 def test_an_employer_label_the_inventory_corrects_moves_the_mask_with_it(monkeypatch: pytest.MonkeyPatch) -> None:
-    """``fact_governance_003`` says "EY / IBM" today; the mask follows the label, not the id."""
+    """``fact_governance_003`` said "EY / IBM" until 12/23/2026; the mask follows the label, not the id."""
     text = "Implemented data lineage that cut regulatory reporting errors by 40%."
-    assert HIDDEN in mask_ibm_held_figures(text, source_id="fact_governance_003")
+    assert mask_ibm_held_figures(text, source_id="fact_governance_003") == text
     inventory = mask._inventory()
     names, words = mask._known_employers()
-    corrected = inventory._replace(employers={**inventory.employers, "fact_governance_003": mask._employers("Ernst & Young", words, names)})
-    monkeypatch.setattr(mask, "_inventory", lambda: corrected)
+    old_label = inventory._replace(employers={**inventory.employers, "fact_governance_003": mask._employers("EY / IBM", words, names)})
+    monkeypatch.setattr(mask, "_inventory", lambda: old_label)
     mask._owners.cache_clear()
     try:
-        assert mask_ibm_held_figures(text, source_id="fact_governance_003") == text
+        assert HIDDEN in mask_ibm_held_figures(text, source_id="fact_governance_003")
     finally:
         mask._owners.cache_clear()
 
