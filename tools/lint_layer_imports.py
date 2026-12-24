@@ -16,6 +16,7 @@ _ROOT = Path(__file__).resolve().parent.parent
 if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 from infrastructure.config.core_governance_paths import core_governance_mcp_dir  # noqa: E402
+from tools.ast_nodes import tree_nodes  # noqa: E402
 
 _PLUGIN_FILE = core_governance_mcp_dir() / "boundary_naming_linters.py"
 _CACHED_PLUGIN_MOD: ModuleType | None = None
@@ -94,7 +95,13 @@ def check_file_layer_imports(
     tree: ast.AST | None = None,
     lines: list[str] | None = None,
 ) -> list[tuple[int, str, str]]:
-    """Inspect Python file AST for layer boundary violations via core-governance or standalone fallback."""
+    """Inspect Python file AST for layer boundary violations via core-governance or standalone fallback.
+
+    The shared check walks the whole tree but reads only import statements, so it gets a tree of just those,
+    taken from the listing the other audits already share.
+    """
+    if tree is not None:
+        tree = ast.Module(body=list(tree_nodes(tree, ast.Import, ast.ImportFrom)), type_ignores=[])
     return list(
         _load_backend().check_forbidden_production_imports(
             file_path,

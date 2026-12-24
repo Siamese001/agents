@@ -72,7 +72,8 @@ def _load_structured(path: Path) -> dict[str, Any] | None:
             data = json.loads(text)
             return data if isinstance(data, dict) else None
         if path.suffix.lower() in (".yaml", ".yml") and yaml is not None:
-            data = yaml.safe_load(text)
+            # The C parser builds the same values about ten times faster; it is missing from some PyYAML builds.
+            data = yaml.load(text, Loader=getattr(yaml, "CSafeLoader", yaml.SafeLoader))
             return data if isinstance(data, dict) else None
     except (OSError, json.JSONDecodeError, ValueError, TypeError) if yaml is None else (OSError, json.JSONDecodeError, ValueError, TypeError, yaml.YAMLError):  # guardian: allow-silent-swallow -- skip malformed file in value loader
         return None

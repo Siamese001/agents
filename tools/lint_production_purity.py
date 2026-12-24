@@ -16,6 +16,7 @@ _ROOT = Path(__file__).resolve().parent.parent
 if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 from infrastructure.config.core_governance_paths import core_governance_mcp_dir  # noqa: E402
+from tools.ast_nodes import tree_nodes  # noqa: E402
 
 _PLUGIN_FILE = core_governance_mcp_dir() / "security_purity_linters.py"
 _CACHED_PLUGIN_MOD: ModuleType | None = None
@@ -112,7 +113,7 @@ def _scan_agents_function_return_purity(
     def _exempt(lineno: int) -> bool:
         return 1 <= lineno <= len(lines) and bool(guardian_re.search(lines[lineno - 1]))
 
-    for node in ast.walk(tree):
+    for node in tree_nodes(tree, ast.FunctionDef, ast.Assign):
         if isinstance(node, ast.FunctionDef) and node.name.lower().startswith(
             ("generate_", "synthesize_", "extract_", "evaluate_")
         ):
@@ -162,7 +163,7 @@ def _scan_agents_function_return_purity(
 def _line_has_allowed_config_fixture_ast(tree: ast.AST, lineno: int) -> bool:
     """Return True only when an AST string constant on `lineno` genuinely binds `config/fixtures/`."""
     allowed_prefix = "config/" + "fixtures/"
-    for node in ast.walk(tree):
+    for node in tree_nodes(tree, ast.Constant):
         if isinstance(node, ast.Constant) and isinstance(node.value, str):
             start_ln = getattr(node, "lineno", -1)
             end_ln = getattr(node, "end_lineno", start_ln)
