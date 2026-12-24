@@ -81,7 +81,10 @@ def test_every_intro_writer_is_told_each_opening_word_its_check_refuses() -> Non
         told = re.findall(r"REFUSED OPENING WORDS: [^:]*: ([^.]*)\.", text)
         assert len(told) == 1, section_id
         refused = _refused_by_the_check(section_id)
-        assert {"as", "in"} <= refused and set(told[0].split(", ")) == refused, section_id
+        # The candidate's own name is refused by the check and never printed to a writer.
+        name = refused & {"amit"}
+        assert bool(name) == (section_id in ("slalom_narrative", "insurtech_narrative")), section_id
+        assert {"as", "in"} <= refused and set(told[0].split(", ")) == refused - name, section_id
 
 
 def test_ibm_narrative_pa_names_deterministic_gate_ids() -> None:

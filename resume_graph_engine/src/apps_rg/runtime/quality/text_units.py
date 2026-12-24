@@ -61,6 +61,17 @@ def tokenize_text(text: str) -> list[str]:
     return _WORD_TOKEN_RE.findall(text.lower())
 
 
+_NEGATED_TERM_RE: Final[re.Pattern[str]] = re.compile(
+    r"\bnon[-\u2011][\w&]+(?:[-\u2011][\w&]+)*|\b[\w&]+(?:[-\u2011][\w&]+)*[-\u2011](?:free|less)\b", re.IGNORECASE
+)
+
+
+def without_negated_terms(text: str) -> str:
+    """``text`` without the words that say a thing is absent ("non-cloud", "ML-free", "API-less"): they name no
+    technology. The bullet and the intro technology checks both read their text through this."""
+    return _NEGATED_TERM_RE.sub(" ", str(text or ""))
+
+
 def content_stem(token: str) -> str:
     """Light inflectional stemmer for English content words (zero domain hardcoding)."""
     w = token.lower().strip("-")

@@ -38,6 +38,7 @@ from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     without_approved_wordings,
 )
 from apps_rg.runtime.contracts.stopword_vocab_ssot import OUTCOME_PHRASE_BOUNDARY_WORDS
+from apps_rg.runtime.quality.text_units import without_negated_terms
 from apps_rg.runtime.validators.bullet_line_discipline_x2 import DEFAULT_BULLET_MAX_CHARS
 
 # ---------------------------------------------------------------------------
@@ -129,9 +130,8 @@ def _score_bullet_seniority(bullet_text: str) -> tuple[int, list[str]]:
 # Consulting-speak substitution patterns that replace specific technical mechanisms
 GENERIC_CONSULTING_SUBSTITUTIONS: frozenset[str] = BULLET_CONSULTING_PHRASES
 
-# A term said to be absent ("non-cloud", "ML-free", "API-less") names no technology.
 _TECH_TOKEN_PATTERN = re.compile(
-    r"\b(?<!\bnon-)(?:"
+    r"\b(?:"
     r"aws|azure|gcp|databricks|kafka|kubernetes|docker|terraform|"
     # "hpc" and its spelled-out form are one term: writers are told to avoid unexplained acronyms.
     r"python|scala|spark|sql|api|rest|graphql|hpc|high[- ]performance[- ]computing|microservices|"
@@ -148,7 +148,7 @@ _TECH_TOKEN_PATTERN = re.compile(
     r"usage.based\s+subscription\s+forecasting|subscription\s+forecasting|"
     r"value[- ]realization|expansion\s+readiness|adoption\s+progress|"
     r"kubernetes|etl|data.lake|lakehouse|warehouse"
-    r")\b(?!-(?:free|less)\b)",
+    r")\b",
     re.IGNORECASE,
 )
 
@@ -160,6 +160,7 @@ def _has_technical_specificity(bullet_text: str, mechanism_vocab: list[str] | No
     - Known technology tokens (AWS, Databricks, Kafka, etc.)
     - Mechanism vocabulary tokens from the proof bundle for this bullet slot
     """
+    bullet_text = without_negated_terms(bullet_text)
     if _TECH_TOKEN_PATTERN.search(bullet_text):
         return True
     if mechanism_vocab:
@@ -602,8 +603,8 @@ def repeated_opening_verb_gate_row(section_id: str, bullets: Sequence[Any]) -> d
         "observed_value": found,
         "threshold": "each opening verb appears once in its bullet",
         "failure_reason": (
-            "a bullet writes its opening verb again; tell one piece of work, with its result or how it was achieved as "
-            "the second clause: " + "; ".join(f"{v['bullet_id']}: {', '.join(v['repeated'])}" for v in found)
+            "a bullet writes its opening verb again; tell one piece of work and keep its approved result: "
+            + "; ".join(f"{v['bullet_id']}: {', '.join(v['repeated'])}" for v in found)
             if found
             else None
         ),

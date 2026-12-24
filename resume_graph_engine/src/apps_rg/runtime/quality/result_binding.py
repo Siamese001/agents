@@ -297,35 +297,10 @@ def _tied_work(sentence: str) -> list[tuple[str, str, str]]:
     return ties
 
 
-def _whole_figures(text: str) -> set[str]:
-    """Every number of ``text`` as a whole, with its sign or unit: "28" is not in "128", "2.8" or "28%"."""
-    return {m.group(0).rstrip(".,").lower() for m in re.finditer(r"\$?\d[\d.,]*(?:%|x\b|[kmb]\b)?", text, re.I)}
-
-
-def _tells_one_figured_statement(result: str, means: str, figures: set[str], clause: str) -> bool:
-    """Whether ``clause`` alone states a tie in other words: "Directed an organization that grew from 8 to 28 people"
-    for "scaled the engineering organization from 8 to 28". It holds every figure and most of the work, and it states
-    what the figure counts: past the result's opening verb, each word is the clause's own, or names the people of its
-    head count; the thing the result is told of is the clause's own too. "Grew banking clients from 8 to 28" is not it."""
-    from apps_rg.runtime.quality.resume_details import head_counts, is_people_word
-
-    own, counted = _content(clause), _WORD_RE.findall(result.lower().replace("-", " "))
-    told_of = _WORD_RE.findall(means.lower().replace("-", " "))
-    if not (_whole_figures(result) and figures <= _whole_figures(clause) and told_of and _content(told_of[-1]) <= own):
-        return False
-    people = _whole_figures(result) <= set(head_counts(clause))
-    if any(not _content(word) <= own and not (people and is_people_word(word)) for word in counted[1:]):
-        return False
-    words = _content(means)
-    return len(words & own) / len(words) >= CAUSE_MIN_OTHER_SUPPORT
-
-
 def narrative_work_binding_violations(sentence: str, evidence_texts: Sequence[tuple[str, str]]) -> list[ResultBindingViolation]:
     """The ties of a narrative between two pieces of work its evidence, as (fact id, text) pairs, states
     only separately."""
-    worded = [(fact_id, clause) for fact_id, text in evidence_texts for clause in _statement_clauses(text)]
-    clauses = [(fact_id, _content(clause)) for fact_id, clause in worded]
-    figures = _whole_figures(sentence)
+    clauses = [(fact_id, _content(clause)) for fact_id, text in evidence_texts for clause in _statement_clauses(text)]
     found: list[ResultBindingViolation] = []
 
     def _share(words: set[str], clause: set[str]) -> float:
@@ -335,14 +310,7 @@ def narrative_work_binding_violations(sentence: str, evidence_texts: Sequence[tu
         sides = _content(result), _content(means)
         if min(len(s) for s in sides) < 2:
             continue
-        # A clause vouches for the tie only when it also states the result's own figures.
-        if any(
-            _whole_figures(result) <= _whole_figures(clause)
-            and all(_share(side, _content(clause)) >= CAUSE_MIN_OWN_SUPPORT for side in sides)
-            for _sid, clause in worded
-        ):
-            continue
-        if any(_tells_one_figured_statement(result, means, figures, clause) for _sid, clause in worded):
+        if any(all(_share(side, clause) >= CAUSE_MIN_OWN_SUPPORT for side in sides) for _sid, clause in clauses):
             continue
         owners = [max(clauses, key=lambda c, side=side: _share(side, c[1]), default=None) for side in sides]
         if all(own is not None and _share(side, own[1]) >= CAUSE_MIN_OTHER_SUPPORT for own, side in zip(owners, sides, strict=True)):

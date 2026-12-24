@@ -3059,10 +3059,10 @@ def bullet_one_work_rule() -> str:
     return (
         "ONE PIECE OF WORK, ONE POINT PER BULLET: a bullet tells one piece of work and makes one main point about it, "
         "clear in a single quick read. Name only the parts that point needs: the evidence often lists more, and leaving "
-        "a listed part out is fine. Its second clause states that work's result or how it was achieved, never a "
-        "second project or a second thing "
-        "built. When two statements tell different work, tell the one this bullet's mandatory proof belongs to "
-        "and leave the other out. Only when one statement ties them are they one piece of work, and then the "
+        "a listed part out is fine. The work's approved result, with its figure or in words, is never a part to leave "
+        "out; only a bullet whose slot has no approved result may state how the work was achieved instead. A second "
+        "clause is never a second project or a second thing built. When two statements tell different work, tell the "
+        "one this bullet's mandatory proof belongs to and leave the other out. Only when one statement ties them are they one piece of work, and then the "
         "smaller is named inside the larger ('Built X with Y'), not given a clause of its own. "
         "NO REPEATED VERB: the verb or verbs a bullet opens with appear once in it; the bullet check fails a "
         "bullet that writes the same word again ('Built X, and built Y')."
@@ -3362,7 +3362,8 @@ NARRATIVE_WORK_BINDING_GATE_ID: str = "x2_narrative_work_bound_to_its_statement"
 NARRATIVE_WORK_BINDING_RULE: str = (
     "KEEP SEPARATE WORK SEPARATE: say one piece of work was done with, through or by another, or that it produced "
     "a result, only when one allowed statement says so; work two statements state, or one statement joins with "
-    "'and', is joined with 'and'"
+    "'and', is joined with 'and'. Tell a group's growth as a clause about the group you led ('directed the group as it grew "
+    "from X to Y people'), never as something other work produced and never as 'a group that grew ...'"
 )
 NARRATIVE_EPISODE_GROUNDING_CHECK = WriterTaughtJudgeCheck(
     check_id="narrative_episode_grounding",

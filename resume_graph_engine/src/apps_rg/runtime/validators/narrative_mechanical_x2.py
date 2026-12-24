@@ -37,17 +37,20 @@ NARRATIVE_FORBIDDEN_LEADIN_PREPOSITIONS = frozenset(
 
 
 # First words the shared role-episode narrative check refuses: a title fragment, a third-person subject or a lead-in.
+# The candidate's own name is refused too, and is never printed to a writer.
+_CANDIDATE_NAME_OPENERS: tuple[str, ...] = ("amit",)
 ROLE_EPISODE_REFUSED_OPENING_WORDS: tuple[str, ...] = (
-    "senior", "director", "vp", "svp", "the", "he", "she", "amit", "candidate", "in", "as",
+    "senior", "director", "vp", "svp", "the", "he", "she", *_CANDIDATE_NAME_OPENERS, "candidate", "in", "as",
 )
 
 
 def narrative_refused_opening_words_rule(section_id: str) -> str:
-    """The opening words the opener check of ``section_id`` refuses, told to its writer from the check's own lists."""
+    """The opening words the opener check of ``section_id`` refuses, told to its writer from the check's own lists.
+    The candidate's name stays in the check and out of the prompt."""
     words = (
         (*EXEC_SUMMARY_MECHANICAL_OPENERS, *sorted(NARRATIVE_FORBIDDEN_LEADIN_PREPOSITIONS))
         if section_id in ("unify_narrative", "ibm_narrative")
-        else ROLE_EPISODE_REFUSED_OPENING_WORDS
+        else tuple(w for w in ROLE_EPISODE_REFUSED_OPENING_WORDS if w not in _CANDIDATE_NAME_OPENERS)
     )
     return f"REFUSED OPENING WORDS: the opener check refuses a sentence whose first word is any of: {', '.join(words)}."
 

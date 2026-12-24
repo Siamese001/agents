@@ -631,13 +631,6 @@ _RANGE_JOIN_RE = re.compile(r"\s*(?:to|or|and|-|–)\s*\Z", re.IGNORECASE)
 _PEOPLE_WORDS: frozenset[str] = frozenset({_singular(head) for head in ROLE_SCOPE_PEOPLE_HEADS}) | {
     "people", "person", "staff", "headcount", "workforce", "strong",
 }
-
-
-def is_people_word(word: str) -> bool:
-    """Whether ``word`` names the people of a head count ("people", "engineers", "staff")."""
-    return _singular(word.lower()) in _PEOPLE_WORDS
-
-
 _DURATION_WORDS: frozenset[str] = frozenset({_singular(head) for head in DETAIL_COUNT_DURATION_HEADS})
 
 
@@ -920,7 +913,6 @@ __all__ = [
     "ruled_team_relation_upgrades",
     "scope_statement_figures",
     "head_counts",
-    "is_people_word",
     "shared_growth_parts",
     "shared_growth_problems",
     "shared_word_runs",

@@ -7,6 +7,7 @@ result named other work than its first statement, the writer was told to join an
 """
 from __future__ import annotations
 
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -29,6 +30,7 @@ from apps_rg.runtime.validators.bullet_quality_floor_x2 import (
     check_bullet_technical_specificity_floor,
     check_experience_bullet_evidence_density,
 )
+from apps_rg.runtime.validators.narrative_quality_x2 import check_narrative_technical_specificity
 from apps_rg.runtime.validators.ibm_bullets_x2 import run_ibm_bullets_x2_gates
 from apps_rg.runtime.validators.unify_bullets_x2 import run_unify_bullets_x2_gates
 from tests.unit.apps_rg.test_bullet_cliche_opener import _bullet_prompts
@@ -203,6 +205,36 @@ def test_a_technology_said_to_be_absent_is_not_a_named_one(term: str) -> None:
     text = "Rebuilt the {} intake process with branch managers, cutting handoffs for the claims group."
     assert not check_bullet_technical_specificity_floor("B1", text.format(term)).passed
     assert check_bullet_technical_specificity_floor("B1", text.format("cloud")).passed
+    intro = "Directed the {} intake program for the claims group."
+    assert not check_narrative_technical_specificity(intro.format(term)).passed
+    assert check_narrative_technical_specificity(intro.format("hybrid-cloud")).passed
+
+
+def test_the_approved_result_is_never_a_part_to_leave_out() -> None:
+    rule = bullet_one_work_rule()
+    assert "approved result, with its figure or in words, is never a part to leave out" in rule
+    assert "only a bullet whose slot has no approved result may state how the work was achieved instead" in rule
+    assert "result or how it was achieved" not in rule and rule in _bullet_line_limits()
+
+
+def test_a_whole_resume_review_that_stops_asking_the_taught_question_fails_at_import(monkeypatch: pytest.MonkeyPatch) -> None:
+    import importlib
+
+    from apps_rg.runtime.judges import v3_section_judge, writer_taught_judge_checks as taught
+
+    real = v3_section_judge.get_apps_rg_v3_profile
+
+    def without_the_question(section_id: str) -> Any:
+        profile = real(section_id)
+        if section_id != taught.WHOLE_RESUME_PROFILE_SECTION:
+            return profile
+        return SimpleNamespace(checks=[c for c in profile.checks if c.id != "consistent_executive_voice"])
+
+    with monkeypatch.context() as patched:
+        patched.setattr(v3_section_judge, "get_apps_rg_v3_profile", without_the_question)
+        with pytest.raises(ValueError, match="consistent_executive_voice"):
+            importlib.reload(taught)
+    importlib.reload(taught)
 
 
 @pytest.mark.parametrize("check", [check_experience_bullet_evidence_density, check_bullet_technical_specificity_floor])
