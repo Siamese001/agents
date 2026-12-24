@@ -17,6 +17,9 @@ from typing import Any
 
 RECOVERY_BASE_MANIFEST_ENV = "APPS_RG_RECOVERY_BASE_MANIFEST"
 RECOVERY_BASE_MANIFEST_FILENAME = "x3_recovery_base_manifest.json"
+# Set on the payload of a call that asks again after a refused draft. Internal: the request is built from named
+# fields, so it is never sent. A retry whose note is a user turn looks like an opening call without it.
+WRITER_RETRY_KEY = "_writer_retry"
 RECOVERY_BASE_SCHEMA = "x3_recovery_base_manifest_v1"
 # Fields the lane rebuilds from its own inputs after every parse; they are not the writer's draft.
 _LANE_OWNED_FIELDS = ("selected_fact_plan", "text_claim_coverage")
@@ -94,9 +97,10 @@ def recovery_source_dir(section_id: str | None) -> Path | None:
 def recovered_opening_draft(section_id: str | None, provider_payload: Mapping[str, Any]) -> tuple[str, dict[str, Any]] | None:
     """The saved draft (writer JSON) and its provider record for a lane's opening call in a recovery round.
 
-    Only the opening call qualifies: it asks for a new seed and shows no earlier draft. A revision turn shows one.
+    Only the opening call qualifies: it asks for a new seed, shows no earlier draft and is not marked as a retry
+    (``WRITER_RETRY_KEY``). A revision or a retry always reaches the writer.
     """
-    if not provider_payload.get("force_new_seed"):
+    if not provider_payload.get("force_new_seed") or provider_payload.get(WRITER_RETRY_KEY):
         return None
     messages: Sequence[Any] = provider_payload.get("messages") or []
     if any(isinstance(m, Mapping) and m.get("role") == "assistant" for m in messages):
@@ -143,6 +147,7 @@ def recovered_judge_answer(
 
 
 __all__ = [
+    "WRITER_RETRY_KEY",
     "RECOVERY_BASE_MANIFEST_ENV",
     "RECOVERY_BASE_MANIFEST_FILENAME",
     "judged_and_failed",

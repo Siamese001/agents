@@ -720,6 +720,10 @@ def format_unify_role_episode_evidence_pack(
             )
             if _selected_is_quantified
             else "  metric_outcome_usage_contract: use exactly the selected_metric_outcome_id for this "
+            "bullet; it is the slot's mandatory_result below, an approved result with no figure; record that one ID in "
+            "change_log.metric_outcome_ids; set metric_raw to that one ID; do not invent numbers."
+            if _outcome_proof and _outcome_proof == str(_slot_fact.get("metric_raw") or _selected_metric_text)
+            else "  metric_outcome_usage_contract: use exactly the selected_metric_outcome_id for this "
             f"bullet; {METRIC_LABEL_PLAIN_RULE}, as the bullet's delivery detail (what was built), "
             "never as its result, and state the slot's mandatory_result below; record that one ID in "
             "change_log.metric_outcome_ids; set metric_raw to that one ID; do not invent numbers."

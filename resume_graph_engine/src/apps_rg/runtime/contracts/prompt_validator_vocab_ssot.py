@@ -3569,7 +3569,7 @@ def executive_summary_claim_result(row: Any) -> str:
     if not isinstance(row, Mapping):
         return ""
     metric, outcome = (" ".join(str(row.get(key) or "").split()) for key in ("metric_text", "root_claim_outcome"))
-    if executive_summary_text_states_result(metric):
+    if executive_summary_text_states_result(metric) or (metric and metric_type_is_outcome(row.get("metric_type"))):
         return metric
     return outcome if states_delivered_result(outcome) and executive_summary_text_states_result(outcome) else ""
 
@@ -3734,13 +3734,23 @@ def bullet_resultless_slots_rule(slot_ids: Iterable[str]) -> str:
     )
 
 
+def metric_type_is_outcome(metric_type: Any) -> bool:
+    """Whether the career data types an approved metric as an outcome ("margin_outcome", "governance_outcome").
+
+    The type decides, never the metric's words. Every other type names what was measured ("finding_remediation_count",
+    "adoption_acceleration_metric") and does not say whether that is a result.
+    """
+    return str(metric_type or "").strip().lower().rsplit("_", 1)[-1] == "outcome"
+
+
 def experience_bullet_mandatory_proof(row: Any) -> tuple[str, str]:
     """``(kind, text)`` of the one proof a bullet slot's writer must state (``("", "")`` for none).
 
     A row the allocation stamped carries ``bullet_proof_kind`` / ``bullet_proof_text``; any other
     row (an older plan, a plan-fact projection, a metric detail row) is derived the same way: the
-    allocated metric when it has a figure of its own (``metric_has_own_figure``), otherwise the role
-    episode's ``root_claim_outcome`` (or ``claim_outcome``) when it states a result.
+    allocated metric when it has a figure of its own (``metric_has_own_figure``) or the career data types it as
+    an outcome (``metric_type_is_outcome``), otherwise the role episode's ``root_claim_outcome`` (or
+    ``claim_outcome``) when it states a result.
     """
     from collections.abc import Mapping
 
@@ -3755,6 +3765,8 @@ def experience_bullet_mandatory_proof(row: Any) -> tuple[str, str]:
     metric_text = " ".join(str(row.get("metric_text") or row.get("metric_raw") or row.get("metric") or "").split())
     if metric_has_own_figure(metric_text):
         return BULLET_PROOF_QUANTIFIED_METRIC, metric_text
+    if metric_text and metric_type_is_outcome(row.get("metric_type")):
+        return BULLET_PROOF_BUSINESS_OUTCOME, metric_text
     outcome = business_outcome_proof_text(str(row.get("root_claim_outcome") or row.get("claim_outcome") or ""))
     return (BULLET_PROOF_BUSINESS_OUTCOME, outcome) if outcome else ("", "")
 
@@ -3896,6 +3908,13 @@ def bullet_quantified_proof_note(metric: str, sentence: str = "") -> str:
         "RESTATE SOURCE WORDING PLAINLY applies to this line. "
         f"Say in plain words what a coined label in it means, but {metric_restatement_form_rule()}"
     )
+
+
+def bullet_unquantified_metric_note(metric: str, proof: str) -> str:
+    """The writer's note beside an allocated metric with no figure of its own: the slot's result, or a detail."""
+    if metric and metric == proof:
+        return "an approved result with no figure: it is this slot's mandatory_result below, so state no figure for it"
+    return bullet_metric_detail_note(slot_has_result=bool(proof))
 
 
 def bullet_metric_detail_note(*, slot_has_result: bool = True) -> str:

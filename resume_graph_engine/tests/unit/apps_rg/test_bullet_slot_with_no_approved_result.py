@@ -175,6 +175,31 @@ def test_a_slot_has_a_result_exactly_when_its_prompt_presents_one(metric: str, o
     assert (bullet_metric_detail_note(slot_has_result=False) in lines) is not states
 
 
+@pytest.mark.parametrize(
+    ("metric", "metric_type", "states"),
+    [
+        ("expanded gross margins", "margin_outcome", True),
+        ("twice the throughput", "commercial_outcome", True),
+        ("12% gross margin expansion", "margin_outcome", True),
+        ("expanded gross margins", "", False),
+        # What was measured, not whether it is a result; and the words never decide.
+        ("model-risk and audit findings remediated", "finding_remediation_count", False),
+        (_CONTRACTS, "orchestration_metric", False),
+        ("", "margin_outcome", False),
+    ],
+)
+def test_an_approved_metric_typed_as_an_outcome_is_a_result_with_or_without_a_figure(metric: str, metric_type: str, states: bool) -> None:
+    from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import executive_summary_claim_result
+    from apps_rg.runtime.sections.role_episode.prompt_compiler import _allocated_proof_lines, _allocation_proof_entry
+
+    row = {**_row("slalom_bullets", 1, result=False), "metric_text": metric, "metric_type": metric_type, "root_claim_outcome": ""}
+    assert row_states_result(row) is states
+    lines = "\n".join(_allocated_proof_lines(_allocation_proof_entry(row, metric_id_key="metric_outcome_id", metric_text_key="metric_text"), bullet_lane=True))
+    assert ("MANDATORY" in lines) is states
+    if states:  # the one line never calls the slot's result a delivery detail as well
+        assert "delivery detail" not in lines and executive_summary_claim_result(row) == metric
+
+
 # Drafts the writer returned for this slot. The first two were refused in the live run of 12/23/2026 for keeping no
 # word the check reads; the third kept "validation" by chance; the last claims an effect its evidence never states.
 _HONEST = (

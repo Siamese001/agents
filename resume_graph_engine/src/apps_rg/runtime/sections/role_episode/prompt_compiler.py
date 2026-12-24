@@ -21,7 +21,7 @@ from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     bullet_clause_cadence_rule,
     bullet_result_as_achieved_rule,
     bullet_figure_stacking_prompt_rule,
-    bullet_metric_detail_note,
+    bullet_unquantified_metric_note,
     bullet_resultless_slots_rule,
     resultless_bullet_slot_ids,
     experience_bullet_mandatory_proof,
@@ -120,7 +120,7 @@ def _allocated_proof_lines(alloc: Mapping[str, Any], *, bullet_lane: bool) -> li
         note = (
             _QUANTIFIED_METRIC_PROOF_NOTE
             if kind == BULLET_PROOF_QUANTIFIED_METRIC or not bullet_lane
-            else bullet_metric_detail_note(slot_has_result=bool(proof))
+            else bullet_unquantified_metric_note(mtxt, proof)
         )
         lines.append(f"  allocated_metric_outcome_id: {mid} | metric_text: {mtxt} ({note})")
     if bullet_lane and kind == BULLET_PROOF_BUSINESS_OUTCOME and proof:

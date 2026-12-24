@@ -100,6 +100,30 @@ def test_a_retry_names_a_bad_source_a_low_selector_score_and_an_absent_slot(tmp_
     assert "bul_slalom_004: no draft of this slot was selected" in note
 
 
+def test_a_retry_never_hands_a_held_figure_back_to_the_writer(tmp_path: Path) -> None:
+    from apps_rg.runtime.contracts.metric_lexical_primitives import IBM_HELD_FIGURE_PLACEHOLDER
+
+    bullets = _section("ibm_bullets")
+    draft = "Led a program on AWS Bedrock that closed $15M in work, cut cost by 30% and kept 99.9% uptime."
+    bullets[0]["bullet_text"] = draft
+    rows = [
+        {"bullet_id": b["bullet_id"], "path_index": 0, "score": 0.4, "passes": False, "rationale": why}
+        for b, why in zip(bullets, ["the 30% and $15M have no source", "names no client", "", "", ""], strict=True)
+    ]
+    note = _drafts_sent("ibm_bullets", bullets, _selects(rows, bullets), tmp_path)[-1]
+    first, second = note[note.index("- bul_ibm_001:") :].split("- bul_ibm_002:")[:2]
+    assert "$15M" not in note and "30%" not in note
+    assert first.count(IBM_HELD_FIGURE_PLACEHOLDER) >= 5 and "99.9% uptime" in first
+    assert "used a held figure" in first and "state no held figure" in first
+    assert "used a held figure" not in second.split("- bul_ibm_003:")[0]
+    # Another employer's own figure is not held: its retry shows the draft as written.
+    other = _section("slalom_bullets")
+    other[0]["bullet_text"] = draft
+    rows = [{"bullet_id": "bul_slalom_001", "path_index": 0, "score": 0.4, "passes": False, "rationale": "too long"}]
+    note = _drafts_sent("slalom_bullets", other, _selects(rows, other), tmp_path)[-1]
+    assert draft in note and "used a held figure" not in note
+
+
 def test_a_retry_after_an_unreadable_draft_says_so(tmp_path: Path) -> None:
     note = _drafts_sent("slalom_bullets", _section("slalom_bullets"), _selects([], []), tmp_path, raw="{not json")[-1]
     assert "a draft could not be read as JSON: json:" in note

@@ -6,7 +6,11 @@ import math
 from collections import Counter, defaultdict
 from typing import Any, Mapping, Sequence
 
-from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import bullet_result_figures, executive_summary_measured_results
+from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
+    bullet_result_figures,
+    executive_summary_measured_results,
+    row_states_result,
+)
 
 from apps_rg.runtime.c0.allocation.candidate_normalization import (
     _assignment_view,
@@ -908,7 +912,9 @@ def allocate_candidate_sets(
           The route elevates a credential only when the JD asks for it, and the section's X2
           credential gate then requires the summary to surface it, so this claim is not optional and
           takes no alignment floor; or
-        - covers a JD requirement line the required picks leave uncovered, with target alignment at
+        - states an approved result (``row_states_result``: the summary's writer has to state one in
+          every sentence, so work without one gives it a claim it can only fail or invent), and
+          covers a JD requirement line the required picks leave uncovered, with target alignment at
           least EXEC_SUMMARY_MANDATE_ALIGNMENT_FLOOR of the mean alignment of the section's required
           picks. The mean, not the weakest pick, is the reference: a required pick can be held for a
           structural reason (the leadership-scale claim) rather than for alignment.
@@ -962,9 +968,11 @@ def allocate_candidate_sets(
             uncovered_credential_ids=uncovered_credentials,
         )
         funnel = {"eligible": len(eligible_by_slot[slot.slot_id]), "feasible": 0, "unused_lane_and_root": 0,
-                  "covers_uncovered_requirement": 0, "carries_uncovered_credential": 0, "clears_alignment_floor": 0}
+                  "covers_uncovered_requirement": 0, "carries_uncovered_credential": 0, "clears_alignment_floor": 0,
+                  "states_a_result": 0}
         qualifying: list[tuple[dict[str, Any], dict[str, float], list[str]]] = []
         strongest_below_floor: dict[str, Any] | None = None
+        without_result: dict[str, dict[str, Any]] = {}
         for row in eligible_by_slot[slot.slot_id]:
             if not _is_row_feasible(row, slot):
                 continue
@@ -996,10 +1004,29 @@ def allocate_candidate_sets(
                     }
                 continue
             funnel["clears_alignment_floor"] += 1
+            if not row_states_result(row):
+                root_id = str(row.get("root_id") or "")
+                refused = without_result.setdefault(
+                    root_id,
+                    {
+                        "root_id": root_id,
+                        "employer_lane": str(row.get("employer_lane") or ""),
+                        "requirement_similarity": 0.0,
+                        "requirement_ids": [],
+                    },
+                )
+                refused["requirement_similarity"] = max(refused["requirement_similarity"], *gap_lines.values())
+                refused["requirement_ids"] = sorted({*refused["requirement_ids"], *gap_lines})
+                continue
+            funnel["states_a_result"] += 1
             qualifying.append((row, gap_lines, gap_credentials))
         decision["candidate_funnel"] = funnel
         if strongest_below_floor is not None:
             decision["strongest_candidate_below_floor"] = strongest_below_floor
+        if without_result:
+            decision["refused_without_a_stated_result"] = sorted(
+                without_result.values(), key=lambda item: (-item["requirement_similarity"], item["root_id"])
+            )
         if qualifying:
             # Reached only when every qualifying row would leave a required slot without a candidate.
             reason = "every_qualifying_candidate_blocks_a_required_slot"
@@ -1013,8 +1040,10 @@ def allocate_candidate_sets(
             reason = "every_candidate_shares_a_used_lane_or_root"
         elif not funnel["covers_uncovered_requirement"]:
             reason = "no_candidate_covers_an_uncovered_requirement"
-        else:
+        elif not funnel["clears_alignment_floor"]:
             reason = "no_candidate_clears_alignment_floor"
+        else:
+            reason = "no_candidate_states_a_result"
         dropped = {**decision, "decision": "dropped", "reason": reason}
         qualifying.sort(
             key=lambda item: (
@@ -1567,6 +1596,8 @@ def allocate_candidate_sets(
                 "alignment_floor_fraction": EXEC_SUMMARY_MANDATE_ALIGNMENT_FLOOR,
                 "alignment_reference": "mean_target_alignment_of_the_section_required_picks",
                 "alignment_floor_exempt": "row_names_an_uncovered_elevated_credential",
+                "stated_result_required": True,
+                "stated_result_exempt": "row_names_an_uncovered_elevated_credential",
                 "rank": [
                     "covers_an_uncovered_elevated_credential",
                     "similarity_to_an_uncovered_requirement_line",

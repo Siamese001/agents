@@ -716,6 +716,7 @@ def test_competencies_pools_are_not_trimmed_before_coverage_ranking() -> None:
 
 
 _GAP_SLOT = "executive_summary:claim:04"
+_STATED_RESULT = "Cut the time to release a model from weeks to days across regulated teams."
 
 
 def _exec_row(
@@ -729,6 +730,7 @@ def _exec_row(
     claim_text: str = "",
     fact_id: str = "",
     section_id: str = "executive_summary",
+    outcome: str = _STATED_RESULT,
 ) -> dict[str, Any]:
     covers = dict(covers or {})
     fact = fact_id or f"fact_{skill}"
@@ -742,6 +744,7 @@ def _exec_row(
         "metric_outcome_id": "",
         "root_id": root,
         "root_claim_text": claim_text,
+        "root_claim_outcome": outcome,
         "authority_pass": True,
         "proof_strength_raw": 1.0,
         "target_alignment_score": align,
@@ -857,9 +860,59 @@ def test_gap_fill_is_dropped_when_no_candidate_clears_the_floor() -> None:
     assert rejected and all(row["reason_codes"] == ["optional_slot_dropped", decision["reason"]] for row in rejected)
 
 
+_WRITING_GUIDANCE = "Use only role_episode_bundle_id-bound graph evidence; metric_outcome_nodes are the approved metric surface."
+
+
+@pytest.mark.parametrize("outcome", ["", _WRITING_GUIDANCE], ids=["no_outcome", "writing_guidance"])
+def test_gap_fill_refuses_work_that_states_no_result(outcome: str) -> None:
+    """The summary's writer states a result in every sentence, so resultless work leaves three claims."""
+    gap = {**_GAP_CANDIDATES, "skill_ey_gap": dict(_GAP_CANDIDATES["skill_ey_gap"], outcome=outcome)}
+    plan = _gap_case(gap)
+    assert _GAP_SLOT not in {row["claim_unit_id"] for row in plan["assignments"]}
+    decision = _gap_decision(plan)
+    assert (decision["decision"], decision["reason"]) == ("dropped", "no_candidate_states_a_result")
+    (refused,) = decision["refused_without_a_stated_result"]
+    assert (refused["root_id"], refused["requirement_ids"]) == ("reb_ey1", ["L3"])
+    assert (decision["candidate_funnel"]["clears_alignment_floor"], decision["candidate_funnel"]["states_a_result"]) == (1, 0)
+    assert "L3" in decision["uncovered_requirement_ids"]
+    assert sum(1 for row in plan["assignments"] if row["section_id"] == "executive_summary") == 3
+
+
+def test_gap_fill_takes_the_next_work_that_states_a_result() -> None:
+    gap = {
+        "skill_ey_gap": dict(_GAP_CANDIDATES["skill_ey_gap"], outcome=""),
+        "skill_ey_next": dict(root="reb_ey3", lane="ey", align=6.8, covers={"L3": 0.55}),
+    }
+    plan = _gap_case(gap)
+    assert {row["claim_unit_id"]: row for row in plan["assignments"]}[_GAP_SLOT]["skill_id"] == "skill_ey_next"
+    decision = _gap_decision(plan)
+    assert (decision["decision"], decision["reason"]) == ("filled", "covers_uncovered_jd_requirement")
+    assert [row["root_id"] for row in decision["refused_without_a_stated_result"]] == ["reb_ey1"]
+
+
+def test_the_receipt_names_each_line_the_summary_leaves_unmet_and_who_covers_it() -> None:
+    lines = _lines("capital models", "risk appetite", "platform")
+    vectors = [_vec(1.0, 0.0, 0.0), _vec(0.0, 1.0, 0.0), _vec(0.0, 0.0, 1.0)]
+    skills = {"skill_capital": vectors[0], "skill_risk": vectors[1], "skill_platform": vectors[2]}
+    coverage = assign_requirement_coverage(lines, vectors, skills, match_floor=0.5, coverage_margin=0.02)
+    extraction = SimpleNamespace(mode="bulleted", lines=tuple(lines))
+    receipt = requirement_coverage_receipt(status="active", reason="", extraction=extraction, coverage=coverage)
+    receipt["executive_summary"] = dict(receipt)
+    picks = [("executive_summary", "skill_platform", ["jdreq:3"]), ("competencies", "skill_capital", ["jdreq:1"]), ("ey_bullets", "skill_capital", [])]
+    final = record_requirement_coverage_picks(
+        receipt,
+        [{"section_id": section, "claim_unit_id": f"{section}:1", "skill_id": skill, "jd_requirement_ids": reqs} for section, skill, reqs in picks],
+    )
+    assert final["executive_summary"]["unmet_requirements"] == [
+        {"requirement_id": "jdreq:1", "text": "capital models", "covered_by_sections": ["competencies", "ey_bullets"]},
+        {"requirement_id": "jdreq:2", "text": "risk appetite", "covered_by_sections": []},
+    ]
+
+
 def test_an_elevated_credential_the_required_claims_leave_out_wins_without_the_floor() -> None:
     gap = dict(_GAP_CANDIDATES)
-    gap["skill_actuarial_credential"] = dict(root="reb_cred", lane="early_career", align=3.0, claim_text=_FSA_TEXT)
+    # The credential is the claim, so it needs no stated result either.
+    gap["skill_actuarial_credential"] = dict(root="reb_cred", lane="early_career", align=3.0, claim_text=_FSA_TEXT, outcome="")
     plan = _gap_case(gap, credential_ids=("cert_fsa_001",))
     by_slot = {row["claim_unit_id"]: row for row in plan["assignments"]}
     assert by_slot[_GAP_SLOT]["skill_id"] == "skill_actuarial_credential"

@@ -102,6 +102,15 @@ def test_a_unify_bullet_shares_work_with_the_summary_only_where_no_other_is_left
     assert_unify_shares_only_what_it_must(plan)
 
 
+def assert_ibm_tells_its_uptime_once(plan: dict) -> None:
+    """IBM's 99.9% uptime is told by one IBM claim, in the summary or a bullet, and by no other employer."""
+    told = [r for r in plan["assignments"] if not str(r["section_id"]).endswith("_narrative")]
+    uptime = [r for r in told if "99.9%" in str(r.get("metric_text") or "")]
+    assert [str(r["employer_lane"]) for r in uptime] == ["ibm"]
+    assert uptime[0]["section_id"] in {"ibm_bullets", "executive_summary"}
+    assert row_states_result(uptime[0])
+
+
 @pytest.mark.parametrize("semantic", [False, True], ids=["semantic_match_off", "semantic_match_on"])
 @pytest.mark.parametrize(
     "posting",
@@ -127,6 +136,7 @@ def test_the_summary_states_the_unify_revenue_and_a_twenty_percent_result_is_tol
     team = [r["section_id"] for r in plan["assignments"] if r["root_id"] == "reb_slalom_engineering_practice_leadership"]
     assert "slalom_narrative" in team and "executive_summary" not in team
     assert len([r for r in told if "num:20%" in (r.get("metric_fingerprint_tokens") or ())]) == 1
+    assert_ibm_tells_its_uptime_once(plan)
 
 
 @pytest.mark.parametrize("semantic", [False, True], ids=["semantic_match_off", "semantic_match_on"])
@@ -196,13 +206,14 @@ def test_truist_fde_c0_allocation_states_every_approved_figure_its_bullets_can()
             unstated = [f for f in statable[str(row["root_id"])] if not f & stated]
             assert not unstated, f"{row['claim_unit_id']} leaves an approved figure unstated: {unstated}"
 
-    # Work with one approved figure keeps it; work with several, or none needed, states another.
+    assert_ibm_tells_its_uptime_once(plan)
     # The 20% drop in false positives is stated by a fact that names other jobs, never IBM, so it is
     # held and IBM tells three figures. The $1B consolidation is Ernst & Young's alone.
     ibm_figures = " ".join(str(r.get("metric_text") or "") for r in by_section["ibm_bullets"])
     assert "false positives" not in ibm_figures and "$1B" not in ibm_figures
     # Operator decision of 12/22/2026: the summary's leadership claim states the $22M, once in the whole resume.
     assert [str(r["section_id"]) for r in visible if "$22M" in str(r.get("metric_text") or "")] == ["executive_summary"]
+    # Exactly what the approved IBM facts allow. A change to those facts updates this number: a lower bound would hide a lost figure.
     assert sum(_numbered(r) for r in by_section["ibm_bullets"]) == 3
 
     # Every bullet's work reads as a result, except a slot the plan records as kept for a role need.

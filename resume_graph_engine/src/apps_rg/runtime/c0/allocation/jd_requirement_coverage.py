@@ -29,9 +29,11 @@ cover the JD's own requirement lines, not preset keyword themes:
    yet. A row that names a credential the mandate route elevates from the JD, and that no required
    claim carries (see ``credential_ids_named_by_row``), wins: the section's X2 credential gate then
    requires the summary to surface that credential, so the claim is not optional. Otherwise the row
-   must cover a JD line the required claims leave uncovered and its alignment must clear the
-   summary's competitive floor; when no row does, the slot is dropped and the summary keeps its
-   required claims.
+   must cover a JD line the required claims leave uncovered, its alignment must clear the
+   summary's competitive floor, and it must state an approved result, because the summary's writer
+   has to state one in every sentence; when no row does, the slot is dropped and the summary keeps
+   its required claims. The plan receipt names each line the summary leaves unmet and the sections
+   whose picks cover it (``unmet_requirements``).
 
 The two similarity constants are BGE-M3 dense cosine values, so they only hold for vectors from that
 model; lines and skill wording are encoded by the same live model call, and its tag must equal the
@@ -76,7 +78,7 @@ JD_REQUIREMENT_GAP_FILL_RULE = "jd_requirement_gap_fill"
 LEADERSHIP_FOURTH_CLAIM_RULE = "leadership_claim_takes_the_fourth"
 JD_REQUIREMENT_GAP_FILL_POLICY = (
     "after_section_required_slots_unused_lane_and_root_uncovered_elevated_credential_else_"
-    "uncovered_line_clearing_alignment_floor_vs_mean_required_claim_v1"
+    "uncovered_line_clearing_alignment_floor_vs_mean_required_claim_and_stating_a_result_v2"
 )
 # Candidate-row text a summary sentence built on the row can ground a credential in.
 _CREDENTIAL_EVIDENCE_FIELDS: tuple[str, ...] = ("root_claim_text", "root_bundle_theme", "metric_text")
@@ -491,6 +493,32 @@ def _record_section_picks(
     return out
 
 
+def _unmet_requirements(receipt: Mapping[str, Any], assignments: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
+    """The matchable lines the summary leaves uncovered, each with the other sections that pick a skill covering it."""
+    summary = receipt["executive_summary"]
+    covering: dict[str, set[str]] = {}
+    for line in [*(receipt.get("requirement_lines") or ()), *(summary.get("requirement_lines") or ())]:
+        covering.setdefault(str(line.get("requirement_id") or ""), set()).update(
+            str(skill.get("skill_id") or "") for skill in line.get("covering_skills") or ()
+        )
+    text = {str(line.get("requirement_id") or ""): str(line.get("text") or "") for line in summary["requirement_lines"]}
+    return [
+        {
+            "requirement_id": requirement_id,
+            "text": text.get(requirement_id, ""),
+            "covered_by_sections": sorted(
+                {
+                    str(row.get("section_id") or "")
+                    for row in assignments
+                    if str(row.get("section_id") or "") != "executive_summary"
+                    and str(row.get("skill_id") or "") in covering.get(requirement_id, ())
+                }
+            ),
+        }
+        for requirement_id in summary["uncovered_matchable_requirement_ids"]
+    ]
+
+
 def record_requirement_coverage_picks(
     receipt: Mapping[str, Any],
     assignments: Sequence[Mapping[str, Any]],
@@ -498,7 +526,8 @@ def record_requirement_coverage_picks(
     """Add the allocated picks and the lines they cover to the coverage receipt.
 
     The plan-level receipt records the competencies terms; its ``executive_summary`` block records
-    the summary's claims, including the gap-fill claim's decision.
+    the summary's claims, including the gap-fill claim's decision, and each line they leave unmet
+    with the sections whose picks cover it (an empty list: no section does).
     """
     out = _record_section_picks(receipt, assignments, section_id="competencies", pick_fields=("competency_bundle_id",))
     summary = receipt.get("executive_summary")
@@ -506,6 +535,7 @@ def record_requirement_coverage_picks(
         out["executive_summary"] = _record_section_picks(
             summary, assignments, section_id="executive_summary", pick_fields=("root_id", "employer_lane")
         )
+        out["executive_summary"]["unmet_requirements"] = _unmet_requirements(out, assignments)
     return out
 
 

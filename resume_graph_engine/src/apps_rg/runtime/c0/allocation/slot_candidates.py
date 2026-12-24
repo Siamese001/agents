@@ -788,6 +788,9 @@ def _raw_candidate_sets_from_section_plans(
                             candidate["competency_bundle_id"] = slot.competency_bundle_id
                             candidate["skill_text"] = str(skill.get("skill_text") or "")
                         candidate["candidate_id"] = "alloc-cand:" + stable_digest(candidate)[:24]
+                        # Attached after the identity digest, like the tier below: the type says what the metric is.
+                        if metric_type := str((metric or {}).get("metric_type") or ""):
+                            candidate["metric_type"] = metric_type
                         # The operator-confirmed seniority tier is attached after the identity digest,
                         # so tagging a skill never changes a candidate's id; untagged rows carry no key.
                         seniority_tier = (

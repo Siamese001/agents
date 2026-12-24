@@ -220,9 +220,6 @@ def build_whole_resume_graph_allocation(
     plan["selection_policy"] = policy.to_dict()
     plan["mandate_route"] = mandate_route_dict
     plan["quad_retrieval_receipt"] = quad_retrieval_receipt
-    plan["jd_requirement_coverage"] = record_requirement_coverage_picks(
-        jd_requirement_coverage, plan.get("assignments") or []
-    )
     plan["credential_elevation_ids"] = list(mandate_route.credential_elevation_ids)
     plan["two_page_slot_budget"] = dict(mandate_route.slot_budget_profile)
     try:
@@ -292,6 +289,10 @@ def build_whole_resume_graph_allocation(
         for section_id, section_plan in sorted(section_plans.items())
     }
     plan = _append_derived_narrative_assignments(plan, section_plans=section_plans)
+    # After the job intros have their rows: the receipt names every section that covers a line.
+    plan["jd_requirement_coverage"] = record_requirement_coverage_picks(
+        jd_requirement_coverage, plan.get("assignments") or []
+    )
     plan[SECTION_ROLE_NEEDS_KEY] = add_narrative_role_needs(
         plan[SECTION_ROLE_NEEDS_KEY], plan["assignments"], jd_text=jd_text, brief_source_facts=brief_source_facts
     )

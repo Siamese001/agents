@@ -14,12 +14,15 @@ from typing import Any, Callable
 
 from apps_rg.runtime.core_io import write_gateway as _wg
 
+from apps_rg.runtime.contracts.metric_lexical_primitives import IBM_HELD_FIGURE_PLACEHOLDER
 from apps_rg.runtime.judges.bullet_pool_claude_selector import (
     PoolSelectionResult,
     pool_slot_rejections,
     run_claude_bullet_pool_selection,
 )
+from apps_rg.runtime.judges.ibm_held_source_mask import mask_ibm_held_figures
 from apps_rg.runtime.providers.provider_contract import ProviderResult
+from apps_rg.runtime.quality.recovery_base import WRITER_RETRY_KEY
 from apps_rg.runtime.reasoning.bullet_lane_self_consistency import (
     SelfConsistencyPath,
     bullet_lane_sc_enabled,
@@ -297,6 +300,7 @@ def _write_employment_regen_artifact(artifact_dir: Path, doc: dict[str, Any]) ->
 
 def bullet_retry_note(
     *,
+    section_lane: str,
     paths: list[SelfConsistencyPath],
     pool: PoolSelectionResult,
     gate: EmploymentSelectionGate,
@@ -308,8 +312,13 @@ def bullet_retry_note(
     refused it and what was missing.
 
     The recovery draft used to get the first prompt again, unchanged, and made the same mistake: bul_slalom_004 was
-    refused twice for the same missing element.
+    refused twice for the same missing element. Drafts, reasons and diagnostics pass the section's held-figure mask
+    first: a draft that states a held figure would otherwise hand it back to the writer.
     """
+
+    def shown(text: str, source_id: str = section_lane) -> str:
+        return str(mask_ibm_held_figures(text, source_id=source_id, section_id=section_lane))
+
     rejected = pool_slot_rejections(paths, required_bullet_ids=required_bullet_ids, targeting_context=targeting_context)
     rationale = {
         str(row.get("bullet_id") or ""): f"the selector scored it {row.get('score')}: {row.get('rationale')}"
@@ -322,7 +331,7 @@ def bullet_retry_note(
             if isinstance(bullet, dict) and str(bullet.get("bullet_text") or "").strip():
                 last_text[str(bullet.get("bullet_id") or "")] = " ".join(str(bullet["bullet_text"]).split())
     lines = [
-        f"- section: a draft could not be read as JSON: {path.parse_error[:300]}"
+        f"- section: a draft could not be read as JSON: {shown(path.parse_error)[:300]}"
         for path in paths[-1:]
         if path.parsed is None and path.parse_error
     ]
@@ -331,13 +340,19 @@ def bullet_retry_note(
         why = [*rejected.get(slot, ()), *([rationale[slot]] if slot in rationale else ())]
         if not why:
             why = ["no draft of this slot was selected" if slot in last_text else "the draft held no bullet for this slot"]
-        lines.append(f"- {slot}: " + " | ".join(why)[:600])
-        if slot in last_text:
-            lines.append(f'    last draft: "{last_text[slot]}"')
+        reasons, draft = " | ".join(why), last_text.get(slot, "")
+        lines.append(f"- {slot}: " + shown(reasons, slot)[:600])
+        if draft:
+            lines.append(f'    last draft: "{shown(draft, slot)}"')
+        if shown(draft, slot) != draft or shown(reasons, slot) != reasons:
+            lines.append(
+                f"    the last draft used a held figure, shown here as {IBM_HELD_FIGURE_PLACEHOLDER}: state no held "
+                "figure, in digits or in words"
+            )
     if gate.duplicate_source_fact_ids:
         lines.append(f"- section: more than one bullet cites {', '.join(gate.duplicate_source_fact_ids)}")
     if overlap_diagnostic:
-        lines.append(f"- section overlap check: {overlap_diagnostic[:600]}")
+        lines.append(f"- section overlap check: {shown(overlap_diagnostic)[:600]}")
     if not lines:
         lines.append(f"- section: the selection held {gate.bullets_in_merged} of {gate.final_bullet_count} bullets")
     return (
@@ -413,6 +428,7 @@ def _generate_employment_bullet_lane(
 
         if pool is not None:
             retry_note = bullet_retry_note(
+                section_lane=section_lane,
                 paths=all_paths,
                 pool=pool,
                 gate=gate,
@@ -422,6 +438,7 @@ def _generate_employment_bullet_lane(
             )
             draft_payload = {
                 **provider_payload,
+                WRITER_RETRY_KEY: True,
                 "messages": [*(provider_payload.get("messages") or ()), {"role": "user", "content": retry_note}],
             }
 

@@ -25,6 +25,7 @@ from apps_rg.runtime.c0.resume_graph_allocation import (  # noqa: E402
     build_whole_resume_graph_allocation,
     validate_resume_graph_allocation_plan,
 )
+from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import row_states_result  # noqa: E402
 from apps_rg.runtime.judges.executive_summary_judge_packet import (  # noqa: E402
     build_executive_summary_judge_packet,
     render_judge_prompt_from_packet,
@@ -112,8 +113,17 @@ def test_fact_graph_truth_firewall_zero_agent_synthesis_e2e() -> None:
     assert report["violations"] == []
 
 
+@pytest.mark.parametrize("semantic", [False, True], ids=["semantic_match_off", "semantic_match_on"])
 @pytest.mark.parametrize("case", SIX_CANONICAL_JDS, ids=[c["case_id"] for c in SIX_CANONICAL_JDS])
-def test_six_jd_multi_industry_allocation_truth_firewall_and_v2_gates_e2e(case: dict[str, Any]) -> None:
+def test_six_jd_multi_industry_allocation_truth_firewall_and_v2_gates_e2e(
+    monkeypatch: pytest.MonkeyPatch, case: dict[str, Any], semantic: bool
+) -> None:
+    # The semantic match decides the summary's fourth claim, so the test sets it and never inherits it.
+    if semantic and not (RG_ROOT / "artifacts/apps_rg/fact_inventory/augmented_skills_graph.sqlite").is_file():
+        pytest.skip(reason="the generated skills graph the semantic match reads is not in this checkout")
+    for name in ("APPS_RG_EMBEDDING_ENABLED", "EMBEDDING_ENABLED"):
+        monkeypatch.setenv(name, "1" if semantic else "0")
+    monkeypatch.delenv("CHROMA_PERSIST_DIR", raising=False)  # set by another test, it refuses a run without the match
     jd_text = (TARGETING_DIR / case["jd_file"]).read_text(encoding="utf-8")
     brief_text = (TARGETING_DIR / case["brief_file"]).read_text(encoding="utf-8")
 
@@ -130,6 +140,16 @@ def test_six_jd_multi_industry_allocation_truth_firewall_and_v2_gates_e2e(case: 
     exec_rows = [r for r in plan["assignments"] if r["section_id"] == "executive_summary"]
     assert len(exec_rows) >= 3
 
+    if semantic:
+        assert plan["jd_requirement_coverage"]["status"] == "active"
+        # A line the summary leaves unmet is named with every section that covers it, the job intros included.
+        for line in plan["jd_requirement_coverage"]["executive_summary"]["unmet_requirements"]:
+            picking = {
+                r["section_id"] for r in plan["assignments"] if line["requirement_id"] in (r.get("jd_requirement_ids") or ())
+            }
+            assert picking <= set(line["covered_by_sections"])
+    fourth = next((r for r in exec_rows if r["claim_unit_id"] == "executive_summary:claim:04"), None)
+    assert fourth is None or row_states_result(fourth), f"a fourth claim without a result on {case['case_id']}"
     lanes = {str(r.get("employer_lane") or "") for r in exec_rows}
     assert "ey" not in lanes, f"EY leaked into executive_summary on {case['case_id']}"
     if case["is_insurance"]:
