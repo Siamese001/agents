@@ -115,8 +115,9 @@ _NARRATIVE_JUDGE_RULE = (
 )
 _NARRATIVE_WRITER_RULE = (
     "- Name each need's work as what the role was responsible for, in one plain clause a reader outside "
-    "engineering follows at first pass (say what a system does, not its technical name), and leave its results, "
-    "figures and steps to the bullets."
+    "engineering follows at first pass (say what a system does rather than its technical name, but keep the kind of "
+    "technology its statement names, in the everyday word for it: work with AI that is told as plain software is not "
+    "recognized), and leave its results, figures and steps to the bullets."
 )
 
 
@@ -292,16 +293,20 @@ def render_whole_resume_role_needs_block(needs: Sequence[Mapping[str, Any]]) -> 
     return "\n".join(lines)
 
 
-def writer_role_needs_text(section_id: str, runtime_payload: Mapping[str, Any]) -> str:
-    """The writer's block for a prompt that has no judge-evidence block to carry it, set off by blank
-    lines. The list is the one of the plan the payload holds, wherever the lane keeps that plan."""
+def plan_with_role_needs(runtime_payload: Mapping[str, Any]) -> Any:
+    """The plan of the payload that carries the fixed needs, wherever the lane keeps it (None when neither does)."""
     metadata = runtime_payload.get("proof_pool_metadata")
     plans = (
         runtime_payload.get("selected_fact_plan"),
         metadata.get("selected_graph_evidence_plan") if isinstance(metadata, Mapping) else None,
     )
-    carrying = next((p for p in plans if isinstance(p, Mapping) and p.get(SECTION_ROLE_NEEDS_KEY)), None)
-    block = render_writer_role_needs_block(section_id, section_role_needs(section_id, carrying))
+    return next((p for p in plans if isinstance(p, Mapping) and p.get(SECTION_ROLE_NEEDS_KEY)), None)
+
+
+def writer_role_needs_text(section_id: str, runtime_payload: Mapping[str, Any]) -> str:
+    """The writer's block for a prompt that has no judge-evidence block to carry it, set off by blank
+    lines. The list is the one of the plan the payload holds, wherever the lane keeps that plan."""
+    block = render_writer_role_needs_block(section_id, section_role_needs(section_id, plan_with_role_needs(runtime_payload)))
     return f"\n\n{block}\n\n" if block else ""
 
 

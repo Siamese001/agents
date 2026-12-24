@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from apps_rg.runtime.c0.allocation.bullet_result_preference import row_states_result, work_reads_as_a_result
+from apps_rg.runtime.c0.allocation.bullet_result_preference import row_states_result
 from apps_rg.runtime.c0.allocation.orchestration import build_whole_resume_graph_allocation
 from apps_rg.runtime.c0.c0_fact_anchor import approved_claim_states_figures
 from apps_rg.runtime.contracts.metric_lexical_primitives import (
@@ -216,15 +216,19 @@ def test_truist_fde_c0_allocation_states_every_approved_figure_its_bullets_can()
     # Exactly what the approved IBM facts allow. A change to those facts updates this number: a lower bound would hide a lost figure.
     assert sum(_numbered(r) for r in by_section["ibm_bullets"]) == 3
 
-    # Every bullet's work reads as a result, except a slot the plan records as kept for a role need.
+    # Every bullet's work states a result, except these slots, each with the plan's recorded reason.
     receipt = plan["bullet_result_preference"]
     assert receipt["slots_without_a_stated_result"] == sorted(
         str(r["claim_unit_id"]) for r in plan["assignments"] if r["section_id"].endswith("_bullets") and not row_states_result(r)
     )
-    resultless = [str(r["claim_unit_id"]) for r in bullets if not work_reads_as_a_result(r)]
-    kept = {s["slot_id"]: s for s in receipt["slots"] if s["decision"] == "resultless_work_kept"}
-    for slot_id in resultless:
-        assert any(r["reason"] == "a_role_need_would_be_lost" for r in kept[slot_id]["refused"]), slot_id
+    resultless = [str(r["claim_unit_id"]) for r in bullets if not row_states_result(r)]
+    why = {s["slot_id"]: (s["decision"], [r["reason"] for r in s["refused"]]) for s in receipt["slots"]}
+    assert {slot_id: why[slot_id] for slot_id in resultless} == {
+        "ibm_bullets:bul_ibm_002": ("resultless_work_kept", ["no_solution"]),
+        "ibm_bullets:bul_ibm_004": ("resultless_work_kept", ["no_solution"]),
+        "slalom_bullets:bul_slalom_002": ("resultless_work_kept", ["a_role_need_would_be_lost"]),
+        "unify_bullets:bul_unify_003": ("no_candidate_states_a_result", []),
+    }
 
     # The banking regulatory result is told once: in the summary or in a Unify bullet.
     unify_roots = {str(r["root_id"]) for r in by_section["unify_bullets"]}

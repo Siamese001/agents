@@ -8,6 +8,7 @@ from typing import Any
 
 from apps_rg.runtime.c0.section_proof_loader import load_section_proof_for_lane
 from apps_rg.runtime.claim_ledger.canonical_exec_summary_v2 import build_canonical_claim_ledger_v2_payload
+from apps_rg.runtime.judges.intro_fact_packet import fact_ids_with_text
 from apps_rg.runtime.reasoning.employment_bullet_pool import FINAL_BULLET_COUNT
 from apps_rg.runtime.runtime_proof_layout import (
     finalize_runtime_proof_run,
@@ -281,6 +282,10 @@ def run_role_episode_ingress_stage(
     selected_fact_plan = dict(runtime_payload.get("selected_fact_plan") or selected_fact_plan)
     allowed_fact_ids = list(runtime_payload.get("allowed_fact_ids") or allowed_fact_ids)
     facts = _facts_from_plan(selected_fact_plan)
+    if not cfg.is_bullet_lane:
+        # The intro's judges read the plan's rows and nothing else, so an id without a row is not citable.
+        stated = fact_ids_with_text(facts)
+        runtime_payload["allowed_fact_ids"] = allowed_fact_ids = [i for i in allowed_fact_ids if str(i) in stated]
     if (not allowed_fact_ids or not facts) and sid not in ("ey_bullets", "ey_narrative"):
         runtime_payload["runtime_generation_status"] = "REQUIRED_PROOF_ABSENT"
         return {}, parent_attr("_write_blocked_artifacts", _write_blocked_artifacts)(

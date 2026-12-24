@@ -17,7 +17,7 @@ SECTIONS = Path(apps_rg.__file__).parent / "runtime" / "sections"
 
 def test_every_ibm_and_unify_narrative_prompt_states_the_comma_cap() -> None:
     assert f"at most {ROLE_NARRATIVE_MAX_COMMAS} commas" in role_narrative_comma_rule()
-    for name, uses in (("ibm_narrative_pa.py", 2), ("unify_narrative_pa.py", 2), ("role_narrative_v2/contract_emitter.py", 1), ("role_narrative_v2/blind_judge_and_loop.py", 3)):
+    for name, uses in (("ibm_narrative_pa.py", 2), ("unify_narrative_pa.py", 2), ("role_narrative_v2/contract_emitter.py", 1), ("role_narrative_v2/blind_judge_and_loop.py", 4)):
         assert (SECTIONS / name).read_text(encoding="utf-8").count("{role_narrative_comma_rule()}") == uses, name
 
 

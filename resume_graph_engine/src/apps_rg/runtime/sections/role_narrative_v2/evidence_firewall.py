@@ -125,7 +125,8 @@ def decompose_ibm_narrative_claim_ledger_by_clause(
 
     if not (narrative := str(parsed.get("narrative_sentence") or narrative_sentence or "").strip()):
         return
-    allowed_bul = sorted(x for x in allowed_fact_ids if str(x).startswith("bul_ibm_")) or list(get_employer_narrative_spec("ibm_narrative").canonical_bullet_ids)
+    if not (allowed_bul := sorted(x for x in allowed_fact_ids if str(x).startswith("bul_ibm_"))):
+        return
     parts = re.split(r",\s+(?=establishing\b)", narrative, maxsplit=1, flags=re.I)
     new_led: list[dict[str, Any]] = []
     if len(parts) >= 2:
@@ -187,9 +188,11 @@ def remap_ibm_narrative_claim_ledger_to_fact_pool(parsed: dict[str, Any], runtim
     rows = [r for r in (parsed.get("claim_ledger") or []) if isinstance(r, dict) and str(r.get("claim_text") or "").strip()]
     if pp.get("claim_evidence_source_type") == _GRAPH_SKILLS_EVIDENCE:
         themes = set(ibm_narrative_material_fact_ids_for_sentence(narrative, companion_bullet_texts)) | set(ibm_narrative_mechanism_fact_ids_for_sentence(narrative, companion_bullet_texts))
-        bul_ids = sorted(t for t in themes if str(t).startswith("bul_ibm_")) or sorted(x for x in allowed_set if x.startswith("bul_ibm_"))[:3] or ["bul_ibm_001"]
+        # Only an id the packet holds text for may be cited; with none, each row keeps the ids the writer gave it.
+        citable = sorted(x for x in allowed_set if x.startswith("bul_ibm_"))
+        if not (bul_ids := sorted(t for t in themes if t in citable) or citable[:3]):
+            return
         parsed["claim_ledger"] = [r if any(str(s).startswith("bul_ibm_") for s in (r.get("source_fact_ids") or [])) else {**r, "source_fact_ids": list(bul_ids)} for r in rows] or ([{"claim_text": narrative.rstrip(".!?"), "source_fact_ids": list(bul_ids)}] if narrative else [])
-        runtime_payload["allowed_fact_ids"] = sorted(allowed_set | set(bul_ids))
     elif pp.get("claim_evidence_source_type") == "candidate_fact_ledger" and (fact_ids := (sorted(x for x in allowed_set if x.startswith("fact_"))[:6] or sorted(x for x in allowed_set if x.startswith("bul_ibm_"))[:6])):
         parsed["claim_ledger"] = [{**r, "source_fact_ids": list(fact_ids[:3])} for r in rows] or ([{"claim_text": narrative.rstrip(".!?"), "source_fact_ids": list(fact_ids[:3])}] if narrative else [])
 

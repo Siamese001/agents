@@ -619,7 +619,9 @@ def test_anti_chronology_employer_roll_call_and_unify_dependency_graph_mechanism
     )
     normalized_vague = normalize_unify_narrative_parsed({"role_narrative": vague_unify}, {})
     assert normalized_vague["role_narrative"] == vague_unify
-    assert check_narrative_technical_specificity(normalized_vague["role_narrative"]).passed is False
+    # Intended widening: a hyphenated compound names its parts, so "dependency-graph" reads as "dependency graph" always did.
+    assert check_narrative_technical_specificity(vague_unify).passed is check_narrative_technical_specificity(vague_unify.replace("-", " ")).passed is True
+    assert check_narrative_technical_specificity(vague_unify.replace("dependency-graph", "long-standing")).passed is False
 
     grounded_unify = (
         "Owned Unify Consulting's agentic platform mandate, applying GraphRAG dependency-graph telemetry to enterprise modernization."

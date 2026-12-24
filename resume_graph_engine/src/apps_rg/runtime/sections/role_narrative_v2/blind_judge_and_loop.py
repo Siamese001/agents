@@ -10,7 +10,7 @@ from apps_rg.runtime.judges.unify_narrative_x1d import JUDGE_RUBRIC_VERSION as U
 from apps_rg.runtime.providers.section_provider_call import call_section_model_provider
 from apps_rg.runtime.section_judge_policy import get_section_judge_policy
 from apps_rg.runtime.section_repair_ledger import KIND_REGEN_LLM, load_ledger, record_repair, set_authoritative_attempt
-from apps_rg.runtime.sections.ibm_narrative_pa import ibm_remit_focus
+from apps_rg.runtime.sections.ibm_narrative_pa import ibm_need_wording_rule, ibm_remit_focus
 from apps_rg.runtime.sections.lane_perf_sync_helpers import build_blocked_pre_judge_rows
 from apps_rg.runtime.sections.section_generation import generate_section, tag_reasoning_lane
 from .evidence_firewall import write_json
@@ -49,6 +49,28 @@ def _format_judge_findings(x1d_rows: list[dict[str, Any]]) -> tuple[list[str], l
         suggestions.extend(str(s).strip() for s in (row.get("remediation_suggestions") or []) if str(s).strip())
     return findings, suggestions
 
+def failed_gate_reasons(gates: list[dict[str, Any]]) -> list[str]:
+    """"gate id: why" for each check a sentence failed before it could be judged."""
+    failed = set(pre_judge_failed_gate_ids(gates))
+    return [
+        f"{g.get('gate_id')}: {str(g.get('failure_reason') or 'failed')[:400]}" for g in gates if str(g.get("gate_id") or "") in failed
+    ]
+
+
+def refused_rewrite_note(attempt: int, refusals: list[str]) -> str:
+    """The next turn after a code check refused a rewrite: that sentence and that refusal, nothing older.
+
+    The turn used to show the draft from before the rewrite with the reviewers' first findings and the bare check
+    id, so the writer brought back a clause it had already taken out for them.
+    """
+    return (
+        f"X2_REVISION (attempt {attempt}): the sentence you just returned was refused by these checks and has not been "
+        f"reviewed: [{'; '.join(refusals[:8])}]. Fix only what they name. Keep the rest of that sentence, the work it "
+        f"tells and its citations as they are. It stays ONE sentence ({narrative_length_rule()}; {role_narrative_comma_rule()}). "
+        f"{narrative_bullet_cosine_rule()} {narrative_rewrite_floor_statement()} Return one JSON object only."
+    )
+
+
 def _record_authoritative_regen(artifact_dir: Path, operation: str, reason: str) -> None:
     record_repair(artifact_dir, kind=KIND_REGEN_LLM, operation=operation, reason=reason, replaced_l2=True)
     cur_led = load_ledger(artifact_dir) or {}
@@ -69,7 +91,7 @@ def run_unify_narrative_v2_healing_loop(
         from apps_rg.runtime.validators.narrative_quality_x2 import check_narrative_no_consulting_language, check_narrative_seniority_floor, check_narrative_technical_specificity
         run_x2_fn = lambda cp, _cpx2: [
             *[
-                {"gate_id": r.gate_id, "pass": r.passed}
+                {"gate_id": r.gate_id, "pass": r.passed, "failure_reason": r.failure_reason}
                 for r in (
                     check_narrative_seniority_floor(str(cp.get("narrative_sentence") or "").strip()),
                     check_narrative_no_consulting_language(str(cp.get("narrative_sentence") or "").strip()),
@@ -102,7 +124,7 @@ def run_unify_narrative_v2_healing_loop(
     if pre_failed and healing_on and judge_mode != "mocked":
         pre_receipt["attempted"] = True
         cur_narr = str(cur_parsed.get("narrative_sentence") or "").strip()
-        pre_prompt = f"DETERMINISTIC_X2_REVISION: Draft failed unify_narrative gates: {pre_failed}.{reserved_detail_rewrite_note(pre_gates)}\nCurrent narrative_sentence: {cur_narr!r}\nCompanion echo diagnostic: {cosine_echo_diagnostic_summary(cur_narr, comp_list)}\nRewrite narrative_sentence as ONE crisp executive sentence ({narrative_length_rule()}; {role_narrative_comma_rule()}; {figure_rule}) at Unify Consulting using a strong ownership verb and concrete mechanism vocabulary (agentic AI, GraphRAG, runtime governance) without repeating companion bullet phrases or mentioning IBM/Slalom/InsurTech/EY. {narrative_bullet_cosine_rule()} Cite ONLY allowed Unify source_fact_ids in claim_ledger. {narrative_rewrite_floor_statement()} Return one JSON object only."
+        pre_prompt = f"DETERMINISTIC_X2_REVISION: Draft failed unify_narrative gates: {failed_gate_reasons(pre_gates)}.{reserved_detail_rewrite_note(pre_gates)}\nCurrent narrative_sentence: {cur_narr!r}\nCompanion echo diagnostic: {cosine_echo_diagnostic_summary(cur_narr, comp_list)}\nRewrite narrative_sentence as ONE crisp executive sentence ({narrative_length_rule()}; {role_narrative_comma_rule()}; {figure_rule}) at Unify Consulting using a strong ownership verb and concrete mechanism vocabulary (agentic AI, GraphRAG, runtime governance) without repeating companion bullet phrases or mentioning IBM/Slalom/InsurTech/EY. {narrative_bullet_cosine_rule()} Cite ONLY allowed Unify source_fact_ids in claim_ledger. {narrative_rewrite_floor_statement()} Return one JSON object only."
         rw_payload = {**provider_payload, "messages": [*messages, {"role": "assistant", "content": cur_raw}, {"role": "user", "content": pre_prompt}], "max_tokens": max(int(provider_payload.get("max_tokens") or 4000), 4000)}
         rw_res = call_section_model_provider(provider_name, tag_reasoning_lane(rw_payload, "unify_narrative"), artifact_dir=artifact_dir, run_id=str(runtime_payload.get("run_id") or ""))
         if rw_res.runtime_generation_status == "REAL_LLM" and rw_res.raw_model_output:
@@ -136,10 +158,12 @@ def run_unify_narrative_v2_healing_loop(
     receipt: dict[str, Any] = {"attempted": True, "accepted": False, "old_rank": list(old_rank), "pre_judge_rewrite": pre_receipt, "judge_feedback_rewrite": jf_receipt}
     best_raw, best_parsed, best_x1d, best_rank = cur_raw, cur_parsed, x1d, old_rank
     cur_findings, cur_suggestions = findings, suggestions
+    # The draft a turn shows is always the one its note is about.
+    shown_raw, shown_narr, refusals = best_raw, str(best_parsed.get("narrative_sentence") or "").strip(), []
     for attempt_idx in range(2):
         jf_receipt["attempts_used"] = attempt_idx + 1
-        cur_narr = str(best_parsed.get("narrative_sentence") or "").strip()
-        j_prompt = (
+        cur_narr = shown_narr
+        j_prompt = refused_rewrite_note(attempt_idx + 1, refusals) if refusals else (
             f"X1D_JUDGE_FEEDBACK_REVISION (attempt {attempt_idx + 1}):\n"
             f"Findings: {cur_findings[:6]}\n"
             f"Suggestions: {cur_suggestions[:5]}\n"
@@ -152,7 +176,7 @@ def run_unify_narrative_v2_healing_loop(
             f"{narrative_bullet_cosine_rule()} "
             f"{narrative_rewrite_floor_statement()} Return one JSON object only."
         )
-        rw_payload = {**provider_payload, "messages": [*messages, {"role": "assistant", "content": best_raw}, {"role": "user", "content": j_prompt}], "max_tokens": max(int(provider_payload.get("max_tokens") or 4000), 4000)}
+        rw_payload = {**provider_payload, "messages": [*messages, {"role": "assistant", "content": shown_raw}, {"role": "user", "content": j_prompt}], "max_tokens": max(int(provider_payload.get("max_tokens") or 4000), 4000)}
         rw_res = call_section_model_provider(provider_name, tag_reasoning_lane(rw_payload, "unify_narrative"), artifact_dir=artifact_dir, run_id=str(runtime_payload.get("run_id") or ""))
         if rw_res.runtime_generation_status != "REAL_LLM" or not rw_res.raw_model_output:
             receipt["rejected_reason"] = jf_receipt["rejected_reason"] = "provider_not_real_llm"
@@ -162,10 +186,12 @@ def run_unify_narrative_v2_healing_loop(
         if not isinstance(cand_p, dict) or not str(cand_p.get("narrative_sentence") or "").strip():
             receipt["rejected_reason"] = jf_receipt["rejected_reason"] = "parse_failed"
             continue
-        cand_failed = pre_judge_failed_gate_ids(run_x2_fn(cand_p, sync_artifacts_fn(cand_p, rw_res.raw_model_output)))
+        cand_gates = run_x2_fn(cand_p, sync_artifacts_fn(cand_p, rw_res.raw_model_output))
+        cand_failed = pre_judge_failed_gate_ids(cand_gates)
+        shown_raw, shown_narr = rw_res.raw_model_output, str(cand_p.get("narrative_sentence") or "").strip()
+        refusals = failed_gate_reasons(cand_gates)
         if cand_failed:
             receipt["rejected_reason"] = jf_receipt["rejected_reason"] = f"x2_failed_after_rewrite:{cand_failed}"
-            cur_findings = [f"X2 gates failed on rewrite: {cand_failed}"] + cur_findings[:4]
             if usage_snap is not None:
                 usage_path.write_bytes(usage_snap)
             continue
@@ -210,25 +236,26 @@ def apply_ibm_narrative_judge_feedback_rewrite(
     receipt: dict[str, Any] = {"attempted": True, "accepted": False, "old_rank": list(old_rank), "attempts_used": 0}
     best_raw, best_parsed, best_x1d, best_rank = raw_output, parsed, x1d, old_rank
     cur_findings, cur_suggestions = findings, suggestions
+    # The draft a turn shows is always the one its note is about.
+    shown_raw, shown_narr, refusals = best_raw, str(best_parsed.get("narrative_sentence") or "").strip(), []
     for attempt_idx in range(2):
         receipt["attempts_used"] = attempt_idx + 1
-        cur_narr = str(best_parsed.get("narrative_sentence") or "").strip()
-        prompt = (
+        cur_narr = shown_narr
+        prompt = refused_rewrite_note(attempt_idx + 1, refusals) if refusals else (
             f"X1D_JUDGE_FEEDBACK_REVISION (attempt {attempt_idx + 1}):\n"
             f"Findings: {cur_findings[:6]}\n"
             f"Suggestions: {cur_suggestions[:5]}\n"
             f"Companion echo diagnostic: {cosine_echo_diagnostic_summary(cur_narr, companion_bullets_as_list(companion_text))}\n"
             f"Revise narrative_sentence: change only the words the findings quote, plus what a missing item needs, and keep its other wording, facts and figures; update claim_ledger to match. It stays ONE crisp, natural executive sentence ({narrative_length_rule()}; {role_narrative_comma_rule()}) "
-            f"framing the IBM regulated banking and insurance remit ({ibm_remit_focus(runtime_payload)}), using only supported companion "
-            "mechanisms like AWS/cloud. NEVER write the literal word 'Partner'/'partner' (no 'Lead Client Partner "
+            f"framing the IBM regulated banking and insurance remit ({ibm_remit_focus(runtime_payload)}). {ibm_need_wording_rule(runtime_payload, companion_text)} NEVER write the literal word 'Partner'/'partner' (no 'Lead Client Partner "
             "remit' or 'Partner remit'), 'client leadership', 'guide compliant enterprise decisions', 'AWS and cloud architecture', or literal "
             "'BI'/'streaming' tokens absent from ACCEPTED_IBM_BULLETS. "
-            "Do NOT force robotic ', establishing ... that converted ...' clause pileups, do NOT open with 'Operationalized' or duplicate companion "
-            "bullet ML decision-support/architecture wins, and cite ONLY literal bul_ibm_001..bul_ibm_005 IDs (max 2 per ledger row). "
+            "Do NOT force robotic ', establishing ... that converted ...' clause pileups, do NOT open with 'Operationalized' or repeat a companion "
+            "bullet's result, and cite for each clause the ALLOWED_SOURCE_FACT_IDS whose statement tells that work (max 2 per ledger row). "
             f"{narrative_bullet_cosine_rule()} "
             f"{narrative_rewrite_floor_statement()} Return one JSON object only."
         )
-        rw_payload = {**provider_payload, "messages": [*messages, {"role": "assistant", "content": best_raw}, {"role": "user", "content": prompt}], "max_tokens": max(int(provider_payload.get("max_tokens") or 4000), 4000)}
+        rw_payload = {**provider_payload, "messages": [*messages, {"role": "assistant", "content": shown_raw}, {"role": "user", "content": prompt}], "max_tokens": max(int(provider_payload.get("max_tokens") or 4000), 4000)}
         res = generate_section(tag_reasoning_lane(rw_payload, "ibm_narrative"), artifact_dir=artifact_dir, run_id=str(runtime_payload.get("run_id") or ""))
         if res.runtime_generation_status != "REAL_LLM" or not res.raw_model_output:
             receipt["rejected_reason"] = "provider_not_real_llm"
@@ -239,11 +266,11 @@ def apply_ibm_narrative_judge_feedback_rewrite(
         if not isinstance(cand_parsed, dict) or not str(cand_parsed.get("narrative_sentence") or "").strip():
             receipt["rejected_reason"] = "parse_failed"
             continue
-        if x2_check_fn is not None and (x2_errs := x2_check_fn(cand_parsed, cand_raw)):
+        shown_raw, shown_narr = cand_raw, str(cand_parsed.get("narrative_sentence") or "").strip()
+        if refusals := x2_check_fn(cand_parsed, cand_raw) if x2_check_fn is not None else []:
             if usage_snap is not None:
                 usage_path.write_bytes(usage_snap)
-            receipt["rejected_reason"] = f"x2_failed_after_rewrite:{x2_errs}"
-            cur_findings = [f"X2 gates failed on rewrite: {x2_errs}"] + cur_findings[:4]
+            receipt["rejected_reason"] = f"x2_failed_after_rewrite:{refusals}"
             continue
         cand_x1d = [j.to_dict() for j in run_ibm_narrative_judges(narrative_sentence=str(cand_parsed.get("narrative_sentence") or "").strip(), claim_ledger=list(cand_parsed.get("claim_ledger") or []), judge_keys=judge_keys, companion_bullets_context=companion_text, mode=judge_mode, artifact_base=artifact_dir, allowed_fact_packet=allowed_fact_packet, targeting_context=targeting_context)]
         new_rank = _judge_rank(cand_x1d)

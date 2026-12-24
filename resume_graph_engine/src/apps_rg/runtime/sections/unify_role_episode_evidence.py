@@ -34,6 +34,7 @@ from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     slot_own_signals,
 )
 from apps_rg.runtime.contracts.writer_limits_ssot import unify_fact_copy_rule, unify_fact_copy_slot_rule
+from apps_rg.runtime.judges.intro_fact_packet import intro_writer_evidence_block
 
 UNIFY_ROLE_EPISODE_EVIDENCE_MARKER = "UNIFY_ROLE_EPISODE_EVIDENCE_PACK"
 # Unify's bullet slots (which bundle backs which base-resume bullet, and which slots keep their
@@ -583,6 +584,12 @@ def format_unify_role_episode_evidence_pack(
             header_lines.append(f"- {fid}")
     header = "\n".join(header_lines)
 
+    if section_id == "unify_narrative" and (evidence := intro_writer_evidence_block(runtime_payload)):
+        # The judges' own rows, word for word. Every other episode of the employer stays out: the writer could
+        # build its sentence on work the judges were never shown.
+        out = f"{header}\n\n{evidence}"
+        assert_unify_role_episode_evidence_pack_has_no_forbidden_leaks(out)
+        return out
     if section_id == "unify_narrative":
         blocks = [_format_narrative_bundle_block(b) for b in packet["role_episode_bundles"]]
         out = header + "\n\n" + "\n\n".join(blocks)
@@ -725,7 +732,8 @@ def format_unify_role_episode_evidence_pack(
             if _outcome_proof and _outcome_proof == str(_slot_fact.get("metric_raw") or _selected_metric_text)
             else "  metric_outcome_usage_contract: use exactly the selected_metric_outcome_id for this "
             f"bullet; {METRIC_LABEL_PLAIN_RULE}, as the bullet's delivery detail (what was built), "
-            "never as its result, and state the slot's mandatory_result below; record that one ID in "
+            "never as its result: take the token that reads most naturally there, put its words in the clause that says what "
+            "was built, and keep them out of the list of results, and state the slot's mandatory_result below; record that one ID in "
             "change_log.metric_outcome_ids; set metric_raw to that one ID; do not invent numbers."
             if _outcome_proof
             else "  metric_outcome_usage_contract: use exactly the selected_metric_outcome_id for this "

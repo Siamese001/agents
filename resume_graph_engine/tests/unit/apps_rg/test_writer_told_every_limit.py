@@ -162,7 +162,7 @@ def test_every_narrative_prompt_states_one_word_band_inside_the_gate() -> None:
 def test_narrative_rewrite_turns_state_the_one_band_and_the_gate_cap() -> None:
     src = (RUNTIME_ROOT / "sections" / "role_narrative_v2" / "blind_judge_and_loop.py").read_text(encoding="utf-8")
     assert "355 chars" not in src and not re.search(r"\(\d{2}-\d{2} words", src)
-    assert src.count("narrative_length_rule()") == 3
+    assert src.count("narrative_length_rule()") == 4
     rule = limits.narrative_length_rule()
     assert wc.stated_narrative_word_band(rule) == {f"{NARRATIVE_PREFERRED_WORD_MIN}-{NARRATIVE_PREFERRED_WORD_MAX}"}
     assert wc.stated_narrative_max_chars(rule) == {_num(NARRATIVE_MAX_CHARS)}

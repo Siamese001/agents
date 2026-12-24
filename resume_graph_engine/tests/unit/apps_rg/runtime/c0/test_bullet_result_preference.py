@@ -11,7 +11,6 @@ from apps_rg.runtime.c0.allocation.bullet_result_preference import (
     BULLET_RESULT_PREFERENCE_KEY,
     prefer_bullets_with_results,
     row_states_result,
-    work_reads_as_a_result,
 )
 from apps_rg.runtime.c0.allocation.contracts_and_validation import ResumeGraphAllocationError
 from apps_rg.runtime.c0.allocation.role_scope_coverage import row_states_role_scope
@@ -94,12 +93,15 @@ def test_the_slot_takes_the_best_work_that_states_a_result_and_the_other_slots_k
     assert receipt["slots_without_a_stated_result"] == []
 
 
-def test_a_word_match_without_a_result_to_state_comes_after_work_with_a_proof() -> None:
+def test_one_piece_of_work_without_a_result_is_never_traded_for_another() -> None:
+    """A word that only reads like a result ("practice scaling") once won the slot, and both reviewers marked the bullet down."""
     word = _row(SLOT, "reb_word", 4.0, metric="practice scaling for agent solutions")
-    assert work_reads_as_a_result(word) and not row_states_result(word)
+    assert not row_states_result(word)
     proof = _row(SLOT, "reb_result", 1.0, outcome="Reduced audit effort for reviewers.")
     assert _picked(_run([_row(SLOT, "reb_plain", 5.0), word, proof])[1])[SLOT] == "reb_result"
-    assert _picked(_run([_row(SLOT, "reb_plain", 5.0), word])[1])[SLOT] == "reb_word"
+    before, plan, receipt, calls = _run([_row(SLOT, "reb_plain", 5.0), word])
+    assert plan is before and calls == []
+    assert receipt["slots"][0]["decision"] == "no_candidate_states_a_result"
 
 
 def test_with_no_candidate_that_states_a_result_the_plan_stands_and_the_receipt_says_so() -> None:
@@ -181,14 +183,13 @@ def test_writing_guidance_in_the_outcome_field_is_not_a_stated_result() -> None:
     guidance = "Surface the slot's allocated verified graph metric_outcome_id (e.g., scanning sustaining 99.9% uptime)."
     assert experience_bullet_states_outcome(guidance)
     assert not row_states_result(_row(SLOT, "reb_x", 1.0, outcome=guidance))
-    assert not work_reads_as_a_result(_row(SLOT, "reb_x", 1.0, outcome=guidance))
 
 
-def test_a_slot_that_only_reads_as_a_result_keeps_its_work_and_the_receipt_says_it_has_none() -> None:
+def test_a_slot_that_only_reads_as_a_result_takes_work_that_states_one() -> None:
     word = _row(SLOT, "reb_word", 5.0, metric="workflow boundary validation")
-    before, plan, receipt, calls = _run([word, _row(SLOT, "reb_result", 3.0, outcome="Reduced audit effort for reviewers.")])
-    assert plan is before and not calls and receipt["slots"] == []
-    assert receipt["slots_without_a_stated_result"] == [SLOT]
+    _, plan, receipt, _ = _run([word, _row(SLOT, "reb_result", 3.0, outcome="Reduced audit effort for reviewers.")])
+    assert _picked(plan)[SLOT] == "reb_result"
+    assert receipt["slots_without_a_stated_result"] == []
 
 
 @pytest.mark.parametrize(
@@ -206,7 +207,7 @@ def test_the_real_allocation_leaves_no_bullet_slot_resultless_while_its_pool_hol
     receipt = plan[BULLET_RESULT_PREFERENCE_KEY]
     bullets = [r for r in plan["assignments"] if r["section_id"].endswith("_bullets")]
     assert receipt["slots_without_a_stated_result"] == sorted(r["claim_unit_id"] for r in bullets if not row_states_result(r))
-    resultless = [r["claim_unit_id"] for r in bullets if not work_reads_as_a_result(r)]
+    resultless = [r["claim_unit_id"] for r in bullets if not row_states_result(r)]
     explained = {e["slot_id"] for e in receipt["slots"] if e["decision"] != "slot_takes_work_that_states_a_result"}
     assert set(resultless) <= explained
     assert any(e["decision"] == "slot_takes_work_that_states_a_result" for e in receipt["slots"])

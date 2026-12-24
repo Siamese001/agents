@@ -2447,6 +2447,25 @@ def role_scope_judge_evidence(section_plan: Any) -> dict[str, Any] | None:
     }
 
 
+def _summary_fact_wording_rule(shared: Sequence[str], led: Sequence[str], exception: str) -> str:
+    """The word-run limit of ``role_scope_gates`` with the wording it is measured on.
+
+    The limit used to speak of "that fact's wording" without quoting it, while the role-needs list prints the same
+    sentence as the work to show: a first draft kept "platform capabilities into repeatable commercial" and was refused.
+    Only a sentence that names the team and no other figure is quoted; every other figure of the fact is the summary's.
+    """
+    limit = "do not" if exception else "Do not"
+    team_figures = set(re.findall(r"\d+", " ".join(led)))
+    quoted = " / ".join(
+        f'"{s}"' for s in shared if any(g.lower() in s.lower() for g in led) and set(re.findall(r"\d+", s)) <= team_figures
+    )
+    return (
+        f"{exception}{limit} reuse more than {ROLE_SCOPE_MAX_SHARED_WORD_RUN} consecutive words of that fact's wording"
+        + (f", which includes: {quoted}" if quoted else "")
+        + ". That holds where the role-needs list or the evidence prints the same words: tell the work in words of your own."
+    )
+
+
 def role_scope_prompt_block(section_plan: Any) -> str:
     """Prompt block telling a role narrative to say who the role led ("" when its facts state no one).
 
@@ -2510,16 +2529,15 @@ def role_scope_prompt_block(section_plan: Any) -> str:
             "summary and here, so it is the one exception to any instruction to keep numbers out of this "
             "sentence. Every other figure of that fact stays in the executive summary: leave out its "
             "charter and program counts, its budget, portfolio, and statement-of-work money, and every other "
-            "detail the executive summary owns. Apart from that team size, do not reuse more than "
-            f"{ROLE_SCOPE_MAX_SHARED_WORD_RUN} consecutive words of that fact's wording."
+            "detail the executive summary owns. "
+            + _summary_fact_wording_rule(shared, led, "Apart from that team size, ")
         )
         if exact := shared_team_size_exact_rule(section_plan):
             lines.append(exact)
     elif shared:
         lines.append(
             "The executive summary is built on the same fact. Name the team in this role's own words: "
-            "leave out every detail the executive summary owns, and do not reuse more than "
-            f"{ROLE_SCOPE_MAX_SHARED_WORD_RUN} consecutive words of that fact's wording."
+            "leave out every detail the executive summary owns. " + _summary_fact_wording_rule(shared, led, "")
         )
     return "\n".join([*lines, "</ROLE_SCOPE>"])
 
@@ -3263,7 +3281,8 @@ def metric_restatement_form_rule() -> str:
 # The outcome line of a slot with no approved result (``row_states_result``): the check asks it for none.
 BULLET_FINISHED_WORK_RULE = (
     "The approved evidence states no measured result for this work: say what the finished work provides, as "
-    "the evidence states it, and never add a result no statement states"
+    "the evidence states it, and tell it as what that work lets its users or systems do, not as one more part hung on "
+    "with 'with'; never add a result no statement states"
 )
 
 
@@ -3728,7 +3747,10 @@ def bullet_resultless_slots_rule(slot_ids: Iterable[str]) -> str:
     names = ", ".join(slots)
     return (
         f"NO APPROVED RESULT, only for {names}: the approved text of this work states no result, so only here a result "
-        "is not asked for. State the specific action, its scope and the named technology or delivery detail; use a result "
+        "is not asked for. State the specific action, its scope and the named technology or delivery detail. The reviewers "
+        "still ask what each piece of work came to, so end on what its own statements say it was for or put in place: who "
+        "uses it and what they do with it. Where the slot's evidence gives a verified result without its figure, state that "
+        "result in words. Use a result "
         "verb or state an effect only where one of this work's own statements says it happened. Wherever these instructions ask for a result or an outcome, they mean every "
         f"bullet but {names}, and each of those is invalid without its result."
     )
@@ -3931,7 +3953,8 @@ def bullet_metric_detail_note(*, slot_has_result: bool = True) -> str:
         )
     return (
         "this slot's approved text states work and no business result, so this delivered detail completes the "
-        "bullet: say what was done, then what it was delivered with. State an effect only where one of this work's "
+        "bullet: tell it as part of the same action, as something the candidate did or built, never as an add-on ('delivered "
+        "with ...'). State an effect only where one of this work's "
         "own statements says it happened: work moved off old code was moved, not said to be eliminated, reduced or enabled"
     )
 

@@ -138,7 +138,8 @@ def check_narrative_technical_specificity(
 ) -> NarrativeQualityResult:
     """Require ≥1 named mechanism or technology token from the mechanism vocab."""
     vocab = mechanism_vocab if mechanism_vocab is not None else MECHANISM_VOCAB
-    tokens = set(_tokenize(text))
+    # A hyphenated compound names each of its parts: "hybrid-cloud workloads" names cloud.
+    tokens = {part for token in _tokenize(text) for part in (token, *token.split("-"))}
     hits = list(vocab & tokens)
     passed = len(hits) >= 1
     return NarrativeQualityResult(

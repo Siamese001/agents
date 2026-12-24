@@ -428,6 +428,44 @@ def test_rewrite_block_quotes_every_judge_span_and_names_the_words_evidence_lack
     assert judge_quoted_span_rewrite_block([{"pass": True, "findings": ["x [Y]: z"]}]) == ""
 
 
+def _run_insurtech_intro_stage(lg: Any, tmp_path: Path) -> dict[str, Any]:
+    """The generation stage of one job intro; the caller has replaced its writer, checks and judges."""
+    payload = {**_narrative_runtime_payload(), "run_id": "run-narr-1", "jd_text": "JD", "briefing": "Brief"}
+    pool = SimpleNamespace(
+        bullet_rows=NARRATIVE_FACTS, allowed_fact_ids=NARRATIVE_ALLOWED, selected_fact_plan=payload["selected_fact_plan"],
+        proof_pool_metadata=payload["proof_pool_metadata"], proof_pool_digest="dig", proof_pool_ref="ref",
+        proof_source="augmented_skills_graph", broad_skills_ledger_ref="", broad_skills_ledger_digest="",
+        broad_skills_ledger_present=False, srfs_ref="", srfs_present=False, base_resume_override_used=False,
+        base_resume_fallback_used=False, targeting_inputs_used={}, section="insurtech_narrative",
+    )
+    base = {"candidate_name": "Candidate", "facts": {"employment": [{**ROLE_HEADER, "bullets": []}]}}
+    return lg.run_role_episode_generation_stage(
+        SimpleNamespace(
+            provider="external_claude", temperature=0.4, target_title="Chief AI Officer", target_company="Target",
+            jd_text="JD", briefing="Brief", mock_judges=False,
+        ),
+        {
+            "sid": "insurtech_narrative",
+            "cfg": _ROLE_LANES["insurtech_narrative"],
+            "max_output_tokens": 1200,
+            "run_id": "run-narr-1",
+            "artifact_dir": tmp_path,
+            "runtime_payload": payload,
+            "pool": pool,
+            "base": base,
+            "selected_fact_plan": payload["selected_fact_plan"],
+            "allowed_fact_ids": NARRATIVE_ALLOWED,
+            "facts": NARRATIVE_FACTS,
+            "companion_text": "",
+            "prompt_text": "Write the narrative",
+            "prompt_hash": "ph" * 10,
+            "compiled_obj": SimpleNamespace(system_preamble="sys"),
+            "generation_model": "writer-model",
+        },
+        provider_gateway_fn=lambda *_a, **_k: None,
+    )
+
+
 def test_role_episode_narrative_rewrite_turn_carries_the_judges_quoted_span(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -489,40 +527,7 @@ def test_role_episode_narrative_rewrite_turn_carries_the_judges_quoted_span(
         monkeypatch.setattr(mod, "run_role_episode_x2_gates", lambda **_k: [{"gate_id": "g1", "pass": True}])
         monkeypatch.setattr(mod, "_judge_rows", _judges)
 
-    payload = {**_narrative_runtime_payload(), "run_id": "run-narr-1", "jd_text": "JD", "briefing": "Brief"}
-    pool = SimpleNamespace(
-        bullet_rows=NARRATIVE_FACTS, allowed_fact_ids=NARRATIVE_ALLOWED, selected_fact_plan=payload["selected_fact_plan"],
-        proof_pool_metadata=payload["proof_pool_metadata"], proof_pool_digest="dig", proof_pool_ref="ref",
-        proof_source="augmented_skills_graph", broad_skills_ledger_ref="", broad_skills_ledger_digest="",
-        broad_skills_ledger_present=False, srfs_ref="", srfs_present=False, base_resume_override_used=False,
-        base_resume_fallback_used=False, targeting_inputs_used={}, section="insurtech_narrative",
-    )
-    base = {"candidate_name": "Candidate", "facts": {"employment": [{**ROLE_HEADER, "bullets": []}]}}
-    res = lg.run_role_episode_generation_stage(
-        SimpleNamespace(
-            provider="external_claude", temperature=0.4, target_title="Chief AI Officer", target_company="Target",
-            jd_text="JD", briefing="Brief", mock_judges=False,
-        ),
-        {
-            "sid": "insurtech_narrative",
-            "cfg": _ROLE_LANES["insurtech_narrative"],
-            "max_output_tokens": 1200,
-            "run_id": "run-narr-1",
-            "artifact_dir": tmp_path,
-            "runtime_payload": payload,
-            "pool": pool,
-            "base": base,
-            "selected_fact_plan": payload["selected_fact_plan"],
-            "allowed_fact_ids": NARRATIVE_ALLOWED,
-            "facts": NARRATIVE_FACTS,
-            "companion_text": "",
-            "prompt_text": "Write the narrative",
-            "prompt_hash": "ph" * 10,
-            "compiled_obj": SimpleNamespace(system_preamble="sys"),
-            "generation_model": "writer-model",
-        },
-        provider_gateway_fn=lambda *_a, **_k: None,
-    )
+    res = _run_insurtech_intro_stage(lg, tmp_path)
 
     assert len(sent) == 1, "one rewrite turn, accepted once the judges pass"
     revision = sent[0][-1]["content"]
@@ -533,6 +538,56 @@ def test_role_episode_narrative_rewrite_turn_carries_the_judges_quoted_span(
     assert "words in this span that your evidence does not contain: systems, middle, market" in revision
     assert "do not replace them with a different descriptor" in revision
     assert res["l2"]["narrative_sentence"] == rewrite
+
+
+def test_role_episode_turn_after_a_refused_rewrite_names_that_refusal_only(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """The next turn shows the sentence a code check refused with that check's reason, not the reviewers' older findings."""
+    import json
+
+    from apps_rg.runtime.sections import lane_perf_sync_helpers
+    from apps_rg.runtime.sections import role_episode_lane as rel_mod
+    from apps_rg.runtime.sections.role_episode import lane_generation as lg
+
+    opening = "Co-founded a stealth startup for AWS modernization of regulated insurance workloads, building the business cases on workload economics"
+    drafts = [f"{opening}{end}." for end in (" and insurer-owned controls", " and the shared-responsibility framing for insurer-owned controls", "")]
+    reason = "names no technology a reader would know"
+
+    def _result(sentence: str) -> ProviderResult:
+        row = {"claim_text": sentence, "source_fact_ids": NARRATIVE_ALLOWED}
+        return ProviderResult(
+            provider_requested="external_claude", provider_attempted=True, provider_available=True, exact_provider_error=None,
+            runtime_generation_status="REAL_LLM", model="writer-model", provider_response={},
+            raw_model_output=json.dumps({"narrative_sentence": sentence, "claim_ledger": [row], "source_fact_ids": NARRATIVE_ALLOWED}),
+        )  # fmt: skip
+
+    sent: list[list[dict[str, str]]] = []
+    queue = drafts[1:]
+
+    def _provider(_name: str, payload: dict[str, Any], **_k: Any) -> ProviderResult:
+        sent.append(list(payload["messages"]))
+        return _result(queue.pop(0))
+
+    def _gates(**kwargs: Any) -> list[dict[str, Any]]:
+        refused = kwargs["l2"].get("narrative_sentence") == drafts[1]
+        return [{"gate_id": "g1", "pass": not refused, "failure_reason": reason if refused else None}]
+
+    passing = [{"provider_key": "slot1_judge", "pass": True, "score": 1.0, "advisory_only": False, "findings": []}]
+    failing = [{**passing[0], "pass": False, "score": 0.4, "findings": ["an older finding"]}]
+    monkeypatch.setattr(lane_perf_sync_helpers, "invoke_role_episode_gateway_with_usage_scope", lambda **_k: _result(drafts[0]))
+    monkeypatch.setattr("apps_rg.runtime.providers.section_provider_call.call_section_model_provider", _provider)
+    for mod in (lg, rel_mod):
+        monkeypatch.setattr(mod, "rel_posix", lambda *_a, **_k: "artifacts/test/insurtech")
+        monkeypatch.setattr(mod, "apply_proof_pool_to_usage_ledger", lambda doc, _p: doc)
+        monkeypatch.setattr(mod, "run_role_episode_x2_gates", _gates)
+        monkeypatch.setattr(mod, "_judge_rows", lambda **k: failing if k["l2"].get("narrative_sentence") == drafts[0] else passing)
+
+    res = _run_insurtech_intro_stage(lg, tmp_path)
+
+    assert len(sent) == 2 and "an older finding" in sent[0][-1]["content"]
+    shown, note = sent[1][-2]["content"], sent[1][-1]["content"]
+    assert drafts[1] in shown and drafts[0] not in shown
+    assert reason in note and "an older finding" not in note
+    assert res["l2"]["narrative_sentence"] == drafts[2]
 
 
 def test_unify_and_ibm_narrative_rewrites_lead_with_the_quoted_span() -> None:

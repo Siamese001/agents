@@ -30,6 +30,7 @@ from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     slot_own_intent,
     slot_own_signals,
 )
+from apps_rg.runtime.judges.intro_fact_packet import intro_writer_evidence_block
 from apps_rg.runtime.judges.judge_evidence_statements import mask_unallocated_figures
 from apps_rg.runtime.base_resume_employment import employment_time_window, role_episode_bundle_title
 from apps_rg.runtime.sections.ibm_graph_role_episode_registry import (
@@ -510,6 +511,7 @@ def format_ibm_role_episode_evidence_pack(
         for fid in ordered:
             header_lines.append(f"- {fid}")
 
+    evidence = intro_writer_evidence_block(runtime_payload) if section_id == "ibm_narrative" else ""
     _plan_fact_by_slot: dict[str, dict[str, Any]] = {}
     for _pf in (plan.get("facts") or []):
         if isinstance(_pf, dict):
@@ -547,6 +549,8 @@ def format_ibm_role_episode_evidence_pack(
                 header_lines.append(f"- {_metric_label(mid)}")
         else:
             header_lines.append("- (none - all active slots are qualitative; do NOT emit numeric metrics)")
+    elif section_id == "ibm_narrative" and evidence:
+        header_lines.append("\nPROMOTABLE_METRIC_OUTCOME_IDS: none. This sentence states no figure; the bullets carry them.")
     else:
         header_lines.append(
             "\nPROMOTABLE_METRIC_OUTCOME_IDS "
@@ -557,6 +561,12 @@ def format_ibm_role_episode_evidence_pack(
 
     header = "\n".join(header_lines)
 
+    if section_id == "ibm_narrative" and evidence:
+        # The judges' own rows, word for word. Every other episode of the employer stays out: the writer could
+        # build its sentence on work the judges were never shown.
+        out = f"{header}\n\n{evidence}"
+        assert_ibm_role_episode_evidence_pack_has_no_forbidden_leaks(out)
+        return out
     if section_id == "ibm_narrative":
         blocks = [_format_narrative_bundle_block(b, skill_index=_skill_rows_by_id()) for b in packet["role_episode_bundles"]]
         out = header + "\n\n" + "\n\n".join(blocks)
@@ -671,7 +681,7 @@ def format_ibm_role_episode_evidence_pack(
         for _result in _results_without_figure:
             lines.append(
                 f"  verified_result_without_figure: {mask_unallocated_figures(_result, frozenset())} "
-                "(this slot states no figure: state this result in words without its number, or leave it out)"
+                "(this slot states no figure: state this result in words without its number)"
             )
         lines.append(
             "  bullet_intent: Compose a qualitative, outcome-oriented bullet grounded in slot_fact_story with NO numeric metric."

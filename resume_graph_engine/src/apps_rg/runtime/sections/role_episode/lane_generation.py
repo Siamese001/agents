@@ -526,6 +526,7 @@ def run_role_episode_generation_stage(
         cur_draft_raw = raw_output or ""
         cur_x2 = x2
         cur_x1d = x1d
+        cur_narrative = str(l2.get("narrative_sentence") or "")
         # Bullets: the judged draft each try is spliced into, and the slots its reviewers flagged.
         base_doc: dict[str, Any] = {}
         judged_bullets: list[Any] = []
@@ -564,7 +565,7 @@ def run_role_episode_generation_stage(
                 span_evidence = ""
             else:
                 comp_blob = " ".join(companion_text) if isinstance(companion_text, list) else str(companion_text or "")
-                narr_cur = str(l2.get("narrative_sentence") or cur_draft_raw)
+                narr_cur = cur_narrative or cur_draft_raw
                 comp_words = set(re.findall(r"[a-z]{4,}", comp_blob.lower()))
                 narr_words = set(re.findall(r"[a-z]{4,}", narr_cur.lower()))
                 stop_ok = {
@@ -820,6 +821,9 @@ def run_role_episode_generation_stage(
                             cur_x2 = cand_x2
                             if cfg.is_bullet_lane:
                                 base_doc = cand_parsed  # same open slots; every other bullet is the judged one
+                            else:
+                                # The next turn shows this refused sentence, so its note tells this refusal alone.
+                                cur_narrative, cur_x1d = str(cand_l2.get("narrative_sentence") or ""), []
                     finally:
                         if not rewrite_accepted and selection_snapshot is not None:
                             selection_path.write_bytes(selection_snapshot)
@@ -829,6 +833,7 @@ def run_role_episode_generation_stage(
                         cur_draft_raw = raw_output or ""
                         cur_x2 = x2
                         cur_x1d = x1d
+                        cur_narrative = str(l2.get("narrative_sentence") or "")
                         base_doc = {}
             else:
                 break

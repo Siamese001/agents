@@ -429,6 +429,14 @@ def build_companion_bullets_context(
         x1d_data=x1d_data,
     )
     rel_l2 = str(path.relative_to(repo)) if path.is_relative_to(repo) else str(path)
+    from apps_rg.runtime.judges.intro_fact_packet import COMPANION_SOURCE_FACTS_KEY, companion_source_facts
+
+    # The evidence each bullet was written from is the plan its own run froze, never a slot map or the base resume.
+    try:
+        run_payload = json.loads((path.parent / "runtime_payload.json").read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, OSError):
+        run_payload = {}
+    source_facts = companion_source_facts(run_payload.get("selected_fact_plan") if isinstance(run_payload, dict) else None, bullet_ids)
     x3_ref_val: str | None = None
     if x3_path.is_file():
         x3_ref_val = str(x3_path.relative_to(repo)) if x3_path.is_relative_to(repo) else str(x3_path)
@@ -442,6 +450,7 @@ def build_companion_bullets_context(
         "bullet_ids": bullet_ids,
         "product_quality_status": product_quality_status,
         "x3_code": x3_code,
+        COMPANION_SOURCE_FACTS_KEY: source_facts,
     }
 
 
