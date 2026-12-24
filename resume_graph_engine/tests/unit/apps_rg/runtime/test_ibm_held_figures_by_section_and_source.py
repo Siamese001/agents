@@ -46,6 +46,19 @@ def test_another_employers_own_figure_stays(source: str) -> None:
     assert mask_ibm_held_figures(text, source_id=source) == text
 
 
+def test_a_joint_label_never_hides_an_employers_own_figure_in_its_own_section() -> None:
+    """``fact_partnerships_gtm_003`` is labeled "IBM / Unify Consulting"; the 30% upsell is Unify's approved metric."""
+    own = "30% upsell increase via cloud and streaming vendor co-sell bundling"
+    source = "fact_partnerships_gtm_003"
+    assert mask._owners(source)[0] == {True, False}
+    assert mask_ibm_held_figures(own, source_id=source, section_id="unify_bullets") == own
+    # A figure Unify's own text does not state stays hidden there, and an IBM section hides them all.
+    other = "Cut the cost of the run by 40% for a regulated financial client"
+    assert HIDDEN in mask_ibm_held_figures(other, source_id=source, section_id="unify_bullets")
+    for section_id in ("ibm_bullets", "ibm_narrative", "competencies"):
+        assert HIDDEN in mask_ibm_held_figures(own, source_id=source, section_id=section_id)
+
+
 @pytest.mark.parametrize("packet_for", [attach_episode_evidence, enrich_allowed_fact_packet_for_judges], ids=["skills_headline", "summary"])
 def test_a_skill_row_is_read_by_the_facts_its_skill_is_bound_to(packet_for: Any) -> None:
     rows = [

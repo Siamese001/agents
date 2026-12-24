@@ -653,13 +653,39 @@ def _words_counted(after: str, limit: int = 4) -> list[str]:
 
 def _is_people_count(before: str, value: int, after: str) -> bool:
     """Whether a number counts people: it stands before a people word, or before no other counted thing."""
+    if re.search(r"[A-Za-z]-\Z", before):  # "GPT-4"
+        return False
     counted = _words_counted(after)
     if any(_singular(word) in _PEOPLE_WORDS for word in counted):
         return True
     if any(_singular(word) in _DURATION_WORDS or (word.endswith("s") and not word.endswith("ss")) for word in counted):
         return False
+    # "Llama 3", "Phase 2": a capitalized word inside the sentence takes the number into its name.
+    if re.search(r"[^\s.:;]\s+[A-Z][A-Za-z]*\s\Z", before) and not after.startswith("-"):
+        return False
     # "in 2023", "SOC 2": a year, or part of a name.
     return not 1900 <= value <= 2100 and not re.search(r"\b[A-Z]{2,}\s\Z", before)
+
+
+def _number_value(match: re.Match[str]) -> int:
+    """The whole number ``_PLAIN_NUMBER_RE`` matched, in digits or words."""
+    if words := match.group("words"):
+        return sum(_NUMBER_WORDS[word] for word in re.split(r"[ -]", words.lower()))
+    return int(match.group("digits"))
+
+
+def _tells_growth_backwards(sentence: str, low: int, high: int) -> bool:
+    """True for "from 28 to 8" where the team grew from 8 to 28. "To 28 people, up from 8" keeps the order."""
+    ends: dict[int, re.Match[str]] = {}
+    for match in _PLAIN_NUMBER_RE.finditer(sentence):
+        ends.setdefault(_number_value(match), match)
+    first, second = ends.get(high), ends.get(low)
+    if first is None or second is None or first.start() > second.start():
+        return False
+    return bool(
+        re.search(r"\bfrom\s+(?:[a-z]+\s+){0,2}\Z", sentence[: first.start()], re.IGNORECASE)
+        or re.search(r"(?:\bto|[-\u2013])\s*\Z", sentence[: second.start()], re.IGNORECASE)
+    )
 
 
 def head_counts(sentence: str) -> list[str]:
@@ -667,10 +693,7 @@ def head_counts(sentence: str) -> list[str]:
     found: list[str] = []
     follows: tuple[int, bool] | None = None  # where the next number starts, and whether it counts people
     for match in reversed(list(_PLAIN_NUMBER_RE.finditer(sentence))):
-        if words := match.group("words"):
-            value = sum(_NUMBER_WORDS[word] for word in re.split(r"[ -]", words.lower()))
-        else:
-            value = int(match.group("digits"))
+        value = _number_value(match)
         # Both ends of "8 to 28 people" count what the last one counts.
         if follows and _RANGE_JOIN_RE.fullmatch(sentence[match.end() : follows[0]]):
             people = follows[1]
@@ -734,6 +757,8 @@ def shared_growth_problems(text: str | Sequence[str], label: str) -> list[str]:
             continue  # a head count of a group this sentence does not name
         for count in dict.fromkeys(c for c in counts if c not in growth):
             problems.append(f"gives the {group} a head count of {count}, which does not state {low} to {high}")
+        if _tells_growth_backwards(body, low, high):
+            problems.append(f"gives the growth of the {group} backwards; it grew from {low} to {high}")
         missing = [figure for figure in growth if figure not in counts]
         if len(missing) == 1:
             stated = growth[1 - growth.index(missing[0])]

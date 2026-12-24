@@ -87,6 +87,12 @@ def test_a_result_line_that_names_what_was_built_is_the_bullets_own_work() -> No
         ("Delivered a claims platform, delivering faster settlement.", []),
         ("Led delivery and sales, and sales grew.", []),
         ("Built", []),
+        ("Automated controls with automated tests.", []),
+        ("Automated controls and automated tests for cloud releases.", []),
+        ("Automated controls, automated tests, and automated reviews.", []),
+        ("Led an initiative led by the board.", []),
+        ("Automated controls and automated the release tests.", ["automated"]),
+        ("Built pipelines and built models.", ["built"]),
         ("", []),
     ],
 )
@@ -120,6 +126,18 @@ def test_a_fortune_rank_counts_nothing() -> None:
     assert not is_quantified_metric_outcome_text("Architected a runtime for a Fortune 200 utility client")
     assert is_quantified_metric_outcome_text("Led engagements for Fortune 500 enterprises and 12 clients")
     assert is_quantified_metric_outcome_text("Served 200 clients")
+
+
+@pytest.mark.parametrize(
+    "rank",
+    ["Fortune 500 clients", "a Fortune-500 client", "Global 2000 clients", "Forbes Global 2000 customers", "S&P 500 clients",
+     "Fortune 100/500 clients", "Fortune 500 and Global 2000 customers", "FTSE 100 institutions"],
+)
+def test_a_published_company_list_is_a_rank_and_no_result(rank: str) -> None:
+    text = f"Architected a runtime on AWS Bedrock for {rank}"
+    assert not is_quantified_metric_outcome_text(text)
+    assert not check_experience_bullet_evidence_density("b", text).passed
+    assert is_quantified_metric_outcome_text(f"{text} and 12 platforms")
 
 
 def test_a_slot_whose_approved_text_states_no_result_is_never_asked_for_a_result_verb() -> None:

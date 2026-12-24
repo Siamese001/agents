@@ -3052,14 +3052,37 @@ def bullet_one_work_rule() -> str:
     )
 
 
+_CLAUSE_LINK_RE = re.compile(r"(?:[,;:]|\b(?:and|or|but|then|while|that|which|who))\s*\Z")
+_CLAUSE_BREAK_RE = re.compile(r"[,;:]\s*(?:and|but|then)\s+\Z")
+_LIST_BEFORE_RE = re.compile(r",[^,;:]{1,40},\s*(?:and|but|then)\s+\Z")
+_OBJECT_OPENER_RE = re.compile(r"\s+(?:an?|the|its|their|his|her|our|each|every|all|both|one|two|three|new|\d)\b")
+
+
+def _opens_a_clause(text: str, start: int, end: int) -> bool:
+    """True when the verb at ``text[start:end]`` opens a clause: "..., and built Y", "that led the move".
+
+    An "-ed" word is as often an adjective ("controls with automated tests", "and automated tests"). It opens a
+    clause when an object follows it ("and automated the tests"), or after a comma and "and" that end no list.
+    """
+    before, after = text[:start], text[end:]
+    if not _CLAUSE_LINK_RE.search(before) or re.match(r"\s+by\b", after):
+        return False
+    if text[start:end] in _IRREGULAR_PAST_ACTION_VERBS or _OBJECT_OPENER_RE.match(after):
+        return True
+    return bool(_CLAUSE_BREAK_RE.search(before)) and not _LIST_BEFORE_RE.search(before)
+
+
 def bullet_repeated_opening_verbs(text: str) -> list[str]:
-    """The opening verbs ("Built ...", "Designed and implemented ...") that ``text`` writes a second time.
+    """The opening verbs ("Built ...", "Designed and implemented ...") that open another clause of ``text`` too.
 
     Whole words only: "purpose-built" does not repeat "built", and "delivering" does not repeat "delivered".
     """
-    words = re.findall(r"(?<![\w-])[a-z]+(?![\w-])", str(text or "").lower())
-    openers = words[:1] + [w for w in words[2:3] if words[1] == "and" and is_experience_strong_action_verb(w)]
-    return [w for w in dict.fromkeys(openers) if is_experience_strong_action_verb(w) and words.count(w) > 1]
+    body = str(text or "").lower()
+    found = [(m.group(0), m.start(), m.end()) for m in re.finditer(r"(?<![\w-])[a-z]+(?![\w-])", body)]
+    opening = 3 if len(found) > 2 and found[1][0] == "and" and is_experience_strong_action_verb(found[2][0]) else 1
+    openers = [w for w, _, _ in found[:opening] if is_experience_strong_action_verb(w)]
+    again = {w for w, start, end in found[opening:] if w in openers and _opens_a_clause(body, start, end)}
+    return [w for w in dict.fromkeys(openers) if w in again]
 
 
 def is_experience_strong_action_verb(word: str) -> bool:
@@ -3081,9 +3104,9 @@ def is_experience_strong_action_verb(word: str) -> bool:
 
 def experience_bullet_states_outcome(text: str) -> bool:
     """True when ``text`` states a business or delivery outcome by the density gate's test."""
-    from apps_rg.runtime.contracts.metric_lexical_primitives import is_quantified_metric_outcome_text
+    from apps_rg.runtime.contracts.metric_lexical_primitives import is_quantified_metric_outcome_text, without_company_ranks
 
-    value = str(text or "")
+    value = without_company_ranks(text)
     return bool(
         EXPERIENCE_BULLET_NUMERIC_SIGNAL_RE.search(value)
         or is_quantified_metric_outcome_text(value)

@@ -51,6 +51,9 @@ def _gate(text: str) -> dict[str, Any]:
         "Led an engineering organization that more than tripled, from 8 to 28 people.",
         "Led an engineering organization that grew from 8 people to 28 people.",
         "Led an engineering organization that grew from 8 to 28 people in two years, serving 12 clients in 2023.",
+        "Led an engineering organization that grew to 28 people, up from 8, on one platform.",
+        "Grew the engineering organization from 8 to 28 people and moved its agents to GPT-4 and Llama 3.",
+        "Grew the engineering organization from 8 to 28 people on a GPT-4 engineering platform.",
     ],
 )
 def test_a_natural_growth_sentence_passes_and_counts_as_the_shared_figure(text: str) -> None:
@@ -67,6 +70,9 @@ def test_a_natural_growth_sentence_passes_and_counts_as_the_shared_figure(text: 
         ("Led an engineering organization that grew from 8 to 28 people and later to 40.", "head count of 40"),
         ("Led an engineering organization that grew from eight to thirty-eight people.", "head count of 38"),
         ("Led an engineering organization that grew from 8 to 28+ people.", "head count of 28+"),
+        ("Led an engineering organization that grew from 28 to 8 people.", "backwards"),
+        ("Took the engineering organization from twenty-eight engineers to eight.", "backwards"),
+        ("Led the engineering organization of Unify, a 40-person team.", "head count of 40"),
         ("Grew the engineering organization to 28 people.", "gives 28 without the other figure"),
         ("Led a 28-person engineering organization.", "gives 28 without the other figure"),
         ("Led the engineering organization and grew the sales organization from 8 to 28 people.", "to another group"),

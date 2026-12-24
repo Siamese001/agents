@@ -43,6 +43,8 @@ HELD_SPELLINGS = (
     ("forty percent faster submissions", "40%"),
     ("fifty percent faster onboarding", "50%"),
     ("50-percent faster onboarding", "50%"),
+    ("30-45% lower cost", "30%"),
+    ("20 to 30% lower cost", "30%"),
 )
 
 NOT_HELD = (
@@ -65,6 +67,11 @@ NOT_HELD = (
     "Modernization Deals 15m",
     "skill_customer_satisfaction_nps_25pct",
 )
+
+
+@pytest.mark.parametrize("span", ["30-40%", "30 to 40%", "30\u201345 percent", "20-30%", "thirty to forty percent"])
+def test_a_range_with_a_held_end_is_masked_whole(span: str) -> None:
+    assert redact_ibm_held_figures(f"cut run cost by {span} in a year") == "cut run cost by [held figure] in a year"
 
 
 @pytest.mark.parametrize("text,figure", HELD_SPELLINGS)

@@ -10,7 +10,8 @@ same source sentences also reach the Skills, headline, summary and whole-resume 
   employer word in it ("exp_ibm_001").
 
 A source that belongs to IBM and another employer, or that nothing here knows, is masked too, except a figure
-only the other employer's own verified text states: another employer's 30 percent stays. A text with no source at
+only the other employer's own verified text states: another employer's 30 percent stays. In another employer's own
+section a joint source ("IBM / Unify Consulting") hides no sentence that employer's own verified text holds. A text with no source at
 all is masked when it is IBM's sentence.
 """
 from __future__ import annotations
@@ -161,7 +162,12 @@ def _employer_text(ibm: bool) -> str:
     return " | ".join(text for source, text in inventory.texts.items() if inventory.employers[source] == {ibm})
 
 
-def _mask(text: str, source_id: str) -> str:
+def _is_another_employers(section_id: str) -> bool:
+    """Whether ``section_id`` is a role section of an employer other than IBM ("unify_bullets")."""
+    return _known_employers()[1].get(section_id.split("_", 1)[0]) is False
+
+
+def _mask(text: str, source_id: str, section_id: str = "") -> str:
     """``text`` with its held figures masked, unless its source or its own words are another employer's."""
     held = scan_ibm_held_figures(text)
     if not held:
@@ -177,6 +183,8 @@ def _mask(text: str, source_id: str) -> str:
         return redact_ibm_held_figures(text) if quoted and key in _employer_text(True) else text
     if not owners:
         return text if quoted and key in _employer_text(False) else redact_ibm_held_figures(text)
+    if quoted and _is_another_employers(section_id) and key in _employer_text(False):
+        return text
     inventory = _inventory()
     ours, others = (
         " | ".join(inventory.texts.get(s, "") for s in sorted(resolved) if inventory.employers.get(s) == {ibm})
@@ -216,7 +224,7 @@ def mask_ibm_held_figures(evidence: Any, *, source_id: str = "", section_id: str
     if isinstance(evidence, str):
         if section_id.startswith(IBM_SECTION_PREFIX):
             return redact_ibm_held_figures(evidence)
-        return _mask(evidence, source_id)
+        return _mask(evidence, source_id, section_id)
     if isinstance(evidence, Mapping):
         source = _row_source(evidence, source_id)
         out: dict[Any, Any] = {}

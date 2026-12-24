@@ -137,6 +137,9 @@ _HELD_NUMBER_WORDS: Final[dict[str, str]] = {
     "50": "fifty",
 }
 _HELD_PERCENT_UNIT = r"(?:%|percent\b|per\s+cent\b)"
+# "30-40%", "30 to 40 percent": the unit is written once, after the second end, and belongs to both.
+_PERCENT_RANGE_END = rf"(?:\d+(?:\.\d+)?|{'|'.join(_HELD_NUMBER_WORDS.values())})"
+_PERCENT_RANGE_JOIN = r"\s*(?:-|\u2013|\u2014|\bto\b)\s*"
 _HELD_MILLION_UNIT = r"(?:mm|mn|mil|million|m)\b"
 _HELD_CURRENCY_PREFIX = r"(?:US\s*\$|\$|\bUSD\s*)"
 _HELD_CURRENCY_SUFFIX = r"(?:dollars|usd)\b"
@@ -149,8 +152,13 @@ def _held_figure_pattern(figure: str) -> re.Pattern[str]:
     digits = rf"{re.escape(number)}(?:\.0+)?"
     word = _HELD_NUMBER_WORDS.get(number)
     if figure.endswith("%"):
+        # A range with this figure at either end is one figure: masking one end left "30-[held figure]".
+        unit = rf"\s*-?\s*(?:{_HELD_PERCENT_UNIT}|pct\b)"
+        end = rf"(?:{digits}|{word})" if word else digits
         # A whole number only: "150%" and "0.50%" are not "50%".
         alternatives = [
+            rf"(?<![\w.$]){end}{_PERCENT_RANGE_JOIN}{_PERCENT_RANGE_END}{unit}",
+            rf"(?<![\w.$]){_PERCENT_RANGE_END}{_PERCENT_RANGE_JOIN}{end}{unit}",
             rf"(?<![\d.]){digits}\s*-?\s*{_HELD_PERCENT_UNIT}",
             # "30 pct" / "30pct" as prose, never inside an identifier such as skill_nps_25pct
             rf"(?<![\w.]){digits}\s*-?\s*pct\b",
@@ -480,8 +488,7 @@ QUANTIFIED_METRIC_OUTCOME_RE: Final[re.Pattern[str]] = re.compile(
     r"(?:<\s*)?\b\d+(?:\.\d+)?[-\s]+(?:hour|day|week|month|year|yr)s?\b|"
     r"\b\d+\s+to\s+\d+\b|"
     r"\b(?:zero|0)\s+(?:rollbacks?|red\s+escalations?|manual\s+gates?|defects?|outages?|breaches?|incidents?|downtime)\b|"
-    # "a Fortune 200 utility client" ranks the client; it counts nothing and states no result.
-    r"(?<!bcbs\s)(?<!soc\s)(?<!iso\s)(?<!fortune\s)\b\d[\d,]*(?:\.\d+)?[kmb]?\+?\s+(?:[a-z0-9/&()-]+\s+){0,6}"
+    r"(?<!bcbs\s)(?<!soc\s)(?<!iso\s)\b\d[\d,]*(?:\.\d+)?[kmb]?\+?\s+(?:[a-z0-9/&()-]+\s+){0,6}"
     r"(?:records?|signals?|workloads?|databases?|waves?|controls?|patterns?|blueprints?|"
     r"packages?|reviews?|pursuits?|architectures?|environments?|engineers?|entities?|"
     r"dependencies|violations?|accounts?|institutions?|rollbacks?|escalations?|defects?|"
@@ -493,9 +500,23 @@ QUANTIFIED_METRIC_OUTCOME_RE: Final[re.Pattern[str]] = re.compile(
 )
 
 
+# "Fortune 500 clients", "a Fortune-500 client", "Global 2000 clients", "S&P 500 clients": the number names a
+# published list that ranks companies. It counts nothing the work did, so it states no result.
+_COMPANY_RANK_RE: Final[re.Pattern[str]] = re.compile(
+    r"\b(?:(?:fortune|forbes|ftse|inc\.?|am\s?law|russell|s\s?&\s?p)(?:\s+global)?[\s-]+\d[\d,]*|global[\s-]+(?:500|1,?000|2,?000|5,?000))\b"
+    r"(?:\s*(?:/|-|\u2013|\bto\b)\s*\d[\d,]*\b)?",
+    re.IGNORECASE,
+)
+
+
+def without_company_ranks(value: str) -> str:
+    """``value`` less the rank of each company list it names ("Fortune 500 clients" -> "clients")."""
+    return _COMPANY_RANK_RE.sub(" ", str(value or ""))
+
+
 def is_quantified_metric_outcome_text(value: str) -> bool:
     """True when ``value`` expresses a concrete quantified outcome rather than a qualitative surface."""
-    text = str(value or "").strip()
+    text = without_company_ranks(value).strip()
     if not text:
         return False
     if extract_exact_metric_value_unit(text)[0]:
@@ -759,7 +780,7 @@ __all__ = [
     "ibm_held_metric_figures_label", "ibm_held_metric_spellings", "ibm_section_held_figures",
     "held_figures_for_section", "SUMMARY_LEVEL_HELD_FIGURE_SECTIONS", "VALUE_BAR_SECTION_ID", "ibm_held_figure_slot_id", "planned_ibm_held_figures",
     "redact_ibm_held_figures", "scan_held_figures", "scan_ibm_held_figures", "strip_held_figures",
-    "is_quantified_metric_outcome_text", "one_significant_digit_lower_bound", "renders_sanctioned_lower_bound",
+    "is_quantified_metric_outcome_text", "without_company_ranks", "one_significant_digit_lower_bound", "renders_sanctioned_lower_bound",
     "metric_surface_tokens", "metric_token_visible_in_text", "narrative_ledger_tokens",
     "normalize_dollar_token", "normalize_metric_signature", "normalize_numeric_token",
     "proof_fact_surface_tokens", "semantic_overlap_tokens", "stem_token", "surface_norm",
