@@ -123,12 +123,12 @@ def test_orchestrator_follow_up_single_draft_passes_all_lenses(
 
 
 def test_mission_loader_load_from_dict_honors_chosen_bullets_recipient_class_and_distance() -> None:
-    """Defect 8: MissionLoader.load_from_dict parses the chosen base resume bullets, recipient_class, and relationship_distance."""
+    """Defect 8: MissionLoader.load_from_dict parses the chosen career records, recipient_class, and relationship_distance."""
     payload = {
         "sender_profile": {
             "name": "Amit Ayer",
             "title": "SVP of Distributed Systems",
-            "base_resume_bullet_ids": ["bul_insurtech_003"],
+            "career_record_ids": ["reb_insurtech_resilient_core_operations"],
         },
         "recipient_profile": {
             "name": "Marcus Vance",
@@ -146,7 +146,7 @@ def test_mission_loader_load_from_dict_honors_chosen_bullets_recipient_class_and
 
     cand, opp = MissionLoader.load_from_dict(payload, default_id="custom_01")
     assert len(cand.verified_facts) == 1
-    assert cand.verified_facts[0].source_reference == "base_resume:bul_insurtech_003"
+    assert cand.verified_facts[0].source_reference == "career_record:reb_insurtech_resilient_core_operations"
     assert opp.recipient_class == RecipientClass.BOARD_MEMBER
     assert opp.relationship_distance == RelationshipDistance.WARM_REFERRAL
     assert opp.company_name == "Citigroup"

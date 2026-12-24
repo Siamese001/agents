@@ -7,7 +7,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from infrastructure.config.base_resume_reader import load_base_resume
+from infrastructure.config.career_record_reader import load_career_records
 
 
 def _run_cli(args: list[str]) -> subprocess.CompletedProcess[str]:
@@ -85,9 +85,9 @@ def test_cli_run_preserves_sender_profile_title_when_role_passed_with_brief(tmp_
 
 
 def test_cli_validate_honors_company_and_priority_flags() -> None:
-    # 1. Valid grounded draft with matching --company and --priority and grounded base resume metrics
-    job, bullet = load_base_resume().find_bullet("bul_unify_006")
-    statement = bullet.statement
+    # 1. Valid grounded draft with matching --company and --priority and a grounded career record
+    record = load_career_records().find("reb_unify_platform_commercialization_leadership")
+    job, statement = record.job, record.statement
     body = (
         "Charles, given Truist's focus on enterprise AI governance, I wanted to connect. "
         f"As {job.title} at {job.employer}, I {statement[0].lower()}{statement[1:]} "

@@ -19,12 +19,12 @@ from apps_lic.domain.models import (
     require_only_known_sender_keys,
     resolve_recipient_class,
 )
-from infrastructure.config.base_resume_reader import BaseResumeError
+from infrastructure.config.career_record_reader import CareerRecordError
 
 # What sender_profile may hold. "title" and "target_title" name the role being sought, not a job that was held.
 _SENDER_PROFILE_KEYS = frozenset(
     {"name", "title", "target_title", "key_competencies", "linkedin_url", "github_url", "phone", "email", "location",
-     "base_resume_bullet_ids"}
+     "career_record_ids"}
 )
 _SENDER_CLAIM_KEYS = frozenset(
     {"verified_facts", "candidate_facts", "current_title", "current_employer", "candidate_background", "candidate_summary"}
@@ -157,8 +157,8 @@ class MissionLoader:
         return candidate, opportunity
 
     @staticmethod
-    def _sender_bullet_ids(*sources: Dict[str, Any]) -> Any:
-        """The base resume bullets a mission chooses, or None for the profile's own list.
+    def _sender_record_ids(*sources: Dict[str, Any]) -> Any:
+        """The career records a mission chooses, or None for the profile's own list.
 
         A mission may not state facts about the sender or the sender's current job.
         """
@@ -166,12 +166,13 @@ class MissionLoader:
         for source in sources:
             stated = sorted(k for k in _SENDER_CLAIM_KEYS if source.get(k))
             if stated:
-                raise BaseResumeError(
-                    f"A mission may not state {', '.join(stated)} for the sender. The sender's facts, title and employer "
-                    "come only from the base resume: list base_resume_bullet_ids instead."
+                raise CareerRecordError(
+                    f"A mission may not state {', '.join(stated)} for the sender. The sender's facts "
+                    "come only from the career records and the title and employer from the "
+                    "base resume: list career_record_ids instead."
                 )
             if chosen is None:
-                chosen = source.get("base_resume_bullet_ids")
+                chosen = source.get("career_record_ids")
         return chosen
 
     @staticmethod
@@ -192,7 +193,7 @@ class MissionLoader:
                 "candidate_id": f"cand_{default_id}",
                 "full_name": sp.get("name") or None,
                 "target_title": sp.get("target_title") or sp.get("title") or jd.get("title") or default_cand.target_title,
-                "base_resume_bullet_ids": MissionLoader._sender_bullet_ids(sp, data),
+                "career_record_ids": MissionLoader._sender_record_ids(sp, data),
                 "key_competencies": MissionLoader._coerce_str_list(raw_comps) if raw_comps is not None else None,
                 "linkedin_url": sp.get("linkedin_url") or None,
                 "github_url": sp.get("github_url") or None,
@@ -256,7 +257,7 @@ class MissionLoader:
                 "candidate_id": f"cand_{default_id}",
                 "full_name": data.get("candidate_name") or default_cand.full_name,
                 "target_title": data.get("candidate_title") or data.get("target_title") or data.get("target_role") or default_cand.target_title,
-                "base_resume_bullet_ids": MissionLoader._sender_bullet_ids(data),
+                "career_record_ids": MissionLoader._sender_record_ids(data),
             }
             candidate = CandidateProfileLoader.load_default(overrides=overrides)
             opportunity = TargetOpportunity(
@@ -282,7 +283,7 @@ class MissionLoader:
                     "candidate_id": f"cand_{default_id}",
                     "full_name": payload.get("candidate_name") or None,
                     "target_title": payload.get("target_title") or role,
-                    "base_resume_bullet_ids": MissionLoader._sender_bullet_ids(payload, data),
+                    "career_record_ids": MissionLoader._sender_record_ids(payload, data),
                 }
             )
             target_co = str(payload.get("company_name") or payload.get("target_company") or "Target Enterprise").strip()
