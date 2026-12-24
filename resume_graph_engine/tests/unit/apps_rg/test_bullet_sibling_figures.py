@@ -18,6 +18,7 @@ from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     BULLET_PROOF_TEXT_KEY,
     BULLET_SIBLING_FIGURES_KEY,
     bullet_proof_figures,
+    bullet_result_figures,
     bullet_sibling_figures_rule,
     distinct_sibling_bullet_proofs,
     experience_bullet_mandatory_proof,
@@ -130,3 +131,54 @@ def test_the_role_episode_writer_states_the_sibling_figures_for_its_slot() -> No
     lines = _allocated_proof_lines(entry, bullet_lane=True)
     assert any(bullet_sibling_figures_rule(row[BULLET_SIBLING_FIGURES_KEY]) in line for line in lines)
     assert not any("SIBLING FIGURES" in line for line in _allocated_proof_lines(entry, bullet_lane=False))
+
+
+# --- A before-and-after pair of times is one figure ---------------------------------------------
+
+
+def _approved_reporting_result() -> str:
+    """The approved wording of the one InsurTech result that is told in two times."""
+    import json
+    import re
+    from pathlib import Path
+
+    import apps_rg
+
+    bundles = json.loads((Path(apps_rg.__file__).parent / "fact_inventory" / "insurtech_role_episode_bundles.json").read_text(encoding="utf-8"))
+    found = re.findall(r'"([^"]*12 hours to under 45 minutes[^"]*)"', json.dumps(bundles, ensure_ascii=False))
+    assert found
+    return min(found, key=len)
+
+
+def _repeated_figures(first: str, second: str) -> dict[str, Any]:
+    from apps_rg.runtime.model_free_preflight.transport_guard import model_free_guard
+    from apps_rg.runtime.quality.overlap_engine import evaluate_bullets_section_overlap
+
+    bullets = [{"bullet_id": "bul_insurtech_001", "bullet_text": first}, {"bullet_id": "bul_insurtech_002", "bullet_text": second}]
+    with model_free_guard():
+        return dict(evaluate_bullets_section_overlap(bullets, section_id="insurtech_bullets").repeated_numbers)
+
+
+def test_the_approved_times_are_the_results_figure_however_a_bullet_words_them() -> None:
+    assert bullet_result_figures(_approved_reporting_result()) == ("12 hours to 45 minutes",)
+    for wording in (
+        "Cut batch reporting from 12 hours to <45 minutes.",
+        "Cut batch reporting to under 45 minutes from 12 hours.",
+        "Brought 12-hour batch reporting down to less than 45 minutes.",
+    ):
+        assert bullet_result_figures(wording) == ("12 hours to 45 minutes",)
+
+
+def test_one_time_saving_told_in_two_bullets_is_caught() -> None:
+    repeated = _repeated_figures(
+        "Moved actuarial reporting to a shared warehouse, which cut batch runs from 12 hours to under 45 minutes.",
+        "Rebuilt pricing data feeds, taking a report that needed 12 hours down to 45 minutes for underwriters.",
+    )
+    assert list(repeated) == ["12 hours to 45 minutes"]
+
+
+def test_two_unrelated_durations_are_no_repeat() -> None:
+    assert _repeated_figures(
+        "Ran a 12-hour recovery drill for the claims platform, and kept each failover test under 45 minutes.",
+        "Trained adjusters in 45 minutes on the new intake flow, and answered support requests within 12 hours.",
+    ) == {}

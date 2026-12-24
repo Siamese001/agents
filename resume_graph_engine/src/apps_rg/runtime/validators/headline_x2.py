@@ -343,7 +343,10 @@ def _extract_plan_fact_text_map(
     parsed_output: dict[str, Any] | None,
     fallback_facts: list[dict[str, Any]] | None = None,
     allowed_fact_ids: set[str] | list[str] | None = None,
+    allowed_fact_packet: Any = None,
 ) -> dict[str, str]:
+    """Each citable fact's text. ``allowed_fact_packet`` is the packet the writer was shown and the judges read:
+    its statements count as their fact's text, so the check reads what the writer read."""
     out: dict[str, str] = {}
     facts: list[dict[str, Any]] = []
     sfp: dict[str, Any] | None = None
@@ -404,6 +407,12 @@ def _extract_plan_fact_text_map(
             txt = _skill_id_to_grounding_text(sid)
             if txt:
                 out[sid] = txt
+    if allowed_fact_packet is not None:
+        from apps_rg.runtime.judges.grade_only_judge_packet import attach_episode_evidence
+        from apps_rg.runtime.judges.judge_evidence_statements import judge_evidence_statements
+
+        for statement in judge_evidence_statements(attach_episode_evidence(allowed_fact_packet)):
+            out[statement.fact_id] = f"{out.get(statement.fact_id, '')} {statement.text}".strip()
     return out
 
 
@@ -423,6 +432,7 @@ def repair_headline_segment_citations_for_grounding(
     claim_ledger: list[dict[str, Any]],
     fallback_facts: list[dict[str, Any]] | None = None,
     allowed_fact_ids: set[str] | None = None,
+    allowed_fact_packet: Any = None,
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     """Re-cite each X/Y/Z segment to the facts in selected_fact_plan whose claim_text shares
     the most content nouns with the segment. Closes Bug:HeadlineSegmentMiscitationByPROVIDER_MODEL
@@ -448,6 +458,7 @@ def repair_headline_segment_citations_for_grounding(
         parsed_output,
         fallback_facts=fallback_facts,
         allowed_fact_ids=allowed_fact_ids,
+        allowed_fact_packet=allowed_fact_packet,
     )
     if not fact_text_map:
         return list(claim_ledger or []), receipt
@@ -885,6 +896,7 @@ def evaluate_headline_literal_grounding(
     proof_pool_metadata: dict[str, Any] | None,
     allowed_fact_ids: set[str],
     fallback_facts: list[dict[str, Any]] | None = None,
+    allowed_fact_packet: Any = None,
 ) -> tuple[bool, dict[str, Any], str | None]:
     """Evaluate the exact literal-grounding predicate shared by X2 and repair."""
 
@@ -900,6 +912,7 @@ def evaluate_headline_literal_grounding(
             parsed_output,
             fallback_facts=fallback_facts,
             allowed_fact_ids=allowed_fact_ids,
+            allowed_fact_packet=allowed_fact_packet,
         ),
         positioning_bundles=bundles if isinstance(bundles, list) else None,
         allowed_fact_ids=allowed_fact_ids,
@@ -1463,6 +1476,7 @@ def run_headline_x2_gates(
         proof_pool_metadata=proof_pool_metadata,
         allowed_fact_ids=allowed_fact_ids,
         fallback_facts=fallback_facts,
+        allowed_fact_packet=allowed_fact_packet,
     )
     add(
         "x2_headline_xyz_literal_grounding",

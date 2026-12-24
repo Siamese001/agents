@@ -80,20 +80,25 @@ def retry_headline_proof_shape(messages: list[dict[str, str]], provider_payload:
     new_p["change_log"] = [*list(failed_snapshot.get("change_log") or []), *list(new_p.get("change_log") or []), {"operation": "headline_proof_shape_retry", "reason": reason}]
     return json.dumps(new_p, sort_keys=True, separators=(",", ":")), new_p, raw_snap
 
-def _pillar_statement_state(hl: str, parsed: dict[str, Any] | None, runtime_payload: dict[str, Any], allowed_fact_ids: set[str]) -> tuple[bool, str | None]:
-    """x2_headline_pillar_names_its_statement against the packet the headline judges read (and the writer was shown)."""
+def headline_judge_packet(runtime_payload: dict[str, Any], allowed_fact_ids: set[str]) -> list[dict[str, Any]]:
+    """The packet the headline judges read and the writer was shown."""
     from apps_rg.runtime.sections.headline_v2.evidence_firewall import build_headline_allowed_fact_packet
-    from apps_rg.runtime.validators.headline_x2 import check_headline_pillar_statement_binding
 
-    sfp = runtime_payload.get("selected_fact_plan")
-    pp_meta = runtime_payload.get("proof_pool_metadata")
-    packet = build_headline_allowed_fact_packet(
+    sfp, pp_meta = runtime_payload.get("selected_fact_plan"), runtime_payload.get("proof_pool_metadata")
+    return build_headline_allowed_fact_packet(
         selected_fact_plan=sfp if isinstance(sfp, dict) else {},
         proof_pool_ref="",
         proof_pool_digest="",
         allowed_fact_ids=sorted(str(x) for x in allowed_fact_ids),
         proof_pool_metadata=pp_meta if isinstance(pp_meta, dict) else None,
     )
+
+
+def _pillar_statement_state(hl: str, parsed: dict[str, Any] | None, runtime_payload: dict[str, Any], allowed_fact_ids: set[str]) -> tuple[bool, str | None]:
+    """x2_headline_pillar_names_its_statement against the packet the headline judges read (and the writer was shown)."""
+    from apps_rg.runtime.validators.headline_x2 import check_headline_pillar_statement_binding
+
+    packet = headline_judge_packet(runtime_payload, allowed_fact_ids)
     ok, _obs, reason = check_headline_pillar_statement_binding(
         headline_line=hl, claim_ledger=list((parsed or {}).get("claim_ledger") or []), allowed_fact_packet=packet
     )
@@ -160,11 +165,11 @@ def retry_headline_content_signal(
     final_grounding_ok, final_graph_ok = True, True
     if graph_active:
         fb_facts = runtime_payload.get("selected_fact_plan", {}).get("facts") if isinstance(runtime_payload.get("selected_fact_plan"), dict) else None
-        rep_led, _ = repair_headline_segment_citations_for_grounding(headline_line=final_hl, parsed_output=new_p, claim_ledger=list(new_p.get("claim_ledger") or []), fallback_facts=fb_facts, allowed_fact_ids=allowed_fact_ids)
+        rep_led, _ = repair_headline_segment_citations_for_grounding(headline_line=final_hl, parsed_output=new_p, claim_ledger=list(new_p.get("claim_ledger") or []), fallback_facts=fb_facts, allowed_fact_ids=allowed_fact_ids, allowed_fact_packet=headline_judge_packet(runtime_payload, allowed_fact_ids))
         new_p["claim_ledger"] = rep_led
         sync_selected_fact_plan_required_ids(new_p, runtime_payload, allowed_fact_ids)
         final_abs = headline_executive_abstraction_report(final_hl)
-        final_grounding_ok, _, _ = evaluate_headline_literal_grounding(headline_line=final_hl, parsed_output=new_p, claim_ledger=rep_led, proof_pool_metadata=runtime_payload.get("proof_pool_metadata") if isinstance(runtime_payload.get("proof_pool_metadata"), dict) else None, allowed_fact_ids=allowed_fact_ids, fallback_facts=fb_facts)
+        final_grounding_ok, _, _ = evaluate_headline_literal_grounding(headline_line=final_hl, parsed_output=new_p, claim_ledger=rep_led, proof_pool_metadata=runtime_payload.get("proof_pool_metadata") if isinstance(runtime_payload.get("proof_pool_metadata"), dict) else None, allowed_fact_ids=allowed_fact_ids, fallback_facts=fb_facts, allowed_fact_packet=headline_judge_packet(runtime_payload, allowed_fact_ids))
         fg_gate, _ = headline_graph_binding_repair_state(new_p, runtime_payload)
         final_graph_ok = bool(fg_gate is None or fg_gate.get("pass") is True)
         final_grounding_ok = final_grounding_ok and _pillar_statement_state(final_hl, new_p, runtime_payload, allowed_fact_ids)[0]
@@ -182,7 +187,7 @@ def _evaluate_content_signal_state(hl: str, parsed: dict[str, Any] | None, runti
     missing_abs = list(headline_executive_abstraction_report(hl).get("segments_missing_executive_abstraction") or [])
     graph_active = headline_graph_content_contract_active(parsed, runtime_payload, allowed_fact_ids)
     fb_facts = runtime_payload.get("selected_fact_plan", {}).get("facts") if isinstance(runtime_payload.get("selected_fact_plan"), dict) else None
-    g_ok, g_obs, g_fail = evaluate_headline_literal_grounding(headline_line=hl, parsed_output=parsed or {}, claim_ledger=list((parsed or {}).get("claim_ledger") or []), proof_pool_metadata=pp_meta, allowed_fact_ids=allowed_fact_ids, fallback_facts=fb_facts) if graph_active else (True, {}, None)
+    g_ok, g_obs, g_fail = evaluate_headline_literal_grounding(headline_line=hl, parsed_output=parsed or {}, claim_ledger=list((parsed or {}).get("claim_ledger") or []), proof_pool_metadata=pp_meta, allowed_fact_ids=allowed_fact_ids, fallback_facts=fb_facts, allowed_fact_packet=headline_judge_packet(runtime_payload, allowed_fact_ids)) if graph_active else (True, {}, None)
     gb_gate, gb_ctx = headline_graph_binding_repair_state(parsed, runtime_payload) if graph_active else (None, [])
     clarity = headline_resume_native_clarity_report(hl)
     pillar_ok, pillar_fail = _pillar_statement_state(hl, parsed, runtime_payload, allowed_fact_ids) if graph_active else (True, None)

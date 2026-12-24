@@ -8,6 +8,7 @@ from apps_rg.runtime.c0.section_proof_loader import apply_proof_pool_to_usage_le
 from apps_rg.runtime.claim_ledger.canonical_exec_summary_v2 import build_canonical_claim_ledger_v2_payload, classify_ledger_parse_state, normalize_exec_summary_claim_ledger
 from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import role_scope_judge_evidence
 from apps_rg.runtime.core_io import write_gateway as _wg
+from apps_rg.runtime.evidence.canonical_section_evidence_set import EVIDENCE_CONTRACT_FACT_IDS_KEY
 from apps_rg.runtime.exit.ibm_narrative_x3 import aggregate_x3 as _aggregate_ibm_narrative_x3
 from apps_rg.runtime.exit.unify_narrative_x3 import aggregate_x3 as _aggregate_unify_narrative_x3
 from apps_rg.runtime.ibm_narrative_judge_preflight import run_ibm_narrative_judge_credentials_preflight
@@ -90,11 +91,13 @@ def run_role_narrative_v2(
     _wg.write_text(artifact_dir / f"companion_{spec.employer_key}_bullets_context.txt", (companion_text or "(none)") + "\n", encoding="utf-8")
     if (blocked := wire_spine_c0_fec_or_block(repo_root=repo_root, artifact_dir=artifact_dir, section_id=section_id, front_spine=front_spine, pool=pool, runtime_payload=runtime_payload, provider=str(args.provider), temperature=float(args.temperature), max_tokens=spec.max_output_tokens, output_filename=spec.output_filename)) is not None:
         return blocked
+    contract_ids = set(runtime_payload.get("allowed_fact_ids") or []) | set(allowed_fact_ids)
+    runtime_payload[EVIDENCE_CONTRACT_FACT_IDS_KEY] = sorted(contract_ids)
     # One packet for the writer, the citation check and the judges; an id it holds no text for is not citable.
     intro_packet = build_intro_judge_fact_packet(
         runtime_payload.get("selected_fact_plan") or {},
         companion_facts=companion_context.get(COMPANION_SOURCE_FACTS_KEY) or [],
-        allowed_fact_ids=set(runtime_payload.get("allowed_fact_ids") or []) | set(allowed_fact_ids),
+        allowed_fact_ids=contract_ids,
         role_header={k: v for k, v in emp_header.items() if v not in (None, "")},
         role_scope_evidence=role_scope_judge_evidence((runtime_payload.get("proof_pool_metadata") or {}).get("selected_graph_evidence_plan")),
     )

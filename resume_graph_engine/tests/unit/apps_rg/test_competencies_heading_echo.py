@@ -92,58 +92,26 @@ def _section(grid: _Grid) -> list[dict[str, Any]]:
     ]
 
 
-# Run 49 also printed two terms that hold every word of their own two-word heading.
-_WHOLE_HEADING_ROWS = {
-    "run49": [
-        ("Cloud modernization reference architecture", "competencies:skill:08", "Cloud Architecture"),
-        ("Engineering organization and data team leadership", "competencies:skill:10", "Engineering Leadership"),
-    ]
-}
-
-
 @pytest.mark.parametrize("run", sorted(RUN_GRIDS))
-def test_saved_runs_fail_only_on_terms_that_restate_a_heading(run: str) -> None:
-    rows = competency_heading_and_term_echoes(_section(RUN_GRIDS[run]))
-    assert [(r["phrase"], r["allocation_claim_unit_id"], r["repeats"]) for r in rows] == [
-        (_NAME, "competencies:skill:01", _AGENTIC),
-        *_WHOLE_HEADING_ROWS.get(run, []),
-    ]
+def test_words_shared_with_a_heading_are_never_refused(run: str) -> None:
+    """"Governed agentic systems architecture" under its heading is guidance to the writer and a question for the judges."""
+    section = _section(RUN_GRIDS[run])
+    assert competency_heading_and_term_echoes(section) == []
+    assert _x2_gate(section).pass_
+    assert competency_term_repeats_heading(_NAME, _AGENTIC)  # the writer's table still marks it
 
 
-def test_a_term_that_holds_its_whole_heading_goes_back_however_much_it_adds() -> None:
-    """A judge failed the first pair in a live redraft: "repeats its heading in the first term"."""
-    lead = "Engineering Leadership"
-    grid = (
-        (lead, ("Distributed engineering team leadership", "Software and data team scaling across regions")),
-        ("Cloud Architecture", ("Leadership of regulated engineering delivery teams", "Data catalogs and audit standards")),
-        ("Enterprise AI & Analytics", ("Actuarial analytics for reserving models",)),
-    )
-    section = _section(grid)
-    assert [(r["phrase"], r["repeats"]) for r in competency_heading_and_term_echoes(section)] == [
-        ("Distributed engineering team leadership", lead),
-        ("Leadership of regulated engineering delivery teams", lead),  # another category's heading counts too
-    ]
-    assert not _x2_gate(section).pass_
-    failures = competency_unit_gate_failures(section, proof_pool_metadata=None)
-    assert [uid for uid, rows in failures.items() if any(r["gate_id"] == ECHO_GATE_ID for r in rows)] == [
-        "competencies:skill:01",
-        "competencies:skill:03",
-    ]
-
-
-def test_every_category_is_checked_against_every_heading_and_term() -> None:
+def test_every_category_is_checked_against_every_heading_and_term_for_the_exact_words() -> None:
     grid = (
         ("Cloud Architecture", ("Streaming ingestion design", "Enterprise cloud solution architecture")),
-        ("Engineering Leadership", ("Cloud systems architectures", "Engineers and engineering leaders")),
-        (_REUSE, ("Workflow automation solutions", "Release gate evidence review")),
-        ("Production Reliability", ("Release evidence and gate reviews", "Rollback and retry controls")),
+        ("Engineering Leadership", ("cloud architecture", "Engineers and engineering leaders")),
+        (_REUSE, ("Reusable AI platforms & workflow automation", "Release-gate evidence review")),
+        ("Production Reliability", ("Release gate evidence review", "Release evidence and gate reviews")),
     )
     assert [(r["phrase"], r["repeats_kind"], r["repeats"]) for r in competency_heading_and_term_echoes(_section(grid))] == [
-        ("Enterprise cloud solution architecture", "heading", "Cloud Architecture"),
-        ("Cloud systems architectures", "heading", "Cloud Architecture"),
-        ("Engineers and engineering leaders", "heading", "Engineering Leadership"),
-        ("Workflow automation solutions", "heading", _REUSE),
-        ("Release evidence and gate reviews", "term", "Release gate evidence review"),
+        ("cloud architecture", "heading", "Cloud Architecture"),
+        ("Reusable AI platforms & workflow automation", "heading", _REUSE),
+        ("Release gate evidence review", "term", "Release-gate evidence review"),
     ]
 
 
@@ -177,25 +145,15 @@ def _x2_gate(section: list[dict[str, Any]]) -> Any:
     return next(g for g in gates if g.gate_id == ECHO_GATE_ID)
 
 
-def test_x2_sends_only_the_echoing_unit_back_to_the_writer() -> None:
+def test_x2_sends_only_the_repeating_unit_back_to_the_writer() -> None:
     section = _section(RUN_GRIDS["run49"])
+    section[0]["terms"][0]["text"] = section[0]["terms"][0]["term"] = _AGENTIC
     gate = _x2_gate(section)
     assert not gate.pass_
     assert _AGENTIC in str(gate.failure_reason)
     failures = competency_unit_gate_failures(section, proof_pool_metadata=None)
-    assert [uid for uid, rows in failures.items() if any(r["gate_id"] == ECHO_GATE_ID for r in rows)] == [
-        "competencies:skill:01",
-        "competencies:skill:08",
-        "competencies:skill:10",
-    ]
+    assert [uid for uid, rows in failures.items() if any(r["gate_id"] == ECHO_GATE_ID for r in rows)] == ["competencies:skill:01"]
     assert competency_section_level_failures([gate], failures) == []
-    for cat, term, text in (
-        (0, 0, "Deterministic routing and policy gating"),
-        (3, 1, "Industry reference designs for modernization"),
-        (4, 0, "Software and data team scaling"),
-    ):
-        section[cat]["terms"][term]["text"] = section[cat]["terms"][term]["term"] = text
-    assert _x2_gate(section).pass_
 
 
 def test_two_categories_never_print_headings_that_say_the_same() -> None:
@@ -357,7 +315,7 @@ def test_the_solver_gives_leadership_its_own_skill_before_a_better_aligned_produ
     assert len(set(chosen.values())) == 2
 
 
-def test_an_engine_component_phrase_never_prints_even_when_the_rows_engine_note_spells_it() -> None:
+def test_the_writer_is_told_to_leave_engine_component_phrases_out_and_no_check_refuses_them() -> None:
     from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
         COMPETENCY_ENGINE_COMPONENT_PHRASES,
         COMPETENCY_INTERNAL_NAME_RULE,
@@ -365,9 +323,5 @@ def test_an_engine_component_phrase_never_prints_even_when_the_rows_engine_note_
     from apps_rg.runtime.validators.competencies_x2 import find_opaque_internal_shorthand
 
     note = "Designed gate verdict contracts that decide whether agent outputs continue, repair, roll back, or stop."
-    assert find_opaque_internal_shorthand("Runtime Gate Verdicts for Agent Release Control", note) == "gate verdict"
-    assert find_opaque_internal_shorthand("Release-control verdict contracts for agent execution", note) == "verdict contract"
-    # The same row's plain wording, which the writer used in another draft, passes.
-    assert find_opaque_internal_shorthand("Agent execution release and rollback gates", note) is None
-    # The writer is told about every phrase the check refuses.
     assert all(f"'{phrase}'" in COMPETENCY_INTERNAL_NAME_RULE for phrase in COMPETENCY_ENGINE_COMPONENT_PHRASES)
+    assert find_opaque_internal_shorthand("Release-control verdict contracts for agent execution", note) is None

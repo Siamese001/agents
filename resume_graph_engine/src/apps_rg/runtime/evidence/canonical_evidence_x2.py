@@ -11,6 +11,7 @@ from apps_rg.runtime.evidence.canonical_section_evidence_set import (
     collect_claim_ledger_source_fact_ids,
     collect_prompt_c0_fact_ids,
     detect_id_namespace_split_without_alias,
+    evidence_contract_fact_ids,
     validate_downstream_subset,
 )
 from apps_rg.runtime.validators.executive_summary_x2 import X2GateResult
@@ -26,7 +27,9 @@ def append_canonical_evidence_invariant_x2_gates(
 ) -> None:
     """Append cross-lane canonical/FEC invariant gates (mutates ``gates``)."""
     _ = artifacts_dir
-    fec_ids = {str(x) for x in (runtime_payload.get("allowed_fact_ids") or allowed_fact_ids)}
+    # What a claim may cite can be narrower than the evidence contract: the contract checks read the contract's own list.
+    citable_ids = {str(x) for x in (runtime_payload.get("allowed_fact_ids") or allowed_fact_ids)}
+    fec_ids = evidence_contract_fact_ids(runtime_payload) or citable_ids
     canon_doc = runtime_payload.get("canonical_section_evidence_set") or {}
     pool_digest = str(
         runtime_payload.get("canonical_evidence_set_digest")
@@ -156,7 +159,7 @@ def append_canonical_evidence_invariant_x2_gates(
     ledger_ids = collect_claim_ledger_source_fact_ids(claim_ledger)
     led_ok, led_bad = validate_downstream_subset(
         ledger_ids,
-        fec_ids,
+        citable_ids,
         label="claim_ledger",
         alias_map=alias_map,
     )

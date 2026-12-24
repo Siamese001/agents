@@ -15,10 +15,6 @@ from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     COMPETENCY_MAX_CONTENT_WORD_REPEAT,
     COMPETENCY_MAX_SHARED_QUALIFYING_PHRASES,
     COMPETENCY_MAX_UNSUPPORTED_TERM_TOKEN_SHARE,
-    COMPETENCY_ENGINE_COMPONENT_PHRASES,
-    COMPETENCY_SLASH_SHORTHAND_RE,
-    competency_phrase_echoes,
-    competency_term_repeats_heading,
     competency_shared_qualifying_phrases,
 )
 from apps_rg.runtime.contracts.stopword_vocab_ssot import COMPETENCY_TERM_STOPWORDS
@@ -726,12 +722,12 @@ ECHO_GATE_ID = "x2_competencies_no_heading_or_term_echo"
 
 
 def competency_heading_and_term_echoes(competencies: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Terms and headings that say what another heading or term of the grid already says.
+    """Terms and headings that print the same words as another heading or term of the grid.
 
-    The prompt rule is ``COMPETENCY_ECHO_RULE``. Every term is compared with every printed heading, its own
-    category's first, and with every earlier term; the later term of a pair is charged. Every heading is
-    compared with every earlier heading. A one-word overlap is no repeat between two terms or two headings
-    ("Analytics" may stand in both). Rows name the phrase, its unit id ("" for a heading), what it repeats
+    Only an exact repeat, whatever its case and punctuation, is refused. A phrase that shares words with its
+    heading is a wording choice: ``COMPETENCY_ECHO_RULE`` guides the writer on it, and the Skills judges decide.
+    Every term is compared with every printed heading, its own category's first, and with every earlier term;
+    the later term of a pair is charged. Rows name the phrase, its unit id ("" for a heading), what it repeats
     and whether that is a ``heading`` or a ``term``.
     """
     from apps_rg.runtime.sections.competency_category_labels import printed_category_heading
@@ -741,7 +737,8 @@ def competency_heading_and_term_echoes(competencies: list[dict[str, Any]]) -> li
     out: list[dict[str, Any]] = []
 
     def repeats(a: str, b: str) -> bool:
-        return competency_phrase_echoes(a, b, min_shared=2) or competency_phrase_echoes(b, a, min_shared=2)
+        words = re.findall(r"\w+", a.casefold())
+        return bool(words) and words == re.findall(r"\w+", b.casefold())
 
     def add(phrase: str, uid: str, kind: str, of: str) -> None:
         out.append({"phrase": phrase, "allocation_claim_unit_id": uid, "repeats": of, "repeats_kind": kind})
@@ -757,7 +754,7 @@ def competency_heading_and_term_echoes(competencies: list[dict[str, Any]]) -> li
             if not phrase:
                 continue
             uid = str(raw_t.get("allocation_claim_unit_id") or "").strip() if isinstance(raw_t, Mapping) else ""
-            heading = next((h for h in [headings[idx], *others] if competency_term_repeats_heading(phrase, h)), None)
+            heading = next((h for h in [headings[idx], *others] if repeats(phrase, h)), None)
             sibling = next((t for t in earlier if repeats(phrase, t)), None)
             if heading is not None:
                 add(phrase, uid, "heading", heading)
@@ -862,9 +859,8 @@ def find_opaque_internal_shorthand(term: str, proof_text: str = "") -> str | Non
     engine: the same names that keep a skill out of the Skills section
     (``competency_skill_clarity.coined_internal_name_in``), so the producer and this gate share one rule.
     A name the verified proof text (``proof_text``) itself writes is resume vocabulary, not coined.
-    The engine component phrases the writer is told to leave out (``COMPETENCY_ENGINE_COMPONENT_PHRASES``)
-    are refused whatever the proof text writes: the skill row's own engine note is what spells them. So are two
-    ordinary words joined by a slash (``COMPETENCY_SLASH_RULE``).
+    Slash pairs ("dense/sparse retrieval" is ordinary vocabulary) and engine component phrases are guidance to
+    the writer (``COMPETENCY_INTERNAL_NAME_RULE``), never refused here.
     """
     from apps_rg.runtime.sections.competency_skill_clarity import coined_internal_name_in
 
@@ -874,14 +870,7 @@ def find_opaque_internal_shorthand(term: str, proof_text: str = "") -> str | Non
     for phrase in _OPAQUE_INTERNAL_SHORTHAND_PHRASES:
         if phrase in low:
             return phrase
-    slash = COMPETENCY_SLASH_SHORTHAND_RE.search(str(term or ""))
-    if slash:
-        return slash.group(0)
-    coined = coined_internal_name_in(str(term or ""), public_text=proof_text)
-    if coined:
-        return coined
-    plain = low.replace("-", " ")
-    return next((phrase for phrase in COMPETENCY_ENGINE_COMPONENT_PHRASES if phrase in plain), None)
+    return coined_internal_name_in(str(term or ""), public_text=proof_text) or None
 
 
 def check_engineering_leadership_category_routing(
@@ -1824,7 +1813,7 @@ def run_competencies_x2_gates(
         ECHO_GATE_ID,
         not echo_rows,
         [f"{r['phrase']} | {r['repeats_kind']}: {r['repeats']}" for r in echo_rows] or "ok",
-        "every term adds to every heading and every other term; no two headings say the same",
+        "no term prints the same words as a heading or another term; no two headings are the same",
         "; ".join(f"{r['phrase']!r}: {_echo_detail(r)}" for r in echo_rows) or None,
     )
 

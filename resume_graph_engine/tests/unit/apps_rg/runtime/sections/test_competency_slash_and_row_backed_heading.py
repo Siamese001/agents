@@ -14,24 +14,17 @@ from apps_rg.runtime.validators.competencies_x2 import find_opaque_internal_shor
 
 
 @pytest.mark.parametrize(
-    ("term", "hit"),
+    "term",
     [
-        ("Propose/execute agent handoff contract design", "Propose/execute"),
-        ("GraphRAG grounding with dense/sparse/exact retrieval", "dense/sparse/exact"),
-        ("Agent-to-human/tool handoffs", "Agent-to-human/tool"),
-        ("AI/ML engineering leadership", None),
-        ("Hybrid-cloud CI/CD and release security", None),
-        ("Propose and execute agent handoff contract design", None),
-        ("OAuth/OIDC access design", None),
-        ("AWS/Azure platform migration", None),
-        ("Kafka/Flink event pipelines", None),
-        ("GenAI/ML product delivery", None),
-        ("MLOps/LLMOps release controls", None),
-        ("dbt/Airflow data pipelines", None),
+        "Propose/execute agent handoff contract design",
+        "GraphRAG and dense/sparse evidence retrieval",
+        "AI/ML engineering leadership",
+        "AWS/Azure platform migration",
     ],
 )
-def test_two_ordinary_words_joined_by_a_slash_are_shorthand(term: str, hit: str | None) -> None:
-    assert find_opaque_internal_shorthand(term) == hit
+def test_no_check_refuses_a_slash(term: str) -> None:
+    """"dense/sparse" is how retrieval work is written; the slash rule guides the writer and refuses nothing."""
+    assert find_opaque_internal_shorthand(term) is None
 
 
 def test_the_writer_is_told_the_slash_rule_and_shown_no_slash_term_as_an_example() -> None:

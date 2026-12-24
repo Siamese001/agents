@@ -14,6 +14,7 @@ from apps_rg.runtime.evidence.canonical_section_evidence_set import (
     collect_claim_ledger_source_fact_ids,
     collect_prompt_c0_fact_ids,
     detect_id_namespace_split_without_alias,
+    evidence_contract_fact_ids,
     validate_downstream_subset,
 )
 
@@ -121,7 +122,7 @@ def build_canonical_evidence_digest_chain(
                     if isinstance(f, dict) and f.get("fact_id")
                 }
 
-    c06_ids = {str(x).strip() for x in (runtime_payload.get("allowed_fact_ids") or []) if str(x).strip()}
+    c06_ids = evidence_contract_fact_ids(runtime_payload)
     bridge = runtime_payload.get("section_fec_bridge")
     if isinstance(bridge, dict) and bridge.get("allowed_fact_ids"):
         c06_ids = {str(x).strip() for x in bridge.get("allowed_fact_ids") if str(x).strip()}

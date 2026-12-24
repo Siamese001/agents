@@ -11,11 +11,20 @@ ENGLISH_GRAMMAR_STOPWORDS: Final[frozenset[str]] = COMMON_LEXICAL_STOPWORDS
 
 _WORD_TOKEN_RE: Final[re.Pattern[str]] = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 
+# A before-and-after pair of times is one figure, whichever time comes first and whatever qualifies the second
+# ("12 hours to under 45 minutes", "to <45 minutes from 12 hours"): two times count as a pair only when a "to" or a
+# "from" in the same clause ties one to the other, so two durations that merely share a sentence are no figure.
+_TIME: Final[str] = r"\d+[\s-]*(?:months?|weeks?|days?|hours?|minutes?|seconds?)\b"
+_QUALIFIER: Final[str] = r"(?:[^\d\s,;:.]+\s*){0,2}?"
+_FEW_WORDS: Final[str] = r"(?:\s+[^\d\s,;:.]+){0,3}?"
+_TIME_PAIR: Final[str] = rf"\b{_TIME}{_FEW_WORDS}\s+to\s+{_QUALIFIER}{_TIME}|\b{_TIME}{_FEW_WORDS}\s+from\s+{_QUALIFIER}{_TIME}"
+_TIME_PART_RE: Final[re.Pattern[str]] = re.compile(r"(\d+)[\s-]*([a-z]+)")
+
 # Matches numeric KPI figures with units ($10M, $10 million, 99.9%, 20 percent, 3x, 6 months to 3 weeks)
 # so code numbers (like BCBS 239 or SOC 2) are captured as code bigrams rather than bare numbers.
 _NUMBER_UNIT_RE: Final[re.Pattern[str]] = re.compile(
     r"(?:"
-    r"\b\d+\s*(?:months?|weeks?|days?|hours?)\s+to\s+\d+\s*(?:months?|weeks?|days?|hours?)\b"
+    + _TIME_PAIR +
     r"|(?:(?:\$|\busd\s*)\d+(?:,\d{3})*(?:\.\d+)?\s*(?:m|mm|b|bn|k|million|billion|thousand)?\b)"
     r"|(?:\b\d+(?:,\d{3})*(?:\.\d+)?\s*(?:%|percent\b|percentage\b|x\b|times\b|bps\b))"
     r"|(?:\b\d+(?:,\d{3})+\+?\s*(?:seats|users|engineers|clients|accounts|workflows|portfolios)?\b)"
@@ -55,8 +64,10 @@ def extract_content_stems(text: str) -> list[str]:
 def normalize_number_unit(raw: str) -> str:
     """Canonicalize a KPI number+unit expression (e.g. '$10 million' -> '$10m', '99.9 percent' -> '99.9%')."""
     s = raw.strip().lower().replace(",", "")
-    if " to " in s:
-        return re.sub(r"\s+", " ", s)
+    if len(times := _TIME_PART_RE.findall(s)) == 2:
+        if re.search(r"\sfrom\s", s):
+            times.reverse()
+        return " to ".join(f"{n} {unit.rstrip('s')}{'' if n == '1' else 's'}" for n, unit in times)
     s = re.sub(r"^usd\s*", "$", s)
     s = re.sub(r"\s+", "", s)
     s = (

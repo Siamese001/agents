@@ -297,10 +297,17 @@ def _tied_work(sentence: str) -> list[tuple[str, str, str]]:
     return ties
 
 
+def _whole_figures(text: str) -> set[str]:
+    """Every number of ``text`` as a whole, with its sign or unit: "28" is not in "128", "2.8" or "28%"."""
+    return {m.group(0).rstrip(".,").lower() for m in re.finditer(r"\$?\d[\d.,]*(?:%|x\b|[kmb]\b)?", text, re.I)}
+
+
 def narrative_work_binding_violations(sentence: str, evidence_texts: Sequence[tuple[str, str]]) -> list[ResultBindingViolation]:
     """The ties of a narrative between two pieces of work its evidence, as (fact id, text) pairs, states
     only separately."""
-    clauses = [(fact_id, _content(clause)) for fact_id, text in evidence_texts for clause in _statement_clauses(text)]
+    worded = [(fact_id, clause) for fact_id, text in evidence_texts for clause in _statement_clauses(text)]
+    clauses = [(fact_id, _content(clause)) for fact_id, clause in worded]
+    figures = _whole_figures(sentence)
     found: list[ResultBindingViolation] = []
 
     def _share(words: set[str], clause: set[str]) -> float:
@@ -311,6 +318,12 @@ def narrative_work_binding_violations(sentence: str, evidence_texts: Sequence[tu
         if min(len(s) for s in sides) < 2:
             continue
         if any(all(_share(side, clause) >= CAUSE_MIN_OWN_SUPPORT for side in sides) for _sid, clause in clauses):
+            continue
+        # "Directed an organization that grew from 8 to 28" tells one statement's work and figures in other words.
+        # Only when that one statement holds every figure of the sentence and most of the work's words.
+        if _whole_figures(result) and any(
+            figures <= _whole_figures(clause) and _share(sides[1], _content(clause)) >= CAUSE_MIN_OTHER_SUPPORT for _sid, clause in worded
+        ):
             continue
         owners = [max(clauses, key=lambda c, side=side: _share(side, c[1]), default=None) for side in sides]
         if all(own is not None and _share(side, own[1]) >= CAUSE_MIN_OTHER_SUPPORT for own, side in zip(owners, sides, strict=True)):

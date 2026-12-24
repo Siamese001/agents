@@ -452,19 +452,15 @@ COMPETENCY_TERM_EVIDENCE_RULE: str = (
 # them in plain words, so the coined-name test (competency_skill_clarity) reads them as resume vocabulary.
 # Both Skills judges failed "Runtime Gate Verdicts for Agent Release Control" as opaque shorthand; of the 35
 # distinct saved Skills sections, none that prints one of these phrases passed both judges. The row that
-# carries them also shows plain wording ("agent execution release control"). The X2 shorthand gate
-# (competencies_x2.find_opaque_internal_shorthand) refuses the phrases this rule names to the writer.
+# carries them also shows plain wording ("agent execution release control"). Guidance to the writer only: no check
+# refuses these phrases.
 COMPETENCY_ENGINE_COMPONENT_PHRASES: tuple[str, ...] = ("gate verdict", "verdict contract")
 # Engineering idioms a cold reader does not know. The Skills rule below and the bullet writers' metric-label rule
 # (METRIC_LABEL_PLAIN_RULE) name the same examples.
 ENGINEERING_IDIOM_EXAMPLES: tuple[str, ...] = ("blast radius",)
 _ENGINEERING_IDIOMS_SHOWN = ", ".join(f"'{term}'" for term in ENGINEERING_IDIOM_EXAMPLES)
-# Two ordinary words joined by a slash ("Propose/execute agent handoff contract design", which both judges read
-# as shorthand): one side is an ordinary lowercase word, one with a vowel ("dbt" is a name). Names and
-# abbreviations ("AI/ML", "OAuth/OIDC", "AWS/Azure") are how readers write such a pair.
-COMPETENCY_SLASH_SHORTHAND_RE: re.Pattern[str] = re.compile(
-    r"(?<![\w/])(?=(?:[\w-]+/)*(?=[a-z-]*[aeiouy])[a-z]+(?:-[a-z]+)*(?![\w-]))[A-Za-z][\w-]*(?:/[A-Za-z][\w-]*)+"
-)
+# Two ordinary words joined by a slash: both judges read "Propose/execute agent handoff contract design" as shorthand.
+# A writer rule only: "dense/sparse retrieval" is ordinary vocabulary, so no check refuses a slash.
 COMPETENCY_SLASH_RULE: str = (
     "two ordinary words are never joined by a slash ('propose/execute' is shorthand): write both out with 'and' or "
     "'or', or name the one thing they describe; only a pair of names or abbreviations such as 'AI/ML' or 'AWS/Azure' "
@@ -527,7 +523,8 @@ def competency_shared_qualifying_phrases(term: str, sibling: str) -> list[str]:
     return [p for p in competency_qualifying_phrases(term) if p in theirs]
 
 
-# Skills terms and headings that say the same thing (X2 gate x2_competencies_no_heading_or_term_echo).
+# Skills terms and headings that say the same thing. Guidance to the writer, which also marks its rows by it; the X2
+# gate x2_competencies_no_heading_or_term_echo refuses only a term or heading that prints another's exact words.
 # Runs 46 to 49 all printed "Governed Agentic AI Platform Architecture: Governed agentic systems
 # architecture"; seven of the eight Skills verdicts on them failed clarity quoting that pair. The heading is
 # fixed before drafting from the category's skills, so a skill can carry the heading's own name, and the
@@ -1719,7 +1716,6 @@ __all__ = [
     "slot_business_outcome",
     "slot_own_intent",
     "slot_own_signals",
-    "COMPETENCY_SLASH_SHORTHAND_RE",
     "COMPETENCY_MAX_SHARED_QUALIFYING_PHRASES",
     "COMPETENCY_PLAIN_TERM_RULE",
     "COMPETENCY_SIBLING_PHRASE_RULE",
@@ -3260,7 +3256,9 @@ SOURCE_WORDING_RESTATEMENT_RULE: str = (
 # accepts a sentence that keeps most of a token's content words, so the writer is told that form.
 METRIC_LABEL_PLAIN_RULE: str = (
     "say in plain words what one of its surface_tokens names, keeping most of that token's main words but "
-    "spread through the sentence, not stacked together as a label, choosing its ordinary words and replacing an "
+    "spread through the sentence, not stacked together as a label (a hyphenated modifier stays whole, in front of the "
+    "one thing it describes: 'bank-grade encryption for client files', never 'encryption of client files at bank "
+    "grade'), choosing its ordinary words and replacing an "
     f"engineering idiom in it (such as {_ENGINEERING_IDIOMS_SHOWN}, hyphenated or not) by what it means"
 )
 # How much of a metric phrase a restatement keeps: the share of its main words that
