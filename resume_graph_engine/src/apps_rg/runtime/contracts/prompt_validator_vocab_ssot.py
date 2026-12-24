@@ -3260,26 +3260,13 @@ def metric_restatement_form_rule() -> str:
     )
 
 
-# Words the density gate reads as what finished work provides. A slot whose evidence states no measured result is
-# told the ones its own evidence states, in the form the gate reads: run 49's redraft wrote "highly available",
-# the evidence's other form, and the gate found no outcome in it.
-FINISHED_WORK_PROPERTY_NOUNS: tuple[str, ...] = ("high availability", "reliability", "resilience", "uptime", "adoption")
+# The outcome line of a slot with no approved result (``row_states_result``): the check asks it for none.
+BULLET_FINISHED_WORK_RULE = (
+    "The approved evidence states no measured result for this work: say what the finished work provides, as "
+    "the evidence states it, and never add a result no statement states"
+)
 
 
-def bullet_finished_work_rule(evidence_texts: Sequence[str]) -> str:
-    """The third metric contract's outcome line: what the finished work provides, by a noun the gate reads."""
-    evidence = " ".join(re.sub(r"[-\s]+", " ", str(text or "").lower()) for text in evidence_texts)
-    stated = [noun for noun in FINISHED_WORK_PROPERTY_NOUNS if re.search(rf"\b{noun}\b", evidence)]
-    named = (
-        f" and name it with this noun, which the bullet check reads as the outcome: {' or '.join(repr(n) for n in stated)} "
-        "(an adjective form of it is not read)"
-        if stated
-        else ""
-    )
-    return (
-        "The approved evidence states no measured result for this work: say what the finished work provides, as "
-        f"the evidence states it{named}, and never add a result no statement states"
-    )
 # Judge-packet fields that name a capability rather than state work (judges/judge_evidence_statements.py
 # marks their statements as capability labels; "skill_*" keys are labels too).
 CAPABILITY_LABEL_FIELDS: tuple[str, ...] = (
@@ -3701,15 +3688,14 @@ def business_outcome_proof_text(outcome: str) -> str:
 
 
 def row_states_result(row: Any) -> bool:
-    """The row's approved claim, outcome or allocated metric states a result by the density check's test.
+    """The slot has an approved result: the one proof its prompt presents as a result (``experience_bullet_mandatory_proof``).
 
-    The outcome goes through ``business_outcome_proof_text``, the same test for a field that some
-    episodes fill with writing guidance instead of a result."""
-    return bool(
-        experience_bullet_states_outcome(str(row.get("root_claim_text") or ""))
-        or experience_bullet_states_outcome(str(row.get("metric_text") or ""))
-        or business_outcome_proof_text(str(row.get("root_claim_outcome") or ""))
-    )
+    That is a metric with a figure of its own, or an outcome its role episode states as achieved. A metric the prompt
+    calls "delivery detail, not a quantified result" is no result, whatever words it holds: "workflow boundary
+    validation" counted by the word "validation" alone, so the check asked for a result the prompt had told the
+    writer not to state, and passed only drafts that kept that word.
+    """
+    return bool(experience_bullet_mandatory_proof(row)[0])
 
 
 # The bullet selector's context key for ``resultless_bullet_slot_ids`` (read by code, never shown to the model).
@@ -3742,8 +3728,8 @@ def bullet_resultless_slots_rule(slot_ids: Iterable[str]) -> str:
     names = ", ".join(slots)
     return (
         f"NO APPROVED RESULT, only for {names}: the approved text of this work states no result, so only here a result "
-        "is not asked for. State the specific action, its scope and the named technology or delivery detail; use no "
-        "result verb and state no effect. Wherever these instructions ask for a result or an outcome, they mean every "
+        "is not asked for. State the specific action, its scope and the named technology or delivery detail; use a result "
+        "verb or state an effect only where one of this work's own statements says it happened. Wherever these instructions ask for a result or an outcome, they mean every "
         f"bullet but {names}, and each of those is invalid without its result."
     )
 
@@ -3753,12 +3739,12 @@ def experience_bullet_mandatory_proof(row: Any) -> tuple[str, str]:
 
     A row the allocation stamped carries ``bullet_proof_kind`` / ``bullet_proof_text``; any other
     row (an older plan, a plan-fact projection, a metric detail row) is derived the same way: the
-    allocated metric when ``is_quantified_metric_outcome_text`` accepts it, otherwise the role
+    allocated metric when it has a figure of its own (``metric_has_own_figure``), otherwise the role
     episode's ``root_claim_outcome`` (or ``claim_outcome``) when it states a result.
     """
     from collections.abc import Mapping
 
-    from apps_rg.runtime.contracts.metric_lexical_primitives import is_quantified_metric_outcome_text
+    from apps_rg.runtime.contracts.metric_lexical_primitives import metric_has_own_figure
 
     if not isinstance(row, Mapping):
         return "", ""
@@ -3767,7 +3753,7 @@ def experience_bullet_mandatory_proof(row: Any) -> tuple[str, str]:
         text = " ".join(str(row.get(BULLET_PROOF_TEXT_KEY) or "").split())
         return (kind, text) if kind and text else ("", "")
     metric_text = " ".join(str(row.get("metric_text") or row.get("metric_raw") or row.get("metric") or "").split())
-    if metric_text and is_quantified_metric_outcome_text(metric_text):
+    if metric_has_own_figure(metric_text):
         return BULLET_PROOF_QUANTIFIED_METRIC, metric_text
     outcome = business_outcome_proof_text(str(row.get("root_claim_outcome") or row.get("claim_outcome") or ""))
     return (BULLET_PROOF_BUSINESS_OUTCOME, outcome) if outcome else ("", "")
@@ -3912,29 +3898,22 @@ def bullet_quantified_proof_note(metric: str, sentence: str = "") -> str:
     )
 
 
-def bullet_metric_detail_note(*, slot_has_result: bool = True, slot_has_proof: bool = True) -> str:
-    """How a bullet writer uses an allocated metric that is not a quantified outcome.
+def bullet_metric_detail_note(*, slot_has_result: bool = True) -> str:
+    """How a bullet writer uses an allocated metric that has no figure of its own.
 
-    A slot whose approved text states no result at all has only this detail to end on. Told to state a result, its
-    writer turned "migrating legacy wrappers to LangGraph" into "eliminated legacy wrappers", which both judges refused.
-    ``slot_has_result`` is the plan's own test (``row_states_result``). A slot that passes it with no proof line of
-    its own ("workflow boundary validation") still states a result, and is told not to make one up.
+    ``slot_has_result`` is ``row_states_result``, the test the evidence check waives the result by. A slot without
+    one has only this detail to end on. Told to state a result, its writer turned "migrating legacy wrappers to
+    LangGraph" into "eliminated legacy wrappers", which both judges refused.
     """
-    if not slot_has_result:
+    if slot_has_result:
         return (
-            "this slot's approved text states work and no business result, so this delivered detail completes the "
-            "bullet: say what was done, then what it was delivered with, in this detail's own words. Use no result "
-            "verb and state no effect: work moved off old code was moved, not said to be eliminated, reduced or enabled"
+            "delivery detail, not a quantified result: name it as what was built or delivered, never as "
+            "the bullet's result or its only claim"
         )
     return (
-        "delivery detail, not a quantified result: name it as what was built or delivered, never as "
-        "the bullet's result or its only claim"
-        + (
-            ""
-            if slot_has_proof
-            else "; a result verb says only what this slot's evidence says happened: work moved off old code was "
-            "moved, and never becomes old code 'eliminated'"
-        )
+        "this slot's approved text states work and no business result, so this delivered detail completes the "
+        "bullet: say what was done, then what it was delivered with. State an effect only where one of this work's "
+        "own statements says it happened: work moved off old code was moved, not said to be eliminated, reduced or enabled"
     )
 
 

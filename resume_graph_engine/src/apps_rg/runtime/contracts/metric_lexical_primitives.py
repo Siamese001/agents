@@ -524,6 +524,17 @@ def is_quantified_metric_outcome_text(value: str) -> bool:
     return bool(QUANTIFIED_METRIC_OUTCOME_RE.search(text))
 
 
+_OPENING_COUNT_RE: Final[re.Pattern[str]] = re.compile(r"^\d[\d,]*\+?\s+[a-z]", re.IGNORECASE)
+
+
+def metric_has_own_figure(value: str) -> bool:
+    """True when a metric states a quantified outcome, or opens with the count of what was done ("28 carrier CISO,
+    internal audit, and regulator cloud-adoption objections resolved"). A size named further in ("handoffs across a
+    20-member team") or a published rank ("Fortune 500 clients") is no figure of the metric's own."""
+    text = " ".join(without_company_ranks(value).split())
+    return bool(text) and (is_quantified_metric_outcome_text(text) or bool(_OPENING_COUNT_RE.match(text)))
+
+
 _PERCENT_RE: re.Pattern[str] = re.compile(r"\b\d[\d,.]*\s?%")
 _PERCENT_SETTING_RE: re.Pattern[str] = re.compile(
     r"\b\d[\d,.]*\s?%\s+(?:confidence\s+)?(?:margin|floor|threshold|cutoff|tolerance|limit)\b", re.IGNORECASE
@@ -780,7 +791,7 @@ __all__ = [
     "ibm_held_metric_figures_label", "ibm_held_metric_spellings", "ibm_section_held_figures",
     "held_figures_for_section", "SUMMARY_LEVEL_HELD_FIGURE_SECTIONS", "VALUE_BAR_SECTION_ID", "ibm_held_figure_slot_id", "planned_ibm_held_figures",
     "redact_ibm_held_figures", "scan_held_figures", "scan_ibm_held_figures", "strip_held_figures",
-    "is_quantified_metric_outcome_text", "without_company_ranks", "one_significant_digit_lower_bound", "renders_sanctioned_lower_bound",
+    "is_quantified_metric_outcome_text", "metric_has_own_figure", "without_company_ranks", "one_significant_digit_lower_bound", "renders_sanctioned_lower_bound",
     "metric_surface_tokens", "metric_token_visible_in_text", "narrative_ledger_tokens",
     "normalize_dollar_token", "normalize_metric_signature", "normalize_numeric_token",
     "proof_fact_surface_tokens", "semantic_overlap_tokens", "stem_token", "surface_norm",

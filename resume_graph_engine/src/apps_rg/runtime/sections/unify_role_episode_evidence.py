@@ -26,7 +26,7 @@ from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     BULLET_SIBLING_FIGURES_KEY,
     METRIC_LABEL_PLAIN_RULE,
     bullet_business_outcome_proof_rule,
-    bullet_finished_work_rule,
+    BULLET_FINISHED_WORK_RULE,
     bullet_sibling_figures_rule,
     experience_bullet_mandatory_proof,
     slot_business_outcome,
@@ -726,9 +726,7 @@ def format_unify_role_episode_evidence_pack(
             if _outcome_proof
             else "  metric_outcome_usage_contract: use exactly the selected_metric_outcome_id for this "
             f"bullet; {METRIC_LABEL_PLAIN_RULE}. "
-            + bullet_finished_work_rule(
-                [_selected_metric_text, *(bundle.get("executive_scope_signals") or ()), *(bundle.get("architecture_scope_signals") or ())]
-            )
+            + BULLET_FINISHED_WORK_RULE
             + "; record that one ID in "
             "change_log.metric_outcome_ids; set metric_raw to that one ID; do not invent numbers."
         )

@@ -11,6 +11,7 @@ from apps_rg.runtime.c0.allocation.bullet_result_preference import (
     BULLET_RESULT_PREFERENCE_KEY,
     prefer_bullets_with_results,
     row_states_result,
+    work_reads_as_a_result,
 )
 from apps_rg.runtime.c0.allocation.contracts_and_validation import ResumeGraphAllocationError
 from apps_rg.runtime.c0.allocation.role_scope_coverage import row_states_role_scope
@@ -95,7 +96,7 @@ def test_the_slot_takes_the_best_work_that_states_a_result_and_the_other_slots_k
 
 def test_a_word_match_without_a_result_to_state_comes_after_work_with_a_proof() -> None:
     word = _row(SLOT, "reb_word", 4.0, metric="practice scaling for agent solutions")
-    assert row_states_result(word) and not experience_bullet_mandatory_proof(word)[0]
+    assert work_reads_as_a_result(word) and not row_states_result(word)
     proof = _row(SLOT, "reb_result", 1.0, outcome="Reduced audit effort for reviewers.")
     assert _picked(_run([_row(SLOT, "reb_plain", 5.0), word, proof])[1])[SLOT] == "reb_result"
     assert _picked(_run([_row(SLOT, "reb_plain", 5.0), word])[1])[SLOT] == "reb_word"
@@ -180,6 +181,14 @@ def test_writing_guidance_in_the_outcome_field_is_not_a_stated_result() -> None:
     guidance = "Surface the slot's allocated verified graph metric_outcome_id (e.g., scanning sustaining 99.9% uptime)."
     assert experience_bullet_states_outcome(guidance)
     assert not row_states_result(_row(SLOT, "reb_x", 1.0, outcome=guidance))
+    assert not work_reads_as_a_result(_row(SLOT, "reb_x", 1.0, outcome=guidance))
+
+
+def test_a_slot_that_only_reads_as_a_result_keeps_its_work_and_the_receipt_says_it_has_none() -> None:
+    word = _row(SLOT, "reb_word", 5.0, metric="workflow boundary validation")
+    before, plan, receipt, calls = _run([word, _row(SLOT, "reb_result", 3.0, outcome="Reduced audit effort for reviewers.")])
+    assert plan is before and not calls and receipt["slots"] == []
+    assert receipt["slots_without_a_stated_result"] == [SLOT]
 
 
 @pytest.mark.parametrize(
@@ -195,8 +204,9 @@ def test_the_real_allocation_leaves_no_bullet_slot_resultless_while_its_pool_hol
     root = Path(__file__).resolve().parents[5]
     plan = build_whole_resume_graph_allocation(repo_root=root, target_role=role, jd_text=posting, briefing_text="")["allocation_plan"]
     receipt = plan[BULLET_RESULT_PREFERENCE_KEY]
-    resultless = sorted(r["claim_unit_id"] for r in plan["assignments"] if r["section_id"].endswith("_bullets") and not row_states_result(r))
-    assert resultless == receipt["slots_without_a_stated_result"]
+    bullets = [r for r in plan["assignments"] if r["section_id"].endswith("_bullets")]
+    assert receipt["slots_without_a_stated_result"] == sorted(r["claim_unit_id"] for r in bullets if not row_states_result(r))
+    resultless = [r["claim_unit_id"] for r in bullets if not work_reads_as_a_result(r)]
     explained = {e["slot_id"] for e in receipt["slots"] if e["decision"] != "slot_takes_work_that_states_a_result"}
     assert set(resultless) <= explained
     assert any(e["decision"] == "slot_takes_work_that_states_a_result" for e in receipt["slots"])

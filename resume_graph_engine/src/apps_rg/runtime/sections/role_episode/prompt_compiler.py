@@ -120,7 +120,7 @@ def _allocated_proof_lines(alloc: Mapping[str, Any], *, bullet_lane: bool) -> li
         note = (
             _QUANTIFIED_METRIC_PROOF_NOTE
             if kind == BULLET_PROOF_QUANTIFIED_METRIC or not bullet_lane
-            else bullet_metric_detail_note(slot_has_result=alloc.get("states_result", True), slot_has_proof=bool(proof))
+            else bullet_metric_detail_note(slot_has_result=bool(proof))
         )
         lines.append(f"  allocated_metric_outcome_id: {mid} | metric_text: {mtxt} ({note})")
     if bullet_lane and kind == BULLET_PROOF_BUSINESS_OUTCOME and proof:
@@ -137,7 +137,6 @@ def _allocation_proof_entry(row: Mapping[str, Any], *, metric_id_key: str, metri
         "metric_text": str(row.get(metric_text_key) or row.get("metric_text") or "").strip(),
         "proof_kind": kind,
         "proof_text": proof,
-        "states_result": not resultless_bullet_slot_ids({"assignments": [row]}),
         "sibling_figures": list(row.get(BULLET_SIBLING_FIGURES_KEY) or []),
     }
 

@@ -29,11 +29,10 @@ from apps_rg.runtime.c0.allocation.contracts_and_validation import (
 from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     COMPETENCY_INTERNAL_NAME_RULE,
     ENGINEERING_IDIOM_EXAMPLES,
-    FINISHED_WORK_PROPERTY_NOUNS,
+    BULLET_FINISHED_WORK_RULE,
     METRIC_LABEL_PLAIN_RULE,
     METRIC_PHRASE_MIN_STEM_RATIO,
     SAME_NUMBER_RULE_ID,
-    bullet_finished_work_rule,
     bullet_quantified_proof_note,
     role_scope_prompt_block,
 )
@@ -502,17 +501,19 @@ def test_an_ibm_bullet_restated_as_the_note_asks_is_not_swapped_for_source_text(
     assert f"at least {round(METRIC_PHRASE_MIN_STEM_RATIO * 10)} in 10 of its main words" in bullet_quantified_proof_note(metric)
 
 
-def test_a_slot_with_no_measured_result_is_told_the_noun_its_check_reads() -> None:
-    """Run 49's redraft wrote "highly available", which the density check does not read, on a "say it in its own words" line."""
+def test_a_slot_with_no_measured_result_is_not_steered_to_a_word_its_check_reads() -> None:
+    """Run 49's redraft wrote "highly available", which the density check does not read as a result. The slot has no
+    approved result, so the check asks for none, and its writer is not told which word would pass."""
+    from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import row_states_result
+
     bundle = get_bundle_by_id("reb_unify_distributed_ecosystem_engineering")
     assert bundle is not None
-    rule = bullet_finished_work_rule([*bundle["executive_scope_signals"], *bundle["architecture_scope_signals"]])
-    assert "'high availability'" in rule and "'reliability'" not in rule and "'uptime'" not in rule
-    draft = "Architected cloud-native microservices on AWS and Databricks Lakehouse that connected data pipelines and vector services{outcome}."
-    assert not check_experience_bullet_evidence_density("b", draft.format(outcome="")).passed
-    for noun in FINISHED_WORK_PROPERTY_NOUNS:
-        assert check_experience_bullet_evidence_density("b", draft.format(outcome=f" with {noun}")).passed, noun
-    assert "name it with this noun" not in bullet_finished_work_rule(["Ran a depot."])
+    metric = "high-availability distributed service patterns for enterprise AI platforms"
+    assert not row_states_result({"metric_text": metric, "root_claim_outcome": bundle.get("claim_outcome")})
+    draft = "Architected cloud-native microservices on AWS and Databricks Lakehouse that connected data pipelines and vector services."
+    assert not check_experience_bullet_evidence_density("b", draft).passed
+    assert check_experience_bullet_evidence_density("b", draft, resultless_slot_ids={"b"}).passed
+    assert "noun" not in BULLET_FINISHED_WORK_RULE and "check" not in BULLET_FINISHED_WORK_RULE
 
 
 def test_the_writer_is_told_the_copied_run_limit_the_gate_applies() -> None:
@@ -566,8 +567,8 @@ def test_the_unify_writer_receives_the_finished_work_rule_and_both_copy_rules() 
     slot_004, slot_005 = rest.split("bul_unify_005 | compose_one_bullet_from:")
 
     assert unify_fact_copy_rule() in header
-    finished = "The approved evidence states no measured result for this work: say what the finished work provides"
-    assert finished in slot_004 and "name it with this noun" in slot_004 and "'high availability'" in slot_004
+    finished = BULLET_FINISHED_WORK_RULE
+    assert finished in slot_004 and "name it with this noun" not in slot_004
     assert finished not in slot_005
     assert unify_fact_copy_slot_rule(scaling) and unify_fact_copy_slot_rule(scaling) in slot_005
     assert "FACT COPY LIMIT for this slot" not in slot_004  # its fact holds no figure to keep

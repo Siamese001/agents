@@ -26,7 +26,6 @@ from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     bullet_quantified_proof_note,
     bullet_sibling_figures_rule,
     experience_bullet_mandatory_proof,
-    resultless_bullet_slot_ids,
     slot_business_outcome,
     slot_own_intent,
     slot_own_signals,
@@ -511,7 +510,6 @@ def format_ibm_role_episode_evidence_pack(
         for fid in ordered:
             header_lines.append(f"- {fid}")
 
-    _resultless = resultless_bullet_slot_ids(plan)
     _plan_fact_by_slot: dict[str, dict[str, Any]] = {}
     for _pf in (plan.get("facts") or []):
         if isinstance(_pf, dict):
@@ -719,7 +717,7 @@ def format_ibm_role_episode_evidence_pack(
                     f"    approved_metric: {_wordings[0] if _wordings else _mr} ({bullet_quantified_proof_note(_mr, _wordings[0] if _wordings else '')})"
                 )
             elif _mr:
-                lines.append(f"    approved_metric: {_mr} ({bullet_metric_detail_note(slot_has_result=slot_id not in _resultless, slot_has_proof=bool(_proof_text))})")
+                lines.append(f"    approved_metric: {_mr} ({bullet_metric_detail_note(slot_has_result=bool(_proof_text))})")
                 if _proof_kind == BULLET_PROOF_BUSINESS_OUTCOME and _proof_text:
                     lines.append(f"    {bullet_business_outcome_proof_rule(_proof_text)}")
             else:

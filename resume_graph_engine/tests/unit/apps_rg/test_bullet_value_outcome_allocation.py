@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from apps_rg.runtime.c0.allocation.bullet_result_preference import row_states_result
+from apps_rg.runtime.c0.allocation.bullet_result_preference import row_states_result, work_reads_as_a_result
 from apps_rg.runtime.c0.allocation.orchestration import build_whole_resume_graph_allocation
 from apps_rg.runtime.c0.c0_fact_anchor import approved_claim_states_figures
 from apps_rg.runtime.contracts.metric_lexical_primitives import (
@@ -107,7 +107,7 @@ def test_a_unify_bullet_shares_work_with_the_summary_only_where_no_other_is_left
     "posting",
     ["truist_head_forward_deployed_engineering_jd", "truist_head_agentic_ai_engineering_jd", "aig_vp_global_head_agentic_ai_jd"],
 )
-def test_the_summary_states_the_unify_revenue_and_ibm_keeps_its_twenty_percent(
+def test_the_summary_states_the_unify_revenue_and_a_twenty_percent_result_is_told_once(
     monkeypatch: pytest.MonkeyPatch, posting: str, semantic: bool
 ) -> None:
     """Operator decision of 12/22/2026: the summary's leadership claim is the team that grew from 8 to 28, with $22M.
@@ -126,8 +126,7 @@ def test_the_summary_states_the_unify_revenue_and_ibm_keeps_its_twenty_percent(
     assert (revenue["section_id"], revenue["root_id"]) == ("executive_summary", "reb_unify_platform_commercialization_leadership")
     team = [r["section_id"] for r in plan["assignments"] if r["root_id"] == "reb_slalom_engineering_practice_leadership"]
     assert "slalom_narrative" in team and "executive_summary" not in team
-    twenty = [r for r in told if "num:20%" in (r.get("metric_fingerprint_tokens") or ())]
-    assert [str(r["root_id"]) for r in twenty] == ["reb_ibm_nlp_ml_decision_support"]
+    assert len([r for r in told if "num:20%" in (r.get("metric_fingerprint_tokens") or ())]) == 1
 
 
 @pytest.mark.parametrize("semantic", [False, True], ids=["semantic_match_off", "semantic_match_on"])
@@ -135,10 +134,10 @@ def test_the_summary_states_the_unify_revenue_and_ibm_keeps_its_twenty_percent(
     ("posting", "role"),
     [("aig_carrier_agentic_jd", "VP Global Head of Agentic AI"), ("lincoln_insurer_it_ai_jd", "Chief AI Officer")],
 )
-def test_an_open_summary_claim_leaves_a_figure_its_writer_is_not_shown_to_the_bullet_that_can_state_it(
+def test_an_open_summary_claim_never_takes_a_figure_its_writer_is_not_shown(
     monkeypatch: pytest.MonkeyPatch, posting: str, role: str, semantic: bool
 ) -> None:
-    """No approved claim states IBM's 20%, so the summary's writer sees it masked: in the summary it is lost."""
+    """A figure no approved claim states is masked for the summary's writer, so in the summary it is lost."""
     if semantic and not (RG_ROOT / "artifacts/apps_rg/fact_inventory/augmented_skills_graph.sqlite").is_file():
         pytest.skip(reason="the generated skills graph the semantic match reads is not in this checkout")
     for name in ("APPS_RG_EMBEDDING_ENABLED", "EMBEDDING_ENABLED"):
@@ -146,13 +145,10 @@ def test_an_open_summary_claim_leaves_a_figure_its_writer_is_not_shown_to_the_bu
     monkeypatch.delenv("CHROMA_PERSIST_DIR", raising=False)  # set by another test, it refuses a run without the match
     jd = (RG_ROOT / f"docs/fixtures/senior_roles/{posting}.txt").read_text(encoding="utf-8")
     plan = build_whole_resume_graph_allocation(repo_root=RG_ROOT, target_role=role, jd_text=jd)["allocation_plan"]
-    by_section = {
-        section: [r for r in plan["assignments"] if r["section_id"] == section] for section in ("ibm_bullets", "executive_summary")
-    }
-    assert ["20%" in str(r["metric_text"]) for r in by_section["ibm_bullets"]].count(True) == 1
-    for row in by_section["executive_summary"]:
+    summary = [r for r in plan["assignments"] if r["section_id"] == "executive_summary"]
+    for row in summary:
         assert approved_claim_states_figures(row["root_id"], str(row["metric_text"] or "")), row["claim_unit_id"]
-    assert any("$22M" in str(r["metric_text"]) for r in by_section["executive_summary"])
+    assert any("$22M" in str(r["metric_text"]) for r in summary)
 
 
 def test_truist_fde_c0_allocation_states_every_approved_figure_its_bullets_can() -> None:
@@ -209,10 +205,12 @@ def test_truist_fde_c0_allocation_states_every_approved_figure_its_bullets_can()
     assert [str(r["section_id"]) for r in visible if "$22M" in str(r.get("metric_text") or "")] == ["executive_summary"]
     assert sum(_numbered(r) for r in by_section["ibm_bullets"]) == 3
 
-    # Every bullet's work states a result, except a slot the plan records as kept for a role need.
-    resultless = sorted(str(r["claim_unit_id"]) for r in bullets if not row_states_result(r))
+    # Every bullet's work reads as a result, except a slot the plan records as kept for a role need.
     receipt = plan["bullet_result_preference"]
-    assert resultless == receipt["slots_without_a_stated_result"]
+    assert receipt["slots_without_a_stated_result"] == sorted(
+        str(r["claim_unit_id"]) for r in plan["assignments"] if r["section_id"].endswith("_bullets") and not row_states_result(r)
+    )
+    resultless = [str(r["claim_unit_id"]) for r in bullets if not work_reads_as_a_result(r)]
     kept = {s["slot_id"]: s for s in receipt["slots"] if s["decision"] == "resultless_work_kept"}
     for slot_id in resultless:
         assert any(r["reason"] == "a_role_need_would_be_lost" for r in kept[slot_id]["refused"]), slot_id

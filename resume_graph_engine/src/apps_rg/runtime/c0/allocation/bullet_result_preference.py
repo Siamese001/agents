@@ -5,12 +5,11 @@ state only what the slot's approved text holds. A slot given work with no stated
 drafts a bullet the check refuses, however often it is rewritten.
 
 After the allocation is solved this pass looks at every role-bullet slot whose pick states no result
-in its claim, its outcome or its allocated metric (``experience_bullet_states_outcome``, the check's
-own predicate) and solves the allocation again with that slot offered only the work in its pool that
+in its claim, its outcome or its allocated metric (``work_reads_as_a_result``) and solves the allocation again with that slot offered only the work in its pool that
 does, and every other slot held to the pick it has. Left free, the other slots reshuffle: on one plan
 the resultless work only moved to the next slot and pushed out the work that answered a role need.
 Work that carries the slot's mandatory proof (``experience_bullet_mandatory_proof``) is offered first:
-other work can meet the predicate on a single word ("practice scaling") and still give the writer no
+other work can meet that test on a single word ("practice scaling") and still give the writer no
 result to state. The solver's own ranking picks among the offered work. Work that another bullet of the section or
 the executive summary already tells is not offered. A pick is refused, and the next one tried, when it would lose
 
@@ -26,6 +25,11 @@ the summary writer is told so.
 
 Posting relevance leads: when only the resultless work answers a role need the slot keeps it, and
 when the pool holds no work with a stated result the plan stands. The receipt records either case.
+
+``work_reads_as_a_result`` only decides which slots are worth a second search. Whether a slot has an approved result
+is ``row_states_result``, the stricter test its prompt, its candidate filter, its check and this receipt's final list
+read. Searching by the stricter test was tried on 26 postings: most slots it reopened had no work with a result to
+take, and the search traded one piece of work without a result for another.
 """
 
 from __future__ import annotations
@@ -43,7 +47,9 @@ from apps_rg.runtime.c0.allocation.role_scope_coverage import (
 from apps_rg.runtime.c0.allocation.section_role_needs import CLAUSE_TIER
 from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     executive_summary_claim_result,
+    business_outcome_proof_text,
     experience_bullet_mandatory_proof,
+    experience_bullet_states_outcome,
     row_states_result,
 )
 
@@ -59,11 +65,20 @@ RoleNeeds = Callable[[Sequence[Mapping[str, Any]]], Mapping[str, Any]]
 Need = tuple[str, str, str]
 
 
+def work_reads_as_a_result(row: Mapping[str, Any]) -> bool:
+    """The words of the row's claim, outcome or metric read as a result, so its slot is not searched again."""
+    return bool(
+        experience_bullet_states_outcome(str(row.get("root_claim_text") or ""))
+        or experience_bullet_states_outcome(str(row.get("metric_text") or ""))
+        or business_outcome_proof_text(str(row.get("root_claim_outcome") or ""))
+    )
+
+
 def _states_result(row: Mapping[str, Any]) -> bool:
-    """``row_states_result`` for a bullet; the summary's own test for a summary claim."""
+    """``work_reads_as_a_result`` for a bullet; the summary's own test for a summary claim."""
     if str(row.get("section_id") or "") == SUMMARY_SECTION_ID:
         return bool(executive_summary_claim_result(row))
-    return row_states_result(row)
+    return work_reads_as_a_result(row)
 
 
 def _summary_may_take(row: Mapping[str, Any], pick: Mapping[str, Any]) -> bool:
@@ -134,10 +149,8 @@ def prefer_bullets_with_results(
     specs = [dict(spec) for spec in slot_specs]
     optional = {str(spec.get("slot_id") or "") for spec in specs if spec.get("optional")}
     pending = [slot_id for slot_id in _resultless(plan) if slot_id not in optional]
-    if not pending:
-        return plan, receipt
     offered = {**candidate_sets, **(pools or {})}
-    needs = answered_needs(role_needs(plan.get("assignments") or []))
+    needs = answered_needs(role_needs(plan.get("assignments") or [])) if pending else set()
     for slot_id in pending:
         picks = _judged_picks(plan)
         section_id, current = str(picks[slot_id].get("section_id") or ""), str(picks[slot_id].get("root_id") or "")
@@ -180,9 +193,12 @@ def prefer_bullets_with_results(
                 entry.update(decision="slot_takes_work_that_states_a_result", new_root_id=root_id)
                 break
             tiers[0] = [row for row in stating if row["root_id"] != root_id]
-    resultless = _resultless(plan)
-    summary_claims = [slot_id for slot_id in resultless if slot_id.startswith(f"{SUMMARY_SECTION_ID}:")]
-    receipt["slots_without_a_stated_result"] = [slot_id for slot_id in resultless if slot_id not in summary_claims]
+    summary_claims = [slot_id for slot_id in _resultless(plan) if slot_id.startswith(f"{SUMMARY_SECTION_ID}:")]
+    receipt["slots_without_a_stated_result"] = sorted(
+        slot_id
+        for slot_id, row in _judged_picks(plan).items()
+        if row.get("section_id") != SUMMARY_SECTION_ID and not row_states_result(row)
+    )
     receipt["summary_claims_without_a_stated_result"] = summary_claims
     return plan, receipt
 
@@ -194,4 +210,5 @@ __all__ = [
     "answered_needs",
     "prefer_bullets_with_results",
     "row_states_result",
+    "work_reads_as_a_result",
 ]

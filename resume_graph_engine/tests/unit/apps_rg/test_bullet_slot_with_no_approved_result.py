@@ -1,8 +1,8 @@
 """apps-test-model: LAW. A bullet slot with no approved result is asked for none, and every other slot still is.
 
-Its own line told the writer to "use no result verb and state no effect", while the prompt's quality floor called
-a bullet with no result invalid and the evidence-density check refused it. The plan's own test of a stated result
-(``row_states_result``, the one its receipt uses) now decides all three, and the check waives the result alone.
+One test, ``row_states_result``, decides the prompt's line, its exception, the candidate filter, the check, the
+rewrite turn and the plan's receipt: the slot has a result when its prompt presents one as mandatory. A metric the
+prompt calls "delivery detail" is none, whatever words it holds, and the check waives the result alone.
 """
 from __future__ import annotations
 
@@ -11,7 +11,11 @@ from typing import Any
 import pytest
 
 from apps_rg.runtime.c0.allocation import bullet_result_preference as preference
-from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import bullet_metric_detail_note
+from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
+    bullet_metric_detail_note,
+    resultless_bullet_slot_ids,
+    row_states_result,
+)
 from apps_rg.runtime.judges.bullet_pool_claude_selector import _selection_prompt, _selector_valid_bullet_paths
 from apps_rg.runtime.reasoning.bullet_lane_self_consistency import SelfConsistencyPath
 from apps_rg.runtime.reasoning.employment_bullet_pool import build_employment_targeting_context
@@ -20,6 +24,7 @@ from apps_rg.runtime.sections.role_episode.lane_config import _ROLE_LANES
 from apps_rg.runtime.sections.role_episode.prompt_compiler import _compiled_prompt
 from apps_rg.runtime.sections.role_episode.x2_gates import run_slalom_bullets_x2_gates
 from apps_rg.runtime.sections.unify_bullets_pa import _legacy_i0 as unify_i0
+from apps_rg.runtime.validators.bullet_quality_floor_x2 import check_experience_bullet_evidence_density
 from apps_rg.runtime.validators.ibm_bullets_x2 import run_ibm_bullets_x2_gates
 from apps_rg.runtime.validators.unify_bullets_x2 import run_unify_bullets_x2_gates
 
@@ -135,12 +140,68 @@ def test_the_selector_keeps_the_candidate_the_check_accepts_and_its_model_never_
     assert "slots_without_an_approved_result" not in prompt
 
 
+_CONTRACTS = "typed contracts for inter-agent communication, context handoffs, and workflow boundary validation"
+_MIGRATION = "Architected orchestration protocols for a utility client, migrating legacy wrappers to LangGraph with typed handoff contracts."
+_GUIDANCE = "Surface the slot's allocated verified graph metric_outcome_id (e.g., models reducing false alarms by 12%)."
+
+
+@pytest.mark.parametrize(
+    ("metric", "outcome", "states"),
+    [
+        # Counted before by one word: validation, revenue, scaling, traceability, adoption, availability.
+        (_CONTRACTS, _MIGRATION, False),
+        ("due diligence models that quantified integration costs and revenue opportunities", "", False),
+        ("practice scaling for agent solutions", "Lead client delivery and practice scaling", False),
+        ("data domains mapped through lineage and audit traceability", "Use only role_episode_bundle_id-bound evidence.", False),
+        ("architecture workshops and adoption governance across a 20-member team", _GUIDANCE, False),
+        ("high-availability service patterns for platforms", "Architected microservices across AWS and Databricks.", False),
+        ("delivery for Fortune 500 clients", "", False),
+        # Real results, with or without a digit.
+        ("stress tests cut from weeks to hours with grid computing", "", True),
+        ("28 carrier, internal audit, and regulator cloud-adoption objections resolved with control evidence", "", True),
+        ("reusable accelerators", "Generated new licensing income, expanded gross margins, and grew the practice.", True),
+        ("reusable accelerators", "Curated accelerators that compressed client adoption from months to weeks.", True),
+        ("12% gross margin expansion", "", True),
+    ],
+)
+def test_a_slot_has_a_result_exactly_when_its_prompt_presents_one(metric: str, outcome: str, states: bool) -> None:
+    from apps_rg.runtime.sections.role_episode.prompt_compiler import _allocated_proof_lines, _allocation_proof_entry
+
+    row = {**_row("slalom_bullets", 1, result=False), "metric_text": metric, "root_claim_outcome": outcome}
+    assert row_states_result(row) is states
+    assert resultless_bullet_slot_ids({"assignments": [row]}) == (frozenset() if states else {"bul_slalom_001"})
+    lines = "\n".join(_allocated_proof_lines(_allocation_proof_entry(row, metric_id_key="metric_outcome_id", metric_text_key="metric_text"), bullet_lane=True))
+    assert ("MANDATORY" in lines) is states
+    assert (bullet_metric_detail_note(slot_has_result=False) in lines) is not states
+
+
+# Drafts the writer returned for this slot. The first two were refused in the live run of 12/23/2026 for keeping no
+# word the check reads; the third kept "validation" by chance; the last claims an effect its evidence never states.
+_HONEST = (
+    "Architected and led production multi-agent orchestration for a Fortune 200 utility, moving execution from legacy Python wrappers to LangGraph and AWS Bedrock/AgentCore with typed contracts for agent communication, context handoffs and workflow checks.",
+    "Architected and led production agentic AI delivery for enterprise accounts, including a Fortune 200 utility's multi-agent orchestration runtime that moved legacy wrappers to LangGraph and AWS Bedrock/AgentCore with typed agent-to-agent handoff contracts.",
+    "Architected and led production agentic AI client delivery and agent-to-agent (A2A) multi-agent orchestration across enterprise accounts, with typed contracts for communication between agents, context handoffs, and workflow boundary validation.",
+)
+
+
+@pytest.mark.parametrize("text", _HONEST)
+def test_an_honest_draft_passes_whether_or_not_it_keeps_the_word_the_check_reads(text: str) -> None:
+    plan = _plan("slalom_bullets", False)
+    plan["allocation_assignments"][0].update(metric_text=_CONTRACTS, root_claim_outcome=_MIGRATION)
+    slots = resultless_bullet_slot_ids(plan)
+    assert slots == {"bul_slalom_001"}
+    assert check_experience_bullet_evidence_density("bul_slalom_001", text, resultless_slot_ids=slots).passed
+
+
 def test_the_plans_receipt_the_prompt_and_the_check_use_one_test() -> None:
     from apps_rg.runtime.contracts import prompt_validator_vocab_ssot as vocab
 
-    plan = {"assignments": _plan("slalom_bullets", True, False, False)["allocation_assignments"]}
-    receipt = {slot.rsplit(":", 1)[-1] for slot in preference._resultless(plan)}
-    assert vocab.resultless_bullet_slot_ids(plan) == receipt == {"bul_slalom_002", "bul_slalom_003"}
+    rows = _plan("slalom_bullets", True, False, False)["allocation_assignments"]
+    _, receipt = preference.prefer_bullets_with_results(
+        {"assignments": rows}, candidate_sets={}, slot_specs=[], solve=lambda specs, pools: {}, role_needs=lambda assignments: {}
+    )
+    named = {slot.rsplit(":", 1)[-1] for slot in receipt["slots_without_a_stated_result"]}
+    assert resultless_bullet_slot_ids({"assignments": rows}) == named == {"bul_slalom_002", "bul_slalom_003"}
     assert preference.row_states_result is vocab.row_states_result
     # A row with no approved claim proves nothing about its slot: the whole rule holds.
-    assert not vocab.resultless_bullet_slot_ids({"assignments": [{"section_id": "ey_bullets", "claim_unit_id": "bul_ey_001"}]})
+    assert not resultless_bullet_slot_ids({"assignments": [{"section_id": "ey_bullets", "claim_unit_id": "bul_ey_001"}]})

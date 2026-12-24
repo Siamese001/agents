@@ -16,6 +16,7 @@ from apps_rg.runtime.core_io import write_gateway as _wg
 
 from apps_rg.runtime.judges.bullet_pool_claude_selector import (
     PoolSelectionResult,
+    pool_slot_rejections,
     run_claude_bullet_pool_selection,
 )
 from apps_rg.runtime.providers.provider_contract import ProviderResult
@@ -40,6 +41,7 @@ from apps_rg.runtime.reasoning.competencies_graph_pool import (
 )
 from apps_rg.runtime.reasoning.employment_bullet_pool import (
     REQUIRED_BULLET_IDS,
+    EmploymentSelectionGate,
     adaptive_sc_enabled_for_lane,
     evaluate_employment_selection_quality,
     is_employment_bullet_lane,
@@ -293,6 +295,59 @@ def _write_employment_regen_artifact(artifact_dir: Path, doc: dict[str, Any]) ->
     )
 
 
+def bullet_retry_note(
+    *,
+    paths: list[SelfConsistencyPath],
+    pool: PoolSelectionResult,
+    gate: EmploymentSelectionGate,
+    required_bullet_ids: tuple[str, ...],
+    targeting_context: dict[str, Any] | None,
+    overlap_diagnostic: str = "",
+) -> str:
+    """What the next draft is told about the last one: each slot without a winner, its last text, the check that
+    refused it and what was missing.
+
+    The recovery draft used to get the first prompt again, unchanged, and made the same mistake: bul_slalom_004 was
+    refused twice for the same missing element.
+    """
+    rejected = pool_slot_rejections(paths, required_bullet_ids=required_bullet_ids, targeting_context=targeting_context)
+    rationale = {
+        str(row.get("bullet_id") or ""): f"the selector scored it {row.get('score')}: {row.get('rationale')}"
+        for row in pool.selections
+        if row.get("path_index") is not None and row.get("rationale")
+    }
+    last_text: dict[str, str] = {}
+    for path in paths:
+        for bullet in (path.parsed or {}).get("bullets") or ():
+            if isinstance(bullet, dict) and str(bullet.get("bullet_text") or "").strip():
+                last_text[str(bullet.get("bullet_id") or "")] = " ".join(str(bullet["bullet_text"]).split())
+    lines = [
+        f"- section: a draft could not be read as JSON: {path.parse_error[:300]}"
+        for path in paths[-1:]
+        if path.parsed is None and path.parse_error
+    ]
+    failed = dict.fromkeys((*gate.slots_missing, *gate.slots_below_threshold, *gate.slots_missing_source_fact_ids))
+    for slot in failed:
+        why = [*rejected.get(slot, ()), *([rationale[slot]] if slot in rationale else ())]
+        if not why:
+            why = ["no draft of this slot was selected" if slot in last_text else "the draft held no bullet for this slot"]
+        lines.append(f"- {slot}: " + " | ".join(why)[:600])
+        if slot in last_text:
+            lines.append(f'    last draft: "{last_text[slot]}"')
+    if gate.duplicate_source_fact_ids:
+        lines.append(f"- section: more than one bullet cites {', '.join(gate.duplicate_source_fact_ids)}")
+    if overlap_diagnostic:
+        lines.append(f"- section overlap check: {overlap_diagnostic[:600]}")
+    if not lines:
+        lines.append(f"- section: the selection held {gate.bullets_in_merged} of {gate.final_bullet_count} bullets")
+    return (
+        "RETRY: the last draft did not fill this section. What failed, by slot:\n"
+        + "\n".join(lines)
+        + "\nReturn the whole section again under every rule above. Fix exactly what each line names from that slot's "
+        "own evidence, and never add a result, figure or tool its evidence does not state."
+    )
+
+
 def _generate_employment_bullet_lane(
     *,
     section_lane: str,
@@ -326,6 +381,8 @@ def _generate_employment_bullet_lane(
     stop_reason = ""
     expansion_events: list[dict[str, Any]] = []
     last_overlap_diagnostic = ""
+    retry_note = ""
+    draft_payload = provider_payload
 
     while True:
         if regen_round == 0:
@@ -354,9 +411,23 @@ def _generate_employment_bullet_lane(
             stop_reason = "path_budget_exhausted"
             break
 
+        if pool is not None:
+            retry_note = bullet_retry_note(
+                paths=all_paths,
+                pool=pool,
+                gate=gate,
+                required_bullet_ids=required_bullet_ids,
+                targeting_context=targeting_context,
+                overlap_diagnostic=last_overlap_diagnostic,
+            )
+            draft_payload = {
+                **provider_payload,
+                "messages": [*(provider_payload.get("messages") or ()), {"role": "user", "content": retry_note}],
+            }
+
         new_paths, last_result = run_provider_self_consistency_paths(
             section_lane=section_lane,
-            provider_payload=provider_payload,
+            provider_payload=draft_payload,
             parse_model_json=parse_model_json,
             artifact_dir=artifact_dir,
             run_id=run_id,
@@ -430,6 +501,7 @@ def _generate_employment_bullet_lane(
                     "max_path_count": max_path_count,
                     "adaptive_sc_enabled": adaptive_sc,
                     "batch_reason": batch_reason,
+                    "retry_note": retry_note,
                     "gate": gate.to_dict(),
                     "selection_mode": pool.selection_mode,
                 },

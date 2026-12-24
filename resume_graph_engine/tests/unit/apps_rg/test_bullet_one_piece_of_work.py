@@ -142,13 +142,11 @@ def test_a_published_company_list_is_a_rank_and_no_result(rank: str) -> None:
 
 def test_a_slot_whose_approved_text_states_no_result_is_never_asked_for_a_result_verb() -> None:
     detail = "typed contracts for inter-agent communication and workflow boundary validation"
-    alloc = {"metric_outcome_id": "metric_x", "metric_text": detail, "proof_kind": "", "proof_text": "", "states_result": False}
+    alloc = {"metric_outcome_id": "metric_x", "metric_text": detail, "proof_kind": "", "proof_text": ""}
     (line,) = _allocated_proof_lines(alloc, bullet_lane=True)
     assert detail in line and bullet_metric_detail_note(slot_has_result=False) in line and "mandatory_result" not in line
-    # The plan reads a result in this one, so the general rule holds: a result, and only what the evidence says happened.
-    unproven = _allocated_proof_lines({**alloc, "states_result": True}, bullet_lane=True)[0]
-    assert "use no result verb" not in unproven.lower() and "never becomes old code 'eliminated'" in unproven
-    stated = {**alloc, "states_result": True, "proof_kind": "business_outcome", "proof_text": "Moved agents to a shared runtime, cutting latency."}
+    assert "not said to be eliminated" in line
+    stated = {**alloc, "proof_kind": "business_outcome", "proof_text": "Moved agents to a shared runtime, cutting latency."}
     assert bullet_metric_detail_note() in _allocated_proof_lines(stated, bullet_lane=True)[0]
 
 

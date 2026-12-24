@@ -668,6 +668,36 @@ def _selector_numeric_entailed_paths(
     return filtered_paths, receipt
 
 
+def pool_slot_rejections(
+    paths: list[SelfConsistencyPath],
+    *,
+    required_bullet_ids: tuple[str, ...],
+    targeting_context: dict[str, Any] | None,
+) -> dict[str, list[str]]:
+    """Why each slot's drafts never reached the selector: the failed check and what it found missing, newest draft first.
+
+    The same two filters the selection runs, so the writer is told exactly what turned its bullet down.
+    """
+    drafted = [p for p in paths if isinstance(p.parsed, dict)]
+    kept, validity = _selector_valid_bullet_paths(
+        drafted, required_bullet_ids=required_bullet_ids, targeting_context=targeting_context
+    )
+    _, entailment = _selector_numeric_entailed_paths(
+        [p for p in kept if p.parsed is not None], required_bullet_ids=required_bullet_ids, targeting_context=targeting_context
+    )
+    rows = sorted((*validity["paths"], *entailment["paths"]), key=lambda row: -int(row["path_index"]))
+    found: dict[str, list[str]] = {}
+    for rejection in (rej for row in rows for rej in row["rejections"]):
+        detail = next(
+            (rejection[key] for key in ("failure_reason", "missing_tokens", "source_fact_ids", "details") if rejection.get(key)), ""
+        )
+        text = f"{rejection.get('gate_id') or rejection['reason']}" + (f": {detail}" if detail else "")
+        reasons = found.setdefault(str(rejection.get("bullet_id") or ""), [])
+        if text not in reasons:
+            reasons.append(text)
+    return found
+
+
 def _append_entailment_receipt_round(artifact_dir: Path, doc: dict[str, Any]) -> None:
     """Rounds-append pattern (mirrors ``_write_employment_regen_artifact``) so the regen
     loop's per-invocation receipts all survive — last-write-wins would lose round 0."""
