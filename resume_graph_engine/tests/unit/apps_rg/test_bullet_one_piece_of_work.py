@@ -1,0 +1,161 @@
+"""apps-test-model: LAW. A bullet tells one piece of work, and never opens and continues on the same verb.
+
+The Slalom redraft of 12/23/2026 read "Architected a fully local audio path ..., and architected multimodal AI
+advisory workflows ...", which a whole-resume judge failed. Three producer texts led there: the slot's mandatory
+result named other work than its first statement, the writer was told to join another statement's work "with
+'and' in its own clause", and the repair note for the first draft said the same.
+"""
+from __future__ import annotations
+
+from typing import Any
+
+import pytest
+
+from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
+    bullet_business_outcome_proof_rule,
+    bullet_metric_detail_note,
+    bullet_one_work_rule,
+    bullet_quantified_proof_note,
+    bullet_repeated_opening_verbs,
+)
+from apps_rg.runtime.contracts.metric_lexical_primitives import is_quantified_metric_outcome_text
+from apps_rg.runtime.judges.judge_evidence_statements import judge_evidence_block
+from apps_rg.runtime.quality.result_binding import result_binding_gate_row
+from apps_rg.runtime.reasoning.bullet_pool_reselection import _bullet_line_limits
+from apps_rg.runtime.sections.role_episode import lane_generation
+from apps_rg.runtime.sections.role_episode.prompt_compiler import _allocated_proof_lines
+from apps_rg.runtime.sections.role_episode.x2_gates import run_slalom_bullets_x2_gates
+from apps_rg.runtime.validators.bullet_quality_floor_x2 import (
+    check_bullet_technical_specificity_floor,
+    check_experience_bullet_evidence_density,
+)
+from apps_rg.runtime.validators.ibm_bullets_x2 import run_ibm_bullets_x2_gates
+from apps_rg.runtime.validators.unify_bullets_x2 import run_unify_bullets_x2_gates
+from tests.unit.apps_rg.test_bullet_cliche_opener import _bullet_prompts
+
+_TWO_PROJECTS = (
+    "Architected a fully local, isolated audio path with startup under 200 milliseconds, and architected "
+    "multimodal AI advisory workflows for executive decisions."
+)
+_ONE_WORK = (
+    "Architected a fully local audio path that started in under 200 milliseconds and delivered streamed advisory "
+    "responses for executive decisions."
+)
+
+
+@pytest.mark.parametrize("section_id", ["ibm_bullets", "unify_bullets", "slalom_bullets", "insurtech_bullets"])
+def test_every_bullet_writer_is_told_one_piece_of_work_and_no_repeated_verb(section_id: str) -> None:
+    prompt = _bullet_prompts()[section_id]
+    assert bullet_one_work_rule() in prompt
+    assert "join work from another statement only with 'and'" not in prompt
+
+
+def test_every_bullet_rewrite_turn_is_told_the_rule() -> None:
+    assert bullet_one_work_rule() in _bullet_line_limits()
+    assert lane_generation.bullet_one_work_rule is bullet_one_work_rule
+
+
+def test_only_bullet_writers_are_told_to_leave_other_work_out() -> None:
+    packet = [{"fact_id": "f1", "claim_text": "Built governed underwriting analytics for insurer operations."}]
+    assert "leave work only another statement tells out of the bullet" in judge_evidence_block(packet, bullet_lane=True)
+    assert "join work from another statement only with 'and' in its own clause" in judge_evidence_block(packet)
+
+
+def test_the_repair_note_never_asks_a_bullet_for_a_second_project() -> None:
+    packet = [
+        {"fact_id": "f1", "claim_text": "Built governed underwriting analytics for insurer operations."},
+        {"fact_id": "f2", "claim_text": "Compressed commercial underwriting turnaround by 52% across carriers."},
+    ]
+    row = {"bullet_id": "b", "bullet_text": "Compressed underwriting turnaround by 52%.", "result_statement_id": "f1#1"}
+    bullet_note = result_binding_gate_row("slalom_bullets", [row], packet)["failure_reason"]
+    assert "never as the cause or as a second project" in bullet_note and "joined with 'and'" not in bullet_note
+    assert "joined with 'and'" in result_binding_gate_row("executive_summary", [row], packet)["failure_reason"]
+
+
+def test_a_result_line_that_names_what_was_built_is_the_bullets_own_work() -> None:
+    rule = bullet_business_outcome_proof_rule("Architected a 100% local audio airgap (<200ms startup)")
+    assert "never X as a second clause of a bullet about other work" in rule
+
+
+@pytest.mark.parametrize(
+    ("text", "repeated"),
+    [
+        (_TWO_PROJECTS, ["architected"]),
+        ("Architected and led client delivery for a utility, and led its platform move.", ["led"]),
+        (_ONE_WORK, []),
+        ("Built a purpose-built review tool that delivered faster audits.", []),
+        ("Delivered a claims platform, delivering faster settlement.", []),
+        ("Led delivery and sales, and sales grew.", []),
+        ("Built", []),
+        ("", []),
+    ],
+)
+def test_the_check_reads_only_an_opening_verb_written_again(text: str, repeated: list[str]) -> None:
+    assert bullet_repeated_opening_verbs(text) == repeated
+
+
+@pytest.mark.parametrize("section_id", ["slalom_bullets", "ibm_bullets", "unify_bullets"])
+@pytest.mark.parametrize(("text", "passes"), [(_TWO_PROJECTS, False), (_ONE_WORK, True)])
+def test_every_bullet_section_runs_the_check(section_id: str, text: str, passes: bool) -> None:
+    bid = f"bul_{section_id.removesuffix('_bullets')}_001"
+    bullets = [{"bullet_id": bid, "bullet_text": text, "source_fact_ids": [bid]}]
+    if section_id == "slalom_bullets":
+        gates: list[dict[str, Any]] = run_slalom_bullets_x2_gates(
+            l2={"bullets": bullets, "claim_ledger": []}, allowed=[bid], runtime_generation_status="REAL_LLM"
+        )
+    else:
+        run = run_ibm_bullets_x2_gates if section_id == "ibm_bullets" else run_unify_bullets_x2_gates
+        rows = run(
+            bullets=bullets, parsed_output={"bullets": bullets}, claim_ledger=[], allowed_fact_ids={bid}, jd_text="",
+            runtime_generation_status="REAL_LLM",
+        )
+        gates = [{"gate_id": g.gate_id, "pass": g.pass_, "failure_reason": g.failure_reason} for g in rows]
+    gate = next(g for g in gates if g["gate_id"] == f"x2_{section_id}_bullet_repeated_opening_verb")
+    assert gate["pass"] is passes
+    assert passes or f"{bid}: architected" in gate["failure_reason"]
+
+
+def test_a_fortune_rank_counts_nothing() -> None:
+    """Read as "200 ... client", it passed a slot whose approved text states no result as a slot that states one."""
+    assert not is_quantified_metric_outcome_text("Architected a runtime for a Fortune 200 utility client")
+    assert is_quantified_metric_outcome_text("Led engagements for Fortune 500 enterprises and 12 clients")
+    assert is_quantified_metric_outcome_text("Served 200 clients")
+
+
+def test_a_slot_whose_approved_text_states_no_result_is_never_asked_for_a_result_verb() -> None:
+    detail = "typed contracts for inter-agent communication and workflow boundary validation"
+    alloc = {"metric_outcome_id": "metric_x", "metric_text": detail, "proof_kind": "", "proof_text": ""}
+    (line,) = _allocated_proof_lines(alloc, bullet_lane=True)
+    assert detail in line and bullet_metric_detail_note(slot_has_result=False) in line and "mandatory_result" not in line
+    stated = {**alloc, "proof_kind": "business_outcome", "proof_text": "Moved agents to a shared runtime, cutting latency."}
+    assert bullet_metric_detail_note() in _allocated_proof_lines(stated, bullet_lane=True)[0]
+
+
+def test_a_result_verb_says_only_what_the_evidence_says_happened() -> None:
+    assert "never becomes old code 'eliminated'" in bullet_business_outcome_proof_rule("Migrated wrappers to a new runtime")
+
+
+def test_an_approved_sentence_that_opens_with_its_action_is_the_whole_bullet() -> None:
+    whole = "Modernized cloud risk systems with grid computing, cutting stress tests from weeks to hours"
+    label = "stress tests cut from weeks to hours with grid computing"
+    assert "whole bullet by itself" in bullet_quantified_proof_note(label, whole)
+    # Without a named technology the bullet check refuses the sentence alone, so the writer is not told to end there.
+    note = bullet_quantified_proof_note(label, whole.replace("cloud ", ""))
+    assert "opens with this approved sentence" in note
+    assert "whole bullet by itself" not in note and "needs a named technology" in note
+    assert "tell the work first" in bullet_quantified_proof_note(label, "Risk modernization compressed stress tests from weeks to hours")
+
+
+APPROVED_STRESS_TEST_SENTENCE = (
+    "Modernized risk systems with containerized high-performance computing, cutting bank capital and derivative "
+    "stress tests from weeks to hours."
+)
+
+
+@pytest.mark.parametrize("check", [check_experience_bullet_evidence_density, check_bullet_technical_specificity_floor])
+def test_hpc_spelled_out_is_the_technology_the_checks_already_accept(check: Any) -> None:
+    assert check("b", APPROVED_STRESS_TEST_SENTENCE).passed
+    for spelling in ("HPC", "High Performance Computing"):
+        assert check("b", APPROVED_STRESS_TEST_SENTENCE.replace("high-performance computing", spelling)).passed, spelling
+    for vague in ("high performance", "computing", "high-performance teams"):
+        assert not check("b", APPROVED_STRESS_TEST_SENTENCE.replace("containerized high-performance computing", vague)).passed, vague

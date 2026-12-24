@@ -26,6 +26,7 @@ from apps_rg.runtime.providers.anthropic_prompt_cache import (
 )
 from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     DETAIL_OWNERSHIP_SLICE_KEY,
+    bullet_repeated_opening_verbs,
     reserved_detail_gates,
 )
 from apps_rg.runtime.contracts.selector_skip_contract import (
@@ -1951,6 +1952,7 @@ def _bullet_passes_line_discipline(bullet: dict[str, Any] | None) -> bool:
         and check_bullet_technical_specificity_floor(bid, text).passed
         and len(count_participial_gerunds(text)) <= BULLET_MAX_GERUNDS
         and check_bullet_figure_stacking(bid, text).passed
+        and not bullet_repeated_opening_verbs(text)
     )
 
 

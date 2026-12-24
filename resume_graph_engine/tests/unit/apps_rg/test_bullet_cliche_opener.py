@@ -66,6 +66,7 @@ def test_density_gate_fails_run_41s_unlocked_bullet_and_names_the_opener() -> No
 def test_every_bullet_writer_is_given_the_opening_verbs_the_check_accepts() -> None:
     """A redraft opened with "Turned": the check dropped the bullet, and no prompt had named the accepted verbs."""
     verbs = bullet_opening_verbs()
+    assert "embedded" in verbs and "embed" not in verbs
     assert all(is_experience_strong_action_verb(v) for v in verbs) and "converted" in verbs and "convert" not in verbs
     assert not is_experience_strong_action_verb("turned")
     for lane, prompt in _bullet_prompts().items():

@@ -28,7 +28,7 @@ from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
 )
 from apps_rg.runtime.judges.section_role_needs_block import writer_role_needs_text
 from apps_rg.runtime.judges.writer_taught_judge_checks import judge_check_questions
-from apps_rg.runtime.contracts.writer_limits_ssot import ibm_narrative_comma_rule, narrative_bullet_cosine_rule, narrative_length_rule
+from apps_rg.runtime.contracts.writer_limits_ssot import role_narrative_comma_rule, narrative_bullet_cosine_rule, narrative_length_rule
 from apps_rg.runtime.dispatch.input_authority_prompt_block import finalize_section_compiled_with_proof_pool
 from apps_rg.runtime.dispatch.unify_ibm_pa_common import (
     NARRATIVE_R0,
@@ -384,7 +384,7 @@ def _i0_from_spec(runtime_payload: dict[str, Any], companion_text: str = "") -> 
         "- Required JSON keys: narrative_sentence, selected_fact_plan, claim_ledger, jd_alignment, "
         "gap_notes, change_log, self_check.\n"
         "- narrative_sentence: exactly one crisp executive sentence; third person or implied subject; include the employer anchor "
-        f"\"IBM\" once; no em dash; no inline source tags; {narrative_length_rule()}; {ibm_narrative_comma_rule()}.\n"
+        f"\"IBM\" once; no em dash; no inline source tags; {narrative_length_rule()}; {role_narrative_comma_rule()}.\n"
         "- claim_ledger: rows {claim_text, source_fact_ids}; claim_text non-empty after trim; "
         "source_fact_ids non-empty, ALLOWED_SOURCE_FACT_IDS only; each material theme needs matching bul_ibm_* "
         "(see claim_ledger_coverage_contract in spec).\n"
@@ -466,7 +466,7 @@ def _u0(companion_text: str, runtime_payload: dict[str, Any] | None = None) -> s
         "Write exactly one crisp narrative_sentence: frame the IBM regulated banking and insurance "
         f"architecture and delivery remit ({ibm_remit_focus(runtime_payload)}){mech_clause}, polished SVP-level "
         "executive prose readable on first pass, third person or implied subject, "
-        f"IBM as employer anchor once, one period, {narrative_length_rule()}, {ibm_narrative_comma_rule()}."
+        f"IBM as employer anchor once, one period, {narrative_length_rule()}, {role_narrative_comma_rule()}."
         f"{opener_clause} "
         "NEVER write the literal word \"Partner\" / \"partner\" in narrative_sentence when absent "
         "from ACCEPTED_IBM_BULLETS (no \"Lead Client Partner remit\", \"Partner remit\", or "

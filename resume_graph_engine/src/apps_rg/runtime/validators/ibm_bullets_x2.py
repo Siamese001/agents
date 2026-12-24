@@ -365,6 +365,7 @@ def run_ibm_bullets_x2_gates(
         count_participial_gerunds,
         figure_stacking_failure_reason,
         figure_stacking_gate_rows,
+        repeated_opening_verb_gate_row,
         repeated_outcome_failure_reason,
         run_bullet_quality_floor_gates,
     )
@@ -601,6 +602,7 @@ def run_ibm_bullets_x2_gates(
     )
     for row in [
         binding,
+        repeated_opening_verb_gate_row("ibm_bullets", bullets or []),
         *reserved_detail_gates(bullet_texts, (runtime_payload or {}).get("selected_fact_plan")),
         *employer_team_relation_gates(bullet_texts, "ibm_bullets"),
     ]:

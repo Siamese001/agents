@@ -2991,12 +2991,17 @@ def is_experience_cliche_opener(word: str) -> bool:
     return w in EXPERIENCE_CLICHE_OPENER_VERBS
 
 
-_IRREGULAR_PAST_ACTION_VERBS = frozenset({"led", "built", "drove", "cut", "oversaw", "ran", "set", "grew"})
+# Irregular past-tense forms in EXPERIENCE_STRONG_ACTION_VERBS (regular ones end in "-ed").
+_IRREGULAR_PAST_ACTION_VERBS: frozenset[str] = frozenset({"led", "built", "drove", "grew", "ran", "set", "cut", "oversaw"})
 
 
 def bullet_opening_verbs() -> list[str]:
-    """The past-tense opening verbs the density gate accepts."""
-    return sorted(v for v in EXPERIENCE_STRONG_ACTION_VERBS if v.endswith("ed") or v in _IRREGULAR_PAST_ACTION_VERBS)
+    """The past-tense opening verbs the density gate accepts (it also accepts "embed", a present form)."""
+    return sorted(
+        verb
+        for verb in EXPERIENCE_STRONG_ACTION_VERBS
+        if verb in _IRREGULAR_PAST_ACTION_VERBS or (verb.endswith("ed") and f"{verb}ded" not in EXPERIENCE_STRONG_ACTION_VERBS)
+    )
 
 
 def bullet_cliche_opener_rule() -> str:
@@ -3014,6 +3019,37 @@ def bullet_cliche_opener_rule() -> str:
         "the sentence. The first word of every bullet is one of these verbs, chosen so that it claims no more "
         f"than the evidence states: {', '.join(bullet_opening_verbs())}. The bullet check refuses any other first word."
     )
+
+
+# A draft of run 49's plan read "Architected a fully local audio path ..., and architected multimodal AI
+# advisory workflows ...": two pieces of work in one bullet and one verb twice, quoted by a whole-resume judge.
+BULLET_REPEATED_VERB_GATE_SUFFIX = "bullet_repeated_opening_verb"
+
+
+def bullet_one_work_rule() -> str:
+    """What a bullet's second clause may hold, told to every bullet writer and every bullet rewrite turn.
+
+    The repeated-verb half is checked (``bullet_repeated_opening_verbs``); the judges read the rest.
+    """
+    return (
+        "ONE PIECE OF WORK PER BULLET: a bullet tells one piece of work and one main idea about it. Its second "
+        "clause states that work's result or how it was achieved, never a second project or a second thing "
+        "built. When two statements tell different work, tell the one this bullet's mandatory proof belongs to "
+        "and leave the other out. Only when one statement ties them are they one piece of work, and then the "
+        "smaller is named inside the larger ('Built X with Y and Z'), not given a clause of its own. "
+        "NO REPEATED VERB: the verb or verbs a bullet opens with appear once in it; the bullet check fails a "
+        "bullet that writes the same word again ('Built X, and built Y')."
+    )
+
+
+def bullet_repeated_opening_verbs(text: str) -> list[str]:
+    """The opening verbs ("Built ...", "Designed and implemented ...") that ``text`` writes a second time.
+
+    Whole words only: "purpose-built" does not repeat "built", and "delivering" does not repeat "delivered".
+    """
+    words = re.findall(r"(?<![\w-])[a-z]+(?![\w-])", str(text or "").lower())
+    openers = words[:1] + [w for w in words[2:3] if words[1] == "and" and is_experience_strong_action_verb(w)]
+    return [w for w in dict.fromkeys(openers) if is_experience_strong_action_verb(w) and words.count(w) > 1]
 
 
 def is_experience_strong_action_verb(word: str) -> bool:
@@ -3265,7 +3301,7 @@ BULLET_DISTINCT_MECHANISM_CHECK = WriterTaughtJudgeCheck(
     rule=(
         "ONE MECHANISM AND ONE OUTCOME PER BULLET: pair each bullet's own concrete mechanism (what was "
         "built, changed, or run, and how) with the business outcome that mechanism produced; no two "
-        "bullets of the section repeat a mechanism or an outcome."
+        "bullets of the section repeat a mechanism or an outcome. " + bullet_one_work_rule()
     ),
 )
 EMPLOYMENT_BULLET_TAUGHT_JUDGE_CHECKS: tuple[WriterTaughtJudgeCheck, ...] = (
@@ -3607,8 +3643,6 @@ def taught_judge_checks_rule(
 # A graph identifier (``metric_outcome_id``, ``role_episode_bundle_id``) marks writing guidance
 # stored where a role episode's outcome belongs.
 _PROOF_GRAPH_IDENTIFIER_RE: re.Pattern[str] = re.compile(r"\b[a-z0-9]+(?:_[a-z0-9]+)+\b")
-# Irregular past-tense forms in EXPERIENCE_STRONG_ACTION_VERBS (regular ones end in "-ed").
-_IRREGULAR_PAST_ACTION_VERBS: frozenset[str] = frozenset({"led", "built", "drove", "grew", "ran", "set", "cut", "oversaw"})
 
 
 def states_delivered_result(outcome: str) -> bool:
@@ -3763,6 +3797,27 @@ def bullet_quantified_proof_note(metric: str, sentence: str = "") -> str:
         wordings = approved_result_wordings(metric, sentence)
         if len(wordings) < 2:
             return "MANDATORY: include this exact quantified metric proof, word for word, in bullet_text within the single sentence"
+        if is_experience_strong_action_verb(text_opening_word(wordings[0])):
+            from apps_rg.runtime.validators.bullet_quality_floor_x2 import (
+                check_bullet_technical_specificity_floor,
+                check_experience_bullet_evidence_density,
+            )
+
+            whole = all(
+                check("", wordings[0]).passed
+                for check in (check_experience_bullet_evidence_density, check_bullet_technical_specificity_floor)
+            )
+            ending = (
+                "so it is a whole bullet by itself: end there, or add only a detail its own statements give about that "
+                "same work"
+                if whole
+                else "but the bullet check also needs a named technology or method: add one that its own statements give "
+                "for that same work"
+            )
+            return (
+                f'MANDATORY: bullet_text opens with this approved sentence word for word: "{wordings[0]}". It tells the '
+                f"work and its result, {ending}, and never join other work to it"
+            )
         return (
             f'MANDATORY: bullet_text states this approved sentence word for word: "{wordings[0]}". It reads as a '
             "sentence by itself: tell the work first, then join it on with ', and' so the whole bullet stays one "
@@ -3776,8 +3831,18 @@ def bullet_quantified_proof_note(metric: str, sentence: str = "") -> str:
     )
 
 
-def bullet_metric_detail_note() -> str:
-    """How a bullet writer uses an allocated metric that is not a quantified outcome."""
+def bullet_metric_detail_note(*, slot_has_result: bool = True) -> str:
+    """How a bullet writer uses an allocated metric that is not a quantified outcome.
+
+    A slot whose approved text states no result at all has only this detail to end on. Told to state a result, its
+    writer turned "migrating legacy wrappers to LangGraph" into "eliminated legacy wrappers", which both judges refused.
+    """
+    if not slot_has_result:
+        return (
+            "this slot's approved text states work and no business result, so this delivered detail completes the "
+            "bullet: say what was done, then what it was delivered with, in this detail's own words. Use no result "
+            "verb and state no effect: work moved off old code was moved, not said to be eliminated, reduced or enabled"
+        )
     return (
         "delivery detail, not a quantified result: name it as what was built or delivered, never as "
         "the bullet's result or its only claim"
@@ -3835,9 +3900,13 @@ def bullet_business_outcome_proof_rule(outcome: str) -> str:
         f"or delivered; and state this result as achieved in the same sentence with a past-tense result verb "
         f"such as {results} (', which {_named_or_first(result_verbs, 'compressed')} ...'), never as a "
         "'to <verb>' purpose clause. "
+        "A result verb says only what this line or the evidence says happened: work moved off old code was moved, "
+        "and never becomes old code 'eliminated'. "
         "When this line tells the work and then what it achieved ('Strengthened A, B and C, improving D'), A, B "
         "and C are the work and only D is the result: open with the work, state D as achieved, and never write "
         "one piece of that work as the cause of another ('built B, which strengthened A'). "
+        "When this line itself names what was built ('Built X'), X is this bullet's work: open with it and state "
+        "what its own statement says it did or delivered, never X as a second clause of a bullet about other work. "
         "When this line lists several results, state every one of them, each in a few plain words. "
         "Drop figures beyond the figure stacking cap and any detail the executive summary owns, never the "
         "result itself; a bullet that only describes what was built is invalid. State the result in plain "

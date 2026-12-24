@@ -35,6 +35,7 @@ from apps_rg.runtime.validators.bullet_quality_floor_x2 import (
     count_participial_gerunds,
     figure_stacking_failure_reason,
     figure_stacking_gate_rows,
+    repeated_opening_verb_gate_row,
     repeated_outcome_failure_reason,
 )
 from apps_rg.runtime.validators.narrative_mechanical_x2 import check_narrative_exactly_one_sentence
@@ -376,7 +377,8 @@ def _x2_gates(
                 selected_plan_obj or {}, allowed, header_row if isinstance(header_row, dict) else None
             ),
         )
-        gates.append(_x2_gate(binding["gate_id"], binding["pass"], binding["failure_reason"] or "", binding["observed_value"]))
+        for row in (binding, repeated_opening_verb_gate_row(cfg.section_id, bullets)):
+            gates.append(_x2_gate(row["gate_id"], row["pass"], row["failure_reason"] or "", row["observed_value"]))
         stacking_violations, repeated_outcomes = figure_stacking_gate_rows(bullets)
         gates.append(
             _x2_gate(

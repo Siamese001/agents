@@ -148,14 +148,15 @@ def narrative_length_rule(*, min_words: int | None = None) -> str:
     )
 
 
-# The IBM role narrative may hold at most this many commas; its gate (x2_no_five_bullet_roll_up_tone) reads it.
-IBM_NARRATIVE_MAX_COMMAS = 4
+# A role narrative may hold at most this many commas; the IBM and Unify gates (x2_no_five_bullet_roll_up_tone,
+# x2_no_six_bullet_summary) read it.
+ROLE_NARRATIVE_MAX_COMMAS = 4
 
 
-def ibm_narrative_comma_rule() -> str:
-    """The comma cap the IBM narrative gate checks, as every IBM narrative prompt states it."""
+def role_narrative_comma_rule() -> str:
+    """The comma cap the role narrative gates check, as every IBM and Unify narrative prompt states it."""
     return (
-        f"at most {IBM_NARRATIVE_MAX_COMMAS} commas in the whole sentence, counting those inside a list of places or a "
+        f"at most {ROLE_NARRATIVE_MAX_COMMAS} commas in the whole sentence, counting those inside a list of places or a "
         "team's qualifiers: when a team's qualifiers already use commas, join the remaining clauses with 'and' or tell "
         "one capability fewer"
     )
@@ -243,8 +244,8 @@ __all__ = [
     "exec_summary_length_rule",
     "exec_summary_roll_call_rule",
     "figure_max_per_resume",
-    "IBM_NARRATIVE_MAX_COMMAS",
-    "ibm_narrative_comma_rule",
+    "ROLE_NARRATIVE_MAX_COMMAS",
+    "role_narrative_comma_rule",
     "limit_text",
     "narrative_bullet_cosine_max",
     "narrative_bullet_cosine_rule",

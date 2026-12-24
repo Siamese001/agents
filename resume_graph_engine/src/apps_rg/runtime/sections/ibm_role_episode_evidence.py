@@ -717,7 +717,7 @@ def format_ibm_role_episode_evidence_pack(
                     f"    approved_metric: {_wordings[0] if _wordings else _mr} ({bullet_quantified_proof_note(_mr, _wordings[0] if _wordings else '')})"
                 )
             elif _mr:
-                lines.append(f"    approved_metric: {_mr} ({bullet_metric_detail_note()})")
+                lines.append(f"    approved_metric: {_mr} ({bullet_metric_detail_note(slot_has_result=bool(_proof_text))})")
                 if _proof_kind == BULLET_PROOF_BUSINESS_OUTCOME and _proof_text:
                     lines.append(f"    {bullet_business_outcome_proof_rule(_proof_text)}")
             else:
@@ -779,6 +779,7 @@ def format_ibm_role_episode_evidence_pack(
     judge_block = render_judge_evidence_block(
         statements,
         role_needs_block=render_writer_role_needs_block(section_id, section_role_needs(section_id, plan)),
+        bullet_lane=section_id.endswith("_bullets"),
     )
     out = header + "\n\n" + "\n\n".join(slot_blocks) + (f"\n\n{judge_block}" if judge_block else "")
     assert_ibm_role_episode_evidence_pack_has_no_forbidden_leaks(out)

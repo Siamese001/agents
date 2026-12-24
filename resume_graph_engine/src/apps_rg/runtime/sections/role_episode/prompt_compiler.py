@@ -118,7 +118,7 @@ def _allocated_proof_lines(alloc: Mapping[str, Any], *, bullet_lane: bool) -> li
         note = (
             _QUANTIFIED_METRIC_PROOF_NOTE
             if kind == BULLET_PROOF_QUANTIFIED_METRIC or not bullet_lane
-            else bullet_metric_detail_note()
+            else bullet_metric_detail_note(slot_has_result=bool(proof))
         )
         lines.append(f"  allocated_metric_outcome_id: {mid} | metric_text: {mtxt} ({note})")
     if bullet_lane and kind == BULLET_PROOF_BUSINESS_OUTCOME and proof:
@@ -214,6 +214,7 @@ def _compiled_prompt(cfg: RoleEpisodeLaneConfig, runtime_payload: dict[str, Any]
             [str(x) for x in runtime_payload.get("allowed_fact_ids") or []],
             header_for_judges if isinstance(header_for_judges, Mapping) else None,
         ),
+        bullet_lane=cfg.is_bullet_lane,
         role_needs_block=render_writer_role_needs_block(
             cfg.section_id, section_role_needs(cfg.section_id, runtime_payload.get("selected_fact_plan"))
         ),

@@ -13,6 +13,7 @@ from apps_rg.runtime.claim_ledger.canonical_exec_summary_v2 import (
 from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import RESERVED_DETAIL_GATE_IDS
 from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     bullet_figure_stacking_prompt_rule,
+    bullet_one_work_rule,
     companion_bullet_lines,
     judge_quoted_span_rewrite_block,
     text_opening_word,
@@ -549,7 +550,7 @@ def run_role_episode_generation_stage(
                     f"Return only these bullets ({', '.join(slot_scope.open_ids)}); code keeps the others. Each is a distinct proof-bearing achievement "
                     "citing only ALLOWED_SOURCE_FACT_IDS with within-section pairwise cosine "
                     f"<= {limit_text(within_section_cosine_max())} and zero targeting-only buzzwords. "
-                    f"{bullet_figure_stacking_prompt_rule()}"
+                    f"{bullet_figure_stacking_prompt_rule()} {bullet_one_work_rule()}"
                 )
                 span_evidence = ""
             else:

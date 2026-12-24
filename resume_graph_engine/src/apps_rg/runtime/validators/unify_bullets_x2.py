@@ -399,6 +399,7 @@ def run_unify_bullets_x2_gates(
         count_participial_gerunds,
         figure_stacking_failure_reason,
         figure_stacking_gate_rows,
+        repeated_opening_verb_gate_row,
         repeated_outcome_failure_reason,
         run_bullet_quality_floor_gates,
     )
@@ -448,6 +449,8 @@ def run_unify_bullets_x2_gates(
         "each quantified outcome claimed by one bullet of the block",
         repeated_outcome_failure_reason(repeated_outcomes) if repeated_outcomes else None,
     )
+    verb_row = repeated_opening_verb_gate_row("unify_bullets", bullets)
+    add(verb_row["gate_id"], verb_row["pass"], verb_row["observed_value"], verb_row["threshold"], verb_row["failure_reason"])
 
     evidence_density_results_u = [
         check_experience_bullet_evidence_density(str(bullet.get("bullet_id") or ""), str(bullet.get("bullet_text") or ""))

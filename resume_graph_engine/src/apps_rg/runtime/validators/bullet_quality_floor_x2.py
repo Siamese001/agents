@@ -24,12 +24,14 @@ from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     BULLET_MAX_ABSOLUTE_OUTCOMES,
     BULLET_MAX_BULLETS_PER_QUANTIFIED_OUTCOME,
     BULLET_MAX_SAME_FIGURE_REPEATS,
+    BULLET_REPEATED_VERB_GATE_SUFFIX,
     BULLET_ZERO_OUTCOME_WORDS,
     EXPERIENCE_BULLET_NUMERIC_SIGNAL_RE,
     EXPERIENCE_STRONG_ACTION_VERBS,
     EXPERIENCE_WEAK_ACTION_VERBS,
     ING_NOUN_SENSE_WORDS,
     PARTICIPIAL_CLAUSE_OPENERS,
+    bullet_repeated_opening_verbs,
     experience_bullet_states_outcome,
     is_experience_cliche_opener,
     is_experience_strong_action_verb,
@@ -130,7 +132,8 @@ GENERIC_CONSULTING_SUBSTITUTIONS: frozenset[str] = BULLET_CONSULTING_PHRASES
 _TECH_TOKEN_PATTERN = re.compile(
     r"\b(?:"
     r"aws|azure|gcp|databricks|kafka|kubernetes|docker|terraform|"
-    r"python|scala|spark|sql|api|rest|graphql|hpc|microservices|"
+    # "hpc" and its spelled-out form are one term: writers are told to avoid unexplained acronyms.
+    r"python|scala|spark|sql|api|rest|graphql|hpc|high[- ]performance[- ]computing|microservices|"
     r"llm|gpt|claude|ai|ml|nlp|rag|graphrag|vector|embedding|"
     r"lineage|observability|telemetry|latency|throughput|sla|uptime|"
     r"runtime|control.plane|route.policy|deterministic|policy.gate|"
@@ -579,6 +582,27 @@ def figure_stacking_gate_rows(bullets: list[Any]) -> tuple[list[dict[str, Any]],
     return stacking, find_block_repeated_quantified_outcomes(bullets)
 
 
+def repeated_opening_verb_gate_row(section_id: str, bullets: Sequence[Any]) -> dict[str, Any]:
+    """The X2 gate row for bullets that write an opening verb twice (``bullet_one_work_rule`` states it)."""
+    found = [
+        {"bullet_id": str(b.get("bullet_id") or f"B{n}"), "repeated": repeated}
+        for n, b in enumerate(bullets, start=1)
+        if isinstance(b, dict) and (repeated := bullet_repeated_opening_verbs(str(b.get("bullet_text") or "")))
+    ]
+    return {
+        "gate_id": f"x2_{section_id}_{BULLET_REPEATED_VERB_GATE_SUFFIX}",
+        "pass": not found,
+        "observed_value": found,
+        "threshold": "each opening verb appears once in its bullet",
+        "failure_reason": (
+            "a bullet writes its opening verb again; tell one piece of work, with its result or how it was achieved as "
+            "the second clause: " + "; ".join(f"{v['bullet_id']}: {', '.join(v['repeated'])}" for v in found)
+            if found
+            else None
+        ),
+    }
+
+
 def figure_stacking_failure_reason(stacking: list[dict[str, Any]]) -> str:
     return "bullet stacks too many figures: " + " | ".join(str(v["failure_reason"]) for v in stacking)
 
@@ -661,6 +685,7 @@ __all__ = [
     "check_bullet_figure_stacking",
     "figure_stacking_failure_reason",
     "figure_stacking_gate_rows",
+    "repeated_opening_verb_gate_row",
     "find_block_repeated_quantified_outcomes",
     "quantified_outcome_keys",
     "repeated_outcome_failure_reason",

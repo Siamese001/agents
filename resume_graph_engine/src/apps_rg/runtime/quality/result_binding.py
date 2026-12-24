@@ -326,7 +326,7 @@ def narrative_work_binding_violations(sentence: str, evidence_texts: Sequence[tu
     return found
 
 
-def result_binding_failure_reason(violations: Sequence[ResultBindingViolation]) -> str:
+def result_binding_failure_reason(violations: Sequence[ResultBindingViolation], *, bullet_lane: bool = False) -> str:
     if not violations:
         return ""
     parts = [
@@ -336,8 +336,13 @@ def result_binding_failure_reason(violations: Sequence[ResultBindingViolation]) 
         for v in violations
     ]
     return (
-        "a figure must stay with the work its own statement credits it to; give work from another statement "
-        "as a separate fact joined with 'and', never as the cause, and keep a result shared by several pieces of "
+        "a figure must stay with the work its own statement credits it to; "
+        + (
+            "leave work only another statement tells out of the bullet, never as the cause or as a second project"
+            if bullet_lane
+            else "give work from another statement as a separate fact joined with 'and', never as the cause"
+        )
+        + ", and keep a result shared by several pieces of "
         "work credited to all of them: " + "; ".join(parts)
     )
 
@@ -377,7 +382,7 @@ def _gate_row(section_id: str, violations: Sequence[ResultBindingViolation]) -> 
         "pass": not violations,
         "observed_value": [v.to_dict() for v in violations],
         "threshold": {"cause_min_own_support": CAUSE_MIN_OWN_SUPPORT, "cause_min_other_support": CAUSE_MIN_OTHER_SUPPORT},
-        "failure_reason": result_binding_failure_reason(violations) or None,
+        "failure_reason": result_binding_failure_reason(violations, bullet_lane=section_id.endswith("_bullets")) or None,
     }
 
 

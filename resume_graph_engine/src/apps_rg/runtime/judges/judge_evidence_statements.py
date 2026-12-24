@@ -135,17 +135,24 @@ def statements_missing_from(prompt_text: str, statements: tuple[EvidenceStatemen
     return tuple(s for s in statements if f" {s.key} " not in prompt_key)
 
 
+_JOIN_OTHER_WORK = "join work from another statement only with 'and' in its own clause, never with"
+# A bullet holds one piece of work: told to join other work with 'and', a rewrite put two projects in one bullet.
+_BULLET_LEAVES_OTHER_WORK_OUT = (
+    "leave work only another statement tells out of the bullet (ONE PIECE OF WORK PER BULLET), and never tie it on with"
+)
 RESULT_BINDING_RULE = (
     "RESULT BINDING: a result, figure or outcome belongs to the statement that states it. Write an action "
     "as producing, enabling or driving a result only when one statement below states both; when they come "
     "from different statements, give them as separate facts and never as cause and effect, and never add a "
     "result, purpose or effect that no statement states. A figure keeps the work its own statement credits "
-    "with it: name that work beside the figure, and join work from another statement only with 'and' in its "
-    "own clause, never with a linking word that makes it the cause ('which', 'enabling', 'establishing', "
+    f"with it: name that work beside the figure, and {_JOIN_OTHER_WORK} a linking word that makes it the cause ('which', 'enabling', 'establishing', "
     "'driving', 'by'). A result a statement credits to several pieces of work together stays credited to all of "
     "them, never to the last one alone ('A, B and C, together cutting X', not 'A, B and C that cut X'). Each statement below carries an id (fact_id#n); a sentence or bullet that states a "
     "figure names, in its result_statement_id field when its output has one, the one statement that figure "
     "comes from."
+)
+BULLET_RESULT_BINDING_RULE = RESULT_BINDING_RULE.replace(_JOIN_OTHER_WORK, _BULLET_LEAVES_OTHER_WORK_OUT).replace(
+    "give them as separate facts and never as cause and effect", "never give them as cause and effect"
 )
 ROLE_ASK_COVERAGE_RULE = (
     "ROLE ASK COVERAGE: before choosing what to say, read the job description and brief for what this role "
@@ -194,6 +201,7 @@ def render_judge_evidence_block(
     *,
     role_needs_block: str = "",
     citable_fact_ids: Collection[str] | None = None,
+    bullet_lane: bool = False,
 ) -> str:
     """The writer's copy of the judge-visible statements, grouped by the fact that states them, each
     with its ``fact_id#n`` id. ``role_needs_block`` (the section's fixed list, when it has one) takes the
@@ -204,7 +212,7 @@ def render_judge_evidence_block(
         return ""
     ids = {id(st): sid for sid, st in statement_ids(statements).items()}
     lines = [
-        RESULT_BINDING_RULE,
+        BULLET_RESULT_BINDING_RULE if bullet_lane else RESULT_BINDING_RULE,
         role_needs_block or ROLE_ASK_COVERAGE_RULE,
         *([CAPABILITY_LABEL_RULE] if any(is_capability_label(st) for st in statements) else []),
         f"{JUDGE_EVIDENCE_BLOCK_MARKER} (the reviewers grade this section against exactly these verified "
@@ -327,6 +335,7 @@ def judge_evidence_block(
     redact: Redactor | None = None,
     role_needs_block: str = "",
     citable_fact_ids: Collection[str] | None = None,
+    bullet_lane: bool = False,
 ) -> str:
     """The writer block for a packet exactly as the judge will read it (episode evidence attached)."""
     from apps_rg.runtime.judges.grade_only_judge_packet import attach_episode_evidence
@@ -335,6 +344,7 @@ def judge_evidence_block(
         judge_evidence_statements(attach_episode_evidence(allowed_fact_packet), redact=redact),
         role_needs_block=role_needs_block,
         citable_fact_ids=citable_fact_ids,
+        bullet_lane=bullet_lane,
     )
 
 
@@ -358,6 +368,7 @@ __all__ = [
     "statement_key",
     "statements_missing_from",
     "CAPABILITY_LABEL_RULE",
+    "BULLET_RESULT_BINDING_RULE",
     "RESULT_BINDING_RULE",
     "is_capability_label",
     "ROLE_ASK_COVERAGE_RULE",

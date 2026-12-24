@@ -480,7 +480,8 @@ QUANTIFIED_METRIC_OUTCOME_RE: Final[re.Pattern[str]] = re.compile(
     r"(?:<\s*)?\b\d+(?:\.\d+)?[-\s]+(?:hour|day|week|month|year|yr)s?\b|"
     r"\b\d+\s+to\s+\d+\b|"
     r"\b(?:zero|0)\s+(?:rollbacks?|red\s+escalations?|manual\s+gates?|defects?|outages?|breaches?|incidents?|downtime)\b|"
-    r"(?<!bcbs\s)(?<!soc\s)(?<!iso\s)\b\d[\d,]*(?:\.\d+)?[kmb]?\+?\s+(?:[a-z0-9/&()-]+\s+){0,6}"
+    # "a Fortune 200 utility client" ranks the client; it counts nothing and states no result.
+    r"(?<!bcbs\s)(?<!soc\s)(?<!iso\s)(?<!fortune\s)\b\d[\d,]*(?:\.\d+)?[kmb]?\+?\s+(?:[a-z0-9/&()-]+\s+){0,6}"
     r"(?:records?|signals?|workloads?|databases?|waves?|controls?|patterns?|blueprints?|"
     r"packages?|reviews?|pursuits?|architectures?|environments?|engineers?|entities?|"
     r"dependencies|violations?|accounts?|institutions?|rollbacks?|escalations?|defects?|"
