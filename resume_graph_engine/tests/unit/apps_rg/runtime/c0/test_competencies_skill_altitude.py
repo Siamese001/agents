@@ -30,17 +30,18 @@ from apps_rg.runtime.sections.competency_capability_evidence import is_held_inte
 def test_operator_held_skills_are_not_competencies_skills(monkeypatch: pytest.MonkeyPatch) -> None:
     graph = {
         "skill_rows": [
-            {"skill_id": "skill_internal_gate", "operator_hold_mode": "INTERNAL_ONLY"},
-            {"skill_id": "skill_portfolio_piece", "operator_hold_mode": "portfolio_only"},
-            {"skill_id": "skill_retired", "operator_hold_mode": "RETIRED"},
-            {"skill_id": "skill_public", "operator_hold_mode": ""},
+            {"skill_id": "skill_internal_gate", "activation_status": "ACTIVE", "operator_hold_mode": "INTERNAL_ONLY"},
+            {"skill_id": "skill_portfolio_piece", "activation_status": "ACTIVE", "operator_hold_mode": "portfolio_only"},
+            {"skill_id": "skill_retired", "activation_status": "ACTIVE", "operator_hold_mode": "RETIRED"},
+            {"skill_id": "skill_public", "activation_status": "ACTIVE_CONFIRMED", "operator_hold_mode": ""},
+            {"skill_id": "skill_inactive", "activation_status": "RETIRED", "operator_hold_mode": ""},
         ]
     }
     monkeypatch.setattr(competency_capability_evidence, "load_augmented_skills_graph", lambda *a, **k: graph)
     competency_capability_evidence.operator_held_skill_ids.cache_clear()
     try:
-        assert {sid for sid in ("skill_internal_gate", "skill_portfolio_piece", "skill_retired", "skill_public")
-                if is_held_internal_competency_skill_id(sid)} == {"skill_internal_gate", "skill_portfolio_piece", "skill_retired"}
+        assert {sid for sid in ("skill_internal_gate", "skill_portfolio_piece", "skill_retired", "skill_public", "skill_inactive")
+                if is_held_internal_competency_skill_id(sid)} == {"skill_internal_gate", "skill_portfolio_piece", "skill_retired", "skill_inactive"}
     finally:
         competency_capability_evidence.operator_held_skill_ids.cache_clear()
 

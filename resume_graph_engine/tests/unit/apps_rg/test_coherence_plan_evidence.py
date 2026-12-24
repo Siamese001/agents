@@ -602,11 +602,15 @@ def test_a_skills_row_carries_the_source_sentence_of_the_skill_it_cites(monkeypa
 
     rows = {
         "skill_kept": {"activation_status": "ACTIVE", "support_level": "DERIVED_SUPPORTED", "source_snippets": ["Defined depot record standards and central catalogs.", "Cut depot audit time by 30 percent."]},
+        "skill_confirmed": {"activation_status": "ACTIVE_CONFIRMED", "support_level": "DIRECT_FROM_RESUME_ARCHIVE", "source_snippets": ["Wrote depot intake standards for regional crews."]},
         "skill_internal": {"activation_status": "ACTIVE", "support_level": "INTERNAL_ONLY", "source_snippets": ["Ran an internal depot tool for months."]},
         "skill_held": {"activation_status": "HELD", "support_level": "DERIVED_SUPPORTED", "source_snippets": ["Held back depot sentence for later review."]},
     }
     monkeypatch.setattr(plan_evidence, "_skill_rows_by_id", lambda: rows)
     sources = plan_evidence.EvidenceSources({"assignments": []}, {})
     carried = plan_evidence.section_verified_statements([], [], sources, section_id="competencies", skill_ids=rows)
-    assert [row["statement"] for row in carried] == ["Defined depot record standards and central catalogs."]
+    assert [row["statement"] for row in carried] == [
+        "Defined depot record standards and central catalogs.",
+        "Wrote depot intake standards for regional crews.",
+    ]
     assert plan_evidence.section_verified_statements([], [], sources, section_id="competencies") == []

@@ -58,7 +58,7 @@ def test_whose_work_it_is_comes_from_the_source_never_from_the_figure() -> None:
     assert states_ibm_work("fact_revenue_ops_004") is True
     assert states_ibm_work("metric_unify_cosell_bundling_upsell_30pct") is False
     assert states_ibm_work("no_such_source") is None
-    assert mask_ibm_held_figures(IBM_RESULT, source_id="no_such_source") == IBM_RESULT
+    assert "30%" not in mask_ibm_held_figures(IBM_RESULT, source_id="no_such_source")
     assert "20%" in mask_ibm_held_figures("Cut costs by 20% and 30%.", source_id="fact_revenue_ops_004")
     # A row inside an IBM row follows its own source.
     nested = {"fact_id": "bul_ibm_001", "rows": [{"fact_id": "fact_sales_accounts_005", "claim_text": UNIFY_RESULT}, "saved 40%"]}

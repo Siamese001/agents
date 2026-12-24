@@ -213,7 +213,7 @@ def build_full_resume_evidence_packet(
             # A plan the writer returned carries no fact rows: the sealed allocation does.
             if allocation_plan is not None and not facts:
                 facts = _plan_evidence.allocated_facts(allocation_plan, sid)
-            facts = mask_ibm_held_figures(facts)
+            facts = mask_ibm_held_figures(facts, section_id=sid)
             role_scope = _plan_evidence.section_role_scope_evidence(allocation_plan, sid) if allocation_plan is not None else None
             verified_claim_metrics: list[dict[str, str]] = []
             for mid in cited_metric_ids_in_section:
@@ -258,7 +258,7 @@ def build_full_resume_evidence_packet(
                 "graph_claim_bindings": bindings,
             }
             if verified_claim_metrics:
-                section_entry["verified_claim_metrics"] = verified_claim_metrics
+                section_entry["verified_claim_metrics"] = mask_ibm_held_figures(verified_claim_metrics, section_id=sid)
             # Every figure the section's claims state, with the verified sentence that states it
             # (plan fact rows, cited metric nodes, cited role-episode bundles): run 44's IBM plans
             # carry no fact rows and the prompt kept only claim text and metric values.

@@ -221,15 +221,15 @@ class EvidenceSources:
 
     @staticmethod
     def skill_texts(skill_id: str) -> list[str]:
-        """The source sentences of an active skill row, as the Skills section's own judges read them.
+        """The source sentences of a skill row the Skills section's own packet shows, by that packet's own test.
 
-        A skill row names no employer, so a sentence with a figure is left out: whose figure it is, and whether
-        it is held, cannot be told here.
+        A sentence with a figure is left out: a figure is proved by the fact or metric that states it, never by
+        a skill's wording.
         """
+        from apps_rg.runtime.sections.competency_capability_evidence import skills_section_source_sentences
+
         row = _skill_rows_by_id().get(str(skill_id or "").strip()) or {}
-        if row.get("activation_status") != "ACTIVE" or row.get("support_level") == "INTERNAL_ONLY":
-            return []
-        return [text for text in map(str, row.get("source_snippets") or ()) if not re.search(r"\d", text)]
+        return [text for text in skills_section_source_sentences(skill_id, row) if not re.search(r"\d", text)]
 
     def allowed_in(self, section_id: str, source_id: str) -> bool:
         """False when a role section's draft names evidence of work done for another employer.
@@ -262,7 +262,7 @@ def section_evidence(
     if own_facts_only and plan.get("facts"):
         plan = {key: plan.get(key) for key in ("facts", "allocation_assignments")}
     return [
-        (source, str(mask_ibm_held_figures(text, source_id=source)))
+        (source, str(mask_ibm_held_figures(text, source_id=source, section_id=section_id)))
         for source, text in (
             *section_evidence_texts(plan, snapshot.get("claim_ledger"), metric_index=metric_index),
             *allocated_texts,
@@ -296,7 +296,7 @@ def section_verified_statements(
         added = []
         for part in _STATEMENT_BREAK_RE.split(text):
             # A held figure is no evidence for any reader, in whichever section cites the work.
-            sentence = " ".join(str(mask_ibm_held_figures(part, source_id=source)).split())
+            sentence = " ".join(str(mask_ibm_held_figures(part, source_id=source, section_id=section_id)).split())
             if len(sentence.split()) >= MIN_STATEMENT_WORDS and not _WRITING_GUIDANCE_RE.search(sentence):
                 sentences.setdefault(sentence, source)
                 added.append(sentence)
