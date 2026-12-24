@@ -25,6 +25,7 @@ from apps_rg.runtime.contracts.writer_limits_ssot import (
     within_section_cosine_max,
 )
 from apps_rg.runtime.exit.executive_summary_x3 import aggregate_x3
+from apps_rg.runtime.judges.judge_evidence_statements import SELECTOR_EVIDENCE_PACKET_KEY
 from apps_rg.runtime.providers import ProviderGatewayError
 from apps_rg.runtime.providers.provider_contract import ProviderResult
 from apps_rg.runtime.reasoning.bullet_lane_generation import generate_bullet_lane_with_sc_and_claude
@@ -39,6 +40,7 @@ from apps_rg.runtime.sections.lane_artifact_io import runtime_payload_for_json, 
 from apps_rg.runtime.sections.section_generation import build_section_request
 from apps_rg.runtime.validators.proof_pool_source_fact_validation import write_x2_source_fact_pool_receipt
 from ._parent import parent_attr
+from .judge_fact_packet import role_episode_judge_fact_packet
 from .lane_config import (
     REPO_ROOT,
     ROLE_EPISODE_FINAL_MATERIALIZED_SELECTION_CONTRACT,
@@ -224,10 +226,14 @@ def run_role_episode_generation_stage(
                 run_id=run_id,
                 base_temperature=float(args.temperature),
                 required_bullet_ids=effective_required_ids,
-                targeting_context=build_employment_targeting_context(
-                    runtime_payload,
-                    section_lane=sid,
-                ),
+                targeting_context={
+                    **build_employment_targeting_context(runtime_payload, section_lane=sid),
+                    SELECTOR_EVIDENCE_PACKET_KEY: role_episode_judge_fact_packet(
+                        selected_fact_plan,
+                        allowed_fact_ids,
+                        runtime_payload.get(cfg.header_key) if isinstance(runtime_payload.get(cfg.header_key), dict) else None,
+                    ),
+                },
                 judge_mode="mocked"
                 if bool(getattr(args, "mock_judges", False) and getattr(args, "allow_test_mock_judges", False))
                 else "blocked_if_unavailable",

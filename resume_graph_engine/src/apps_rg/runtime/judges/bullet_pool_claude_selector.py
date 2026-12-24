@@ -45,6 +45,7 @@ from apps_rg.runtime.contracts.selector_skip_contract import (
 )
 from apps_rg.runtime.reasoning.bullet_lane_self_consistency import SelfConsistencyPath
 from apps_rg.runtime.judges.employment_bullet_judge_rubric import pool_selector_scoring_instruction
+from apps_rg.runtime.judges.judge_evidence_statements import SELECTOR_EVIDENCE_PACKET_KEY, selector_evidence_block
 from apps_rg.runtime.validators.bullet_quality_floor_x2 import (
     check_experience_bullet_evidence_density,
 )
@@ -842,6 +843,7 @@ def _employment_bullet_selection_prompt(
     jd = (targeting_context or {}).get("jd_text") or ""
     briefing = (targeting_context or {}).get("briefing") or ""
     skills_ref = (targeting_context or {}).get("skills_graph_ref") or ""
+    evidence = selector_evidence_block((targeting_context or {}).get(SELECTOR_EVIDENCE_PACKET_KEY))
     return (
         f"You are the sole selector for {section_id} employment bullets.\n"
         f"{n_paths} PROVIDER_MODEL self-consistency paths produced candidate sets. Pick the top {n_final} bullets that PASS "
@@ -861,6 +863,7 @@ def _employment_bullet_selection_prompt(
         f'{{"selections":[{{"bullet_id":"...","path_index":0,"score":0.94,"runner_up":{{"path_index":1,"score":0.89}},"runner_up_score":0.89,"selection_margin":0.05,"passes":true,"rationale":"..."}}],'
         f'"pool_summary":{{"paths_scored":{n_paths},"final_bullet_count":{n_final},'
         f'"min_score_threshold":{min_score_threshold:.2f},"selector":"{selector_name}"}}}}\n\n'
+        f"{evidence}\n\n"
         "CANDIDATE POOL:\n"
         f"{pool_text}"
     )
@@ -931,7 +934,7 @@ def _selection_prompt(
         )
     ctx = ""
     if targeting_context:
-        shown_context = {k: v for k, v in targeting_context.items() if k != DETAIL_OWNERSHIP_SLICE_KEY}
+        shown_context = {k: v for k, v in targeting_context.items() if k not in (DETAIL_OWNERSHIP_SLICE_KEY, SELECTOR_EVIDENCE_PACKET_KEY)}
         ctx = f"\nTargeting context (emphasis only, not proof): {json.dumps(shown_context, ensure_ascii=False)[:1200]}\n"
     return (
         f"{task}\n{ctx}\n"

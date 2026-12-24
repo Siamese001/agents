@@ -13,6 +13,7 @@ from apps_rg.runtime.claim_ledger.canonical_exec_summary_v2 import (
     normalize_exec_summary_claim_ledger,
 )
 from apps_rg.runtime.core_io import write_gateway as _wg
+from apps_rg.runtime.judges.judge_evidence_statements import SELECTOR_EVIDENCE_PACKET_KEY
 from apps_rg.runtime.judges.unify_bullets_x1d import run_unify_bullets_judges
 from apps_rg.runtime.offline_contract_status import OFFLINE_CONTRACT_STUB_RUNTIME_STATUS
 from apps_rg.runtime.product_evidence_authority import x2_proof_pool_gate_flags
@@ -50,6 +51,7 @@ from apps_rg.runtime.validators.unify_bullets_x2 import (
     run_unify_bullets_x2_gates,
 )
 from ._parent import parent_attr
+from .judge_fact_packet import unify_bullets_judge_fact_packet
 from .lane_constants import (
     LANE_KEY,
     PROMPT_ID,
@@ -124,7 +126,10 @@ def run_unify_generation_and_x2_stage(
         temperature_bounds=UNIFY_TEMP_RANGE,
         base_temperature=float(args.temperature) if args.provider == "external_claude" else UNIFY_TEMP_DEFAULT,
         required_bullet_ids=active_bullet_ids,
-        targeting_context=build_employment_targeting_context(runtime_payload, section_lane=LANE_KEY),
+        targeting_context={
+            **build_employment_targeting_context(runtime_payload, section_lane=LANE_KEY),
+            SELECTOR_EVIDENCE_PACKET_KEY: unify_bullets_judge_fact_packet(selected_fact_plan, allowed_fact_ids),
+        },
         judge_mode=judge_mode,
         provider_profile=str(args.provider),
     )
@@ -361,21 +366,7 @@ def run_unify_generation_and_x2_stage(
     ]
 
     judge_keys = list(get_section_judge_policy(LANE_KEY).required_judge_providers)
-    unify_allowed_fact_packet = {
-        "allowed_fact_ids": sorted(str(x) for x in allowed_fact_ids),
-        "facts": [
-            {
-                "fact_id": f.get("fact_id"),
-                "role_episode_bundle_id": f.get("role_episode_bundle_id"),
-                "claim_text": f.get("claim_text"),
-                "domain": f.get("domain"),
-                "allowed_graph_evidence_ids": f.get("allowed_graph_evidence_ids"),
-                "raw_chunk": str(f.get("raw_chunk") or ""),
-            }
-            for f in list((l2_output.get("selected_fact_plan") or {}).get("facts") or [])
-            if isinstance(f, dict)
-        ],
-    }
+    unify_allowed_fact_packet = unify_bullets_judge_fact_packet(l2_output.get("selected_fact_plan"), allowed_fact_ids)
     if pre_x2_failed and judge_mode != "mocked":
         proof_x1d = build_blocked_pre_judge_rows(
             section_id=LANE_KEY,

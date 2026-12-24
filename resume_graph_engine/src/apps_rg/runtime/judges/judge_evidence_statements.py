@@ -210,14 +210,22 @@ def render_judge_evidence_block(
     the block itself is source data."""
     if not statements:
         return ""
-    ids = {id(st): sid for sid, st in statement_ids(statements).items()}
     lines = [
         BULLET_RESULT_BINDING_RULE if bullet_lane else RESULT_BINDING_RULE,
         role_needs_block or ROLE_ASK_COVERAGE_RULE,
         *([CAPABILITY_LABEL_RULE] if any(is_capability_label(st) for st in statements) else []),
         f"{JUDGE_EVIDENCE_BLOCK_MARKER} (the reviewers grade this section against exactly these verified "
         "statements and nothing else; choose what to say from them, in the order the target role needs it):",
+        *_statement_lines(statements, citable_fact_ids),
+        JUDGE_EVIDENCE_BLOCK_END,
     ]
+    return "\n".join(lines)
+
+
+def _statement_lines(statements: tuple[EvidenceStatement, ...], citable_fact_ids: Collection[str] | None = None) -> list[str]:
+    """The statements as printed lines, each with its id, under the fact that states them."""
+    ids = {id(st): sid for sid, st in statement_ids(statements).items()}
+    lines: list[str] = []
     current = None
     for statement in statements:
         if statement.fact_id != current:
@@ -226,8 +234,34 @@ def render_judge_evidence_block(
             lines.append(f"[{current}]" + (f" {NOT_CITABLE_MARK}" if background else ""))
         mark = f" {CAPABILITY_LABEL_MARK}" if is_capability_label(statement) else ""
         lines.append(f"  - {ids[id(statement)]}: {statement.text}{mark}")
-    lines.append(JUDGE_EVIDENCE_BLOCK_END)
-    return "\n".join(lines)
+    return lines
+
+
+# Where a bullet lane hands the pool selector the fact packet its judges will read.
+SELECTOR_EVIDENCE_PACKET_KEY = "judge_fact_packet"
+
+
+def selector_evidence_block(allowed_fact_packet: Any) -> str:
+    """The section judges' statements for the pool selector, from the judges' own packet and masks.
+
+    From its first version the selector was told to require verified evidence and shown only candidate texts and
+    fact ids. One model scored about 0.9 and wrote "grounded in ..." for facts it never saw; the next refused
+    every candidate with 0. Neither score chose anything.
+    """
+    from apps_rg.runtime.judges.grade_only_judge_packet import attach_episode_evidence
+
+    statements = judge_evidence_statements(attach_episode_evidence(allowed_fact_packet))
+    if not statements:
+        return ""
+    return "\n".join(
+        [
+            *([CAPABILITY_LABEL_RULE] if any(is_capability_label(st) for st in statements) else []),
+            f"{JUDGE_EVIDENCE_BLOCK_MARKER} (the only proof for the candidates below: each candidate's bullet_id and "
+            "source_fact_ids name the groups it is written from):",
+            *_statement_lines(statements),
+            JUDGE_EVIDENCE_BLOCK_END,
+        ]
+    )
 
 
 def without_judge_evidence_blocks(text: str) -> str:
@@ -354,7 +388,9 @@ __all__ = [
     "NOT_CITABLE_MARK",
     "EvidenceStatement",
     "Redactor",
+    "SELECTOR_EVIDENCE_PACKET_KEY",
     "judge_evidence_block",
+    "selector_evidence_block",
     "judge_evidence_statements",
     "render_judge_evidence_block",
     "FIGURE_NOT_ALLOCATED_PLACEHOLDER",
