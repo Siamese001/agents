@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import sys
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
@@ -75,6 +76,25 @@ def _reset_operator_otel_environment_between_tests(tmp_path: Path) -> None:
         for name in _OTEL_HOME_DOTENV_KEYS:
             os.environ.pop(name, None)
         os.environ["APPS_RG_R1B_CACHE_ROOT"] = str(tmp_path / "r1b_cache")
+        yield
+
+
+@pytest.fixture(scope="session", autouse=True)
+def _never_write_the_checkouts_vector_store(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Path]:
+    """Real section runs stage facts in the default vector store; give the session its own."""
+    from infrastructure.runtime.vector_cache_isolation import isolated_vector_cache
+
+    root = tmp_path_factory.mktemp("vector_cache")
+    with isolated_vector_cache(os.environ, root):
+        yield root
+
+
+@pytest.fixture(autouse=True)
+def _forget_the_store_path_a_test_run_exported(_never_write_the_checkouts_vector_store: Path) -> Iterator[None]:
+    """The runtime exports CHROMA_PERSIST_DIR into its own process; do not carry that into the next test."""
+    from infrastructure.runtime.vector_cache_isolation import isolated_vector_cache
+
+    with isolated_vector_cache(os.environ, _never_write_the_checkouts_vector_store):
         yield
 
 

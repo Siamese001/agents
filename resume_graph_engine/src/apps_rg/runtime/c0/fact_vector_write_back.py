@@ -34,6 +34,7 @@ from pathlib import Path
 from typing import Any
 
 from apps_rg.runtime.core_io import write_gateway as _wg
+from apps_rg.runtime.vector_cache_paths import default_sparse_dir
 from apps_rg.runtime.core_sqlite import sqlite3_adapter as sqlite3
 from apps_rg.runtime.local_state import (
     FactWritebackEngine,
@@ -870,7 +871,7 @@ def _sync_sparse_fact_vectors(
     sparse_dir = _resolve_sparse_dir_for_chroma(chroma_path, sparse_dir)
 
     def _clear_sparse_sidecar(build_sparse_index: Any) -> None:
-        target_dir = Path(sparse_dir) if sparse_dir is not None else Path(build_sparse_index.SPARSE_PATH)
+        target_dir = Path(sparse_dir) if sparse_dir is not None else default_sparse_dir()
         db_path = target_dir / f"{live_collection}.db"
         for candidate in (db_path, Path(f"{db_path}-wal"), Path(f"{db_path}-shm")):
             try:

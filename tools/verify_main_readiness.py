@@ -19,6 +19,7 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 from pathlib import Path
@@ -28,6 +29,7 @@ _REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
+from infrastructure.runtime.vector_cache_isolation import isolated_vector_cache  # noqa: E402
 from tools.bounded_execution import (  # noqa: E402
     TIMEOUT_RC,
     BoundedResult,
@@ -132,8 +134,12 @@ def _run_stage_cmd(
         exhausted: dict[str, Any] = {"rc": 124, "timed_out": True, "budget_s": round(budget, 1), "duration_s": 0.0}
         exhausted.update(_failure_classification("stage_timeout", [msg], [], 0.0, budget, load_start, load_start))
         return False, msg, exhausted
-    sub_env = stage_env(cwd)
-    res = run_bounded(argv, timeout_s=budget, label=desc, cwd=cwd, env=sub_env, tail_bytes=65536)
+    # A stage that runs real résumé sections stages facts in the default vector store. Give each stage its own
+    # throwaway one, so no run leaves a partial store for the next run's live check to find.
+    with tempfile.TemporaryDirectory(prefix="readiness_vector_cache_", ignore_cleanup_errors=True) as scratch:
+        sub_env = stage_env(cwd)
+        with isolated_vector_cache(sub_env, Path(scratch)):
+            res = run_bounded(argv, timeout_s=budget, label=desc, cwd=cwd, env=sub_env, tail_bytes=65536)
     load_end = host_load_snapshot()
     meta: dict[str, Any] = {
         "rc": res.rc,
