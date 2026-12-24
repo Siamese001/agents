@@ -226,31 +226,49 @@ def calibrate_abstention_threshold(
     *,
     rrf_k: int = DEFAULT_QRELS_RRF_K,
 ) -> dict[str, Any]:
-    """Calibrate tau_abstain on tuning split (zero false abstains) and verify on eval split."""
-    tune_ans = [_query_abstention_signal(q, weights, rrf_k) for q in tuning_queries if q.get("answerable", True)]
-    tune_neg = [_query_abstention_signal(q, weights, rrf_k) for q in tuning_queries if not q.get("answerable", True)]
+    """Calibrate tau_abstain on tuning split (zero false abstains) and verify on eval split.
+
+    When an unanswerable tuning query scores above an answerable one, no threshold separates them. tau then
+    sits just below the weakest answerable query: a real question is never declined, and the unanswerable
+    ones that get through are named in the report.
+    """
+
+    def _signals(queries: Sequence[Mapping[str, Any]], *, answerable: bool) -> list[tuple[float, str]]:
+        return [
+            (_query_abstention_signal(q, weights, rrf_k), str(q.get("query_id") or ""))
+            for q in queries
+            if bool(q.get("answerable", True)) is answerable
+        ]
+
+    tune_ans = [s for s, _ in _signals(tuning_queries, answerable=True)]
+    tune_neg = [s for s, _ in _signals(tuning_queries, answerable=False)]
 
     if tune_ans and tune_neg:
         min_ans = min(tune_ans)
         max_neg = max(tune_neg)
-        tau = round((max_neg + min_ans) / 2.0, 6) if max_neg < min_ans else round(max_neg + 1e-6, 6)
+        midpoint = round((max_neg + min_ans) / 2.0, 6)
+        # Abstention is "signal <= tau", so tau must stay strictly below the weakest answerable query.
+        tau = midpoint if max_neg <= midpoint < min_ans else max(0.0, round(min_ans - 1e-6, 6))
     elif tune_neg:
         tau = round(max(tune_neg) + 1e-4, 6)
     else:
         tau = 0.0
 
-    eval_ans = [_query_abstention_signal(q, weights, rrf_k) for q in eval_queries if q.get("answerable", True)]
-    eval_neg = [_query_abstention_signal(q, weights, rrf_k) for q in eval_queries if not q.get("answerable", True)]
-    false_abstains = sum(1 for s in eval_ans if s <= tau)
-    true_abstains = sum(1 for s in eval_neg if s <= tau)
+    eval_ans = _signals(eval_queries, answerable=True)
+    eval_neg = _signals(eval_queries, answerable=False)
+    false_abstain_ids = sorted(qid for s, qid in eval_ans if s <= tau)
+    missed_ids = sorted(qid for s, qid in eval_neg if s > tau)
+    true_abstains = len(eval_neg) - len(missed_ids)
     neg_rate = round(true_abstains / len(eval_neg), 4) if eval_neg else 1.0
     return {
         "tau_abstain": tau,
         "eval_answerable_count": len(eval_ans),
         "eval_unanswerable_count": len(eval_neg),
-        "false_abstains": false_abstains,
+        "false_abstains": len(false_abstain_ids),
+        "false_abstain_query_ids": false_abstain_ids,
         "true_negative_abstains": true_abstains,
         "negative_probe_abstention_rate": neg_rate,
+        "missed_unanswerable_query_ids": missed_ids,
     }
 
 
