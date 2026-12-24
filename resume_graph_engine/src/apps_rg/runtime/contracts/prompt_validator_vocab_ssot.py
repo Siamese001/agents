@@ -2193,11 +2193,13 @@ def shared_team_size_rounded_forms(count: int) -> tuple[str, ...]:
 
 
 def shared_growth_examples(group: str, low: int, high: int) -> str:
-    """Two natural sentences for a led group's growth; the role-scope check accepts either."""
-    article = "an" if group[:1].lower() in "aeiou" else "a"
+    """Two natural sentences for a led group's growth; every check of the lane accepts either.
+
+    "Directed an organization that grew from 8 to 28" is not one of them: ``NARRATIVE_WORK_BINDING_RULE`` refuses it.
+    """
     return (
         f'"grew the {group} from {low} to {high} people" or '
-        f'"directed {article} {group} that grew from {low} to {high} people"'
+        f'"directed the {group} as it grew from {low} to {high} people"'
     )
 
 

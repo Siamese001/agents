@@ -9,11 +9,14 @@ passes instead ("directed the group as it grew ...").
 from __future__ import annotations
 
 import json
+import re
 import shutil
 from pathlib import Path
 
 import pytest
 
+from apps_rg.runtime.c0.allocation.detail_ownership import decide_detail_ownership
+from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import ROLE_SCOPE_GATE_ID, reserved_details_prompt_block, role_scope_gates
 from apps_rg.runtime.evidence.canonical_section_evidence_set import EVIDENCE_CONTRACT_FACT_IDS_KEY
 from apps_rg.runtime.model_free_preflight.draft_x2_replay import replay_lane_x2
 from apps_rg.runtime.model_free_preflight.transport_guard import model_free_guard
@@ -149,6 +152,71 @@ _LEFT_TO_THE_JUDGES = pytest.mark.xfail(strict=True, reason="no statement tells 
 ])
 def test_the_real_draft_with_a_false_growth_is_refused(growth: str, tmp_path: Path) -> None:
     assert GROWTH_GATE in _failed("unify_narrative", _with_growth(growth, tmp_path), tmp_path / "scratch")
+
+
+# --- The same lane where the summary shares the team's growth, as the live plan has it ------------
+LEADERSHIP = "reb_unify_platform_commercialization_leadership"
+GROUP_GREW = (
+    "Productized core agentic AI platform capabilities into repeatable commercial IP and scaled the engineering "
+    "organization from 8 to 28"
+)
+OPENING = f"Directed an engineering organization {AS_DRAFTED}"
+
+
+def _ownership() -> dict[str, dict]:
+    return decide_detail_ownership({"assignments": [
+        {"section_id": "executive_summary", "root_id": LEADERSHIP, "root_claim_text": GROUP_GREW},
+        {"section_id": "unify_bullets", "root_id": "reb_build", "root_claim_text": "Built a runtime."},
+        {"section_id": "unify_narrative", "root_id": LEADERSHIP, "counts_toward_global_uniqueness": False, "root_claim_text": GROUP_GREW},
+    ]})  # fmt: skip
+
+
+def _failed_with_shared_size(opening: str, tmp_path: Path) -> set[str]:
+    lane = tmp_path / "saved" / "unify_narrative"
+    shutil.copytree(DRAFTS / "unify_narrative", lane)
+    draft = (lane / "parsed_output.json").read_text(encoding="utf-8")
+    assert OPENING in draft
+    (lane / "parsed_output.json").write_text(draft.replace(OPENING, opening), encoding="utf-8")
+    payload = json.loads((lane / "runtime_payload.json").read_text(encoding="utf-8"))
+    payload["proof_pool_metadata"].setdefault("selected_graph_evidence_plan", {})["detail_ownership"] = _ownership()["unify_narrative"]
+    (lane / "runtime_payload.json").write_text(json.dumps(payload), encoding="utf-8")
+    return _failed("unify_narrative", lane, tmp_path / "scratch")
+
+
+def _growth_examples() -> dict[str, list[str]]:
+    """Every sentence a prompt or a retry note offers for the growth, by where it is printed."""
+    slices = {section: {"detail_ownership": payload} for section, payload in _ownership().items()}
+    refused = role_scope_gates("Set the platform roadmap.", slices["unify_narrative"])
+    printed = {
+        "intro prompt": reserved_details_prompt_block(slices["unify_narrative"]),
+        "summary prompt": reserved_details_prompt_block(slices["executive_summary"]),
+        "role-scope retry note": " ".join(str(row["failure_reason"]) for row in refused),
+        "work-binding rule": str(narrative_work_binding_gate_row(
+            "Automated compliance reviews that grew the engineering team from 8 to 28.", [SCALED, REVIEWS])["failure_reason"]),
+    }  # fmt: skip
+    return {
+        where: [
+            quoted.replace("the group", "the engineering organization").replace("X to Y", "8 to 28")
+            for quoted in re.findall(r"[\"']([^\"']*\bgrew\b[^\"']* people)[\"']", text)
+        ]
+        for where, text in printed.items()
+    }
+
+
+def test_every_growth_example_a_prompt_or_retry_note_prints_passes_the_whole_lane(tmp_path: Path) -> None:
+    examples = _growth_examples()
+    assert {where: len(found) for where, found in examples.items()} == {
+        "intro prompt": 2, "summary prompt": 2, "role-scope retry note": 2, "work-binding rule": 1,
+    }  # fmt: skip
+    for n, example in enumerate(sorted({e for found in examples.values() for e in found})):
+        assert _failed_with_shared_size(example[0].upper() + example[1:], tmp_path / str(n)) == set(), example
+
+
+@pytest.mark.parametrize("growth", [
+    "from 28 to 8 people", "from 8 to 38 people", "by 28 people", "from 8 to 28 managers", "regulated banking clients from 8 to 28",
+])
+def test_a_false_version_of_the_wording_the_writer_is_told_is_refused(growth: str, tmp_path: Path) -> None:
+    assert ROLE_SCOPE_GATE_ID in _failed_with_shared_size(f"Directed the engineering organization as it grew {growth}", tmp_path)
 
 
 @pytest.mark.parametrize(("sentence", "statement"), [

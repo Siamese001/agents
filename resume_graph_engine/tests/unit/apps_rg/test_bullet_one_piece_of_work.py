@@ -148,6 +148,7 @@ def test_every_bullet_section_runs_the_check(section_id: str, text: str, passes:
     gate = next(g for g in gates if g["gate_id"] == f"x2_{section_id}_bullet_repeated_opening_verb")
     assert gate["pass"] is passes
     assert passes or f"{bid}: architected" in gate["failure_reason"]
+    assert passes or "where its slot has an approved result, keep that result" in gate["failure_reason"]
 
 
 def test_a_fortune_rank_counts_nothing() -> None:

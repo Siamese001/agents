@@ -50,6 +50,8 @@ def _gate(text: str) -> dict[str, Any]:
         "Led the engineering organization, which grew from 8 to 28 people.",
         "Led an engineering organization that more than tripled, from 8 to 28 people.",
         "Led an engineering organization that grew from 8 people to 28 people.",
+        "Directed the engineering organization as it grew from 8 to 28 people, and set the platform roadmap.",
+        "Directed the engineering organization as it grew from 8 to 28 engineers.",
         "Led an engineering organization that grew from 8 to 28 people in two years, serving 12 clients in 2023.",
         "Led an engineering organization that grew to 28 people, up from 8, on one platform.",
         "Grew the engineering organization from 8 to 28 people and moved its agents to GPT-4 and Llama 3.",
@@ -71,6 +73,14 @@ def test_a_natural_growth_sentence_passes_and_counts_as_the_shared_figure(text: 
         ("Led an engineering organization that grew from eight to thirty-eight people.", "head count of 38"),
         ("Led an engineering organization that grew from 8 to 28+ people.", "head count of 28+"),
         ("Led an engineering organization that grew from 28 to 8 people.", "backwards"),
+        ("Directed the engineering organization as it grew from 28 to 8 people.", "backwards"),
+        ("Directed the engineering organization as it grew from 8 to 38 people.", "head count of 38"),
+        ("Directed the engineering organization as it grew by 28 people.", "gives 28 without the other figure"),
+        ("Directed the engineering organization as it grew from 8 to 28 managers.", "from 8 to 28 to managers"),
+        ("Directed an engineering organization that grew from 8 to 28 managers.", "from 8 to 28 to managers"),
+        ("Directed the engineering organization as it grew from 8 leaders to 28 leaders.", "from 8 to 28 to leaders"),
+        ("Directed the engineering organization as it grew from 8 to 28 banking clients.", "from 8 to 28 to clients"),
+        ("Directed the engineering organization as it grew regulated banking clients from 8 to 28.", "from 8 to 28 to clients"),
         ("Took the engineering organization from twenty-eight engineers to eight.", "backwards"),
         ("Led the engineering organization of Unify, a 40-person team.", "head count of 40"),
         ("Grew the engineering organization to 28 people.", "gives 28 without the other figure"),
@@ -88,7 +98,7 @@ def test_the_writer_rule_gives_the_sentences_the_check_accepts_and_no_instructio
     block = reserved_details_prompt_block(_plan())
     for sentence in (
         "grew the engineering organization from 8 to 28 people",
-        "directed an engineering organization that grew from 8 to 28 people",
+        "directed the engineering organization as it grew from 8 to 28 people",
     ):
         assert f'"{sentence}"' in block
         assert _gate(sentence.capitalize() + ".")["pass"] is True

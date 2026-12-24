@@ -718,6 +718,30 @@ def _named_groups(text: str) -> list[set[str]]:
     return groups
 
 
+def _growth_counts_other_things(body: str, group: str, low: int, high: int) -> list[str]:
+    """What "from 8 to 28" counts where that is not the people of ``group``: "from 8 to 28 managers", "grew clients
+    from 8 to 28". The approved growth counts the group's people, so its noun is a word for people in general or for
+    this group ("engineers" of the engineering organization)."""
+    own = {_group_name_stem(word) for word in tokenize_text(group)}
+    general = _PEOPLE_WORDS - {_singular(head) for head in ROLE_SCOPE_PEOPLE_HEADS}
+
+    def _other(words: Sequence[str]) -> list[str]:
+        things = [w for w in words if w not in ROLE_SCOPE_LEADING_VERBS and _singular(w) not in _DURATION_WORDS and (
+            _singular(w) in _PEOPLE_WORDS or w in ROLE_SCOPE_GROUP_NOUNS or (w.endswith("s") and not w.endswith("ss")))]  # fmt: skip
+        named = any(_singular(w) in general or w in ROLE_SCOPE_GROUP_NOUNS or _group_name_stem(w) in own for w in things)
+        return [] if named else things[:1]
+
+    numbers = list(_PLAIN_NUMBER_RE.finditer(body))
+    found: list[str] = []
+    for first, second in zip(numbers, numbers[1:], strict=False):
+        between = body[first.end() : second.start()]
+        if (_number_value(first), _number_value(second)) != (low, high) or not re.fullmatch(r"\s+(?:[A-Za-z-]+\s+){0,3}to\s+|\s*[-\u2013]\s*", between):
+            continue
+        grown = re.search(r"([A-Za-z]+)\s+(?:from\s+)?\Z", body[: first.start()])
+        found += _other([grown.group(1).lower()] if grown else []) or _other(_words_counted(body[second.end() :]))
+    return found
+
+
 def shared_growth_problems(text: str | Sequence[str], label: str) -> list[str]:
     """What is wrong with how the prose tells a shared team growth ("engineering organization from 8 to 28").
 
@@ -735,6 +759,8 @@ def shared_growth_problems(text: str | Sequence[str], label: str) -> list[str]:
     for unit in prose_units(text):
         body = " ".join(unit.split())
         counts = head_counts(body)
+        for thing in _growth_counts_other_things(body, group, low, high):
+            problems.append(f"gives the growth from {low} to {high} to {thing}; it counts the people of the {group}")
         if not counts:
             continue
         first = next((m.start() for m in _PLAIN_NUMBER_RE.finditer(body)), len(body))

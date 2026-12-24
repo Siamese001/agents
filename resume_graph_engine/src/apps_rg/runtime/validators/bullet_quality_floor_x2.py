@@ -603,7 +603,7 @@ def repeated_opening_verb_gate_row(section_id: str, bullets: Sequence[Any]) -> d
         "observed_value": found,
         "threshold": "each opening verb appears once in its bullet",
         "failure_reason": (
-            "a bullet writes its opening verb again; tell one piece of work and keep its approved result: "
+            "a bullet writes its opening verb again; tell one piece of work and, where its slot has an approved result, keep that result: "
             + "; ".join(f"{v['bullet_id']}: {', '.join(v['repeated'])}" for v in found)
             if found
             else None
