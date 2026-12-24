@@ -460,13 +460,14 @@ COMPETENCY_ENGINE_COMPONENT_PHRASES: tuple[str, ...] = ("gate verdict", "verdict
 ENGINEERING_IDIOM_EXAMPLES: tuple[str, ...] = ("blast radius",)
 _ENGINEERING_IDIOMS_SHOWN = ", ".join(f"'{term}'" for term in ENGINEERING_IDIOM_EXAMPLES)
 # Two ordinary words joined by a slash ("Propose/execute agent handoff contract design", which both judges read
-# as shorthand). A standard pair of abbreviations ("AI/ML", "CI/CD") is how readers write it.
+# as shorthand): one side is an ordinary lowercase word, one with a vowel ("dbt" is a name). Names and
+# abbreviations ("AI/ML", "OAuth/OIDC", "AWS/Azure") are how readers write such a pair.
 COMPETENCY_SLASH_SHORTHAND_RE: re.Pattern[str] = re.compile(
-    r"(?<![\w/])(?![A-Z0-9]{1,5}/[A-Z0-9]{1,5}(?![\w/]))[A-Za-z][\w-]*(?:/[A-Za-z][\w-]*)+"
+    r"(?<![\w/])(?=(?:[\w-]+/)*(?=[a-z-]*[aeiouy])[a-z]+(?:-[a-z]+)*(?![\w-]))[A-Za-z][\w-]*(?:/[A-Za-z][\w-]*)+"
 )
 COMPETENCY_SLASH_RULE: str = (
     "two ordinary words are never joined by a slash ('propose/execute' is shorthand): write both out with 'and' or "
-    "'or', or name the one thing they describe; only a standard pair of abbreviations such as 'AI/ML' or 'CI/CD' "
+    "'or', or name the one thing they describe; only a pair of names or abbreviations such as 'AI/ML' or 'AWS/Azure' "
     "keeps its slash"
 )
 COMPETENCY_INTERNAL_NAME_RULE: str = (

@@ -4,7 +4,8 @@ A governed header names several capability areas ("Cloud Architecture, Streaming
 area is a facet with the words that back it; a facet appears in the header only when the graph
 wording of a skill the category holds (its capability, allowed phrases, source snippets and
 description, plus an operator-approved display name) carries one of those words. Every skill in the
-category must back at least one of the facets left. A header whose facets are all unbacked, or that a
+category must also fit one of the facets left: by the pillar or domain the career ledger files it under
+(``FACET_LEDGER_CLASSES``), else by its wording. A header whose facets are all unbacked, or that a
 skill of the category does not fit, is dropped, so the category shows its governed taxonomy label instead.
 
 Two categories never carry headers that say the same thing: the broader header stays and the other
@@ -98,6 +99,39 @@ CATEGORY_HEADER_FACETS: Mapping[str, _FacetTable] = {
     ),
 }
 
+# The ledger pillars and domains whose skills belong under a facet, whatever words the skill uses: "deterministic
+# route selection" is filed under the agentic platforms pillar and never says "agent". A pillar that mixes areas
+# (interoperability, insurer IT strategy) settles nothing and is not listed.
+FACET_LEDGER_CLASSES: Mapping[str, frozenset[str]] = {
+    "Governed Agentic AI Platform Architecture": frozenset({"pillar_agentic_ai_platforms", "pillar_agentic_runtime_governance"}),
+    "AI Governance": frozenset({
+        "pillar_regulatory_governance", "domain_hitl_escalation", "domain_agentic_human_override_escalation",
+        "domain_security_governance_compliance", "domain_regulated_ai_controls",
+    }),
+    "Model Risk": frozenset({"pillar_risk_management"}),
+    "Enterprise Risk": frozenset({"pillar_enterprise_risk_controls", "pillar_risk_management", "pillar_capital_modeling"}),
+    "Compliance": frozenset({"pillar_regulatory_governance", "domain_security_governance_compliance"}),
+    "AI Evaluation": frozenset({"domain_runtime_gates_exit", "domain_agentic_runtime_gate_verdicts", "domain_learning_calibration"}),
+    "Observability": frozenset({
+        "domain_replay_observability_audit", "domain_agentic_replay_audit_manifests", "domain_agentic_runtime_proof_lineage",
+    }),
+    "Production Reliability": frozenset({"domain_healing_retry_resilience"}),
+    "Enterprise AI": frozenset({"pillar_agentic_ai_platforms", "pillar_banking_platform_responsible_ai"}),
+    "Knowledge Systems": frozenset({
+        "domain_context_engineering_grounding", "domain_graph_retrieval_evidence", "domain_agentic_context_graph_grounding",
+    }),
+    "Cloud Architecture": frozenset({"pillar_cloud_data_aws"}),
+    "High-Performance Compute": frozenset({"pillar_trading_hpc"}),
+    "Reusable AI Platforms": frozenset({"domain_productization_enterprise_adoption"}),
+    "Platform Productization": frozenset({"domain_productization_enterprise_adoption"}),
+    "Commercialization": frozenset({"pillar_revenue_commercialization"}),
+    "Business Impact": frozenset({"pillar_revenue_commercialization", "pillar_revenue_operations", "pillar_strategic_finance_saas"}),
+    "Engineering Leadership": frozenset({"pillar_executive_leadership"}),
+    "Actuarial": frozenset({"pillar_actuarial_foundation", "pillar_embedded_options_insurance"}),
+    "Quantitative": frozenset({"pillar_derivatives_structured", "pillar_greeks_hedging", "pillar_trading_hpc"}),
+    "Risk Analytics": frozenset({"pillar_capital_modeling", "pillar_enterprise_risk_controls", "pillar_risk_management"}),
+}
+
 
 def _normalize(text: str) -> str:
     return " " + " ".join(re.sub(r"[^a-z0-9*]+", " ", str(text or "").lower().replace("*", " ")).split()) + " "
@@ -155,6 +189,17 @@ def skill_graph_wording(skill_id: Any) -> str:
     return _graph_wording_by_skill_id().get(str(skill_id or "").strip(), "")
 
 
+@lru_cache(maxsize=1)
+def _ledger_classes_by_skill_id() -> dict[str, frozenset[str]]:
+    from apps_rg.fact_inventory.augmented_skills_graph import load_augmented_skills_graph
+
+    return {
+        str(row.get("skill_id") or "").strip(): frozenset(str(row.get(key) or "") for key in ("pillar", "domain_id")) - {""}
+        for row in load_augmented_skills_graph().get("skill_rows") or ()
+        if isinstance(row, dict)
+    }
+
+
 def _term_cited_ids(term: Mapping[str, Any]) -> list[str]:
     ids: list[str] = []
     for key in ("source_skill_ids", "graph_skill_node_ids", "source_fact_ids"):
@@ -182,14 +227,16 @@ def category_backing_text(category: Mapping[str, Any]) -> str:
     return " | ".join(parts)
 
 
-def header_covers_every_row(header: str, row_texts: Iterable[str]) -> bool:
-    """Whether each row backs at least one area the header names (always, for a header the producer never writes).
+def header_covers_every_row(header: str, rows: Iterable[Iterable[Any]]) -> bool:
+    """Whether each row fits at least one area the header names (always, for a header the producer never writes).
 
-    "Cloud Architecture" stood over data catalogs and governance standards: another row of the category
-    backed it, and both judges failed the category for mixing scopes.
+    A row is the skill ids it cites. It fits an area when the ledger files a skill of it under that area, or when
+    its graph wording backs the area. "Cloud Architecture" stood over data catalogs and governance standards:
+    another row of the category backed it, and both judges failed the category for mixing scopes. A row whose
+    skills the graph does not know settles nothing.
     """
     areas = [
-        words
+        (FACET_LEDGER_CLASSES.get(name, frozenset()), words)
         for facets in CATEGORY_HEADER_FACETS.values()
         if join_header_facets(kept := [name for name, _words in facets if name in header]) == header and kept
         for name, words in facets
@@ -197,7 +244,15 @@ def header_covers_every_row(header: str, row_texts: Iterable[str]) -> bool:
     ]
     if not areas:
         return True
-    return all(any(_word_backs(w, text) for words in areas for w in words) for text in map(_normalize, row_texts))
+
+    def fits(skill_ids: list[str]) -> bool:
+        wording = _normalize(" | ".join(filter(None, map(skill_graph_wording, skill_ids))))
+        filed = frozenset().union(*(_ledger_classes_by_skill_id().get(sid, frozenset()) for sid in skill_ids))
+        return not (wording.strip() or filed) or any(
+            filed & classes or any(_word_backs(word, wording) for word in words) for classes, words in areas
+        )
+
+    return all(fits([str(sid).strip() for sid in row]) for row in rows)
 
 
 def units_backing_text(units: Iterable[Mapping[str, Any]]) -> str:
@@ -209,7 +264,7 @@ def apply_backed_category_header(category: dict[str, Any]) -> None:
     """Keep only the backed facets of the category's ``resume_display_label``.
 
     It is dropped, so the category shows its broader taxonomy label, when no facet is backed or when a skill
-    the plan allocated to the category backs none of the facets left.
+    the plan allocated to the category fits none of the facets left.
     """
     header = str(category.get("resume_display_label") or "").strip()
     if not header:
@@ -217,11 +272,11 @@ def apply_backed_category_header(category: dict[str, Any]) -> None:
     backed = backed_category_header(header, category_backing_text(category))
     terms = [t for t in category.get("terms") or () if isinstance(t, Mapping)]
     rows = (
-        [" | ".join(filter(None, map(skill_graph_wording, t.get("source_skill_ids") or ()))) for t in terms]
+        [list(t.get("source_skill_ids") or ()) for t in terms]
         if terms and all(str(t.get("allocation_claim_unit_id") or "").strip() for t in terms)
         else []
     )
-    if backed and header_covers_every_row(backed, [row for row in rows if row]):
+    if backed and header_covers_every_row(backed, rows):
         category["resume_display_label"] = backed
     else:
         category.pop("resume_display_label", None)
@@ -261,6 +316,7 @@ def drop_repeated_category_headers(categories: Iterable[Any]) -> None:
 
 __all__ = [
     "CATEGORY_HEADER_FACETS",
+    "FACET_LEDGER_CLASSES",
     "apply_backed_category_header",
     "backed_category_header",
     "category_backing_text",

@@ -22,6 +22,12 @@ from apps_rg.runtime.validators.competencies_x2 import find_opaque_internal_shor
         ("AI/ML engineering leadership", None),
         ("Hybrid-cloud CI/CD and release security", None),
         ("Propose and execute agent handoff contract design", None),
+        ("OAuth/OIDC access design", None),
+        ("AWS/Azure platform migration", None),
+        ("Kafka/Flink event pipelines", None),
+        ("GenAI/ML product delivery", None),
+        ("MLOps/LLMOps release controls", None),
+        ("dbt/Airflow data pipelines", None),
     ],
 )
 def test_two_ordinary_words_joined_by_a_slash_are_shorthand(term: str, hit: str | None) -> None:
@@ -33,8 +39,7 @@ def test_the_writer_is_told_the_slash_rule_and_shown_no_slash_term_as_an_example
     assert "dense/sparse" not in COMPETENCY_SIBLING_PHRASE_RULE
 
 
-def _headers(*skills: str) -> dict[str, str]:
-    bundle = "ccb_distributed_systems_engineering"
+def _headers(*skills: str, bundle: str = "ccb_distributed_systems_engineering") -> dict[str, str]:
     return allocated_competency_category_headers(
         [
             {"section_id": "competencies", "claim_unit_id": f"competencies:skill:{i:02d}", "competency_bundle_id": bundle, "skill_id": s}
@@ -49,8 +54,15 @@ def test_a_heading_one_row_does_not_back_gives_way_to_the_broader_label() -> Non
     assert _headers(*cloud, "skill_sr_enterprise_portfolio_data_governance") == {"ccb_distributed_systems_engineering": ""}
 
 
+def test_a_row_fits_a_heading_by_the_pillar_the_ledger_files_it_under() -> None:
+    """These rows never say "agent"; all 20 postings lost the agentic heading for it."""
+    rows = ("skill_governed_agentic_systems_architecture", "skill_deterministic_route_selection", "skill_sandboxed_execution_design")
+    assert _headers(*rows, bundle="ccb_agentic_platforms") == {"ccb_agentic_platforms": "Governed Agentic AI Platform Architecture"}
+    assert not header_covers_every_row("Governed Agentic AI Platform Architecture", [["skill_engineering_organization_leadership"]])
+
+
 def test_each_row_needs_only_one_of_the_areas_a_heading_names() -> None:
     header = "AI Governance, Model Risk & Compliance"
-    assert header_covers_every_row(header, ["human in the loop oversight", "model risk reviews", "SOC 2 audits"])
-    assert not header_covers_every_row(header, ["human in the loop oversight", "cloud migration"])
-    assert header_covers_every_row("A Header The Producer Never Writes", ["anything"])
+    assert header_covers_every_row(header, [["skill_hitl_escalation_architecture"], ["skill_risk_model_risk"]])
+    assert not header_covers_every_row(header, [["skill_risk_model_risk"], ["skill_reusable_ai_ip_design"]])
+    assert header_covers_every_row("A Header The Producer Never Writes", [["skill_reusable_ai_ip_design"]])
