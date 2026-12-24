@@ -57,6 +57,15 @@ verbatim in that saved draft, the replay still runs the gate there, an engine so
 and the test exists and is not skipped. Every entry for a replayed run must prove all of this on every
 run of the stage, or the stage fails; a flip without its own entry blocks. A gate that is no longer
 run and a guard row can never be accepted.
+
+A third case is a result the operator withdrew: an older saved draft states it, the check now refuses
+the draft, and the base still approved the result and passes it. Such a row is non-blocking only when
+``WITHDRAWN_LEDGER_REL`` holds an entry for that exact run, section, gate, bullet and metric and the
+gate proves all of it: the row fails on that gate alone and names that bullet alone, the saved bullet
+binds that metric alone and states the quote verbatim, the branch's career facts hold the metric back
+with the entry's ruling word for word, and the base's career facts approved it. An entry for a replayed
+run that matches no FAIL row fails the stage, an invalid ledger fails the stage, and guard rows always
+block.
 """
 
 from __future__ import annotations
@@ -139,6 +148,14 @@ MIN_DEFECT_QUOTE_CHARS = 8
 # Corrected checks: a gate that refused a correct saved draft live and passes it today.
 CORRECTION_LEDGER_REL = "config/governance/resume_preflight_corrected_check_acknowledgments.json"
 CORRECTION_SCHEMA = "resume_preflight_corrected_check_acknowledgments.v1"
+
+# Withdrawn results: the operator took a result away from a role after a draft stated it (see the docstring).
+WITHDRAWN_LEDGER_REL = "config/governance/resume_preflight_withdrawn_result_acknowledgments.json"
+WITHDRAWN_SCHEMA = "resume_preflight_withdrawn_result_acknowledgments.v1"
+WITHDRAWN_FIELDS: tuple[str, ...] = ("run_id", "section", "gate_id", "bullet_id", "metric_id", "draft_quote", "ruling")
+WITHDRAWN_RULING_PREFIX = "The operator ruled on "
+WITHDRAWN_TRACK, WITHDRAWN_STAGE = "drafts", "x2_saved_drafts"
+CAREER_BUNDLE_GLOB = "resume_graph_engine/src/apps_rg/fact_inventory/*_role_episode_bundles.json"
 CORRECTION_FIELDS: tuple[str, ...] = (
     "run_id",
     "section",
@@ -231,7 +248,7 @@ def engine_import_closure(repo_root: Path) -> frozenset[str]:
 def applies(paths: Sequence[str], repo_root: Path | None = None) -> bool:
     """True when a changed path is engine code, a module the engine imports, or a data file beside one."""
     normalized = [str(path).replace("\\", "/") for path in paths]
-    if any(path.startswith(APPLIES_TO_PREFIXES) or path in (ACK_LEDGER_REL, CORRECTION_LEDGER_REL) for path in normalized):
+    if any(path.startswith(APPLIES_TO_PREFIXES) or path in (ACK_LEDGER_REL, CORRECTION_LEDGER_REL, WITHDRAWN_LEDGER_REL) for path in normalized):
         return True
     if not normalized:
         return False
@@ -939,6 +956,168 @@ def report_correction_problems(errors: Sequence[str], verdict: CorrectionVerdict
     return bool(errors or verdict.failures)
 
 
+@dataclass(frozen=True)
+class WithdrawnResult:
+    """One saved bullet that states a result the operator has since taken away from its role."""
+
+    run_id: str
+    section: str
+    gate_id: str
+    bullet_id: str
+    metric_id: str
+    draft_quote: str
+    ruling: str
+
+    @property
+    def key(self) -> FailKey:
+        return (self.run_id, WITHDRAWN_TRACK, WITHDRAWN_STAGE, self.section, (self.gate_id,))
+
+    @property
+    def refusal(self) -> str:
+        """How the check names this bullet, and no other, in the row's reason."""
+        return f"['{self.bullet_id}:invalid_metric_outcome_ids']"
+
+    def describe(self) -> str:
+        return f"{self.run_id} {self.section} [{self.gate_id}] {self.bullet_id}/{self.metric_id}"
+
+
+def load_withdrawn_results(repo_root: Path) -> tuple[list[WithdrawnResult], list[str]]:
+    """The entries of ``WITHDRAWN_LEDGER_REL`` and every reason the ledger is invalid (no file: none)."""
+    path = repo_root / WITHDRAWN_LEDGER_REL
+    if not path.is_file():
+        return [], []
+    try:
+        doc = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        return [], [f"{WITHDRAWN_LEDGER_REL} is not readable JSON: {exc}"]
+    if not isinstance(doc, dict) or doc.get("schema") != WITHDRAWN_SCHEMA or not isinstance(doc.get("withdrawn_results"), list):
+        return [], [f"{WITHDRAWN_LEDGER_REL} must be an object with schema {WITHDRAWN_SCHEMA!r} and a 'withdrawn_results' list"]
+    entries: list[WithdrawnResult] = []
+    errors: list[str] = []
+    for index, raw in enumerate(doc["withdrawn_results"]):
+        if (
+            not isinstance(raw, dict)
+            or set(raw) != set(WITHDRAWN_FIELDS)
+            or not all(isinstance(value, str) and value.strip() for value in raw.values())
+        ):
+            errors.append(f"entry {index}: needs exactly {', '.join(WITHDRAWN_FIELDS)} as non-empty strings")
+            continue
+        entry = WithdrawnResult(**raw)
+        names = (entry.run_id, entry.section, entry.gate_id, entry.bullet_id, entry.metric_id)
+        if any(set(name) & set("*?, []") for name in names):
+            errors.append(f"entry {index}: every id must be one exact name (no wildcard or list)")
+        elif len(entry.draft_quote) < MIN_DEFECT_QUOTE_CHARS:
+            errors.append(f"entry {index}: {entry.describe()}: draft_quote must quote at least {MIN_DEFECT_QUOTE_CHARS} characters")
+        elif not entry.ruling.startswith(WITHDRAWN_RULING_PREFIX):
+            errors.append(f"entry {index}: {entry.describe()}: ruling must state the operator's ruling and its date")
+        elif any(entry.key == other.key for other in entries):
+            errors.append(f"entry {index}: {entry.describe()}: this row is listed twice")
+        else:
+            entries.append(entry)
+    return entries, errors
+
+
+def career_metric(checkout: Path, metric_id: str) -> tuple[dict[str, Any], bool] | None:
+    """The metric's career record and whether the checkout approves it, or None unless one file holds it."""
+    found: list[tuple[dict[str, Any], bool]] = []
+    for path in sorted(checkout.glob(CAREER_BUNDLE_GLOB)):
+        try:
+            doc = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return None
+        node = (doc.get("metric_outcome_nodes") or {}).get(metric_id)
+        if isinstance(node, dict):
+            found.append((node, node.get("approved") is True and metric_id in (doc.get("approved_metric_outcome_ids") or {})))
+    return found[0] if len(found) == 1 else None
+
+
+def bullet_states_only(run: Path, section: str, entry: WithdrawnResult) -> bool:
+    """True when the saved bullet states the quote and every metric it binds is the withdrawn one."""
+    draft = saved_draft_dir(run, section)
+    if draft is None:
+        return False
+    try:
+        pending: list[Any] = [json.loads((draft / DRAFT_FILE).read_text(encoding="utf-8"))]
+    except (OSError, ValueError):
+        return False
+    stated = False
+    bound: set[str] = set()
+    while pending:
+        value = pending.pop()
+        if isinstance(value, dict):
+            if value.get("bullet_id") == entry.bullet_id:
+                stated = stated or entry.draft_quote in str(value.get("bullet_text") or "")
+                bound.update(str(metric) for metric in value.get("metric_outcome_ids") or [])
+            pending.extend(value.values())
+        elif isinstance(value, list):
+            pending.extend(value)
+    return stated and bound == {entry.metric_id}
+
+
+@dataclass(frozen=True)
+class WithdrawnVerdict:
+    accepted: list[tuple[FailKey, WithdrawnResult]]
+    blocking: list[FailKey]
+    refusals: dict[FailKey, list[str]]
+    stale: list[WithdrawnResult]
+    unchecked: list[WithdrawnResult]
+
+
+def settle_withdrawn_results(
+    blocking: Sequence[FailKey],
+    branch: Mapping[FailKey, Mapping[str, Any]],
+    entries: Sequence[WithdrawnResult],
+    *,
+    runs: Sequence[Path],
+    repo_root: Path,
+    base_approved: set[str],
+) -> WithdrawnVerdict:
+    """Take the rows proven to state a withdrawn result out of ``blocking``; anything unproven blocks."""
+    run_dirs = {run.name: run for run in runs}
+    by_key = {entry.key: entry for entry in entries}
+    accepted: list[tuple[FailKey, WithdrawnResult]] = []
+    still: list[FailKey] = []
+    refusals: dict[FailKey, list[str]] = {}
+    for key in blocking:
+        entry = by_key.get(key)
+        if entry is None or key[1] in ALWAYS_BLOCKING_TRACKS:
+            still.append(key)
+            continue
+        reasons = [str(reason) for reason in branch[key].get("reasons") or []]
+        run = run_dirs.get(entry.run_id)
+        record = career_metric(repo_root, entry.metric_id)
+        why: list[str] = []
+        if len(reasons) != 1 or not reasons[0].rstrip().endswith(entry.refusal):
+            why.append(f"the row does not refuse {entry.bullet_id} alone for its metric")
+        if run is None or not bullet_states_only(run, entry.section, entry):
+            why.append("the saved bullet does not state the quote and bind this metric alone")
+        if record is None or record[1] or record[0].get("approved") is not False or record[0].get("quarantine_reason") != entry.ruling:
+            why.append("the branch's career facts do not hold this metric back under that ruling")
+        if entry.metric_id not in base_approved:
+            why.append("the base's career facts did not approve this metric")
+        if why:
+            still.append(key)
+            refusals[key] = why
+        else:
+            accepted.append((key, entry))
+    failing_at: dict[Place, set[str]] = {}
+    for key in branch:
+        failing_at.setdefault(key[:4], set()).update(key[4])
+    stale = [e for e in entries if e.run_id in run_dirs and e.gate_id not in failing_at.get(e.key[:4], set())]
+    return WithdrawnVerdict(accepted, still, refusals, stale, [e for e in entries if e.run_id not in run_dirs])
+
+
+def report_withdrawn_problems(errors: Sequence[str], verdict: WithdrawnVerdict) -> bool:
+    """Print the withdrawn-result ledger's problems; True when any of them fails the stage."""
+    for error in errors:
+        print(f"{LOG_PREFIX} FAIL: invalid withdrawn-result ledger: {error}", file=sys.stderr)
+    for entry in verdict.stale:
+        print(f"{LOG_PREFIX} FAIL: withdrawn result matches no FAIL row on the branch (remove it): {entry.describe()}", file=sys.stderr)
+    for entry in verdict.unchecked:
+        print(f"{LOG_PREFIX} withdrawn result not replayed (its run is not in this replay): {entry.describe()}")
+    return bool(errors or verdict.stale)
+
+
 def materialize_base(repo_root: Path, commit: str, dest: Path) -> bool:
     """Check ``commit`` out at ``dest`` (detached) and copy the branch's harness onto it."""
     proc = _git(repo_root, "worktree", "add", "--detach", str(dest), commit)
@@ -1086,6 +1265,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         acks, ledger_errors = load_acknowledgments(repo_root)
         replayed_runs = [run.name for run in all_runs]
         corrections, correction_errors = load_corrected_checks(repo_root)
+        withdrawn, withdrawn_errors = load_withdrawn_results(repo_root)
 
         def settle_corrections(blocking: Sequence[FailKey]) -> CorrectionVerdict:
             return settle_corrected_checks(
@@ -1105,7 +1285,9 @@ def main(argv: Sequence[str] | None = None) -> int:
                 [], {}, {}, acks, replayed_runs=replayed_runs, base_replayed=None, base_defined=None
             )
             ledger_failed = report_ledger_problems(ledger_errors, empty.stale, empty.unchecked)
-            if report_correction_problems(correction_errors, settle_corrections([])) or ledger_failed:
+            ledger_failed = report_correction_problems(correction_errors, settle_corrections([])) or ledger_failed
+            none_failed = settle_withdrawn_results([], {}, withdrawn, runs=all_runs, repo_root=repo_root, base_approved=set())
+            if report_withdrawn_problems(withdrawn_errors, none_failed) or ledger_failed:
                 return 1
             print(f"{LOG_PREFIX} PASS: no FAIL row on {len(all_runs)} run(s) ({time.perf_counter() - started:.0f}s)")
             return 0
@@ -1127,6 +1309,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 base_dir, base_runs, scratch / "base.json", env=base_env, drafts_only=drafts_only
             )
             base_defined = base_defined_gate_ids(base_dir, {ack.gate_id for ack in acks}) if acks else set()
+            base_records = {entry.metric_id: career_metric(base_dir, entry.metric_id) for entry in withdrawn}
         finally:
             remove_base(repo_root, base_dir)
         if base_report is None:
@@ -1171,12 +1354,29 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(f'      "{entry.draft_quote}": {entry.why_the_refusal_was_wrong} (still refuses: {entry.still_refuses_test})')
     ledger_failed = report_ledger_problems(ledger_errors, verdict.stale, verdict.unchecked)
     ledger_failed = report_correction_problems(correction_errors, settled) or ledger_failed
-    if settled.blocking:
-        _print_rows(
-            f"FAIL: introduced by this branch (base {commit[:10]} passes them)", settled.blocking, branch_fails, stream=sys.stderr
+    final = settle_withdrawn_results(
+        settled.blocking,
+        branch_fails,
+        withdrawn,
+        runs=all_runs,
+        repo_root=repo_root,
+        base_approved={metric for metric, record in base_records.items() if record is not None and record[1]},
+    )
+    if final.accepted:
+        print(
+            f"{LOG_PREFIX} withdrawn result, not blocking: the check rightly refuses a saved draft that states a "
+            f"result the operator has since withdrawn ({len(final.accepted)}; {WITHDRAWN_LEDGER_REL}):"
         )
-        for key in settled.blocking:
-            for why in verdict.refusals.get(key, []):
+        for key, entry in final.accepted:
+            print(_describe(key, branch_fails[key]))
+            print(f'      "{entry.draft_quote}": {entry.ruling}')
+    ledger_failed = report_withdrawn_problems(withdrawn_errors, final) or ledger_failed
+    if final.blocking:
+        _print_rows(
+            f"FAIL: introduced by this branch (base {commit[:10]} passes them)", final.blocking, branch_fails, stream=sys.stderr
+        )
+        for key in final.blocking:
+            for why in [*verdict.refusals.get(key, []), *final.refusals.get(key, [])]:
                 print(f"{LOG_PREFIX}   not acknowledgeable: {key[0]} {key[3]}: {why}", file=sys.stderr)
         return 1
     if ledger_failed:

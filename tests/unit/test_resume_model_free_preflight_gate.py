@@ -973,3 +973,189 @@ def test_the_repository_corrected_check_ledger_is_valid() -> None:
     assert [(entry.run_id, entry.section, entry.gate_id) for entry in entries] == [
         ("full_resume_a452a17305bc", "unify_bullets", "x2_resume_graph_claim_binding")
     ]
+
+
+# --- withdrawn results: the operator took a result away after a saved draft stated it -----------------
+
+_WITHDRAWN_QUOTE = "reduced false positives by 20%"
+_RULING = "The operator ruled on 12/23/2026 that this result is not IBM's."
+_METRIC_GATE = "x2_ibm_metric_outcome_id_required_when_has_metric"
+
+
+def _withdrawn_row(*bullets: str, **overrides: object) -> dict:
+    row = _row("full_resume_a", "x2_saved_drafts", _METRIC_GATE, track="drafts")
+    named = [f"{bullet}:invalid_metric_outcome_ids" for bullet in bullets or ("bul_ibm_003",)]
+    row.update(section="ibm_bullets", reasons=[f"{_METRIC_GATE} (validator drift): Unsupported metric outcome binding: {named}"])
+    row.update(overrides)
+    return row
+
+
+def _withdrawn_entry(**overrides: str) -> dict:
+    return {
+        "run_id": "full_resume_a",
+        "section": "ibm_bullets",
+        "gate_id": _METRIC_GATE,
+        "bullet_id": "bul_ibm_003",
+        "metric_id": "metric_taken_back",
+        "draft_quote": _WITHDRAWN_QUOTE,
+        "ruling": _RULING,
+        **overrides,
+    }
+
+
+def _withdrawn_ledger(root: Path, *entries: dict, raw: object = None) -> None:
+    path = root / gate.WITHDRAWN_LEDGER_REL
+    path.parent.mkdir(parents=True, exist_ok=True)
+    doc = raw if raw is not None else {"schema": gate.WITHDRAWN_SCHEMA, "withdrawn_results": list(entries)}
+    path.write_text(json.dumps(doc), encoding="utf-8")
+
+
+def _career_facts(checkout: Path, *, approved: bool, reason: str = _RULING) -> None:
+    path = checkout / gate.CAREER_BUNDLE_GLOB.replace("*", "ibm")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    node = {"approved": True} if approved else {"approved": False, "quarantine_reason": reason}
+    ids = {"metric_taken_back": "result"} if approved else {}
+    path.write_text(json.dumps({"metric_outcome_nodes": {"metric_taken_back": node}, "approved_metric_outcome_ids": ids}), encoding="utf-8")
+
+
+def _saved_bullet(root: Path, *, text: str = f"Models that {_WITHDRAWN_QUOTE}.", metrics: tuple[str, ...] = ("metric_taken_back",)) -> None:
+    lane = root / "full_resume_a/lanes/ibm_bullets"
+    lane.mkdir(parents=True, exist_ok=True)
+    (lane / "x2_gate_outputs.json").write_text("{}", encoding="utf-8")
+    draft = {
+        "bullets": [{"bullet_id": "bul_ibm_003", "bullet_text": text}, {"bullet_id": "bul_ibm_001", "bullet_text": "Another bullet."}],
+        "change_log": [{"bullet_id": "bul_ibm_003", "metric_outcome_ids": list(metrics)}],
+    }
+    (lane / "parsed_output.json").write_text(json.dumps(draft), encoding="utf-8")
+
+
+def _withdrawn_verdict(
+    monkeypatch: pytest.MonkeyPatch, root: Path, rows: list[dict] | None = None, *, base_approved: bool = True
+) -> int:
+    _flow(monkeypatch, root, rows or [_withdrawn_row()], [])
+
+    def base_checkout(repo_root: Path, commit: str, dest: Path) -> bool:
+        _career_facts(dest, approved=base_approved)
+        return True
+
+    monkeypatch.setattr(gate, "materialize_base", base_checkout)
+    return gate.main(["--repo-root", str(root), "--all"])
+
+
+@pytest.fixture
+def withdrawn(tmp_path: Path) -> Path:
+    _career_facts(tmp_path, approved=False)
+    _saved_bullet(tmp_path)
+    _withdrawn_ledger(tmp_path, _withdrawn_entry())
+    return tmp_path
+
+
+def test_a_proven_withdrawn_result_passes_and_is_reported_on_its_own(
+    monkeypatch: pytest.MonkeyPatch, withdrawn: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert _withdrawn_verdict(monkeypatch, withdrawn) == 0
+    out = capsys.readouterr().out
+    assert "withdrawn result, not blocking" in out and _RULING in out
+
+
+def test_a_withdrawn_result_without_an_entry_blocks(monkeypatch: pytest.MonkeyPatch, withdrawn: Path) -> None:
+    (withdrawn / gate.WITHDRAWN_LEDGER_REL).unlink()
+    assert _withdrawn_verdict(monkeypatch, withdrawn) == 1
+
+
+@pytest.mark.parametrize(
+    "row",
+    [
+        _withdrawn_row("bul_ibm_001"),
+        _withdrawn_row("bul_ibm_001", "bul_ibm_003"),
+        _withdrawn_row(gate_ids=[_METRIC_GATE, "x2_other"]),
+        _withdrawn_row(reasons=["one fault", "another fault"]),
+        _withdrawn_row(section="ibm_narrative"),
+        _withdrawn_row(track="guard"),
+        _withdrawn_row(run_id="full_resume_b"),
+    ],
+)
+def test_any_other_fault_in_the_row_blocks(monkeypatch: pytest.MonkeyPatch, withdrawn: Path, row: dict) -> None:
+    assert _withdrawn_verdict(monkeypatch, withdrawn, [row]) == 1
+
+
+def test_another_failing_row_blocks_beside_a_withdrawn_result(
+    monkeypatch: pytest.MonkeyPatch, withdrawn: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    other = _row("full_resume_a", "x2_saved_drafts", "x2_other", track="drafts")
+    assert _withdrawn_verdict(monkeypatch, withdrawn, [_withdrawn_row(), other]) == 1
+    assert "x2_other" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    "draft", [{"text": "Models that helped banks."}, {"metrics": ("metric_taken_back", "metric_unknown")}, {"metrics": ()}]
+)
+def test_the_saved_bullet_must_state_the_quote_and_bind_only_that_metric(
+    monkeypatch: pytest.MonkeyPatch, withdrawn: Path, capsys: pytest.CaptureFixture[str], draft: dict
+) -> None:
+    _saved_bullet(withdrawn, **draft)
+    assert _withdrawn_verdict(monkeypatch, withdrawn) == 1
+    assert "the saved bullet does not state the quote and bind this metric alone" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("facts", [{"approved": True}, {"approved": False, "reason": "Unverified synthetic count."}])
+def test_the_career_facts_must_hold_the_metric_back_under_that_ruling(
+    monkeypatch: pytest.MonkeyPatch, withdrawn: Path, capsys: pytest.CaptureFixture[str], facts: dict
+) -> None:
+    _career_facts(withdrawn, **facts)
+    assert _withdrawn_verdict(monkeypatch, withdrawn) == 1
+    assert "do not hold this metric back under that ruling" in capsys.readouterr().err
+
+
+def test_a_metric_the_base_never_approved_was_not_withdrawn(
+    monkeypatch: pytest.MonkeyPatch, withdrawn: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert _withdrawn_verdict(monkeypatch, withdrawn, base_approved=False) == 1
+    assert "the base's career facts did not approve this metric" in capsys.readouterr().err
+
+
+def test_a_stale_withdrawn_result_fails_the_stage(
+    monkeypatch: pytest.MonkeyPatch, withdrawn: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _flow(monkeypatch, withdrawn, [_row("full_resume_a", "x2_saved_drafts", "x2_a", status="PASS")], None, branch_rc=0)
+    assert gate.main(["--repo-root", str(withdrawn), "--all"]) == 1
+    assert "withdrawn result matches no FAIL row" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    "ledger",
+    [
+        [],
+        {"schema": gate.ACK_SCHEMA, "withdrawn_results": []},
+        *(
+            {"schema": gate.WITHDRAWN_SCHEMA, "withdrawn_results": [entry]}
+            for entry in (
+                {**_withdrawn_entry(), "track": "guard"},
+                {k: v for k, v in _withdrawn_entry().items() if k != "ruling"},
+                _withdrawn_entry(gate_id="*"),
+                _withdrawn_entry(bullet_id="bul_ibm_001,bul_ibm_003"),
+                _withdrawn_entry(draft_quote="by 20%"),
+                _withdrawn_entry(ruling="Not in the ledger."),
+            )
+        ),
+        {"schema": gate.WITHDRAWN_SCHEMA, "withdrawn_results": [_withdrawn_entry(), _withdrawn_entry(bullet_id="bul_ibm_001")]},
+    ],
+)
+def test_an_invalid_withdrawn_result_ledger_fails_the_stage(
+    monkeypatch: pytest.MonkeyPatch, withdrawn: Path, capsys: pytest.CaptureFixture[str], ledger: object
+) -> None:
+    _withdrawn_ledger(withdrawn, raw=ledger)
+    assert _withdrawn_verdict(monkeypatch, withdrawn) == 1
+    assert "invalid withdrawn-result ledger" in capsys.readouterr().err
+
+
+def test_a_changed_withdrawn_result_ledger_makes_the_stage_apply() -> None:
+    assert gate.applies([gate.WITHDRAWN_LEDGER_REL])
+
+
+def test_the_repository_withdrawn_result_ledger_holds_one_ruled_entry() -> None:
+    (entry,), errors = gate.load_withdrawn_results(gate._REPO_ROOT)
+    assert errors == []
+    assert (entry.run_id, entry.section, entry.bullet_id) == ("full_resume_a7df330a02c9", "ibm_bullets", "bul_ibm_003")
+    node, approved = gate.career_metric(gate._REPO_ROOT, entry.metric_id) or ({}, True)
+    assert not approved and node["quarantine_reason"] == entry.ruling
