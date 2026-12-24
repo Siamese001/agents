@@ -26,9 +26,6 @@
     "chronology_policy": "employer_scope_only; graph evidence nodes do not carry time_window as claim authority"
   },
   "excluded_metrics_by_policy": [
-    "Do not claim $15M transformation program without source artifact.",
-    "Do not claim 40% audit remediation cost reduction without source artifact.",
-    "Do not claim 12% redundant capital reduction without source artifact.",
     "Do not use generic CCAR, model validation, insurance core, or ERM counts without source-backed denominator."
   ],
   "metric_candidates_for_approval": [],
@@ -67,17 +64,17 @@
         "fact_bcbs239_001",
         "fact_governance_003",
         "fact_governance_004",
-        "fact_three_lines_001"
+        "fact_three_lines_001",
+        "fact_quant_hpc_004"
       ],
       "linked_archive_signal_ids": [],
       "linked_metric_outcome_ids": [
         "metric_ey_regulatory_lineage_domains_count",
         "metric_ey_predictive_risk_use_cases_count",
-        "metric_ey_audit_control_automation_workflows_count"
+        "metric_ey_audit_control_automation_workflows_count",
+        "metric_ey_fraud_model_false_positive_reduction_20pct"
       ],
-      "held_metrics": [
-        "$15M regulatory analytics modernization program (HOLD - source artifact required before numeric claim)"
-      ],
+      "held_metrics": [],
       "excluded_metrics": [],
       "metric_candidates": [],
       "operating_context": "Dodd-Frank era regulatory analytics and audit modernization for global banking clients, focused on predictive risk, lineage, controls, and regulator-facing traceability.",
@@ -98,7 +95,8 @@
         "fact_bcbs239_001",
         "fact_governance_003",
         "fact_governance_004",
-        "fact_three_lines_001"
+        "fact_three_lines_001",
+        "fact_quant_hpc_004"
       ]
     },
     {
@@ -151,9 +149,7 @@
         "metric_ey_greek_cross_greek_scenario_count",
         "metric_ey_va_hedge_program_count"
       ],
-      "held_metrics": [
-        "12% reduction in redundant capital holdings (HOLD - source artifact required before numeric claim)"
-      ],
+      "held_metrics": [],
       "excluded_metrics": [],
       "metric_candidates": [],
       "operating_context": "Insurance and capital-markets work requiring derivatives pricing, VA guarantee modeling, hedge design, Greek stress testing, and capital adequacy under insurance regulatory regimes.",
@@ -222,9 +218,7 @@
         "metric_ey_model_risk_findings_remediated_count",
         "metric_ey_validation_control_package_count"
       ],
-      "held_metrics": [
-        "40% reduction in audit remediation costs (HOLD - source artifact required before numeric claim)"
-      ],
+      "held_metrics": [],
       "excluded_metrics": [],
       "metric_candidates": [],
       "operating_context": "Post-crisis financial services consulting environment where capital planning, liquidity risk, stress testing, model governance, and auditability were board/regulator priorities.",
@@ -355,7 +349,8 @@
       "linked_metric_outcome_ids": [
         "metric_ey_bcbs239_risk_data_domain_count",
         "metric_ey_three_lines_control_owner_count",
-        "metric_ey_risk_metric_definition_count"
+        "metric_ey_risk_metric_definition_count",
+        "metric_ey_post_ma_risk_model_consolidation"
       ],
       "held_metrics": [],
       "excluded_metrics": [],
@@ -990,6 +985,61 @@
         "exp_early_career_001",
         "fact_ey_guidewire_001"
       ]
+    },
+    "metric_ey_post_ma_risk_model_consolidation": {
+      "metric_outcome_id": "metric_ey_post_ma_risk_model_consolidation",
+      "metric": "post-M&A risk-model consolidation for a $1B asset portfolio, with cohesive compliance controls and unified governance",
+      "metric_type": "post_ma_consolidation_metric",
+      "employer": "Ernst & Young",
+      "approved": true,
+      "approval_status": "APPROVED_GRAPH_SSOT",
+      "support_level": "verified_operator_confirmed",
+      "bundle_bindings": [
+        "reb_ey_erm_risk_governance"
+      ],
+      "claim_text": "Facilitated post-M&A risk-model consolidation for a $1B asset portfolio, ensuring cohesive compliance controls and unified governance.",
+      "surface_tokens": [
+        "$1B asset portfolio",
+        "post-M&A risk-model consolidation"
+      ],
+      "section_eligibility": [
+        "competencies",
+        "ey_bullets",
+        "ey_narrative"
+      ],
+      "proof_shape": "The operator ruled on 12/23/2026 that the $1B consolidation belongs to Ernst & Young only.",
+      "provenance_source_refs": [
+        "exp_early_career_001",
+        "fact_consulting_002"
+      ]
+    },
+    "metric_ey_fraud_model_false_positive_reduction_20pct": {
+      "metric_outcome_id": "metric_ey_fraud_model_false_positive_reduction_20pct",
+      "metric": "20% fewer false positives from AI/ML anomaly and fraud-detection models",
+      "metric_type": "false_positive_reduction_metric",
+      "employer": "Ernst & Young",
+      "approved": true,
+      "approval_status": "APPROVED_GRAPH_SSOT",
+      "support_level": "verified_operator_confirmed",
+      "bundle_bindings": [
+        "reb_ey_regulatory_analytics_modernization"
+      ],
+      "claim_text": "Developed or deployed AI/ML anomaly and fraud-detection models that reduced false positives by 20% and surfaced market or derivative irregularities earlier.",
+      "surface_tokens": [
+        "20% fewer false positives",
+        "reduced false positives by 20%",
+        "20%"
+      ],
+      "section_eligibility": [
+        "competencies",
+        "ey_bullets",
+        "ey_narrative"
+      ],
+      "proof_shape": "The operator ruled on 12/23/2026 that this result belongs to Ernst & Young and Unify Consulting, not IBM.",
+      "provenance_source_refs": [
+        "exp_early_career_001",
+        "fact_quant_hpc_004"
+      ]
     }
   },
   "approved_metric_outcome_ids": {
@@ -1011,7 +1061,9 @@
     "metric_ey_three_lines_control_owner_count": "control-owner handoffs defined across first, second, and third lines of defense",
     "metric_ey_va_hedge_program_count": "variable-annuity and liability hedge design programs led using liability Greeks and capital stress testing",
     "metric_ey_validation_control_package_count": "validation-control evidence packages produced for model governance and regulatory review",
-    "metric_ey_core_conversion_rule_traceability_count": "legacy-to-core data conversion rules, source-target mappings, and reconciliation controls defined for policy, claims, billing, and customer data"
+    "metric_ey_core_conversion_rule_traceability_count": "legacy-to-core data conversion rules, source-target mappings, and reconciliation controls defined for policy, claims, billing, and customer data",
+    "metric_ey_post_ma_risk_model_consolidation": "post-M&A risk-model consolidation for a $1B asset portfolio, with cohesive compliance controls and unified governance",
+    "metric_ey_fraud_model_false_positive_reduction_20pct": "20% fewer false positives from AI/ML anomaly and fraud-detection models"
   },
   "metric_surface_policy": {
     "approval_model": "presence_in_metric_outcome_nodes_is_approval",

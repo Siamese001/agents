@@ -134,7 +134,8 @@ FACT_TO_EMPLOYMENT_MAP: dict[str, str] = {
     "fact_partnerships_gtm_001": "employment_exp_unify_001",
     "fact_partnerships_gtm_003": "employment_exp_unify_001",
     "fact_partnerships_gtm_004": "employment_exp_unify_001",
-    "fact_quant_hpc_004": "employment_exp_unify_001",
+    # Shared by Ernst & Young and Unify; hosted where its one metric is filed.
+    "fact_quant_hpc_004": "employment_exp_early_career_001",
     "fact_rag_insurance_001": "employment_exp_unify_001",
     "fact_revenue_ops_003": "employment_exp_unify_001",
     "fact_sales_accounts_001": "employment_exp_unify_001",

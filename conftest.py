@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import contextlib
+import os
 import sys
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
@@ -78,7 +80,28 @@ def _openai_cli_home_for_tests(tmp_path_factory: pytest.TempPathFactory) -> Path
 
 
 @pytest.fixture(autouse=True)
-def _never_read_the_real_openai_cli_sign_in(monkeypatch: pytest.MonkeyPatch, _openai_cli_home_for_tests: Path) -> None:
+def _process_env_restored() -> Iterator[None]:
+    """Give every test the environment the last one started with.
+
+    The runtime bootstrap writes os.environ itself, and monkeypatch only undoes its own writes, so one test's
+    path enforcement used to fail an unrelated later test. This is the first function fixture set up, before
+    monkeypatch, so it is the last torn down and also catches what monkeypatch puts back.
+    """
+    saved = dict(os.environ)
+    yield
+    for name in set(os.environ) | set(saved):
+        if name == "PYTEST_CURRENT_TEST":  # pytest's own marker for the running phase
+            continue
+        if name not in saved:
+            del os.environ[name]
+        elif os.environ.get(name) != saved[name]:
+            os.environ[name] = saved[name]
+
+
+@pytest.fixture(autouse=True)
+def _never_read_the_real_openai_cli_sign_in(
+    _process_env_restored: None, monkeypatch: pytest.MonkeyPatch, _openai_cli_home_for_tests: Path
+) -> None:
     """Point the judge sign-in gate (and any CLI child) at a synthetic CLI home, never the operator's real one.
 
     Tests of the gate set CODEX_HOME to their own synthetic homes.
