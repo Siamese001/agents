@@ -18,11 +18,11 @@ from apps_research.engines.company_brief.brief_wording import (
     JD_REPETITION_PROBLEM,
     acronyms_to_explain,
     advice_topic_problems,
-    contains_term,
     gloss_problems,
     metadata_problems,
     states_a_plan,
     unexplained_acronyms,
+    uses_term,
 )
 from apps_research.types.apps_rg_targeting_brief_contract import (
     BRIEFING_PROFILES,
@@ -223,7 +223,7 @@ def _wording_problems(answer: Mapping[str, Any], inputs: BriefInputs) -> list[st
     # A publisher's name ("Headline in WXYZ") says what it is; only the facts' own words need meanings.
     printed = _printed_texts(_section_facts(answer), advice, by_id)
     texts = [*printed, *(item.topic for item in advice)]
-    glosses = [gloss for gloss in answer["glosses"] if any(contains_term(text, gloss["term"]) for text in printed)]
+    glosses = [gloss for gloss in answer["glosses"] if any(uses_term(text, gloss["term"]) for text in printed)]
     for gloss in glosses:
         problems += [
             f'glosses, term "{gloss["term"]}": {problem}'
@@ -267,7 +267,7 @@ class _Printer:
         marker = self._markers.setdefault(fact.url, len(self._markers) + 1)
         self._first_fact.setdefault(fact.url, fact)
         self.shown.setdefault(number, {**fact.as_dict(), "marker": marker})
-        used = [gloss for gloss in self._pending if contains_term(fact.text, gloss[0])]
+        used = [gloss for gloss in self._pending if uses_term(fact.text, gloss[0])]
         self._pending = [gloss for gloss in self._pending if gloss not in used]
         for term, meaning in used:
             self.items.append(BriefItem(f'the meaning given for "{term}"', f"{term}: {meaning}"))

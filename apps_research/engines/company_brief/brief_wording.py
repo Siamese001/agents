@@ -239,6 +239,37 @@ def contains_term(text: str, term: str) -> bool:
     return re.search(rf"(?<!\w){re.escape(term.casefold())}(?!\w)", text.casefold()) is not None
 
 
+def uses_term(text: str, term: str) -> bool:
+    """True when ``text`` uses ``term`` as written, or in the other grammatical number ("control plane" for
+    "control planes").
+
+    A term that ends in a lower-case word is a common noun and matches both ways. An acronym only gains an
+    "s". Any other name matches as written, so a product called "Teams" is never the word "team".
+    """
+    term = term.strip()
+    if contains_term(text, term):
+        return True
+    last = re.search(r"[A-Za-z]+$", term)
+    if last is None:
+        return False
+    word, start = last.group(), term[: last.start()]
+    if word.isupper() and len(word) > 1:
+        forms = [f"{word}s"]
+    elif word.islower():
+        forms = [f"{word}s", f"{word}es"]
+        if word.endswith("y"):
+            forms.append(f"{word[:-1]}ies")
+        if word.endswith("ies"):
+            forms.append(f"{word[:-3]}y")
+        if word.endswith("es"):
+            forms.append(word[:-2])
+        if word.endswith("s") and not word.endswith("ss"):
+            forms.append(word[:-1])
+    else:
+        return False
+    return any(contains_term(text, f"{start}{form}") for form in forms)
+
+
 def gloss_problems(term: str, meaning: str, *, source_text: str, jd_text: str, company_name: str) -> list[str]:
     """What is wrong with the plain meaning given for ``term``, a term of a fact the brief prints.
 
@@ -362,5 +393,6 @@ __all__ = [
     "states_a_plan",
     "topic_rule",
     "unexplained_acronyms",
+    "uses_term",
     "word_root",
 ]
