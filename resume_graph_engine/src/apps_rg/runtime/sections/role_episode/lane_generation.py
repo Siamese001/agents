@@ -14,6 +14,8 @@ from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import RESERVED_DETAI
 from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     bullet_figure_stacking_prompt_rule,
     bullet_one_work_rule,
+    bullet_resultless_slots_rule,
+    resultless_bullet_slot_ids,
     companion_bullet_lines,
     judge_quoted_span_rewrite_block,
     text_opening_word,
@@ -556,7 +558,8 @@ def run_role_episode_generation_stage(
                     f"Return only these bullets ({', '.join(slot_scope.open_ids)}); code keeps the others. Each is a distinct proof-bearing achievement "
                     "citing only ALLOWED_SOURCE_FACT_IDS with within-section pairwise cosine "
                     f"<= {limit_text(within_section_cosine_max())} and zero targeting-only buzzwords. "
-                    f"{bullet_figure_stacking_prompt_rule()} {bullet_one_work_rule()}"
+                    f"{bullet_figure_stacking_prompt_rule()} {bullet_one_work_rule()} "
+                    f"{bullet_resultless_slots_rule(resultless_bullet_slot_ids(selected_fact_plan) & set(slot_scope.open_ids))}"
                 )
                 span_evidence = ""
             else:

@@ -28,6 +28,7 @@ from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     BULLET_REPEATED_OUTCOME_GATE_SUFFIX,
     NARRATIVE_SEGMENT_QUALIFIER_GATE_SUFFIX,
     narrative_unsupported_segment_qualifiers,
+    resultless_bullet_slot_ids,
 )
 from apps_rg.runtime.validators.bullet_quality_floor_x2 import (
     BULLET_MAX_GERUNDS,
@@ -277,6 +278,14 @@ def _x2_gates(
     if cfg.is_bullet_lane:
         bundle_consumed = bool(l2.get("role_episode_bundle_consumed", True))
         bullets = list(l2.get("bullets") or [])
+        resultless_slots = resultless_bullet_slot_ids(selected_plan_obj)
+        density_results = [
+            check_experience_bullet_evidence_density(
+                str(b.get("bullet_id") or ""), str(b.get("bullet_text") or ""), resultless_slot_ids=resultless_slots
+            )
+            for b in bullets
+            if isinstance(b, dict)
+        ]
         gates.extend(
             [
                 _x2_gate(
@@ -309,28 +318,9 @@ def _x2_gates(
                 ),
                 _x2_gate(
                     f"x2_{cfg.section_id}_bullet_evidence_density_required",
-                    (
-                        bool(bullets)
-                        and all(
-                            check_experience_bullet_evidence_density(
-                                str(b.get("bullet_id") or ""),
-                                str(b.get("bullet_text") or ""),
-                            ).passed
-                            for b in bullets
-                            if isinstance(b, dict)
-                        )
-                    )
-                    if expected_bullet_count > 0
-                    else all(
-                        check_experience_bullet_evidence_density(
-                            str(b.get("bullet_id") or ""),
-                            str(b.get("bullet_text") or ""),
-                        ).passed
-                        for b in bullets
-                        if isinstance(b, dict)
-                    ),
+                    all(r.passed for r in density_results) and (bool(bullets) or expected_bullet_count <= 0),
                     "each experience bullet needs an action, concrete delivery detail, and a graph-bound outcome",
-                    [asdict(check_experience_bullet_evidence_density(str(b.get("bullet_id") or ""), str(b.get("bullet_text") or ""))) for b in bullets if isinstance(b, dict)],
+                    [asdict(r) for r in density_results],
                 ),
             ]
         )

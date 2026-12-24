@@ -15,6 +15,8 @@ from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     bullet_clause_cadence_rule,
     bullet_figure_stacking_prompt_rule,
     bullet_result_as_achieved_rule,
+    bullet_resultless_slots_rule,
+    resultless_bullet_slot_ids,
     taught_judge_checks_rule,
 )
 from apps_rg.prompt_assembly.e0_examples import resolve_e0_for_section
@@ -126,6 +128,8 @@ def _legacy_i0(
         if reserved_terms
         else ""
     )
+    resultless_rule = bullet_resultless_slots_rule(resultless_bullet_slot_ids(runtime_payload.get("selected_fact_plan")))
+    resultless_line = f"{resultless_rule}\n" if resultless_rule else ""
     needs_block = render_writer_role_needs_block(
         "unify_bullets", section_role_needs("unify_bullets", runtime_payload.get("selected_fact_plan"))
     )
@@ -188,6 +192,7 @@ def _legacy_i0(
         "replayable audit proof bundles or protecting regulated deployment governance). A capability-only "
         "statement such as a framework, service, or platform with no result is invalid and will be rejected; "
         f"never omit any of the {bullet_count} allocated slots ({bullet_ids_str}).\n"
+        f"{resultless_line}"
         "No first person; no em dash; no inline source tags; no narrative paragraph; max 4 consecutive JD words. "
         "Cite ONLY bul_unify_* and linked fact_* source ids — never reference other employers' ids (bul_ibm_*, bul_insurtech_*, "
         "bul_ey_*) anywhere in the output (bullets, claim_ledger, selected_fact_plan, or change_log).\n\n"

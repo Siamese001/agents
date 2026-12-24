@@ -19,6 +19,8 @@ from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     bullet_clause_cadence_rule,
     bullet_figure_stacking_prompt_rule,
     bullet_result_as_achieved_rule,
+    bullet_resultless_slots_rule,
+    resultless_bullet_slot_ids,
     employer_team_relation_rule,
     taught_judge_checks_rule,
 )
@@ -49,6 +51,8 @@ def _legacy_i0(
     header = runtime_payload["ibm_header"]
     bullet_ids_str = ", ".join(active_bullet_ids)
     bullet_count = len(active_bullet_ids)
+    resultless_rule = bullet_resultless_slots_rule(resultless_bullet_slot_ids(runtime_payload.get("selected_fact_plan")))
+    resultless_line = f"{resultless_rule}\n" if resultless_rule else ""
     return (
         "<!-- UNIFY_IBM_PROMPT_CORE_LAW_V3 — section I0; X2 gate IDs in PRODUCT_SHAPE only -->\n\n"
         "# Role\n"
@@ -103,6 +107,7 @@ def _legacy_i0(
         "gives; never present a consideration, goal or deliverable as an achieved result). "
         "A capability-only statement such as a framework, service, or platform with no result is "
         "invalid and will be rejected.\n"
+        f"{resultless_line}"
         "GATED-METRIC BAN: NEVER emit a metric whose outcome_id is only *_gated / unconfirmed. "
         "If a savings/efficiency figure is not bound to a confirmed promotable metric_outcome_id, "
         "write that bullet qualitatively with NO numeric figure.\n"

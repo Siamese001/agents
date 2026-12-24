@@ -26,6 +26,7 @@ from apps_rg.runtime.providers.anthropic_prompt_cache import (
 )
 from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     DETAIL_OWNERSHIP_SLICE_KEY,
+    RESULTLESS_BULLET_SLOTS_KEY,
     bullet_repeated_opening_verbs,
     reserved_detail_gates,
 )
@@ -471,6 +472,8 @@ def _selector_valid_bullet_paths(
         return paths, receipt
 
     required = set(required_bullet_ids)
+    # The lane's X2 waives the result for these slots (``resultless_bullet_slot_ids``); so does this filter.
+    resultless_slots = frozenset((targeting_context or {}).get(RESULTLESS_BULLET_SLOTS_KEY) or ())
     filtered_paths: list[SelfConsistencyPath] = []
     for path in paths:
         parsed = path.parsed
@@ -532,6 +535,7 @@ def _selector_valid_bullet_paths(
             density = check_experience_bullet_evidence_density(
                 bid,
                 str(bullet.get("bullet_text") or ""),
+                resultless_slot_ids=resultless_slots,
             )
             if not density.passed:
                 path_row["rejections"].append(
@@ -940,7 +944,8 @@ def _selection_prompt(
         )
     ctx = ""
     if targeting_context:
-        shown_context = {k: v for k, v in targeting_context.items() if k not in (DETAIL_OWNERSHIP_SLICE_KEY, SELECTOR_EVIDENCE_PACKET_KEY)}
+        for_code = (DETAIL_OWNERSHIP_SLICE_KEY, SELECTOR_EVIDENCE_PACKET_KEY, RESULTLESS_BULLET_SLOTS_KEY)
+        shown_context = {k: v for k, v in targeting_context.items() if k not in for_code}
         ctx = f"\nTargeting context (emphasis only, not proof): {json.dumps(shown_context, ensure_ascii=False)[:1200]}\n"
     return (
         f"{task}\n{ctx}\n"

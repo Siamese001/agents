@@ -42,10 +42,9 @@ from apps_rg.runtime.c0.allocation.role_scope_coverage import (
 )
 from apps_rg.runtime.c0.allocation.section_role_needs import CLAUSE_TIER
 from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
-    business_outcome_proof_text,
     executive_summary_claim_result,
     experience_bullet_mandatory_proof,
-    experience_bullet_states_outcome,
+    row_states_result,
 )
 
 BULLET_RESULT_PREFERENCE_KEY = "bullet_result_preference"
@@ -58,18 +57,6 @@ BULLET_RESULT_PREFERENCE_RULE = (
 RoleNeeds = Callable[[Sequence[Mapping[str, Any]]], Mapping[str, Any]]
 # (section id, source, source id) of one ask a section's list carries
 Need = tuple[str, str, str]
-
-
-def row_states_result(row: Mapping[str, Any]) -> bool:
-    """The row's approved claim, outcome or allocated metric states a result by the density check's test.
-
-    The outcome goes through ``business_outcome_proof_text``, the same test for a field that some
-    episodes fill with writing guidance instead of a result."""
-    return bool(
-        experience_bullet_states_outcome(str(row.get("root_claim_text") or ""))
-        or experience_bullet_states_outcome(str(row.get("metric_text") or ""))
-        or business_outcome_proof_text(str(row.get("root_claim_outcome") or ""))
-    )
 
 
 def _states_result(row: Mapping[str, Any]) -> bool:

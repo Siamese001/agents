@@ -22,6 +22,8 @@ from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     bullet_result_as_achieved_rule,
     bullet_figure_stacking_prompt_rule,
     bullet_metric_detail_note,
+    bullet_resultless_slots_rule,
+    resultless_bullet_slot_ids,
     experience_bullet_mandatory_proof,
     narrative_companion_opener_rule,
     narrative_descriptor_grounding_prompt_rule,
@@ -118,7 +120,7 @@ def _allocated_proof_lines(alloc: Mapping[str, Any], *, bullet_lane: bool) -> li
         note = (
             _QUANTIFIED_METRIC_PROOF_NOTE
             if kind == BULLET_PROOF_QUANTIFIED_METRIC or not bullet_lane
-            else bullet_metric_detail_note(slot_has_result=bool(proof))
+            else bullet_metric_detail_note(slot_has_result=alloc.get("states_result", True), slot_has_proof=bool(proof))
         )
         lines.append(f"  allocated_metric_outcome_id: {mid} | metric_text: {mtxt} ({note})")
     if bullet_lane and kind == BULLET_PROOF_BUSINESS_OUTCOME and proof:
@@ -135,6 +137,7 @@ def _allocation_proof_entry(row: Mapping[str, Any], *, metric_id_key: str, metri
         "metric_text": str(row.get(metric_text_key) or row.get("metric_text") or "").strip(),
         "proof_kind": kind,
         "proof_text": proof,
+        "states_result": not resultless_bullet_slot_ids({"assignments": [row]}),
         "sibling_figures": list(row.get(BULLET_SIBLING_FIGURES_KEY) or []),
     }
 
@@ -223,6 +226,11 @@ def _compiled_prompt(cfg: RoleEpisodeLaneConfig, runtime_payload: dict[str, Any]
         *(f"- {f.get('fact_id')}: cite this id for the statements listed under [{f.get('fact_id')}] below" for f in facts),
         judge_block,
     ]
+    resultless_rule = (
+        bullet_resultless_slots_rule(resultless_bullet_slot_ids(runtime_payload.get("selected_fact_plan")))
+        if cfg.is_bullet_lane
+        else ""
+    )
     role_methodology = (
         "METHODOLOGY:\n"
         "- Bullets do the hard proof work: each bullet must carry one evidence-bound achievement, "
@@ -231,7 +239,8 @@ def _compiled_prompt(cfg: RoleEpisodeLaneConfig, runtime_payload: dict[str, Any]
         "business, adoption, risk, or delivery result its evidence states for that work. A capability-only "
         "statement such as a framework, service, or platform with no result is invalid, and so is a result "
         "that no statement states.\n"
-        f"- {bullet_result_as_achieved_rule()}\n"
+        + (f"- {resultless_rule}\n" if resultless_rule else "")
+        + f"- {bullet_result_as_achieved_rule()}\n"
         f"- {bullet_cliche_opener_rule()}\n"
         + (f"- {bullet_banned_words_rule(cfg.section_id)}\n" if cfg.is_bullet_lane else "")
         + f"- HARD GERUND CAP: Keep {bullet_gerund_cap_text()} (never stack "

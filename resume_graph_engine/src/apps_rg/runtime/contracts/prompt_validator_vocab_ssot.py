@@ -10,7 +10,7 @@ that downstream X2 validators reject.
 from __future__ import annotations
 
 import re
-from typing import Any, Mapping, NamedTuple, Sequence
+from typing import Any, Iterable, Mapping, NamedTuple, Sequence
 
 from infrastructure.types.metric_lexical_primitives import COMMON_LEXICAL_STOPWORDS as _COMMON_LEXICAL_STOPWORDS
 from apps_rg.runtime.contracts.stopword_vocab_ssot import COPY_GUARD_STOPWORDS, ENGLISH_STOPWORDS, JUDGE_SPAN_FUNCTION_WORDS
@@ -3677,6 +3677,54 @@ def business_outcome_proof_text(outcome: str) -> str:
     return text if experience_bullet_states_outcome(text) else ""
 
 
+def row_states_result(row: Any) -> bool:
+    """The row's approved claim, outcome or allocated metric states a result by the density check's test.
+
+    The outcome goes through ``business_outcome_proof_text``, the same test for a field that some
+    episodes fill with writing guidance instead of a result."""
+    return bool(
+        experience_bullet_states_outcome(str(row.get("root_claim_text") or ""))
+        or experience_bullet_states_outcome(str(row.get("metric_text") or ""))
+        or business_outcome_proof_text(str(row.get("root_claim_outcome") or ""))
+    )
+
+
+# The bullet selector's context key for ``resultless_bullet_slot_ids`` (read by code, never shown to the model).
+RESULTLESS_BULLET_SLOTS_KEY = "slots_without_an_approved_result"
+
+
+def resultless_bullet_slot_ids(section_plan: Any) -> frozenset[str]:
+    """The bullet slots ("bul_slalom_004") whose allocated work states no approved result.
+
+    One test for the plan's receipt (``slots_without_a_stated_result``), the writer's prompt and the evidence-density
+    check: a writer told that its slot has no result to state is not also failed for stating none. A row that
+    carries no approved claim proves nothing about its slot, so that slot is held to the whole rule.
+    """
+    plan = section_plan if isinstance(section_plan, Mapping) else {}
+    return frozenset(
+        str(row.get("claim_unit_id") or "").rsplit(":", 1)[-1]
+        for row in plan.get("allocation_assignments") or plan.get("assignments") or ()
+        if isinstance(row, Mapping)
+        and str(row.get("section_id") or "").endswith("_bullets")
+        and str(row.get("root_claim_text") or "").strip()
+        and not row_states_result(row)
+    ) - {""}
+
+
+def bullet_resultless_slots_rule(slot_ids: Iterable[str]) -> str:
+    """The writer's one exception to "every bullet states its result", or "" when every slot has a result."""
+    slots = sorted(slot_ids)
+    if not slots:
+        return ""
+    names = ", ".join(slots)
+    return (
+        f"NO APPROVED RESULT, only for {names}: the approved text of this work states no result, so only here a result "
+        "is not asked for. State the specific action, its scope and the named technology or delivery detail; use no "
+        "result verb and state no effect. Wherever these instructions ask for a result or an outcome, they mean every "
+        f"bullet but {names}, and each of those is invalid without its result."
+    )
+
+
 def experience_bullet_mandatory_proof(row: Any) -> tuple[str, str]:
     """``(kind, text)`` of the one proof a bullet slot's writer must state (``("", "")`` for none).
 
@@ -3841,11 +3889,13 @@ def bullet_quantified_proof_note(metric: str, sentence: str = "") -> str:
     )
 
 
-def bullet_metric_detail_note(*, slot_has_result: bool = True) -> str:
+def bullet_metric_detail_note(*, slot_has_result: bool = True, slot_has_proof: bool = True) -> str:
     """How a bullet writer uses an allocated metric that is not a quantified outcome.
 
     A slot whose approved text states no result at all has only this detail to end on. Told to state a result, its
     writer turned "migrating legacy wrappers to LangGraph" into "eliminated legacy wrappers", which both judges refused.
+    ``slot_has_result`` is the plan's own test (``row_states_result``). A slot that passes it with no proof line of
+    its own ("workflow boundary validation") still states a result, and is told not to make one up.
     """
     if not slot_has_result:
         return (
@@ -3856,6 +3906,12 @@ def bullet_metric_detail_note(*, slot_has_result: bool = True) -> str:
     return (
         "delivery detail, not a quantified result: name it as what was built or delivered, never as "
         "the bullet's result or its only claim"
+        + (
+            ""
+            if slot_has_proof
+            else "; a result verb says only what this slot's evidence says happened: work moved off old code was "
+            "moved, and never becomes old code 'eliminated'"
+        )
     )
 
 

@@ -279,7 +279,7 @@ def test_ibm_pack_does_not_mandate_an_unquantified_metric_as_quantified_proof() 
         },
     }
     pack = format_ibm_role_episode_evidence_pack(payload, section_id="ibm_bullets")
-    assert f"approved_metric: {label} (this slot's approved text states work and no business result" in pack
+    assert f"approved_metric: {label} (delivery detail, not a quantified result" in pack
     assert f"approved_metric: {label} (MANDATORY" not in pack
 
 

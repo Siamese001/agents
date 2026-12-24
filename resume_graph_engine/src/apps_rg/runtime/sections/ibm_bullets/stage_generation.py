@@ -13,6 +13,7 @@ from apps_rg.runtime.claim_ledger.canonical_exec_summary_v2 import (
 )
 from apps_rg.runtime.core_io import write_gateway as _wg
 from apps_rg.runtime.judges.ibm_bullets_x1d import run_ibm_bullets_judges
+from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import resultless_bullet_slot_ids
 from apps_rg.runtime.judges.judge_evidence_statements import SELECTOR_EVIDENCE_PACKET_KEY
 from apps_rg.runtime.product_evidence_authority import x2_proof_pool_gate_flags
 from apps_rg.runtime.reasoning.bullet_lane_generation import (
@@ -208,6 +209,7 @@ def run_ibm_generation_and_x2_stage(
                         parsed=parsed,
                         gen_meta=gen_meta,
                         active_bullet_ids=active_bullet_ids,
+                        resultless_slot_ids=resultless_bullet_slot_ids(selected_fact_plan),
                     )
             parent_attr("_bind_ibm_change_log_to_frozen_allocation", _bind_ibm_change_log_to_frozen_allocation)(
                 parsed,

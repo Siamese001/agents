@@ -13,7 +13,7 @@ of an SVP Engineering-level candidate narrative.
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -290,12 +290,16 @@ def check_experience_bullet_evidence_density(
     bullet_text: str,
     *,
     mechanism_vocab: list[str] | None = None,
+    resultless_slot_ids: Collection[str] = frozenset(),
 ) -> QualityFloorResult:
     """Reject capability-only experience bullets that lack detail or a result.
 
     This is intentionally content-only.  The lane's existing proof-pool and
     metric-lineage gates remain responsible for proving that any asserted
     outcome belongs to the cited graph path.
+
+    ``resultless_slot_ids`` (``resultless_bullet_slot_ids`` of the section's plan) waives the result, and only the
+    result, for a slot whose approved work states none: its writer is told to state none.
     """
 
     text = str(bullet_text or "").strip()
@@ -307,6 +311,7 @@ def check_experience_bullet_evidence_density(
         mechanism_vocab=mechanism_vocab,
     )
     has_outcome = experience_bullet_states_outcome(text)
+    outcome_met = has_outcome or bullet_id in resultless_slot_ids
     capability_only = bool(_CAPABILITY_ONLY_PATTERN.search(text)) and not has_outcome
     plumbing_hits = _has_internal_plumbing_or_stutter(text)
     signals = [
@@ -315,18 +320,19 @@ def check_experience_bullet_evidence_density(
             (f"strong_verb:{action}", has_action),
             ("concrete_delivery_detail", has_delivery_detail),
             ("outcome_signal", has_outcome),
+            ("no_approved_result_to_state", outcome_met and not has_outcome),
             ("capability_only", capability_only),
             (f"internal_plumbing_or_stutter:{plumbing_hits}", bool(plumbing_hits)),
         )
         if present
     ]
-    passed = has_action and has_delivery_detail and has_outcome and not capability_only and not plumbing_hits
+    passed = has_action and has_delivery_detail and outcome_met and not capability_only and not plumbing_hits
     missing = [
         label
         for label, present in (
             ("specific_action", has_action),
             ("concrete_delivery_detail", has_delivery_detail),
-            ("business_or_delivery_outcome", has_outcome),
+            ("business_or_delivery_outcome", outcome_met),
         )
         if not present
     ]

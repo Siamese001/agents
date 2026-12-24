@@ -11,6 +11,7 @@ from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     IBM_BULLET_BANNED_WORD,
     employer_team_relation_gates,
     reserved_detail_gates,
+    resultless_bullet_slot_ids,
     without_approved_wordings,
 )
 from apps_rg.runtime.validators.executive_summary_x2 import (
@@ -443,11 +444,13 @@ def run_ibm_bullets_x2_gates(
         "each quantified outcome claimed by one bullet of the block",
         repeated_outcome_failure_reason(repeated_outcomes) if repeated_outcomes else None,
     )
+    resultless_slots = resultless_bullet_slot_ids(selected_plan)
     evidence_density_results = [
         check_experience_bullet_evidence_density(
             str(bullet.get("bullet_id") or ""),
             str(bullet.get("bullet_text") or ""),
             mechanism_vocab=slot_vocab.get(str(bullet.get("bullet_id") or "")),
+            resultless_slot_ids=resultless_slots,
         )
         for bullet in bullets
         if isinstance(bullet, dict) and str(bullet.get("bullet_id") or "").startswith("bul_ibm_")
