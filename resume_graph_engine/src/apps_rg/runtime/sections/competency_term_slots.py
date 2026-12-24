@@ -22,6 +22,7 @@ from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     COMPETENCY_MAX_CONTENT_WORD_REPEAT,
     COMPETENCY_ECHO_RULE,
     COMPETENCY_INTERNAL_NAME_RULE,
+    COMPETENCY_PLAIN_TERM_RULE,
     COMPETENCY_SIBLING_PHRASE_RULE,
     COMPETENCY_TERM_EVIDENCE_RULE,
     competency_term_repeats_heading,
@@ -731,7 +732,7 @@ def allocated_competency_term_table(
         "prefer the evidence's resume-level wording over the skill's internal component names; do not add scope, "
         "scale, tools or domains the wording does not state; you may drop an industry or client qualifier the "
         "wording carries (e.g. 'for regulated financial services clients') when JD_TEXT does not name that "
-        f"industry; {COMPETENCY_INTERNAL_NAME_RULE}; {COMPETENCY_SIBLING_PHRASE_RULE}; {COMPETENCY_ECHO_RULE}; "
+        f"industry; {COMPETENCY_PLAIN_TERM_RULE}; {COMPETENCY_INTERNAL_NAME_RULE}; {COMPETENCY_SIBLING_PHRASE_RULE}; {COMPETENCY_ECHO_RULE}; "
         f"vary wording so no non-stopword repeats more than {COMPETENCY_MAX_CONTENT_WORD_REPEAT} times across the "
         f"section; {signature_rule}; never add a term that is not a row below and never move a row to another "
         "category:",

@@ -459,7 +459,10 @@ def test_voice_repair_sends_only_failing_units_with_their_evidence_and_composes_
     assert "reword from the verified evidence shown" in prompt
     from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import COMPETENCY_INTERNAL_NAME_RULE
 
+    from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import COMPETENCY_PLAIN_TERM_RULE
+
     assert COMPETENCY_INTERNAL_NAME_RULE in prompt
+    assert COMPETENCY_PLAIN_TERM_RULE in prompt
     assert "as the plain capability they deliver" not in prompt
     assert "own skill wording" not in prompt
 

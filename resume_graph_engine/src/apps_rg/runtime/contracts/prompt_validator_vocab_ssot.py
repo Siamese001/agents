@@ -470,6 +470,15 @@ COMPETENCY_SLASH_RULE: str = (
     "'or', or name the one thing they describe; only a pair of names or abbreviations such as 'AI/ML' or 'AWS/Azure' "
     "keeps its slash"
 )
+# Both whole-resume judges failed the Skills term "agent execution release and rollback control" as a noun stack that
+# is hard to read. The row's own wording is one ("runtime gate verdict contracts for agent execution release control"),
+# and the rule to word a term from its row invited the copy. A writer rule only: no check counts nouns.
+COMPETENCY_PLAIN_TERM_RULE: str = (
+    "a hiring executive understands each term on first reading: never a string of stacked nouns. When a row's own "
+    "wording is such a string, unpack it into a plain phrase: name the main thing first, then join what it is for or "
+    "what it covers with 'for', 'of', 'in' or 'with', in the row's words, claiming no more than the row states "
+    "('supplier invoice exception approval workflow' reads 'approval workflow for supplier invoice exceptions')"
+)
 COMPETENCY_INTERNAL_NAME_RULE: str = (
     "an internal state, rule or component name or shorthand in a row (ALL-CAPS states, CamelCase names, "
     "abbreviations such as 'deps', engine component names such as "
@@ -1712,6 +1721,7 @@ __all__ = [
     "slot_own_signals",
     "COMPETENCY_SLASH_SHORTHAND_RE",
     "COMPETENCY_MAX_SHARED_QUALIFYING_PHRASES",
+    "COMPETENCY_PLAIN_TERM_RULE",
     "COMPETENCY_SIBLING_PHRASE_RULE",
     "COMPETENCY_TERM_EVIDENCE_RULE",
     "COMPETENCIES_TERM_MIN_WORDS",
