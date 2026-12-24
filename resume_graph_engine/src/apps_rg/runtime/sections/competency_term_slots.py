@@ -470,10 +470,10 @@ def competency_row_theme_words(row: Mapping[str, Any]) -> frozenset[str]:
 # writer table shows), less every segment that another skill of the pool opens the same way. Those
 # segments are graph boilerplate ("<role> role episode skill: <label>.", "Archive-verified capability
 # backed by <fact ids>.") or one evidence sentence several skills cite, and they say where evidence
-# came from, not what the skill means. Graph descriptions are not read (the IBM pair's descriptions
-# are "<employer>-employer-bound skill: <slug>. Employer ... | Time window ... | Source ..."), and
-# neither is the row's role-episode claim: every skill of one role episode shows the same claim, so
-# it would make any two of them look alike (median 0.895 for same-episode rows).
+# came from, not what the skill means. Graph descriptions are not read (many only name
+# the skill, as the IBM pair's do), and neither is the row's role-episode claim: every skill of one role
+# episode shows the same claim, so it would make any two of them look alike (median 0.895 for
+# same-episode rows).
 #
 # Calibration on all 216 externally eligible graph skills as one pool (23,220 pairs; median 0.423,
 # p95 0.553, p99 0.620, p99.9 0.721): eight pairs reach the floor, each two skills whose evidence

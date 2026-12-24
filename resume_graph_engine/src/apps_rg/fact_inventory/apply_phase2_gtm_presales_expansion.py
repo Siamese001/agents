@@ -282,14 +282,14 @@ PHASE2_GTM_MATRIX: list[dict[str, Any]] = [
         "source_evidence": (
             "converting bespoke client delivery into reusable IP deployed across enterprise lines of business"
         ),
-        "support_status": "DIRECT_FROM_RESUME_ARCHIVE",
+        "support_status": "INTERNAL_ONLY",
         "allowed_phrases": [
             "reusable IP",
             "bespoke client delivery",
             "Solution Accelerator",
         ],
         "role_relevance": ["CONSULTING_DELIVERY_LEADERSHIP", "PRODUCT_TECHNICAL_STRATEGY"],
-        "where_to_use": ["unify_narrative", "unify_bullets"],
+        "where_to_use": [],
         "risk_notes": "Base resume exp_unify_001 narrative; not a named pre-sales title.",
         "linked_fact_id": None,
         "skill_id": "skill_p2_gtm_presales_delivery_handoff",

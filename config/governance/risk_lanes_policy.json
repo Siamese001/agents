@@ -33,7 +33,8 @@
     "ops_scripts/resume_model_free_preflight.py",
     "tools/resume_regression_tests_gate.py",
     "config/governance/resume_preflight_new_gate_acknowledgments.json",
-    "config/governance/resume_preflight_corrected_check_acknowledgments.json"
+    "config/governance/resume_preflight_corrected_check_acknowledgments.json",
+    "config/governance/resume_preflight_withdrawn_result_acknowledgments.json"
   ],
   "soft_caps": {
     "max_non_generated_loc_per_merge": 0,

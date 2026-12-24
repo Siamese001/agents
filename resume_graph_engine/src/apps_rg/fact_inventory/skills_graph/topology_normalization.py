@@ -1,7 +1,7 @@
 """Topology ID normalization and polymorphic edge splitting (Wave 3)."""
 from __future__ import annotations
 
-from collections.abc import Iterator, Mapping
+from collections.abc import Collection, Iterator, Mapping, Sequence
 from typing import Any
 
 EMPLOYMENT_ALIAS_MAP: dict[str, str] = {
@@ -82,6 +82,7 @@ class _BaseResumeEmploymentTable(Mapping[str, dict[str, Any]]):
 
 EMPLOYMENT_DATES_AND_TITLES: Mapping[str, dict[str, Any]] = _BaseResumeEmploymentTable()
 
+# Where the graph files each fact. It must agree with the fact ledger's ``company`` field; a test compares them.
 FACT_TO_EMPLOYMENT_MAP: dict[str, str] = {
     # Early Career
     "fact_certs_001": "employment_exp_early_career_001",
@@ -97,6 +98,7 @@ FACT_TO_EMPLOYMENT_MAP: dict[str, str] = {
     "fact_consulting_002": "employment_exp_early_career_001",
     "fact_credit_001": "employment_exp_early_career_001",
     "fact_ey_guidewire_001": "employment_exp_early_career_001",
+    "fact_governance_003": "employment_exp_early_career_001",
     "fact_governance_004": "employment_exp_early_career_001",
     "fact_insurance_software_001": "employment_exp_early_career_001",
     "fact_solvency_001": "employment_exp_early_career_001",
@@ -107,8 +109,6 @@ FACT_TO_EMPLOYMENT_MAP: dict[str, str] = {
     "fact_data_analytics_001": "employment_exp_ibm_001",
     "fact_data_analytics_002": "employment_exp_ibm_001",
     "fact_data_analytics_003": "employment_exp_ibm_001",
-    "fact_data_analytics_004": "employment_exp_ibm_001",
-    "fact_governance_003": "employment_exp_ibm_001",
     "fact_partnerships_gtm_002": "employment_exp_ibm_001",
     "fact_quant_hpc_001": "employment_exp_ibm_001",
     "fact_revenue_ops_001": "employment_exp_ibm_001",
@@ -117,8 +117,6 @@ FACT_TO_EMPLOYMENT_MAP: dict[str, str] = {
     "fact_revenue_ops_005": "employment_exp_ibm_001",
     "fact_sales_accounts_002": "employment_exp_ibm_001",
     "fact_sales_accounts_003": "employment_exp_ibm_001",
-    "fact_sales_accounts_004": "employment_exp_ibm_001",
-    "fact_sales_accounts_005": "employment_exp_ibm_001",
     # Unify Consulting
     "fact_customer_success_001": "employment_exp_unify_001",
     "fact_engineering_platform_001": "employment_exp_unify_001",
@@ -127,6 +125,7 @@ FACT_TO_EMPLOYMENT_MAP: dict[str, str] = {
     "fact_engineering_platform_004": "employment_exp_unify_001",
     "fact_engineering_platform_005": "employment_exp_unify_001",
     "fact_engineering_platform_006": "employment_exp_unify_001",
+    "fact_data_analytics_004": "employment_exp_unify_001",
     "fact_exec_001": "employment_exp_unify_001",
     "fact_exec_002": "employment_exp_unify_001",
     "fact_governance_001": "employment_exp_unify_001",
@@ -135,10 +134,13 @@ FACT_TO_EMPLOYMENT_MAP: dict[str, str] = {
     "fact_partnerships_gtm_001": "employment_exp_unify_001",
     "fact_partnerships_gtm_003": "employment_exp_unify_001",
     "fact_partnerships_gtm_004": "employment_exp_unify_001",
-    "fact_quant_hpc_004": "employment_exp_unify_001",
+    # Shared by Ernst & Young and Unify; hosted where its one metric is filed.
+    "fact_quant_hpc_004": "employment_exp_early_career_001",
     "fact_rag_insurance_001": "employment_exp_unify_001",
     "fact_revenue_ops_003": "employment_exp_unify_001",
     "fact_sales_accounts_001": "employment_exp_unify_001",
+    "fact_sales_accounts_004": "employment_exp_unify_001",
+    "fact_sales_accounts_005": "employment_exp_unify_001",
     "fact_solutions_001": "employment_exp_unify_001",
     "fact_solutions_002": "employment_exp_unify_001",
     # Slalom
@@ -158,7 +160,6 @@ FACT_TO_EMPLOYMENT_MAP: dict[str, str] = {
 
 MULTI_EMPLOYMENT_FACTS_MAP: dict[str, set[str]] = {
     "fact_consulting_001": {"employment_exp_early_career_001", "employment_exp_ibm_001"},
-    "fact_governance_003": {"employment_exp_early_career_001", "employment_exp_ibm_001"},
     "fact_solutions_002": {
         "employment_exp_ibm_001",
         "employment_exp_early_career_001",
@@ -168,6 +169,65 @@ MULTI_EMPLOYMENT_FACTS_MAP: dict[str, set[str]] = {
     "fact_quant_hpc_004": {"employment_exp_early_career_001", "employment_exp_unify_001"},
     "fact_governance_005": {"employment_exp_unify_001"},
 }
+
+
+# The ledger names no job for these ("Multiple", "Credentials" or blank). The map above only gives them a place to sit.
+FACTS_NAMING_NO_JOB: frozenset[str] = frozenset(
+    {
+        "fact_certs_001",
+        "fact_customer_success_001",
+        "fact_exec_001",
+        "fact_partnerships_gtm_004",
+        "fact_solutions_001",
+    }
+)
+
+# Marks the edge from a fact that a metric record itself names as its source. Passages show that proof first.
+BACKING_FACT_RULE_ID = "rule_metric_names_backing_fact"
+
+
+EMPLOYMENT_CAREER_TRACKS: dict[str, str] = {
+    "employment_exp_early_career_001": "track_actuarial_risk_derivatives",
+    "employment_exp_insurtech_001": "track_data_tech_cloud_ml",
+    "employment_exp_ibm_001": "track_data_tech_cloud_ml",
+    "employment_exp_unify_001": "track_genai_agentic",
+    "employment_exp_slalom_001": "track_genai_agentic",
+}
+
+_LEDGER_TRACK_IDS: dict[str, str] = {
+    "TRACK_ACTUARIAL_RISK_DERIVATIVES": "track_actuarial_risk_derivatives",
+    "TRACK_GENAI_AGENTIC": "track_genai_agentic",
+}
+
+
+def canonical_career_track_id(raw_track: str) -> str:
+    """Return the graph's track id for a skill row's ``career_track_id``; every other ledger track is data and cloud."""
+    raw = str(raw_track or "").strip()
+    return _LEDGER_TRACK_IDS.get(raw, raw.lower() if raw.startswith("track_") else "track_data_tech_cloud_ml")
+
+
+def fact_employments(fid: str) -> tuple[str, ...]:
+    """Return every job the fact's ledger record names, the job it is filed under first; empty when it names none."""
+    primary = FACT_TO_EMPLOYMENT_MAP.get(fid, "")
+    if not primary or fid in FACTS_NAMING_NO_JOB:
+        return ()
+    return (primary, *sorted(MULTI_EMPLOYMENT_FACTS_MAP.get(fid, set()) - {primary}))
+
+
+def skill_filing_job(proof_jobs: Sequence[Sequence[str]], *, episode_jobs: Collection[str] = ()) -> str:
+    """Return the job a skill is filed under, from the jobs each of its proofs names, in the ledger's order.
+
+    The ledger lists the proof that states the claim first, so the first proof decides. When it names several jobs, a
+    job whose role episode uses the skill wins. When it names none, a later proof decides only if that job's episode
+    uses the skill; otherwise the answer is empty and the caller keeps the job the graph files the first proof under.
+    """
+    for position, jobs in enumerate(proof_jobs):
+        used = next((job for job in jobs if job in episode_jobs), "")
+        if used:
+            return used
+        if jobs and position == 0:
+            return jobs[0]
+    return ""
 
 
 def fact_supports_employment(fid: str, emp_id: str) -> bool:
@@ -228,15 +288,21 @@ def split_polymorphic_edge(edge: dict[str, Any], src_type: str, tgt_type: str) -
 
 
 __all__ = [
+    "BACKING_FACT_RULE_ID",
     "EMPLOYMENT_ALIAS_MAP",
     "PILLAR_ALIAS_MAP",
     "CANONICAL_EMPLOYMENT_EPOCHS",
     "EMPLOYMENT_DATES_AND_TITLES",
     "EMPLOYMENT_OPERATING_CONTEXT",
+    "EMPLOYMENT_CAREER_TRACKS",
+    "FACTS_NAMING_NO_JOB",
     "FACT_TO_EMPLOYMENT_MAP",
     "MULTI_EMPLOYMENT_FACTS_MAP",
+    "canonical_career_track_id",
+    "fact_employments",
     "fact_supports_employment",
     "normalize_employment_id",
     "normalize_section_id",
+    "skill_filing_job",
     "split_polymorphic_edge",
 ]

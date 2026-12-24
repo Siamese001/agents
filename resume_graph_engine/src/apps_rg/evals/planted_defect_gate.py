@@ -504,7 +504,7 @@ def build_default_rg_planted_defect_corpus() -> list[dict[str, Any]]:
         "Slalom Visual Asset SOW (2026-Present): Delivered visual asset intelligence into IBM Maximo with 90% primary-field accuracy, 92% OCR accuracy, and 100% auto-acceptance.",
         "Unify Consulting SVP Engineering (2023-2026): Commercialized reusable agentic AI platform generating $22M in IP-led revenue and $5M ACV across banking and energy portfolios.",
         "Unify Consulting Runtime Governance (2023-2026): Compressed deployment cycles from six months to three weeks and reduced banking regulatory findings by 35% under SR 11-7 controls.",
-        "IBM Partner (2017-2022): Led IBM-AWS alliance co-sell motions delivering 20% joint revenue growth, $10M new ARR via Salesforce pipeline governance, and BCBS 239 cloud blueprints holding 99.9% uptime across a $1B financial portfolio.",
+        "IBM Partner (2017-2022): Led IBM-AWS alliance co-sell motions delivering 20% joint revenue growth, $10M new ARR via Salesforce pipeline governance, and BCBS 239 cloud blueprints holding 99.9% uptime.",
         "InsurTech Cloud Solutions VP Architecture (2013-2017): Led Guidewire and Duck Creek AWS migration cutting batch processing 40% under SOC 2 controls.",
     ]
 

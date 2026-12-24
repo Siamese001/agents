@@ -219,7 +219,12 @@ def test_scoring_code_edit_changes_manifest_digest_and_rejects_stale_projection(
 
     base_manifest = compute_input_manifest(REPO_ROOT)
     scoring_inputs = base_manifest["scoring_code_inputs"]
-    assert len(scoring_inputs) == len(lineage_mod.SCORING_CODE_REL_PATHS) == 8
+    assert len(scoring_inputs) == len(lineage_mod.SCORING_CODE_REL_PATHS) + 1 == 12
+    # These decide which base resume bullets a passage quotes and which job its proof is credited to.
+    assert {"topology.py", "topology_hierarchy.py", "topology_normalization.py", "base_resume_reader.py"} <= {
+        Path(e["path"]).name for e in scoring_inputs
+    }
+    assert not any(Path(e["path"]).is_absolute() for e in scoring_inputs)
     assert len(base_manifest["scoring_code_digest"]) == 64
     for entry in scoring_inputs:
         assert entry["role"] == "scoring_code"

@@ -967,7 +967,8 @@
       "employer_node_id": "employment_exp_slalom_001",
       "provenance_source_refs": [
         "exp_slalom_001",
-        "amit_ayer_base_resume_v1"
+        "amit_ayer_base_resume_v1",
+        "fact_slalom_004"
       ]
     },
     "metric_slalom_cloud_partner_cosell_initiatives": {
@@ -999,7 +1000,8 @@
       "provenance_source_refs": [
         "exp_slalom_001",
         "slalom_graph_delta_proposal",
-        "master_skills_arsenal_ledger"
+        "master_skills_arsenal_ledger",
+        "fact_slalom_004"
       ]
     },
     "metric_slalom_reusable_ip_asset_library_count": {

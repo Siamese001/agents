@@ -56,6 +56,7 @@ DEFAULT_CHECKER_LOCKED_PATTERNS: tuple[str, ...] = (
     "tools/resume_regression_tests_gate.py",
     "config/governance/resume_preflight_new_gate_acknowledgments.json",
     "config/governance/resume_preflight_corrected_check_acknowledgments.json",
+    "config/governance/resume_preflight_withdrawn_result_acknowledgments.json",
 )
 
 CHECKER_SURFACE_GLOBS: tuple[str, ...] = (

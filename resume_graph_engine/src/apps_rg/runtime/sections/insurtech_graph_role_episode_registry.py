@@ -56,11 +56,10 @@ REQUIRED_BUNDLE_FIELDS: frozenset[str] = frozenset({
     "section_eligibility",
 })
 
-# Metrics forbidden from promotion (overloaded / insufficiently sourced). InsurTech TCO and
-# uptime percentages remain HELD; graph-native metric outcome nodes carry the approved surface.
+# Metrics forbidden from promotion (overloaded / insufficiently sourced). The operator confirmed the 40% lower
+# infrastructure cost and the 99.99% availability on 12/23/2026, so neither is held; the other figures stay held.
 HOLD_AND_DO_NOT_PROMOTE_METRICS: frozenset[str] = frozenset({
-    "25%", "30%", "35%", "40%",
-    "99.99%",
+    "25%", "30%", "35%",
     "SAVED $10M",
     "$10M TCO",
     "10M TCO",

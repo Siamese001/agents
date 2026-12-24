@@ -1,6 +1,6 @@
 {
   "schema_version": "2.0.0",
-  "corpus_digest": "ebb99bd579a16b564f373c579f4754fd87379b87a4624174dbce8d1ae68d79c7",
+  "corpus_digest": "cf00e5e0ec2884205dd65b4a69808805598db55cdb0b916a154c39568917bfbe",
   "partition_strategy": "topic_grouped_zero_family_leakage",
   "topic_assignments": {
     "dev": [
@@ -249,7 +249,7 @@
       "topic_h3_r61_ibm_emea_apac_na_distributed_sales",
       "topic_h3_r62_unify_proof_pool_metadata_lineage_skill",
       "topic_h3_r63_unify_partner_presales_sa_support",
-      "topic_h3_r64_ey_bespoke_delivery_to_reusable_ip",
+      "topic_h3_r64_ey_insurance_core_platform_tooling",
       "topic_h3_r65_unify_sandbox_side_effect_limits_skill",
       "topic_h3_n01_agent_handoff_contracts",
       "topic_h3_n03_reproducible_agent_runs",

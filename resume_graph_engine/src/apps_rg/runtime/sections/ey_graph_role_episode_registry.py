@@ -55,11 +55,10 @@ REQUIRED_BUNDLE_FIELDS: frozenset[str] = frozenset({
     "section_eligibility",
 })
 
-# EY held numeric claims ($15M, 40%, 12%) remain non-promotable. Graph-native metric outcome
-# nodes carry the approved surface without those overloaded numeric claims.
+# The operator confirmed the $15M program, 40% lower audit remediation costs and 12% lower redundant capital
+# holdings on 12/23/2026, so none of them is held; the other figures stay held.
 HOLD_AND_DO_NOT_PROMOTE_METRICS: frozenset[str] = frozenset({
-    "25%", "30%", "35%", "40%",
-    "$15M", "15M", "12%",
+    "25%", "30%", "35%",
 })
 
 VALID_SECTIONS: frozenset[str] = frozenset({"ey_bullets", "ey_narrative"})

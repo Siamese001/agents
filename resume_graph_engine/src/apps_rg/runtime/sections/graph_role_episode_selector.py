@@ -434,6 +434,9 @@ def _root_claim_if_selected_next(
     return skills, metrics
 
 
+_CREDENTIALS_ROOT_ID = "reb_early_career_credentials_quantitative_pedigree"
+
+
 def _select_shared_roots_with_requirement_coverage(
     *,
     eligible_roots: list[dict[str, Any]],
@@ -469,10 +472,15 @@ def _select_shared_roots_with_requirement_coverage(
         root["job_fit_rank"] = index
 
     exec_reserved_ids: list[str] = []
+    # The credentials episode takes a summary slot only when the job elevates a credential, or when
+    # it covers a requirement no picked root covers yet. It is never filler for a leftover slot.
+    unelevated_credential_root_id = ""
     if section_id == "executive_summary":
         exec_reserved_ids.append("reb_slalom_engineering_practice_leadership")
         if filter_executive_summary_credential_elevation_ids(credential_elevation_ids):
-            exec_reserved_ids.append("reb_early_career_credentials_quantitative_pedigree")
+            exec_reserved_ids.append(_CREDENTIALS_ROOT_ID)
+        else:
+            unelevated_credential_root_id = _CREDENTIALS_ROOT_ID
 
     lowest_weight_lanes: set[str] = set()
     if section_id == "executive_summary" and employer_weights:
@@ -546,6 +554,12 @@ def _select_shared_roots_with_requirement_coverage(
                 and selected_counts_by_lane[r["employer_lane"]] >= 2
             )
         ] or remaining
+        if unelevated_credential_root_id:
+            pool_candidates = [
+                r for r in pool_candidates
+                if str(r["bundle"].get("role_episode_bundle_id") or "") != unelevated_credential_root_id
+                or (set(r.get("canonical_requirement_ids") or ()) & required) - covered
+            ] or pool_candidates
         if depth_floor:
             rich_candidates = [r for r in pool_candidates if all(_claim(r))]
             if rich_candidates:

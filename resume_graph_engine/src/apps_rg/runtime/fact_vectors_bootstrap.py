@@ -659,6 +659,23 @@ def build_base_resume_employment_atoms(
     }
 
 
+def _skill_employment_ids(repo_root: Path) -> dict[str, str]:
+    """Return the job the built career graph files each skill under, so an atom and its passage name one employer."""
+    from apps_rg.fact_inventory.skills_graph.storage import default_graph_sqlite_path
+    from apps_rg.fact_inventory.skills_graph.topology_normalization import EMPLOYMENT_DATES_AND_TITLES
+
+    path = default_graph_sqlite_path(repo_root)
+    if not path.is_file():
+        return {}
+    job_ids = {str(meta["employer"]): job for job, meta in EMPLOYMENT_DATES_AND_TITLES.items() if meta.get("employer")}
+    conn = sqlite3.connect(f"file:{path.as_posix()}?mode=ro", uri=True)
+    try:
+        rows = conn.execute("SELECT node_id, employer FROM graph_nodes WHERE node_type = 'skill'").fetchall()
+    finally:
+        conn.close()
+    return {str(row[0]): job_ids[row[1]] for row in rows if row[1] in job_ids}
+
+
 def build_graph_bundle_and_skill_atoms(
     *,
     repo_root: Path | None = None,
@@ -819,7 +836,8 @@ def build_graph_bundle_and_skill_atoms(
             for sec in targets:
                 section_counts[sec] += 1
 
-    epoch_to_emp = {v: k for k, v in CANONICAL_EMPLOYMENT_EPOCHS.items()}
+    skill_employment_ids = _skill_employment_ids(root) if skill_rows_map else {}
+    skills_without_employer: list[str] = []
     for sid, srow in sorted(skill_rows_map.items()):
         if not isinstance(srow, dict):
             continue
@@ -832,20 +850,16 @@ def build_graph_bundle_and_skill_atoms(
         flinks = [str(f).strip() for f in (srow.get("fact_id_links") or []) if str(f).strip()]
         if not flinks:
             continue
-        emp_id = ""
-        for fl in flinks:
-            emp_id = FACT_TO_EMPLOYMENT_MAP.get(fl) or normalize_employment_id(fl)
-            if emp_id in EMPLOYMENT_DATES_AND_TITLES:
-                break
+        emp_id = skill_employment_ids.get(sid, "")
         if not emp_id:
-            ep = str(srow.get("career_epoch") or "").strip()
-            emp_id = epoch_to_emp.get(ep, "employment_exp_slalom_001")
-        emp_meta = EMPLOYMENT_DATES_AND_TITLES.get(emp_id) or {}
+            skills_without_employer.append(sid)
+            continue
+        emp_meta = EMPLOYMENT_DATES_AND_TITLES[emp_id]
         cap = str(srow.get("capability") or sid).strip()
         ev_sum = str(srow.get("evidence_summary") or srow.get("rationale") or "").strip()
-        text = f"{cap}: {ev_sum}" if ev_sum else f"{cap} ({emp_meta.get('employer', 'Slalom')} capability)"
+        text = f"{cap}: {ev_sum}" if ev_sum else f"{cap} ({emp_meta['employer']} capability)"
         if len(text) < 12:
-            text = f"{cap} — verified capability at {emp_meta.get('employer', 'Slalom')}"
+            text = f"{cap} — verified capability at {emp_meta['employer']}"
         targets = list(CROSS_SECTION_TARGETS)
         atom = {
             "fact_id": sid,
@@ -855,13 +869,13 @@ def build_graph_bundle_and_skill_atoms(
             "source_ref": "apps_rg/fact_inventory/augmented_skills_graph.json",
             "source_span_ref": f"ledger:{flinks[0]}",
             "confidence": "HIGH",
-            "company": str(emp_meta.get("employer") or "Slalom"),
+            "company": str(emp_meta["employer"]),
             "role": str(emp_meta.get("title") or "Senior Director"),
             "domain_tags": [str(srow.get("pillar") or "")],
             "skill_tags": [sid],
             "metric_refs": [],
             "career_phase_refs": [str(srow.get("career_epoch") or "")],
-            "graph_node_refs": [emp_id] if emp_id else [],
+            "graph_node_refs": [emp_id],
             "allowed_sections": targets,
             "blocked_sections": [],
             "proof_status": PROOF_ELIGIBLE,
@@ -881,6 +895,7 @@ def build_graph_bundle_and_skill_atoms(
         "graph_bundle_atoms": bundle_count,
         "graph_supplemental_fact_atoms": fact_count,
         "graph_skill_atoms": skill_count,
+        "graph_skills_without_employer": skills_without_employer,
         "graph_per_section_counts": {
             lane: int(section_counts.get(lane, 0)) for lane in GENERATED_LANES
         },

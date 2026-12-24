@@ -24,6 +24,7 @@ from apps_rg.repository_layout import (
     resolve_apps_rg_path,
     resolve_repository_path,
 )
+from infrastructure.config import base_resume_reader
 from .constants import (
     C03_SQLITE_MATERIALIZER_CODE_VERSION,
     CANDIDATE_LEDGER_REL_PATH,
@@ -38,7 +39,12 @@ SCORING_CODE_REL_PATHS: tuple[tuple[str, ...], ...] = (
     ("fact_inventory", "skills_graph", "materializer_indexing.py"),
     ("fact_inventory", "skills_graph", "materializer_ingress.py"),
     ("fact_inventory", "skills_graph", "promotions.py"),
+    ("fact_inventory", "skills_graph", "topology.py"),
+    ("fact_inventory", "skills_graph", "topology_hierarchy.py"),
+    ("fact_inventory", "skills_graph", "topology_normalization.py"),
 )
+# Decides which base resume bullets a passage may quote, so a new figure hold makes an older graph stale.
+_BASE_RESUME_READER_REL = "infrastructure/config/base_resume_reader.py"
 
 ALLOWLISTED_SOURCE_AUTHORITIES: frozenset[str] = frozenset(
     {
@@ -172,6 +178,12 @@ def compute_input_manifest(repo_root: Path | None = None) -> dict[str, Any]:
                 "role": "scoring_code",
                 "sha256": _file_sha256(mod_path),
             })
+
+    scoring_code_inputs.append({
+        "path": _BASE_RESUME_READER_REL,
+        "role": "scoring_code",
+        "sha256": _file_sha256(Path(base_resume_reader.__file__)),
+    })
 
     # Sort inputs deterministically by path
     inputs.sort(key=lambda x: x["path"])

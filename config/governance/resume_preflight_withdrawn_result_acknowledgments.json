@@ -1,0 +1,15 @@
+{
+  "schema": "resume_preflight_withdrawn_result_acknowledgments.v1",
+  "policy": "Readiness stage 13 (tools/resume_model_free_preflight_gate.py). Each entry records one saved bullet that states a result the operator has since taken away from its role, so today's check rightly refuses it. It covers exactly one run, section, gate, bullet and metric, with no wildcards. The gate accepts it only while the row refuses that bullet alone, the saved bullet states 'draft_quote' verbatim and binds that metric alone, the career facts hold the metric back with 'ruling' word for word, and the base's career facts approved it. An entry that proves less leaves its row blocking; one that matches no FAIL row of a replayed run fails the stage. Guard rows can never be accepted. Each entry needs the operator's approval.",
+  "withdrawn_results": [
+    {
+      "run_id": "full_resume_a7df330a02c9",
+      "section": "ibm_bullets",
+      "gate_id": "x2_ibm_metric_outcome_id_required_when_has_metric",
+      "bullet_id": "bul_ibm_003",
+      "metric_id": "metric_ibm_ml_output_business_action_packaging",
+      "draft_quote": "reduced false positives by 20%",
+      "ruling": "The operator ruled on 12/23/2026 that the 20% false-positive reduction belongs to Ernst & Young and Unify Consulting (fact_quant_hpc_004), not IBM."
+    }
+  ]
+}

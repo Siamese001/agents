@@ -80,7 +80,18 @@ def _openai_cli_home_for_tests(tmp_path_factory: pytest.TempPathFactory) -> Path
 
 
 @pytest.fixture(autouse=True)
-def _never_read_the_real_openai_cli_sign_in(monkeypatch: pytest.MonkeyPatch, _openai_cli_home_for_tests: Path) -> None:
+def _process_env_restored() -> Iterator[None]:
+    """Give every test the environment the last one started with; first in, so last out."""
+    from infrastructure.runtime.process_env_isolation import process_env_restored
+
+    with process_env_restored():
+        yield
+
+
+@pytest.fixture(autouse=True)
+def _never_read_the_real_openai_cli_sign_in(
+    _process_env_restored: None, monkeypatch: pytest.MonkeyPatch, _openai_cli_home_for_tests: Path
+) -> None:
     """Point the judge sign-in gate (and any CLI child) at a synthetic CLI home, never the operator's real one.
 
     Tests of the gate set CODEX_HOME to their own synthetic homes.

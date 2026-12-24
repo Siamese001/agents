@@ -453,22 +453,10 @@ _WAITING_FOR_A_DECISION = {
     "reb_early_career_actuarial_pricing_reserving": "ee6098ea20b8",
     "reb_early_career_derivatives_greeks_hedging": "33248c5a363f",
     "reb_early_career_stochastic_capital_hpc": "26fe8f1aee33",
-    "reb_early_career_credentials_quantitative_pedigree": "1f754f9c51ba",
-    "reb_ey_regulatory_analytics_modernization": "72113aad1214",
     "reb_ey_capital_optimization_solvency": "72113aad1214",
     "reb_ey_ccar_capital_liquidity_stress_testing": "72113aad1214",
     "reb_ey_insurance_core_modernization": "72113aad1214",
     "reb_ey_erm_risk_governance": "72113aad1214",
-    "reb_ibm_aws_modernization_architecture": "a5496bef4bf5",
-    "reb_ibm_cognitive_business_decision_support": "c859f10c1fa9",
-    "reb_ibm_presales_solution_engineering": "a63b2f404f64",
-    "reb_ibm_offering_accelerator_management": "9e843f5c3839",
-    "reb_ibm_revenue_sales_target_execution": "b987a21ba988",
-    "reb_ibm_nlp_ml_decision_support": "580d61febde6",
-    "reb_ibm_data_modeling_bi_decision_support": "2cf021c8b85a",
-    "reb_ibm_customer_success_value_realization": "434ecb007a77",
-    "reb_ibm_aws_alliance_partner_cosell_gtm": "36115682af50",
-    "reb_ibm_devsecops_release_resilience": "19c00eb4b4da",
     "reb_unify_production_adoption_lifecycle": "2f32b042e580",
     "reb_unify_platform_commercialization_leadership": "378df4aacc0e",
     "reb_unify_enterprise_adoption_revenue": "77773109d628",
@@ -498,3 +486,14 @@ def test_no_new_outcome_enters_without_approved_wording() -> None:
         if (outcome := bundle["claim_outcome"].strip()) and not any(outcome in text for text in approved)
     }
     assert unapproved == _WAITING_FOR_A_DECISION
+
+
+def test_no_outcome_holds_a_note_to_the_writer() -> None:
+    """Judges and the bullet selector read an episode's outcome as evidence, so an instruction never belongs there."""
+    notes = {
+        bundle["role_episode_bundle_id"]
+        for path in sorted(INVENTORY.glob("*_role_episode_bundles.json"))
+        for bundle in json.loads(path.read_text(encoding="utf-8"))["bundles"]
+        if bundle["claim_outcome"].lower().startswith(("surface the slot", "frame as"))
+    }
+    assert notes == set()

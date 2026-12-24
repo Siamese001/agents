@@ -11,10 +11,10 @@
   "proposed_on": "2026-12-16",
   "source_ledger": "resume_graph_engine/src/apps_rg/fact_inventory/master_skills_arsenal_ledger.json",
   "eligibility_basis": "skill nodes with external_eligible = 1 in the skills graph materialized from the source ledger",
-  "proposal_count": 216,
+  "proposal_count": 210,
   "proposal_counts_by_tier": {
     "executive": 65,
-    "hands_on": 151
+    "hands_on": 145
   },
   "proposals": [
     {
@@ -492,34 +492,10 @@
       "reason": "Architecting an insurer's move between private and public cloud is enterprise-level architecture."
     },
     {
-      "skill_id": "skill_ibm_automated_release_pipelines",
-      "label": "Automated Release Pipelines",
-      "proposed_tier": "hands_on",
-      "reason": "Automated release pipelines with code scanning are engineering practice."
-    },
-    {
-      "skill_id": "skill_ibm_devsecops_pipeline_security",
-      "label": "DevSecOps Pipeline Security",
-      "proposed_tier": "hands_on",
-      "reason": "Container and pipeline security scanning is engineering practice."
-    },
-    {
       "skill_id": "skill_ibm_metadata_audit_rbac",
       "label": "Metadata Audit Rbac Governance",
       "proposed_tier": "hands_on",
       "reason": "Audit trails, metadata tagging, and access roles are detailed data controls."
-    },
-    {
-      "skill_id": "skill_ibm_watson_studio_analytics",
-      "label": "Watson Studio Analytics",
-      "proposed_tier": "hands_on",
-      "reason": "Using one named analytics tool for fraud analytics is tool-level work."
-    },
-    {
-      "skill_id": "skill_instruction_data_boundary_design",
-      "label": "Instruction data boundary design",
-      "proposed_tier": "hands_on",
-      "reason": "Separating instructions from data inside prompts is an implementation technique."
     },
     {
       "skill_id": "skill_insurance_billing_rating_underwriting_handoffs",
@@ -712,12 +688,6 @@
       "label": "Executive Buyer Alignment",
       "proposed_tier": "executive",
       "reason": "Aligning AI workflows with CFO priorities to drive $5M of contract value is executive selling."
-    },
-    {
-      "skill_id": "skill_p2_gtm_presales_delivery_handoff",
-      "label": "Presales to Delivery Handoff",
-      "proposed_tier": "hands_on",
-      "reason": "A handoff between presales and delivery teams is a process step."
     },
     {
       "skill_id": "skill_p2_tech_adoption_derisking",
@@ -958,12 +928,6 @@
       "label": "Proposal Sow Development For Insurers",
       "proposed_tier": "hands_on",
       "reason": "Writing proposals and statements of work is a delivery task."
-    },
-    {
-      "skill_id": "skill_provider_and_egress_governance",
-      "label": "Provider and egress governance",
-      "proposed_tier": "hands_on",
-      "reason": "Choosing live or mock generation paths is an internal runtime control."
     },
     {
       "skill_id": "skill_public_vs_private_cloud_tco_framing",

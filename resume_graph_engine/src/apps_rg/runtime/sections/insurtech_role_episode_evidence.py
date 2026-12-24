@@ -53,7 +53,7 @@ PROMOTABLE_METRIC_OUTCOME_IDS: tuple[str, ...] = approved_metric_outcome_ids_fro
 )
 
 FORBIDDEN_METRIC_SUBSTRINGS: tuple[str, ...] = (
-    "25%", "30%", "35%", "40%", "50%", "99.99%",
+    "25%", "30%", "35%", "50%",
     "saved $10M", "$10M TCO", "10M TCO",
 )
 

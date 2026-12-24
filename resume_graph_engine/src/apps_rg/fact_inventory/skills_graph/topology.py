@@ -17,15 +17,18 @@ from typing import Any
 
 from .type_registry import is_edge_traversable
 from .topology_normalization import (
+    BACKING_FACT_RULE_ID,
     CANONICAL_EMPLOYMENT_EPOCHS,
     EMPLOYMENT_ALIAS_MAP,
     EMPLOYMENT_DATES_AND_TITLES,
     FACT_TO_EMPLOYMENT_MAP,
     MULTI_EMPLOYMENT_FACTS_MAP,
     PILLAR_ALIAS_MAP,
+    fact_employments,
     fact_supports_employment,
     normalize_employment_id,
     normalize_section_id,
+    skill_filing_job,
     split_polymorphic_edge,
 )
 from .topology_engagements import build_engagement_nodes_and_edges
@@ -467,15 +470,51 @@ def apply_topology_enhancements(
         for emp_id, epoch in CANONICAL_EMPLOYMENT_EPOCHS.items()
         if (meta := EMPLOYMENT_DATES_AND_TITLES.get(emp_id)) and meta.get("employer")
     }
-    skill_to_employer: dict[str, str] = {}
+    employer_names = {emp_id: str(meta.get("employer") or "") for emp_id, meta in EMPLOYMENT_DATES_AND_TITLES.items()}
+    jobs_by_employer = {name: emp_id for emp_id, name in employer_names.items() if name}
+
+    def _proof_jobs(proof_id: str) -> tuple[str, ...]:
+        emp_id = normalize_employment_id(proof_id)
+        if emp_id in employer_names:
+            return (emp_id,)
+        proof = node_rows.get(proof_id) or {}
+        if proof.get("node_type") == "locked_bullet" and proof.get("employer") in jobs_by_employer:
+            return (jobs_by_employer[proof["employer"]],)
+        return fact_employments(proof_id)
+
+    skill_proofs: dict[str, list[str]] = {}
     for sf in skill_fact_rows:
         sk_id = str(sf.get("skill_id") or "").strip()
         fk_id = str(sf.get("fact_id") or "").strip()
-        if sk_id and fk_id and sk_id not in skill_to_employer:
-            emp_id = FACT_TO_EMPLOYMENT_MAP.get(fk_id) or normalize_employment_id(fk_id)
-            emp_name = str((EMPLOYMENT_DATES_AND_TITLES.get(emp_id) or {}).get("employer") or "")
-            if emp_name:
-                skill_to_employer[sk_id] = emp_name
+        if sk_id and fk_id:
+            skill_proofs.setdefault(sk_id, []).append(fk_id)
+    episode_jobs = {
+        str(e.get("source_node_id") or ""): str(e.get("target_node_id") or "")
+        for e in edge_rows
+        if e.get("edge_type") == "engagement_at_employment"
+    }
+    skill_episode_jobs: dict[str, set[str]] = {}
+    for e in edge_rows:
+        if e.get("edge_type") == "engagement_exercises_skill" and str(e.get("source_node_id") or "") in episode_jobs:
+            skill_episode_jobs.setdefault(str(e.get("target_node_id") or ""), set()).add(
+                episode_jobs[str(e["source_node_id"])]
+            )
+    skill_to_employer: dict[str, str] = {}
+    for sk_id, proofs in skill_proofs.items():
+        job = skill_filing_job(
+            [_proof_jobs(pid) for pid in proofs],
+            episode_jobs=skill_episode_jobs.get(sk_id, set()),
+        )
+        # No proof names a job: fall back to where the graph files the proof.
+        job = job or next((FACT_TO_EMPLOYMENT_MAP[pid] for pid in proofs if pid in FACT_TO_EMPLOYMENT_MAP), "")
+        if employer_names.get(job):
+            skill_to_employer[sk_id] = employer_names[job]
+    # A skill with no proof at all stays with the job the ledger lists it under.
+    for e in edge_rows:
+        if e.get("edge_type") == "employment_produces_skill" and employer_names.get(str(e.get("source_node_id") or "")):
+            sk_id = str(e.get("target_node_id") or "")
+            if sk_id not in skill_proofs:
+                skill_to_employer.setdefault(sk_id, employer_names[str(e["source_node_id"])])
     engagement_to_employer: dict[str, str] = {}
     metric_to_employer: dict[str, str] = {}
     for e in edge_rows:
@@ -678,6 +717,7 @@ def project_canonical_edges_for_semantic_digest(payload: dict[str, Any]) -> list
 
 
 __all__ = [
+    "BACKING_FACT_RULE_ID",
     "EMPLOYMENT_ALIAS_MAP",
     "PILLAR_ALIAS_MAP",
     "CANONICAL_EMPLOYMENT_EPOCHS",

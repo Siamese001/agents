@@ -1924,7 +1924,7 @@ def build_graph_index_rows(
     seen_center_neighbor: set[tuple[str, str]] = set()
     for (center, neighbor), edge_pairs in sorted(center_neighbor_edges.items()):
         seen_center_neighbor.add((center, neighbor))
-        edge_ids = [p[0] for p in edge_pairs if p[0]]
+        edge_ids = sorted(p[0] for p in edge_pairs if p[0])
         edge_types = sorted(set(p[1] for p in edge_pairs if p[1]))
         graph_neighborhoods.append(
             {

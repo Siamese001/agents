@@ -156,6 +156,7 @@ def test_resume_preflight_gate_and_its_acknowledgments_are_checker_locked() -> N
         "ops_scripts/resume_model_free_preflight.py",
         "config/governance/resume_preflight_new_gate_acknowledgments.json",
         "config/governance/resume_preflight_corrected_check_acknowledgments.json",
+        "config/governance/resume_preflight_withdrawn_result_acknowledgments.json",
     )
     policy = load_risk_lanes_policy(REPO_ROOT)
     for path in locked:

@@ -47,8 +47,6 @@ IBM_BULLET_SLOT_SKILL_MAP: dict[str, list[dict[str, str]]] = {
          "allowed_phrases": "ai platform commercialization"},
     ],
     "bul_ibm_004": [
-        {"skill_id": "skill_sr_basel_ccar_lineage_regulatory",
-         "allowed_phrases": "Basel, CCAR, data lineage, regulatory reporting"},
         {"skill_id": "skill_audit_grade_observability",
          "allowed_phrases": "audit grade observability"},
     ],

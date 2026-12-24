@@ -138,7 +138,7 @@ NEW_PILLARS: list[dict[str, Any]] = [
             "Industry Solutions - Amit Ayer.txt",
         ],
         "archive_snippets": [
-            "Founded and led a cloud-native engineering firm",
+            "Co-founded and led a cloud-native engineering firm",
             "cloud-native architectures",
         ],
         "linked_fact_ids": ["exp_insurtech_001", "fact_engineering_platform_001", "fact_engineering_platform_003"],
@@ -333,7 +333,7 @@ SENIOR_ROLE_W811_MATRIX: list[dict[str, Any]] = [
         "career_epoch": "epoch_cloud_data_platform_engineering",
         "source_resume_file": "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
         "source_evidence": (
-            "Founded and led a cloud-native engineering firm modernizing legacy insurance technology "
+            "Co-founded and led a cloud-native engineering firm modernizing legacy insurance technology "
             "stacks for middle-market insurers."
         ),
         "support_status": "DIRECT_FROM_RESUME_ARCHIVE",
@@ -388,7 +388,7 @@ SENIOR_ROLE_W811_MATRIX: list[dict[str, Any]] = [
         "support_status": "DERIVED_SUPPORTED",
         "allowed_phrases": ["Basel", "CCAR", "data lineage", "regulatory reporting"],
         "role_relevance": ["REGULATED_AI_GOVERNANCE", "BANKING_PLATFORM_AI"],
-        "where_to_use": ["executive_summary", "competencies", "unify_bullets"],
+        "where_to_use": ["executive_summary", "competencies"],
         "risk_notes": "fact_governance_003 HIGH candidate — human_confirm per ledger policy.",
         "linked_fact_id": "fact_governance_003",
         "evidence_confidence": "HIGH",
@@ -416,13 +416,13 @@ SENIOR_ROLE_W811_MATRIX: list[dict[str, Any]] = [
         "target_pillar": P_BANK_AI,
         "career_epoch": "epoch_enterprise_risk_governance",
         "source_resume_file": "Amit Ayer Resume - Strategic Account Executive.txt",
-        "source_evidence": "Regulatory IT transformations for top banks and insurers with Basel and CCAR compliance emphasis.",
+        "source_evidence": "Regulatory IT transformations for top banks and insurers with CCAR compliance emphasis.",
         "support_status": "DIRECT_FROM_RESUME_ARCHIVE",
-        "allowed_phrases": ["financial institutions", "Basel", "CCAR", "regulatory IT", "insurers", "insurance carriers", "regulated financial and insurance institutions"],
+        "allowed_phrases": ["financial institutions", "CCAR", "regulatory IT", "insurers", "insurance carriers", "regulated financial and insurance institutions"],
         "role_relevance": ["BANKING_PLATFORM_AI", "REGULATED_AI_GOVERNANCE", "INSURANCE_CARRIER_TRANSFORMATION"],
         "where_to_use": ["competencies", "ibm_narrative", "ibm_bullets"],
         "risk_notes": "Broad regulated-enterprise fluency across banking and insurance — not payments/liquidity/trade claims.",
-        "linked_fact_id": "fact_governance_003",
+        "linked_fact_id": "fact_data_analytics_001",
         "evidence_confidence": "HIGH",
     },
     {

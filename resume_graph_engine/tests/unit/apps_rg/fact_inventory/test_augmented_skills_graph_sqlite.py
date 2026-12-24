@@ -442,7 +442,8 @@ def test_real_projection_preserves_exact_metric_node_type_counts(sqlite_db: Path
     assert canonical_counts == {"metric": 22, "metric_bucket": 16}
     assert projected_counts["metric"] == 22
     assert projected_counts["metric_bucket"] == 16
-    assert projected_counts["metric_outcome"] == len(metric_nodes) == 134
+    # 134 plus the four results the operator placed on 12/23/2026: two at Ernst & Young, two at InsurTech.
+    assert projected_counts["metric_outcome"] == len(metric_nodes) == 138
     assert endpoint_types == {
         "atomic_fact_default_external_proof": "policy",
         "fact_quant_hpc_003": "fact",

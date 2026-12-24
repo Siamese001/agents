@@ -60,7 +60,8 @@ def test_build_agents_explorer_dataset_from_live_sqlite() -> None:
     assert len(data["engagements"]) >= 40
     assert len(data["evidence"]) >= 150
     assert len(data["role_projections"]) >= 15
-    assert len(data["employments"]) == 6
+    # Ernst & Young and the early-career roles are one employer entry.
+    assert len(data["employments"]) == 5
 
 
 def test_filter_lens_and_search_helpers() -> None:
@@ -225,9 +226,9 @@ def test_backbone_connectivity_role_projections_and_multihop_api_parity() -> Non
                 queue.append(nb)
     assert visited == bb_ids, f"Isolated Career Backbone hubs detected: {bb_ids - visited}"
 
-    # 2. All 30 non-root role_family nodes project > 1 distinct weighted pillar/skill edges
+    # 2. All 32 non-root role_family nodes project > 1 distinct weighted pillar/skill edges
     role_family_nodes = [n for n in data["nodes"] if n["rawType"] == "role_family"]
-    assert len(role_family_nodes) == 30
+    assert len(role_family_nodes) == 32
     for rf_node in role_family_nodes:
         incident = [e for e in data["edges"] if e["from"] == rf_node["id"] or e["to"] == rf_node["id"]]
         assert len(incident) > 1, f"{rf_node['id']} had <= 1 incident edges"
@@ -519,7 +520,7 @@ function assertConnected(vis, label) {
 
 // 1. Fresh /graph boot -> switch Layout: Force -> cycle 1-Hop -> 2-Hop -> 3-Hop -> Off
 const bootVis = T.getVisibleNodes();
-if (bootVis.length !== 25) throw new Error("Expected 25 backbone nodes on boot");
+if (bootVis.length !== 24) throw new Error("Expected 24 backbone nodes on boot");
 assertConnected(bootVis, "boot-backbone");
 
 const layoutSel = elementsById.get("layoutSelect");

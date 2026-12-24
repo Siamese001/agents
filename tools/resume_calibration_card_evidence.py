@@ -17,10 +17,9 @@ from typing import Any
 _INTERNAL_NOTE_RE = re.compile(r"\b[a-z]+(?:_[a-z]+)+\b")
 # Such a note can still quote a verified result the judge reads: "(e.g., ... sustaining 99.9% uptime)".
 _NOTE_EXAMPLE_RE = re.compile(r"\(e\.g\.,\s*(.+?)\)(?:\s+paired|[.\s]*$)")
-# Chunk wording around a fact, not part of it: a run-on "delivering <result>" and an inventory preface.
+# Chunk wording around a fact, not part of it: a run-on "delivering <result>".
 _RUN_ON_RE = re.compile(r"(?<=[.!?])\s+(?=[a-z]+ing\b)")
 _RESULT_LEAD_IN = "delivering"
-_INVENTORY_PREFACE_RE = re.compile(r"^(?:\w+ )?graph evidence supports (?:an? )?", re.IGNORECASE)
 _FIGURE_RE = re.compile(r"\$?\d[\d,]*(?:\.\d+)?\s?(?:[MBK]\b|%|\+)*")
 _WORD_RE = re.compile(r"[a-z0-9]+")
 # A sentence that adds no figure and whose words are nearly all on the card already is a restatement.
@@ -52,10 +51,12 @@ def _adds_nothing(sentence: str, shown: Sequence[str]) -> bool:
 
 def _readable(sentence: str) -> str:
     """The sentence without its preface; for an internal note, only the verified result it quotes ('' if none)."""
+    from apps_rg.fact_inventory.semantic_units import INVENTORY_PREFIX_RE
+
     if _INTERNAL_NOTE_RE.search(sentence):
         example = _NOTE_EXAMPLE_RE.search(sentence)
         sentence = example.group(1) if example and not _INTERNAL_NOTE_RE.search(example.group(1)) else ""
-    return _INVENTORY_PREFACE_RE.sub("", sentence.strip(" \";"))
+    return INVENTORY_PREFIX_RE.sub("", sentence.strip(" \";"))
 
 
 def _without_claim(sentence: str, claim: str) -> str:
