@@ -456,6 +456,15 @@ def run_competencies_lane_execution(
     )
     targeting_context["allowed_fact_ids"] = sorted(str(x) for x in allowed_fact_ids)
     targeting_context["resume_support_blob_lower"] = c0_proof_blob
+    from apps_rg.runtime.judges.judge_evidence_statements import SELECTOR_EVIDENCE_PACKET_KEY
+    from apps_rg.runtime.sections.competencies_judge_fact_packet import competencies_judge_fact_packet
+
+    # The judges' packet before any category is chosen: every bundle, a superset of what a draft renders.
+    targeting_context[SELECTOR_EVIDENCE_PACKET_KEY] = competencies_judge_fact_packet(
+        plan_facts=list(bullet_rows or []),
+        allowed_fact_ids=allowed_fact_ids,
+        proof_pool_metadata=pp_meta if isinstance(pp_meta, dict) else {},
+    )
     from apps_rg.runtime.sections.lane_perf_sync_helpers import extract_lane_targeting_kwargs, mark_frozen_competencies_targeting
     _comp_has_frozen_allocation = mark_frozen_competencies_targeting(targeting_context, pp_meta)
 
@@ -1060,8 +1069,6 @@ def run_competencies_lane_execution(
 
             judge_keys = [j.strip() for j in COMPETENCIES_DEFAULT_X1D_JUDGES.split(",") if j.strip()]
     _judge_target_kw = extract_lane_targeting_kwargs(args)
-
-    from apps_rg.runtime.sections.competencies_judge_fact_packet import competencies_judge_fact_packet
 
     comp_allowed_fact_packet = competencies_judge_fact_packet(
         plan_facts=list((effective_sfp_c or {}).get("facts") or bullet_rows or []),

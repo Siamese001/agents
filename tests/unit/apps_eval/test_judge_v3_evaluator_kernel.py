@@ -1,6 +1,7 @@
 """Unit and tamper tests for Clean-Slate Judge v3 Stage A (`preflight_lint`) and Stage B (`v3_evaluator`) kernel."""
 from __future__ import annotations
 
+from dataclasses import replace
 import json
 from pathlib import Path
 
@@ -102,7 +103,7 @@ def test_stage_b_v3_evaluator_enforces_cold_read_first_critical_veto_and_verbati
 
     # 2. Critical check NO forces passed=False even when the remaining weights still reach the pass threshold
     remaining = round(sum(c.weight for c in profile.checks if c.id != "proof_boundary_integrity"), 4)
-    assert remaining >= profile.pass_threshold
+    veto_only_profile = replace(profile, pass_threshold=remaining)  # the score alone would pass, so only the veto fails it
     crit_no = {
         "cold_read_takeaway": "Contains unverified Basel III treasury claim.",
         "checks": {
@@ -118,7 +119,7 @@ def test_stage_b_v3_evaluator_enforces_cold_read_first_critical_veto_and_verbati
     card_veto = parse_and_seal_v3_verdict(
         crit_no,
         bundle=bundle,
-        profile=profile,
+        profile=veto_only_profile,
         rubric_sha256=reg.rubric_sha256,
         judge_model_id="gpt-oss-120b-medium",
         artifact_disk_path=art_file,
@@ -301,7 +302,7 @@ def test_centralized_core_governance_taxonomy_omission_spans_priming_and_jury_ve
     draft_text = "Built   governed   platform\nfor enterprise partners."
     art_file.write_text(json.dumps({"text": draft_text}), encoding="utf-8")
     bundle, profile, prompt = build_v3_evaluation_bundle(
-        profile_token="executive_summary",
+        profile_token="employment_bullets",  # the one resume profile where a minor miss may still pass
         artifact_id="art-omission-1",
         raw_input={"text": draft_text, "pre_judge_qa_scorecard": {"score": 1.0}},
         author_model_family="anthropic",

@@ -20,6 +20,7 @@ from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     EXPERIENCE_CLICHE_OPENER_VERBS,
     EXPERIENCE_STRONG_ACTION_VERBS,
     bullet_cliche_opener_rule,
+    bullet_opening_verbs,
     is_experience_cliche_opener,
     is_experience_strong_action_verb,
 )
@@ -60,6 +61,16 @@ def test_density_gate_fails_run_41s_unlocked_bullet_and_names_the_opener() -> No
     assert not failed.passed
     assert "specific_action:cliche_opener:unlocked" in str(failed.failure_reason)
     assert check_experience_bullet_evidence_density("bul_unify_006", RUN41_DROVE).passed
+
+
+def test_every_bullet_writer_is_given_the_opening_verbs_the_check_accepts() -> None:
+    """A redraft opened with "Turned": the check dropped the bullet, and no prompt had named the accepted verbs."""
+    verbs = bullet_opening_verbs()
+    assert "embedded" in verbs and "embed" not in verbs
+    assert all(is_experience_strong_action_verb(v) for v in verbs) and "converted" in verbs and "convert" not in verbs
+    assert not is_experience_strong_action_verb("turned")
+    for lane, prompt in _bullet_prompts().items():
+        assert ", ".join(verbs) in prompt, lane
 
 
 def _bullet_prompts() -> dict[str, str]:

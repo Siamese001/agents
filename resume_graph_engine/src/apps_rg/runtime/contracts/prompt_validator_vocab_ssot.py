@@ -10,7 +10,7 @@ that downstream X2 validators reject.
 from __future__ import annotations
 
 import re
-from typing import Any, Mapping, NamedTuple, Sequence
+from typing import Any, Iterable, Mapping, NamedTuple, Sequence
 
 from infrastructure.types.metric_lexical_primitives import COMMON_LEXICAL_STOPWORDS as _COMMON_LEXICAL_STOPWORDS
 from apps_rg.runtime.contracts.stopword_vocab_ssot import COPY_GUARD_STOPWORDS, ENGLISH_STOPWORDS, JUDGE_SPAN_FUNCTION_WORDS
@@ -447,13 +447,43 @@ COMPETENCY_TERM_EVIDENCE_RULE: str = (
 # judges failed "single authoritative exit disposition governance", a term built from an engine row's
 # own design description ("... with single authoritative X3 outcome"); a qualifier that says how the
 # engine is built is shorthand to a reader, so it is left out too.
+#
+# Phrases that name a component of the candidate's own engine although a skill row's engine note spells
+# them in plain words, so the coined-name test (competency_skill_clarity) reads them as resume vocabulary.
+# Both Skills judges failed "Runtime Gate Verdicts for Agent Release Control" as opaque shorthand; of the 35
+# distinct saved Skills sections, none that prints one of these phrases passed both judges. The row that
+# carries them also shows plain wording ("agent execution release control"). Guidance to the writer only: no check
+# refuses these phrases.
+COMPETENCY_ENGINE_COMPONENT_PHRASES: tuple[str, ...] = ("gate verdict", "verdict contract")
+# Engineering idioms a cold reader does not know. The Skills rule below and the bullet writers' metric-label rule
+# (METRIC_LABEL_PLAIN_RULE) name the same examples.
+ENGINEERING_IDIOM_EXAMPLES: tuple[str, ...] = ("blast radius",)
+_ENGINEERING_IDIOMS_SHOWN = ", ".join(f"'{term}'" for term in ENGINEERING_IDIOM_EXAMPLES)
+# Two ordinary words joined by a slash: both judges read "Propose/execute agent handoff contract design" as shorthand.
+# A writer rule only: "dense/sparse retrieval" is ordinary vocabulary, so no check refuses a slash.
+COMPETENCY_SLASH_RULE: str = (
+    "two ordinary words are never joined by a slash ('propose/execute' is shorthand): write both out with 'and' or "
+    "'or', or name the one thing they describe; only a pair of names or abbreviations such as 'AI/ML' or 'AWS/Azure' "
+    "keeps its slash"
+)
+# Both whole-resume judges failed the Skills term "agent execution release and rollback control" as a noun stack that
+# is hard to read. The row's own wording is one ("runtime gate verdict contracts for agent execution release control"),
+# and the rule to word a term from its row invited the copy. A writer rule only: no check counts nouns.
+COMPETENCY_PLAIN_TERM_RULE: str = (
+    "a hiring executive understands each term on first reading: never a string of stacked nouns. When a row's own "
+    "wording is such a string, unpack it into a plain phrase: name the main thing first, then join what it is for or "
+    "what it covers with 'for', 'of', 'in' or 'with', in the row's words, claiming no more than the row states "
+    "('supplier invoice exception approval workflow' reads 'approval workflow for supplier invoice exceptions')"
+)
 COMPETENCY_INTERNAL_NAME_RULE: str = (
     "an internal state, rule or component name or shorthand in a row (ALL-CAPS states, CamelCase names, "
-    "abbreviations such as 'deps', engineering jargon such as 'blast radius', 'X is never Y' rules, and "
+    "abbreviations such as 'deps', engine component names such as "
+    + " or ".join(f"'{phrase}'" for phrase in COMPETENCY_ENGINE_COMPONENT_PHRASES)
+    + f", engineering jargon such as {_ENGINEERING_IDIOMS_SHOWN}, 'X is never Y' rules, and "
     "qualifiers that describe how the candidate's own engine is built, such as 'single authoritative' or "
     "'exit disposition') is left out or named with other words that row already shows, never translated "
     "into plain words the row's skill wording and verified evidence do not contain, and never written as a "
-    "quoted rule or slogan"
+    f"quoted rule or slogan; {COMPETENCY_SLASH_RULE}"
 )
 
 # Skills sibling terms (X2 gate x2_competencies_no_shared_qualifying_phrase). A qualifying phrase is
@@ -474,7 +504,7 @@ COMPETENCY_SIBLING_PHRASE_RULE: str = (
     "word each term from its own row's skill wording and verified evidence, never from a sibling row's: "
     f"two terms of one category share at most {COMPETENCY_MAX_SHARED_QUALIFYING_PHRASES} qualifying "
     "phrase (two words in a row once function words such as 'with', 'and', 'for' are dropped; "
-    "'dense/sparse retrieval' holds 'dense sparse' and 'sparse retrieval', so it may not appear in two "
+    "'dense and sparse retrieval' holds 'dense sparse' and 'sparse retrieval', so it may not appear in two "
     "terms of one category)"
 )
 
@@ -491,6 +521,82 @@ def competency_shared_qualifying_phrases(term: str, sibling: str) -> list[str]:
     """Qualifying phrases ``term`` shares with ``sibling``, in ``term``'s order."""
     theirs = set(competency_qualifying_phrases(sibling))
     return [p for p in competency_qualifying_phrases(term) if p in theirs]
+
+
+# Skills terms and headings that say the same thing. Guidance to the writer, which also marks its rows by it; the X2
+# gate x2_competencies_no_heading_or_term_echo refuses only a term or heading that prints another's exact words.
+# Runs 46 to 49 all printed "Governed Agentic AI Platform Architecture: Governed agentic systems
+# architecture"; seven of the eight Skills verdicts on them failed clarity quoting that pair. The heading is
+# fixed before drafting from the category's skills, so a skill can carry the heading's own name, and the
+# writer copied the skill's name. One comparison serves headings and terms alike: words are compared
+# without function words, without words that tell a reader of this section nothing new
+# (COMPETENCY_ECHO_NEUTRAL_WORDS) and without word endings, and a phrase echoes another when fewer than one
+# in COMPETENCY_ECHO_MIN_NEW_WORD_SHARE of its words is new. A term also repeats a heading of two or more
+# such words when it holds all of them, whatever it adds: a judge failed "Engineering Leadership: Distributed
+# engineering team leadership" for repeating its heading in the first term. Calibration on 35 distinct saved
+# Skills sections: the share charges the heading's own restatement in nine of them and one near-identical
+# pair of terms both judges failed; the whole-heading test charges three more terms in two sections, neither
+# of which both judges passed. "Model risk explainability frameworks" under "AI Governance, Model Risk &
+# Compliance" passes: it names one part of the heading.
+COMPETENCY_ECHO_MIN_NEW_WORD_SHARE: int = 3
+COMPETENCY_ECHO_NEUTRAL_WORDS: tuple[str, ...] = ("AI", "enterprise", "system", "solution", "capability")
+_COMPETENCY_ECHO_SUFFIXES: tuple[str, ...] = (
+    "ization", "ational", "ability", "ibility", "ation", "ating", "ized", "izing", "able", "ance", "ant", "ing",
+    "ship", "ed", "ic", "al", "y", "e",
+)
+COMPETENCY_ECHO_RULE: str = (
+    "no term repeats a heading or another term: a term says what its skill adds beyond the heading printed "
+    "above it (the resume_display_label, or the category_label when no resume_display_label is shown), beyond "
+    "every other category's heading and beyond every other term. Ignoring function words, word endings and the "
+    f"words {', '.join(repr(w) for w in COMPETENCY_ECHO_NEUTRAL_WORDS)}, at least one in "
+    f"{COMPETENCY_ECHO_MIN_NEW_WORD_SHARE} of its words is new, and a term never holds all of a heading's "
+    "words when that heading has two or more of them, even with new words added. When a skill's own name repeats the heading, do "
+    "not copy the name: name the mechanism, control or scope that row's skill wording or verified evidence "
+    "states (under the heading 'Cloud Network Architecture', 'Cloud network systems architecture' and "
+    "'Multi-region cloud network recovery architecture' both repeat it; "
+    "'Traffic routing and failover design' adds to it)"
+)
+
+
+def _competency_echo_stem(word: str) -> str:
+    if len(word) > 4 and word.endswith("ies"):
+        word = word[:-3] + "y"
+    elif len(word) > 3 and word.endswith("s") and not word.endswith("ss"):
+        word = word[:-1]
+    for suffix in _COMPETENCY_ECHO_SUFFIXES:
+        if word.endswith(suffix) and len(word) - len(suffix) >= 4:
+            return word[: -len(suffix)]
+    return word
+
+
+_COMPETENCY_ECHO_NEUTRAL_STEMS: frozenset[str] = frozenset(
+    _competency_echo_stem(w.lower()) for w in COMPETENCY_ECHO_NEUTRAL_WORDS
+)
+
+
+def competency_echo_words(phrase: str) -> list[str]:
+    """The word stems of a Skills heading or term that carry its meaning, in order, each once."""
+    stems = (
+        _competency_echo_stem(w)
+        for w in _COMPETENCY_QUALIFIER_WORD_RE.findall(str(phrase or "").lower())
+        if w not in COMPETENCY_REPETITION_STOPWORDS
+    )
+    return [s for s in dict.fromkeys(stems) if s not in _COMPETENCY_ECHO_NEUTRAL_STEMS]
+
+
+def competency_phrase_echoes(phrase: str, other: str, *, min_shared: int = 1) -> bool:
+    """Whether ``phrase`` says what ``other`` already says (``COMPETENCY_ECHO_RULE``)."""
+    words = competency_echo_words(phrase)
+    theirs = set(competency_echo_words(other))
+    new = [w for w in words if w not in theirs]
+    return len(words) - len(new) >= min_shared and len(new) * COMPETENCY_ECHO_MIN_NEW_WORD_SHARE < len(words)
+
+
+def competency_term_repeats_heading(term: str, heading: str) -> bool:
+    """Whether a term says what a heading says, or holds every word of a heading of two or more words."""
+    named = set(competency_echo_words(heading))
+    return competency_phrase_echoes(term, heading) or (len(named) > 1 and named <= set(competency_echo_words(term)))
+
 
 # Skills rare signature terms (X2 gate x2_overlap_engine). The overlap engine counts each rare signature
 # term (a corpus-rare proper name or code such as a named platform, product, standard or regulation) and
@@ -630,6 +736,165 @@ NARRATIVE_CONSULTING_PHRASES: frozenset[str] = frozenset({
     "enabling the business", "providing thought leadership", "thought leadership",
     "best practices",
 })
+
+# ---------------------------------------------------------------------------
+# Words an experience bullet may not use. The bullet checks read these lists and every bullet writer is
+# given them (bullet_banned_words_rule): a draft was refused for "synergies", a word no prompt named.
+# ---------------------------------------------------------------------------
+
+BULLET_CONSULTING_PHRASES: frozenset[str] = frozenset({
+    # Plan-spec blocklist
+    "drive strategic value",
+    "ensure alignment",
+    "stakeholder management",
+    "delivered solutions",
+    "managed the relationship",
+    "worked closely with",
+    "collaborated to deliver",
+    "ensured the platform",
+    "leveraged best practices",
+    # Additional consulting filler
+    "best-in-class solutions",
+    "value-added solutions",
+    "end-to-end solutions",
+    "key stakeholders",
+    "thought leadership",
+    "strategic alignment",
+    "holistic approach",
+    "synergies",
+    "robust framework",
+    "go-to-market strategy",
+    "driving growth",
+    "enabling innovation",
+    "key deliverables",
+    "seamless integration",
+    "best practices",
+    "actionable insights",
+})
+
+# Delivery talk that reads as staff work rather than ownership (Unify bullets; signal guards).
+CONSULTING_DELIVERY_PHRASES: frozenset[str] = NARRATIVE_CONSULTING_PHRASES | frozenset({
+    "delivered consulting engagements",
+    "consulting delivery",
+    "client delivery engagements",
+    "professional services delivery",
+    "managed client relationships",
+    "delivery oversight",
+    "stakeholder management",
+    "cross-functional collaboration",
+    "subject matter expertise",
+    "drove business outcomes",
+})
+
+GENERIC_FILLER_PHRASES: tuple[str, ...] = (
+    "proven track record",
+    "seasoned executive",
+    "dynamic leader",
+    "visionary leader",
+    "results-driven",
+    "cutting-edge technologies",
+    "market position",
+    "strategic leader",
+    "passionate",
+    "transformative",
+)
+
+BULLET_INTERNAL_PLUMBING_PHRASES: frozenset[str] = frozenset({
+    "119-package",
+    "119 modular subpackages",
+    "32 readiness gates",
+    "thirty-two readiness gates",
+    "32 fail-closed",
+    "six mcp servers",
+    "6 custom mcp servers",
+    "6 mcp servers",
+    "sqlite wal",
+    "fts5",
+    "1024-d",
+    "bge-m3",
+    "dirichlet-laplace",
+    "merkle-cached",
+    "merkle subgraph",
+    "universal write gateway",
+    "8-surface system learning",
+    "8 closed-loop system learning",
+    "dual-track live executive copilot",
+    "pcm audio spooler",
+    "mlx whisper",
+    "regulated enterprise regulatory findings",
+    "regulated enterprises regulatory findings",
+})
+
+# Terms of another employer's platform story that no IBM text may use: (as the writer reads it, the pattern checked).
+IBM_BANNED_RUNTIME_TERMS: tuple[tuple[str, str], ...] = (
+    ("agentic AI", r"\bagentic\s+ai\b"),
+    ("agentic runtime", r"\bagentic\s+runtime\b"),
+    ("GraphRAG", r"\bgraphrag\b"),
+    ("multi-agent orchestration", r"\bmulti[- ]?agent\s+orchestration\b"),
+    ("deterministic routing", r"\bdeterministic\s+routing\b"),
+    ("sandboxed execution", r"\bsandboxed\s+execution\b"),
+    ("replayable traces", r"\breplayable\s+traces\b"),
+    ("governed AI runtime", r"\bgoverned\s+ai\s+runtime\b"),
+    ("prompt assembly", r"\bprompt\s+assembly\b"),
+    ("judge mesh", r"\bjudge\s+mesh\b"),
+    ("governed spine", r"\bgoverned\s+spine\b"),
+    ("C0", r"\bc0\b"),
+    ("L2", r"\bl2\b"),
+    ("exit", r"\bexit\b"),
+    ("UWG", r"\buwg\b"),
+)
+# The bare word is banned in IBM bullets too (x2_no_agentic_inflation), not only the terms built on it.
+IBM_BULLET_BANNED_WORD = "agentic"
+
+
+def bullet_banned_words_rule(section_id: str) -> str:
+    """Every word and phrase a bullet check refuses, for the writer of ``section_id``'s bullets."""
+    phrases = sorted(BULLET_CONSULTING_PHRASES | CONSULTING_DELIVERY_PHRASES | set(GENERIC_FILLER_PHRASES))
+    internal = sorted(BULLET_INTERNAL_PLUMBING_PHRASES)
+    own = ""
+    if str(section_id or "").strip().lower() == "ibm_bullets":
+        terms = ", ".join(f"'{term}'" for term, _pattern in IBM_BANNED_RUNTIME_TERMS)
+        own = f" The words of another employer's platform: '{IBM_BULLET_BANNED_WORD}' in any use, {terms}."
+    return (
+        "BANNED WORDS (the bullet check refuses a bullet that uses one, in any letter case): "
+        + ", ".join(f"'{p}'" for p in phrases)
+        + ". Internal build details: "
+        + ", ".join(f"'{p}'" for p in internal)
+        + ", and 'regulated enterprise' directly before 'regulatory'."
+        + own
+        + " When a verified statement uses one of these, state the same fact in other plain words. The only "
+        "exception is an approved result this prompt tells you to copy word for word: copy it unchanged, and "
+        "use the banned word nowhere else."
+    )
+
+
+def approved_result_wordings(metric: str, sentence: str = "") -> tuple[str, ...]:
+    """The approved wordings of a result that has no figure, the sentence first; ``()`` for one with a figure.
+
+    A figure carries its own proof, so its wording is free. A result without one is proved by its approved
+    text: the metric's, or the claim sentence approved for the same metric, each word for word.
+    """
+    text = " ".join(str(metric or "").split()).rstrip(".")
+    if not text or METRIC_ANCHOR_TOKEN_RE.search(text.lower()):
+        return ()
+    claim = " ".join(str(sentence or "").split()).rstrip(".")
+    return tuple(dict.fromkeys(w for w in (claim, text) if w))
+
+
+def states_approved_wording(text: str, wordings: Sequence[str]) -> bool:
+    """True when ``text`` holds one of ``wordings`` word for word (letter case and spacing aside)."""
+    body = " ".join(str(text or "").split()).casefold()
+    return any(w.casefold() in body for w in wordings if w)
+
+
+def without_approved_wordings(text: str, wordings: Sequence[str]) -> str:
+    """``text`` with each approved wording it copies left out: what the banned-word checks read."""
+    body = " ".join(str(text or "").split())
+    for wording in wordings:
+        if wording:
+            body = re.sub(re.escape(wording), " ", body, flags=re.IGNORECASE)
+    return body
+
 
 NARRATIVE_STRONG_VERBS: frozenset[str] = frozenset({
     "owned", "drove", "scaled", "championed", "productized", "operationalized",
@@ -920,11 +1185,12 @@ _EXEC_SUMMARY_LEADERSHIP_SCALE_RE: re.Pattern[str] = re.compile(
     re.IGNORECASE,
 )
 
+# "delivery" is an activity, not an outcome: run 49's "headed 105 software engineers ... through delivery" passed on it.
 # A scale sentence must also say what the organization achieved or how it was run: a bare headcount
 # plus filler ("... portfolios with sustained operational discipline") reads as template padding.
 _EXEC_SUMMARY_SCALE_OUTCOME_RE: re.Pattern[str] = re.compile(
     r"(?:\d+(?:\.\d+)?\s*%|\$\d|\bzero\b|\b(?:by|into|through|while|so\s+that)\b\s+\w+ing\b|"
-    r"\b(?:cut|cutting|reduc\w*|lower\w*|grew|grow\w*|generat\w*|deliver\w*|accelerat\w*|standardiz\w*|"
+    r"\b(?:cut|cutting|reduc\w*|lower\w*|grew|grow\w*|generat\w*|deliver(?:ed|ing|s)?|accelerat\w*|standardiz\w*|"
     r"improv\w*|eliminat\w*|expand\w*|turn\w*\s+\w+\s+into|convert\w*|scal\w*\s+from)\b|"
     # an action gerund attached to the organization ("... organization modernizing core systems",
     # "... engineers, cutting ..."); free-standing -ing nouns (banking, lending, engineering) never count
@@ -1434,13 +1700,24 @@ __all__ = [
     "APPROVED_HEADLINE_VALUE_PROP_ANCHORS",
     "COMPETENCIES_FORBIDDEN_CREDENTIAL_TOKENS",
     "COMPETENCIES_TERM_MAX_WORDS",
+    "COMPETENCY_ECHO_MIN_NEW_WORD_SHARE",
+    "COMPETENCY_ECHO_NEUTRAL_WORDS",
+    "COMPETENCY_ECHO_RULE",
+    "COMPETENCY_ENGINE_COMPONENT_PHRASES",
     "COMPETENCY_GROUNDING_PREFIX_LEN",
     "COMPETENCY_MAX_CONTENT_WORD_REPEAT",
     "COMPETENCY_MAX_UNSUPPORTED_TERM_TOKEN_SHARE",
     "COMPETENCY_REPETITION_STOPWORDS",
     "COMPETENCY_SIGNATURE_TERM_RULE_TEMPLATE",
     "COMPETENCY_INTERNAL_NAME_RULE",
+    "COMPETENCY_SLASH_RULE",
+    "RESERVED_RESULTS_KEY",
+    "reserved_results",
+    "slot_business_outcome",
+    "slot_own_intent",
+    "slot_own_signals",
     "COMPETENCY_MAX_SHARED_QUALIFYING_PHRASES",
+    "COMPETENCY_PLAIN_TERM_RULE",
     "COMPETENCY_SIBLING_PHRASE_RULE",
     "COMPETENCY_TERM_EVIDENCE_RULE",
     "COMPETENCIES_TERM_MIN_WORDS",
@@ -1573,8 +1850,10 @@ DETAIL_COUNT_DURATION_HEADS: frozenset[str] = frozenset({
 #     program counts and its budget, portfolio, or SOW money included. The narrative still words
 #     the fact its own way: apart from the shared team-size phrase, no run of more than
 #     ``ROLE_SCOPE_MAX_SHARED_WORD_RUN`` consecutive words of that fact is reused.
-# Operator decision (run ea8f794a4f80): "In both. Summary keeps 'Led 105', the Slalom section says
-# it too": a job's team size may appear in the summary and in that job's own section, nowhere else.
+# Operator decision of 12/22/2026: the summary tells the Unify team ("grown from 8 to 28, with $22M revenue") and
+# the 105-person team appears only in the Slalom section (``summary_leadership_claim``). It replaces the decision on
+# run ea8f794a4f80 that kept the 105 in the summary. The sharing rule is unchanged: the team size the summary tells
+# may appear in the summary and in that job's own section, nowhere else.
 # The whole-resume reviewer allows exactly that pair (``role_scale_echo_rule``); the deterministic
 # checks allow it in that narrative (``role_scope_gates``) and keep failing every other repeat (the
 # reserved-detail gates in every other section, and the overlap engine for money figures).
@@ -1593,14 +1872,31 @@ ROLE_SCOPE_MAX_SHARED_WORD_RUN = 4
 # found the IBM narrative hanging a mechanism off its team phrase (a "team with <mechanism>" build),
 # which reads as a stitched fact list; the Slalom narrative's "Directed 105 software engineers and data
 # leaders serving an energy and utility company, with a mandate to ..." keeps the group in its own
-# clause and passed.
+# clause and passed. Whom the group served is said once: run 49's narrative copied that wording from this
+# rule's own example while the summary named the same client beside the same team size, and the two
+# sentences read as one (overlap 0.405 against a 0.35 limit; 0.314 without those words).
 ROLE_SCOPE_TEAM_CLAUSE_RULE: str = (
     "Name the group as the object of a leading verb ('led', 'directed', 'managed', 'built') in a clause "
     "of its own, and end that clause at the group: never hang another fact, system, control or result "
     "off the team phrase ('a 20-member team with model lineage controls' and 'a team that enforced "
-    "release gates' are wrong). Words that only say whom or where the group served may follow it "
-    "('... serving an energy and utility company', '... across EMEA and APAC'); state anything else "
-    "after a comma or in another clause ('..., with a mandate to ...', '... and held that work to ...')."
+    "release gates' are wrong). State anything else after a comma or in another clause ('..., with a "
+    "mandate to ...', '... and held that work to ...')."
+)
+# The same rule for a group whose growth the sentence tells: the clause ends at the growth, not at the group.
+ROLE_SCOPE_TEAM_GROWTH_CLAUSE_RULE: str = (
+    "Tell the group and its growth together in a clause of its own, and end that clause at the growth: never "
+    "hang another fact, system, control or result off it. State anything else after a comma or in another "
+    "clause ('..., with a mandate to ...', '... and held that work to ...')."
+)
+# Whether words saying whom or where the group served may follow the team phrase.
+ROLE_SCOPE_TEAM_SETTING_OWN_RULE: str = (
+    "Words that only say whom or where the group served may follow it ('... serving <the clients the facts "
+    "name>', '... across <the regions the facts name>')."
+)
+ROLE_SCOPE_TEAM_SETTING_SHARED_RULE: str = (
+    "The executive summary already pairs this team size with whom the team served and what it managed, so do "
+    "not say that again: put nothing after the group about its client, its client's industry or what the team "
+    "managed, and pair the team size with this role's other work, from the other facts allocated to this section."
 )
 # Plural head nouns that make a counted phrase a count of people ("105 software engineers"). The
 # led group runs on over the people nouns coordinated with it ("105 software engineers and data
@@ -1751,6 +2047,86 @@ SHARED_ROLE_SCALE_KEY = "shared_role_scale"
 ROLE_SCALE_SHARE_RULE = "role_scale_shared_with_own_role_narrative"
 
 
+# Detail-ownership payload key, on a role's bullets slice: the results the executive summary tells of work these
+# bullets also cover. Each entry names the bullets (``claim_unit_ids``), their role episode (``root_id``), the
+# bullets' own result, and the ``statements`` that tell the summary's one.
+RESERVED_RESULTS_KEY = "reserved_results"
+
+
+def reserved_results(section_plan: Any) -> list[dict[str, Any]]:
+    """The results the executive summary tells that this bullets slice must leave to it ([] when none)."""
+    from collections.abc import Mapping
+
+    ownership = section_plan.get(DETAIL_OWNERSHIP_SLICE_KEY) if isinstance(section_plan, Mapping) else None
+    rows = ownership.get(RESERVED_RESULTS_KEY) if isinstance(ownership, Mapping) else None
+    return [dict(row) for row in rows or () if isinstance(row, Mapping) and row.get("statements")]
+
+
+def slot_business_outcome(section_plan: Any, root_id: str, outcome: str) -> str:
+    """The result a bullet slot is shown for its role episode: its own one when the episode's is the summary's."""
+    for row in reserved_results(section_plan):
+        if row.get("root_id") == root_id and outcome.strip() in row["statements"]:
+            return str(row.get("own_result") or "")
+    return outcome
+
+
+# A scope signal tells a reserved result when at least this share of its content words is in the reserved
+# statements and more of them than in the bullet's own result ("Automated compliance reviews and regulatory
+# submissions using governed LLM document intelligence": 8 of 9). The redraft took its clause from that signal.
+RESERVED_RESULT_SIGNAL_SHARE = 0.75
+_RESULT_FIGURE_RE = re.compile(r"\$?\d[\d,.]*\d?[%MBKx]?")
+
+
+def slot_own_signals(section_plan: Any, root_id: str, signals: Any) -> list[str]:
+    """The role episode's scope signals a bullet slot is shown: those that tell the summary's result are left out."""
+    from apps_rg.runtime.quality.text_units import extract_content_stems
+
+    shown = [str(signal) for signal in signals or ()]
+    for row in reserved_results(section_plan):
+        if row.get("root_id") != root_id:
+            continue
+        told = set(extract_content_stems(" ".join(row["statements"])))
+        own = set(extract_content_stems(str(row.get("own_result") or "")))
+        shown = [
+            signal
+            for signal in shown
+            if len((words := set(extract_content_stems(signal))) & told) < RESERVED_RESULT_SIGNAL_SHARE * len(words)
+            or len(words & own) >= len(words & told)
+        ]
+    return shown
+
+
+def slot_own_intent(section_plan: Any, root_id: str, intent: Any) -> str:
+    """The role episode's intent line a bullet slot is shown, without a clause that offers a reserved result's figure."""
+    clauses = str(intent or "").split("; ")
+    for row in reserved_results(section_plan):
+        if row.get("root_id") != root_id:
+            continue
+        own = set(_RESULT_FIGURE_RE.findall(str(row.get("own_result") or "")))
+        figures = set(_RESULT_FIGURE_RE.findall(" ".join(row["statements"]))) - own
+        clauses = [clause for clause in clauses if not figures & set(_RESULT_FIGURE_RE.findall(clause))]
+    return "; ".join(clauses)
+
+
+def _reserved_results_prompt_block(section_plan: Any) -> str:
+    rows = reserved_results(section_plan)
+    if not rows:
+        return ""
+    lines = [
+        "\n\n<RESULTS_TOLD_BY_EXECUTIVE_SUMMARY>",
+        "The executive summary already tells one result of work these bullets also cover. That result belongs to "
+        "the summary: do not retell it, neither with its figure nor in words alone, even where a verified fact "
+        "states it, and leave out the work whose only stated result it is. Tell the bullet's own result and the work "
+        "that produced it.",
+    ]
+    for row in rows:
+        lines.append(
+            f"- {', '.join(row.get('claim_unit_ids') or ())}: its own result is \"{row.get('own_result')}\"; leave to the "
+            "summary: " + " / ".join(f'"{s}"' for s in row["statements"])
+        )
+    return "\n".join([*lines, "</RESULTS_TOLD_BY_EXECUTIVE_SUMMARY>"])
+
+
 def _detail_ownership_payload(section_plan: Any) -> tuple[bool, list[Any], list[str]]:
     """(is executive summary, reserved details, locked sentences) from a C0 section slice.
 
@@ -1790,8 +2166,8 @@ def shared_role_scale_entries(section_plan: Any) -> list[dict[str, Any]]:
 # A team size the summary shares with a role section is written exactly as the evidence states it
 # in both places: it has no one-significant-digit "N+" lower bound. Run 519a2dfdd69d (run 40): the
 # summary wrote "Led 100+ software engineers and data leaders" while the Slalom narrative wrote
-# "105 software engineers and data leaders", the same team two ways; the operator decision is
-# "Summary keeps 'Led 105', the Slalom section says it too". Every other figure keeps its rules.
+# "105 software engineers and data leaders", the same team two ways. Since the operator decision of
+# 12/22/2026 the shared size is the Unify team's growth from 8 to 28. Every other figure keeps its rules.
 def _shared_entry_head_counts(row: Any) -> tuple[int, ...]:
     from collections.abc import Mapping
 
@@ -1816,14 +2192,49 @@ def shared_team_size_rounded_forms(count: int) -> tuple[str, ...]:
     return (f"{floor}+", f"over {floor}", f"more than {floor}")
 
 
+def shared_growth_examples(group: str, low: int, high: int) -> str:
+    """Two natural sentences for a led group's growth; every check of the lane accepts either.
+
+    "Directed an organization that grew from 8 to 28" is not one of them: ``NARRATIVE_WORK_BINDING_RULE`` refuses it.
+    """
+    return (
+        f'"grew the {group} from {low} to {high} people" or '
+        f'"directed the {group} as it grew from {low} to {high} people"'
+    )
+
+
+def narrative_figure_rule(section_plan: Any) -> str:
+    """How many figures a role narrative's rewrite may state: none, except a team size its plan shares."""
+    labels = [f'"{str(row["label"]).strip()}"' for row in shared_role_scale_entries(section_plan)]
+    if not labels:
+        return "zero digits/$/%"
+    return f"no digits, $ or % except the head counts of the team size its plan gives it ({' or '.join(labels)})"
+
+
 def shared_team_size_exact_rule(section_plan: Any) -> str:
-    """The sentence telling a writer to state each shared team size verbatim ("" when none is shared)."""
+    """The sentence telling a writer how to state each shared team size ("" when none is shared).
+
+    A head count is written as the evidence words it. A growth is told in an ordinary sentence with both
+    figures: "write 'engineering organization from 8 to 28' exactly" beside "end the clause at the group"
+    produced "Directed Unify Consulting's engineering organization from 8 to 28", which both judges refused.
+    """
+    from apps_rg.runtime.quality.resume_details import shared_growth_parts
+
     rules: list[str] = []
     for row in shared_role_scale_entries(section_plan):
         counts = _shared_entry_head_counts(row)
         if not counts:
             continue
         forms = [f'"{form}"' for n in counts for form in shared_team_size_rounded_forms(n)]
+        if growth := shared_growth_parts(row["label"]):
+            group, low, high = growth
+            rules.append(
+                f"tell the growth of the {group} as an ordinary sentence with a growth verb and both head counts, "
+                f'such as {shared_growth_examples(group, low, high)}; a range hung on a verb that does not say it '
+                f'grew ("directed the {group} from {low} to {high}") is wrong, and so is a rounded or lower-bound '
+                f"form ({', '.join(forms)})"
+            )
+            continue
         rules.append(
             f'write "{str(row["label"]).strip()}" exactly as the evidence states it, with the head count '
             f"{' and '.join(str(n) for n in counts)} and never a rounded or lower-bound form ({', '.join(forms)})"
@@ -1831,7 +2242,7 @@ def shared_team_size_exact_rule(section_plan: Any) -> str:
     if not rules:
         return ""
     return (
-        "A team size the executive summary and one role section both state is written the same way in both: "
+        "A team size the executive summary and one role section both state carries the same head counts in both: "
         + "; ".join(rules)
         + '. The one-significant-digit "N+" lower bound other figures may use never applies to a shared team size.'
     )
@@ -1993,6 +2404,16 @@ def role_scope_relation_rule(row: Any) -> str:
     )
 
 
+# The whole-resume reviewer's rule for the relation ``role_scope_judge_evidence`` states. Once the packet backs a
+# team's size, an inflated verb ("managed" for a group the facts say was guided) leaves no unbacked figure to flag.
+ROLE_SCOPE_RELATION_JUDGE_RULE: str = (
+    "role_scope_evidence states how a role related to each group its facts name. For "
+    "end_to_end_factual_consistency, words in any section that say the candidate led, managed, directed or built "
+    "such a group must match its relation_stated: a stronger verb than the facts state is a NO, even when the "
+    "group's size is correct."
+)
+
+
 def role_scope_judge_evidence(section_plan: Any) -> dict[str, Any] | None:
     """The role-scope evidence a role narrative's writer was given, for the judges' fact packet
     (``allowed_fact_packet["role_scope_evidence"]``), so a sentence that keeps the facts' relation to
@@ -2024,6 +2445,25 @@ def role_scope_judge_evidence(section_plan: Any) -> dict[str, Any] | None:
     }
 
 
+def _summary_fact_wording_rule(shared: Sequence[str], led: Sequence[str], exception: str) -> str:
+    """The word-run limit of ``role_scope_gates`` with the wording it is measured on.
+
+    The limit used to speak of "that fact's wording" without quoting it, while the role-needs list prints the same
+    sentence as the work to show: a first draft kept "platform capabilities into repeatable commercial" and was refused.
+    Only a sentence that names the team and no other figure is quoted; every other figure of the fact is the summary's.
+    """
+    limit = "do not" if exception else "Do not"
+    team_figures = set(re.findall(r"\d+", " ".join(led)))
+    quoted = " / ".join(
+        f'"{s}"' for s in shared if any(g.lower() in s.lower() for g in led) and set(re.findall(r"\d+", s)) <= team_figures
+    )
+    return (
+        f"{exception}{limit} reuse more than {ROLE_SCOPE_MAX_SHARED_WORD_RUN} consecutive words of that fact's wording"
+        + (f", which includes: {quoted}" if quoted else "")
+        + ". That holds where the role-needs list or the evidence prints the same words: tell the work in words of your own."
+    )
+
+
 def role_scope_prompt_block(section_plan: Any) -> str:
     """Prompt block telling a role narrative to say who the role led ("" when its facts state no one).
 
@@ -2038,6 +2478,8 @@ def role_scope_prompt_block(section_plan: Any) -> str:
     led, shared, _, scale = _role_scope_payload(section_plan)
     if not led:
         return ""
+    from apps_rg.runtime.quality.resume_details import shared_growth_parts
+
     relations = role_scope_relation_rows(section_plan)
     not_led = [row for row in relations if row["relation"] != ROLE_SCOPE_RELATION_LEADS]
     leading = [group for group in led if group.lower() not in {row["group"].lower() for row in not_led}]
@@ -2053,28 +2495,47 @@ def role_scope_prompt_block(section_plan: Any) -> str:
             f"The verified facts for this role state who it led: {', '.join(leading)}."
             + (f" They word it: {'; '.join(worded)}." if worded else "")
             + " Say in the sentence that the role led them, as the scope of the role and not as an achievement, "
-            f"so the role reads as leading people and not only as building systems. {ROLE_SCOPE_TEAM_CLAUSE_RULE}"
+            "so the role reads as leading people and not only as building systems. "
+            + (
+                ROLE_SCOPE_TEAM_GROWTH_CLAUSE_RULE
+                if shared and any(shared_growth_parts(s) for s in scale)
+                else ROLE_SCOPE_TEAM_CLAUSE_RULE
+            )
+            + " "
+            + (ROLE_SCOPE_TEAM_SETTING_SHARED_RULE if shared and scale else ROLE_SCOPE_TEAM_SETTING_OWN_RULE)
         )
     lines.extend(role_scope_relation_rule(row) for row in not_led)
+    if not_led and not leading:
+        lines.append(
+            "Naming that group is required: the sentence states the role's scope once, in one clause, and a "
+            "sentence that leaves the group out is refused."
+        )
     if shared and scale:
-        team = " or ".join(f'"{s}"' for s in scale)
+        growths = [parts for s in scale if (parts := shared_growth_parts(s))]
+        team = " or ".join(
+            [f'"{s}"' for s in scale if not shared_growth_parts(s)]
+            + [f"the {group}'s growth from {low} to {high}" for group, low, high in growths]
+        )
+        as_written = (
+            "naming that group and both head counts" if growths
+            else "naming the whole group as written and not only part of it"
+        )
         lines.append(
             "The executive summary previews this role's team size from the same fact, and this sentence "
-            f"backs it up: state who the role led with its head count, once, as {team}, naming the whole "
-            "group as written and not only part of it. That team size may appear only in the executive "
+            f"backs it up: state who the role led with its head count, once, as {team}, {as_written}. "
+            "That team size may appear only in the executive "
             "summary and here, so it is the one exception to any instruction to keep numbers out of this "
             "sentence. Every other figure of that fact stays in the executive summary: leave out its "
             "charter and program counts, its budget, portfolio, and statement-of-work money, and every other "
-            "detail the executive summary owns. Apart from that team size, do not reuse more than "
-            f"{ROLE_SCOPE_MAX_SHARED_WORD_RUN} consecutive words of that fact's wording."
+            "detail the executive summary owns. "
+            + _summary_fact_wording_rule(shared, led, "Apart from that team size, ")
         )
         if exact := shared_team_size_exact_rule(section_plan):
             lines.append(exact)
     elif shared:
         lines.append(
             "The executive summary is built on the same fact. Name the team in this role's own words: "
-            "leave out every detail the executive summary owns, and do not reuse more than "
-            f"{ROLE_SCOPE_MAX_SHARED_WORD_RUN} consecutive words of that fact's wording."
+            "leave out every detail the executive summary owns. " + _summary_fact_wording_rule(shared, led, "")
         )
     return "\n".join([*lines, "</ROLE_SCOPE>"])
 
@@ -2083,6 +2544,7 @@ def reserved_details_prompt_block(section_plan: Any) -> str:
     """Prompt block naming the details this writer must leave to their owners ("" when none)."""
     is_summary, details, sentences = _detail_ownership_payload(section_plan)
     role_scope = _shared_team_size_summary_block(section_plan) if is_summary else role_scope_prompt_block(section_plan)
+    role_scope += _reserved_results_prompt_block(section_plan)
     if not details and not (is_summary and sentences):
         return role_scope
     shown = ", ".join(f'"{d.display()}"' for d in details)
@@ -2191,7 +2653,8 @@ def role_scope_gates(text: str | Sequence[str], section_plan: Any) -> list[dict[
     the same fact, reuses no run of more than ``ROLE_SCOPE_MAX_SHARED_WORD_RUN`` words of it (the
     shared team-size phrase itself excepted) and restates no team size the summary keeps for
     itself. The team size the narrative shares with the summary is allowed; whether the sentence
-    states it is recorded, not gated. The summary's other figures are the reserved-detail gate's.
+    states it is recorded, not gated, but a growth it does tell needs both figures, the right ones, and
+    this group (``shared_growth_problems``). The summary's other figures are the reserved-detail gate's.
     """
     led, shared, summary_statements, scale = _role_scope_payload(section_plan)
     if not led:
@@ -2199,6 +2662,8 @@ def role_scope_gates(text: str | Sequence[str], section_plan: Any) -> list[dict[
     from apps_rg.runtime.quality.resume_details import (
         names_who_was_led,
         restated_role_scope_figures,
+        shared_growth_parts,
+        shared_growth_problems,
         shared_word_runs,
         stated_shared_role_scale,
         upgraded_role_scope_relations,
@@ -2208,10 +2673,17 @@ def role_scope_gates(text: str | Sequence[str], section_plan: Any) -> list[dict[
     not_led = [row for row in relations if row["relation"] != ROLE_SCOPE_RELATION_LEADS]
     only_not_led = bool(not_led) and all(row["relation"] != ROLE_SCOPE_RELATION_LEADS for row in relations)
     named = names_who_was_led(text)
+    growth_ranges = [f"from {p[1]} to {p[2]}" for s in scale if (p := shared_growth_parts(s))]
     runs = [
         f'"{run}"'
-        for run in shared_word_runs(text, shared, longer_than=ROLE_SCOPE_MAX_SHARED_WORD_RUN, allowed=scale)
+        for run in shared_word_runs(
+            text,
+            shared,
+            longer_than=ROLE_SCOPE_MAX_SHARED_WORD_RUN,
+            allowed=[*scale, *growth_ranges],
+        )
     ]
+    growth_problems = [problem for label in scale for problem in shared_growth_problems(text, label)]
     sizes = [f'"{hit}"' for hit in restated_role_scope_figures(text, summary_statements)]
     stated_scale = stated_shared_role_scale(text, shared_role_scale_entries(section_plan))
     upgrades = (
@@ -2236,6 +2708,7 @@ def role_scope_gates(text: str | Sequence[str], section_plan: Any) -> list[dict[
     problems = (
         ([] if named else [not_named])
         + ([f"restates the team size the executive summary's fact states: {', '.join(sizes)}"] if sizes else [])
+        + ([f"misstates the team growth it shares with the executive summary: {'; '.join(growth_problems)}"] if growth_problems else [])
         + ([f"reuses the wording of a fact the executive summary is built on: {', '.join(runs)}"] if runs else [])
         + (
             [
@@ -2265,6 +2738,11 @@ def role_scope_gates(text: str | Sequence[str], section_plan: Any) -> list[dict[
         instead = (
             "Say that the role led that team or organization, with the team size it shares with the executive "
             "summary, in the role's own words and without any other detail the executive summary owns."
+            + "".join(
+                f" A natural sentence gives both head counts, such as {shared_growth_examples(*parts)}."
+                for s in scale
+                if (parts := shared_growth_parts(s))
+            )
         )
     else:
         instead = (
@@ -2279,6 +2757,7 @@ def role_scope_gates(text: str | Sequence[str], section_plan: Any) -> list[dict[
             "restated_team_sizes": sizes,
             "reused_word_runs": runs,
             "shared_scale_figures_stated": stated_scale,
+            "shared_growth_problems": growth_problems,
             "upgraded_relations": upgrades,
         },
         "threshold": (
@@ -2402,6 +2881,36 @@ def role_scale_echo_rule(entries: Sequence[Any]) -> str:
     )
 
 
+SAME_NUMBER_RULE_ID = "SAME_NUMBER_DIFFERENT_RESULT_RULE"
+
+
+def same_number_rule(rows: Sequence[Any]) -> str:
+    """The reviewer's rule for one number that measures two different things ("" when the resume has none).
+
+    ``rows`` are the packet's ``same_number_different_results`` rows
+    (``coherence_plan_evidence.same_number_different_results``): the resume's own detail comparison and
+    the claims' own evidence both say the two uses are different results.
+    """
+    from collections.abc import Mapping
+
+    shown = "; ".join(
+        f"{row.get('figure')}: " + " versus ".join(f'"{use.get("states")}" ({use.get("section_id")})' for use in row.get("uses") or ())
+        for row in rows
+        if isinstance(row, Mapping) and row.get("uses")
+    )
+    if not shown:
+        return ""
+    return (
+        f"{SAME_NUMBER_RULE_ID}: For zero_cross_section_metric_echo, a repeated figure is one result stated "
+        "again: the same number for the same thing measured, in the same or other words. Results from "
+        "different verified facts that happen to share a number are different results, not a repeat. Such "
+        f"numbers in this resume, each use with the words that state it: {shown}. The shared number alone does "
+        "not make a listed use an echo; words that state the same result for the same work still do. Any other "
+        f"figure in more than one section is graded under {ROLE_SCALE_ECHO_RULE_ID}, and a further statement of "
+        "a listed result is an echo of it."
+    )
+
+
 # ---------------------------------------------------------------------------
 # Participial "-ing" words (validators/bullet_quality_floor_x2.count_participial_gerunds and the
 # gerund cap every bullet prompt states, contracts/writer_limits_ssot.bullet_gerund_cap_text)
@@ -2508,16 +3017,91 @@ def is_experience_cliche_opener(word: str) -> bool:
     return w in EXPERIENCE_CLICHE_OPENER_VERBS
 
 
+# Irregular past-tense forms in EXPERIENCE_STRONG_ACTION_VERBS (regular ones end in "-ed").
+_IRREGULAR_PAST_ACTION_VERBS: frozenset[str] = frozenset({"led", "built", "drove", "grew", "ran", "set", "cut", "oversaw"})
+
+
+def bullet_opening_verbs() -> list[str]:
+    """The past-tense opening verbs the density gate accepts (it also accepts "embed", a present form)."""
+    return sorted(
+        verb
+        for verb in EXPERIENCE_STRONG_ACTION_VERBS
+        if verb in _IRREGULAR_PAST_ACTION_VERBS or (verb.endswith("ed") and f"{verb}ded" not in EXPERIENCE_STRONG_ACTION_VERBS)
+    )
+
+
 def bullet_cliche_opener_rule() -> str:
-    """The opener rule every experience-bullet writer gets; the density gate enforces it."""
+    """The opener rule every experience-bullet writer gets; the density gate enforces it.
+
+    It lists the verbs the gate accepts: a bullet that opened with "Turned", which no prompt excluded, was
+    dropped from the draft for want of a specific action.
+    """
     past = [v for v in EXPERIENCE_CLICHE_OPENER_VERBS if v.endswith("ed")]
     return (
         "NO CLICHE OPENERS: never open a bullet with "
         f"{', '.join(repr(v.capitalize()) for v in past)} (or their present forms): reviewers read them as AI "
         "filler and the bullet check fails them. Open with the specific action the verified evidence states "
         "(for example 'Drove', 'Built', 'Secured'); the result may still say what the work unlocked later in "
-        "the sentence."
+        "the sentence. The first word of every bullet is one of these verbs, chosen so that it claims no more "
+        f"than the evidence states: {', '.join(bullet_opening_verbs())}. The bullet check refuses any other first word."
     )
+
+
+# A draft of run 49's plan read "Architected a fully local audio path ..., and architected multimodal AI
+# advisory workflows ...": two pieces of work in one bullet and one verb twice, quoted by a whole-resume judge.
+BULLET_REPEATED_VERB_GATE_SUFFIX = "bullet_repeated_opening_verb"
+
+
+def bullet_one_work_rule() -> str:
+    """What one bullet holds, told to every bullet writer and every bullet rewrite turn.
+
+    The repeated-verb half is checked (``bullet_repeated_opening_verbs``); the whole-resume judges read the rest
+    (``BULLET_ONE_POINT_CHECK``): on 12/23 both refused bullets that passed their own judges, for long part lists.
+    """
+    return (
+        "ONE PIECE OF WORK, ONE POINT PER BULLET: a bullet tells one piece of work and makes one main point about it, "
+        "clear in a single quick read. Name only the parts that point needs: the evidence often lists more, and leaving "
+        "a listed part out is fine. The work's approved result, with its figure or in words, is never a part to leave "
+        "out; only a bullet whose slot has no approved result may state how the work was achieved instead. A second "
+        "clause is never a second project or a second thing built. When two statements tell different work, tell the "
+        "one this bullet's mandatory proof belongs to and leave the other out. Only when one statement ties them are they one piece of work, and then the "
+        "smaller is named inside the larger ('Built X with Y'), not given a clause of its own. "
+        "NO REPEATED VERB: the verb or verbs a bullet opens with appear once in it; the bullet check fails a "
+        "bullet that writes the same word again ('Built X, and built Y')."
+    )
+
+
+_CLAUSE_LINK_RE = re.compile(r"(?:[,;:]|\b(?:and|or|but|then|while|that|which|who))\s*\Z")
+_CLAUSE_BREAK_RE = re.compile(r"[,;:]\s*(?:and|but|then)\s+\Z")
+_LIST_BEFORE_RE = re.compile(r",[^,;:]{1,40},\s*(?:and|but|then)\s+\Z")
+_OBJECT_OPENER_RE = re.compile(r"\s+(?:an?|the|its|their|his|her|our|each|every|all|both|one|two|three|new|\d)\b")
+
+
+def _opens_a_clause(text: str, start: int, end: int) -> bool:
+    """True when the verb at ``text[start:end]`` opens a clause: "..., and built Y", "that led the move".
+
+    An "-ed" word is as often an adjective ("controls with automated tests", "and automated tests"). It opens a
+    clause when an object follows it ("and automated the tests"), or after a comma and "and" that end no list.
+    """
+    before, after = text[:start], text[end:]
+    if not _CLAUSE_LINK_RE.search(before) or re.match(r"\s+by\b", after):
+        return False
+    if text[start:end] in _IRREGULAR_PAST_ACTION_VERBS or _OBJECT_OPENER_RE.match(after):
+        return True
+    return bool(_CLAUSE_BREAK_RE.search(before)) and not _LIST_BEFORE_RE.search(before)
+
+
+def bullet_repeated_opening_verbs(text: str) -> list[str]:
+    """The opening verbs ("Built ...", "Designed and implemented ...") that open another clause of ``text`` too.
+
+    Whole words only: "purpose-built" does not repeat "built", and "delivering" does not repeat "delivered".
+    """
+    body = str(text or "").lower()
+    found = [(m.group(0), m.start(), m.end()) for m in re.finditer(r"(?<![\w-])[a-z]+(?![\w-])", body)]
+    opening = 3 if len(found) > 2 and found[1][0] == "and" and is_experience_strong_action_verb(found[2][0]) else 1
+    openers = [w for w, _, _ in found[:opening] if is_experience_strong_action_verb(w)]
+    again = {w for w, start, end in found[opening:] if w in openers and _opens_a_clause(body, start, end)}
+    return [w for w in dict.fromkeys(openers) if w in again]
 
 
 def is_experience_strong_action_verb(word: str) -> bool:
@@ -2539,9 +3123,9 @@ def is_experience_strong_action_verb(word: str) -> bool:
 
 def experience_bullet_states_outcome(text: str) -> bool:
     """True when ``text`` states a business or delivery outcome by the density gate's test."""
-    from apps_rg.runtime.contracts.metric_lexical_primitives import is_quantified_metric_outcome_text
+    from apps_rg.runtime.contracts.metric_lexical_primitives import is_quantified_metric_outcome_text, without_company_ranks
 
-    value = str(text or "")
+    value = without_company_ranks(text)
     return bool(
         EXPERIENCE_BULLET_NUMERIC_SIGNAL_RE.search(value)
         or is_quantified_metric_outcome_text(value)
@@ -2661,14 +3245,50 @@ class WriterTaughtJudgeCheck(NamedTuple):
 # label, a chain of modifiers before one noun, an unexplained acronym). The source wording is the
 # candidate's verified record and stays as it is; every writer whose judges grade a cold-reader voice
 # check (pillar ``cold_reader_clarity``) is taught to restate it plainly (writer_taught_judge_checks
-# refuses a voice check taught without this rule).
+# refuses a voice check taught without this rule). Run 49's summary turned the label "IP-led revenue" into
+# "revenue led by that intellectual property", which a judge refused as stilted.
 SOURCE_WORDING_RESTATEMENT_RULE: str = (
     "RESTATE SOURCE WORDING PLAINLY: the source statements often use insider wording: a coined label, a "
     "chain of three or more modifiers before one noun, or an unexplained acronym. Say what such wording "
     "means in plain words a first-time reader can picture (what was built, run or sold, for whom, and with "
     "what result), keeping its meaning, scope and figures exactly; never copy the phrase as it stands, "
+    "never unpack a label word by word (revenue a product brought in is 'revenue from' that product, not "
+    "'revenue led by' it), "
     "never stack three or more modifiers before a noun, and spell out an acronym or leave it out."
 )
+# How a bullet surfaces a metric node that carries no figure. Its tokens are often coined labels, and "name one of
+# its surface_tokens" had run 49 print one whole. The visibility gate (validators/unify_role_episode_x2.py) also
+# accepts a sentence that keeps most of a token's content words, so the writer is told that form.
+METRIC_LABEL_PLAIN_RULE: str = (
+    "say in plain words what one of its surface_tokens names, keeping most of that token's main words but "
+    "spread through the sentence, not stacked together as a label (a hyphenated modifier stays whole, in front of the "
+    "one thing it describes: 'bank-grade encryption for client files', never 'encryption of client files at bank "
+    "grade'), choosing its ordinary words and replacing an "
+    f"engineering idiom in it (such as {_ENGINEERING_IDIOMS_SHOWN}, hyphenated or not) by what it means"
+)
+# How much of a metric phrase a restatement keeps: the share of its main words that
+# reasoning/bullet_fact_entailment.metric_phrase_entailed_in_text needs. The IBM lane replaces a bullet below it
+# with composed source text (sections/ibm_bullets/frozen_allocation.py), so the writer is told the same share.
+METRIC_PHRASE_MIN_STEM_RATIO: float = 0.60
+
+
+def metric_restatement_form_rule() -> str:
+    """The wording a restated metric keeps, as ``metric_phrase_entailed_in_text`` reads it."""
+    return (
+        f"keep at least {round(METRIC_PHRASE_MIN_STEM_RATIO * 10)} in 10 of its main words, choosing its ordinary "
+        "words and spreading them through the sentence, and replace the coined or insider words among the rest by "
+        "what they mean"
+    )
+
+
+# The outcome line of a slot with no approved result (``row_states_result``): the check asks it for none.
+BULLET_FINISHED_WORK_RULE = (
+    "The approved evidence states no measured result for this work: say what the finished work provides, as "
+    "the evidence states it, and tell it as what that work lets its users or systems do, not as one more part hung on "
+    "with 'with'; never add a result no statement states"
+)
+
+
 # Judge-packet fields that name a capability rather than state work (judges/judge_evidence_statements.py
 # marks their statements as capability labels; "skill_*" keys are labels too).
 CAPABILITY_LABEL_FIELDS: tuple[str, ...] = (
@@ -2726,6 +3346,9 @@ BULLET_DISTINCT_MECHANISM_CHECK = WriterTaughtJudgeCheck(
         "bullets of the section repeat a mechanism or an outcome."
     ),
 )
+# Asked by the whole-resume review, not by a section's own judges: judges/writer_taught_judge_checks.py adds it, with
+# that review's question, to what every bullet writer is taught.
+BULLET_ONE_POINT_CHECK = WriterTaughtJudgeCheck(check_id="consistent_executive_voice", rule=bullet_one_work_rule())
 EMPLOYMENT_BULLET_TAUGHT_JUDGE_CHECKS: tuple[WriterTaughtJudgeCheck, ...] = (
     BULLET_EPISODE_GROUNDING_CHECK,
     BULLET_EPISODE_SCOPE_CHECK,
@@ -2741,7 +3364,8 @@ NARRATIVE_WORK_BINDING_GATE_ID: str = "x2_narrative_work_bound_to_its_statement"
 NARRATIVE_WORK_BINDING_RULE: str = (
     "KEEP SEPARATE WORK SEPARATE: say one piece of work was done with, through or by another, or that it produced "
     "a result, only when one allowed statement says so; work two statements state, or one statement joins with "
-    "'and', is joined with 'and'"
+    "'and', is joined with 'and'. Tell a group's growth as a clause about the group you led ('directed the group as it grew "
+    "from X to Y people'), never as something other work produced and never as 'a group that grew ...'"
 )
 NARRATIVE_EPISODE_GROUNDING_CHECK = WriterTaughtJudgeCheck(
     check_id="narrative_episode_grounding",
@@ -2912,6 +3536,139 @@ def executive_summary_growth_rule() -> str:
     )
 
 
+# Run 49: "headed 105 software engineers and data leaders ..., and owned the work end to end, from new
+# business and executive relationships through delivery". Both judges answered distinct_mechanism_to_outcome
+# NO: the sentence states scope and no result. Its claim has none (the approved text gives the head count and
+# what was managed), and nothing told the writer so. ``executive_summary_claim_results_block`` tells the writer
+# which claims state a result, ``executive_summary_stated_result_rule`` says how a sentence uses it,
+# and ``summary_result_checks`` sends a draft that breaks the rule back to its writer before any judge.
+_SUMMARY_PEOPLE_HEADS = "|".join(sorted(ROLE_SCOPE_PEOPLE_HEADS))
+EXEC_SUMMARY_HEAD_COUNT_RE: re.Pattern[str] = re.compile(
+    rf"\b\d[\d,]*\+?\s+(?:[a-z/&-]+\s+){{0,3}}?(?:{_SUMMARY_PEOPLE_HEADS}|people)\b"
+    rf"(?:\s+(?:and|or)\s+(?:[a-z-]+\s+){{0,2}}?(?:{_SUMMARY_PEOPLE_HEADS})\b)?|"
+    rf"\b\d[\d,]*\+?-(?:{'|'.join(sorted(ROLE_SCOPE_HYPHEN_SIZE_UNITS))})\b",
+    re.IGNORECASE,
+)
+# A figure that moved from one value to another ("scaled the organization from 8 to 28"). Its first group is
+# the start and its second the end; a plain head count is a size, and growth between two is a result.
+EXEC_SUMMARY_GROWTH_RE: re.Pattern[str] = re.compile(
+    r"\bfrom\s+\$?(\d[\d,.]*\d|\d)\s?%?\s+(?:(?!(?:months?|weeks?|days?|hours?|minutes?)\b)[a-z-]+\s+)?to\s+\$?(\d[\d,.]*\d|\d)", re.IGNORECASE
+)
+# What a summary sentence can state as a result. A head count is a size, and "delivery", "ownership" and
+# "management" are activities, so none of them is listed.
+EXEC_SUMMARY_RESULT_SIGNAL_RE: re.Pattern[str] = re.compile(
+    r"\d(?:\.\d+)?\s*(?:%|percent\b|x\b)|\$\s?\d|\b(?:zero|faster|sooner|fewer)\b|\bfrom\s+[\w-]+\s+(?:months?|weeks?|days?|hours?)\s+to\b|"
+    r"\b(?:cut|cuts|cutting|sped|speed|speeds|speeding|grew|grow|grows|growing|won|kept|keeps?|keeping|held|holds|holding|"
+    r"reduc(?:e|es|ed|ing|tion|tions)|accelerat(?:e|es|ed|ing|ion)|shorten(?:s|ed|ing)?|compress(?:es|ed|ing|ion)?|"
+    r"improv(?:e|es|ed|ing|ement|ements)|increas(?:e|es|ed|ing)|generat(?:e|es|ed|ing)|expand(?:s|ed|ing)?|sav(?:es|ed|ing|ings)|"
+    r"eliminat(?:e|es|ed|ing)|prevent(?:s|ed|ing)?|strengthen(?:s|ed|ing)?|rais(?:es|ed|ing)|lower(?:s|ed|ing)|lift(?:s|ed|ing)?|"
+    r"halv(?:e|es|ed|ing)|doubl(?:e|es|ed|ing)|tripl(?:e|es|ed|ing)|quadrupl(?:e|es|ed|ing)|convert(?:s|ed|ing)?|secur(?:ed|ing)|sustain(?:s|ed|ing)?|enabl(?:e|es|ed|ing)|automat(?:e|es|ing)|"
+    r"deliver(?:s|ed|ing)?|mov(?:es|ed|ing)|shift(?:s|ed|ing)?|turn(?:s|ed|ing)?|migrat(?:es|ed|ing)|unif(?:ies|ied|ying)|"
+    r"standardiz(?:e|es|ed|ing)|tighten(?:s|ed|ing)?|ready\s+for\s+audit\w*|replay(?:ed|able)|trace(?:d|able)|traceability|reliabl[ey]|reliability|predictabl[ey]|dependabl[ey]|"
+    r"audit(?:ed|able|ability|-ready|-grade|\s+readiness))\b|"
+    # What the work now makes happen: "so agent actions follow explicit rules" (both judges accepted these).
+    r"\bso\s+(?:that\s+)?(?:(?:every|each|the|their|its|an?|autonomous|multi-agent)\s+)?[a-z-]+\s+(?:[a-z-]+\s+){0,2}?"
+    r"(?:follow|follows|act|acts|run|runs|stay|stays|propose|proposes|can|could|execute|executes|verify)\b",
+    re.IGNORECASE,
+)
+EXEC_SUMMARY_CLAIM_RESULTS_LABEL = "CLAIM_RESULTS"
+EXEC_SUMMARY_EXTRA_SENTENCE_LABEL = "EXTRA_SENTENCE"
+EXEC_SUMMARY_NO_STATED_RESULT = "no result stated"
+EXEC_SUMMARY_SEVERAL_RESULTS = "several results"
+# Turning custom work into a product. Two sentences on one claim that both tell it repeat a mechanism.
+EXEC_SUMMARY_PRODUCTIZED_RE: re.Pattern[str] = re.compile(
+    r"\b(?:convert|productiz|packag|commercializ)(?:e|es|ed|ing|ation)?\b|\bconversion\b|\b(?:reusab|repeatab)(?:le|ly|ility)\b", re.IGNORECASE
+)
+_MEASURED_RESULT_RE: re.Pattern[str] = re.compile(r"\$\s?\d[\d,.]*\s?[MBK]?\b|\b\d[\d,.]*\s?%", re.IGNORECASE)
+
+
+def executive_summary_text_states_result(text: str) -> bool:
+    """True when ``text`` states growth between two figures, or a result once its head counts are set aside."""
+    return bool(EXEC_SUMMARY_GROWTH_RE.search(str(text or "")) or EXEC_SUMMARY_RESULT_SIGNAL_RE.search(EXEC_SUMMARY_HEAD_COUNT_RE.sub(" ", str(text or ""))))
+
+
+def executive_summary_claim_result(row: Any) -> str:
+    """The approved result a summary claim's allocation row states, or "": its allocated metric, else its role
+    episode's outcome. An outcome that only repeats a head count, or holds writing guidance, is no result."""
+    from collections.abc import Mapping
+
+    if not isinstance(row, Mapping):
+        return ""
+    metric, outcome = (" ".join(str(row.get(key) or "").split()) for key in ("metric_text", "root_claim_outcome"))
+    if executive_summary_text_states_result(metric) or (metric and metric_type_is_outcome(row.get("metric_type"))):
+        return metric
+    return outcome if states_delivered_result(outcome) and executive_summary_text_states_result(outcome) else ""
+
+
+def executive_summary_measured_results(text: str) -> set[str]:
+    """Each measured result of ``text``: money, a share, or growth between two figures. A lone count is a size."""
+    return {re.sub(r"[\s,]", "", m.group(0)).lower() for m in _MEASURED_RESULT_RE.finditer(text)} | {
+        f"{m[1]}->{m[2]}" for m in EXEC_SUMMARY_GROWTH_RE.finditer(text)
+    }
+
+
+def executive_summary_stated_result_rule() -> str:
+    """The summary writer's rule for tying each sentence to an approved result (the gate quotes it too)."""
+    return (
+        "RESULT IN EVERY SENTENCE: after the opening sentence, each sentence ties what the candidate did to a "
+        "result its own cited fact states. Scope, ownership or reach is not a result ('owned the work end to end', "
+        "'answered for new business and delivery'), and neither is a head count alone, nor the growth of one. A sentence "
+        "about a team states a result of the team's own claim, never one borrowed from other work, and with the team's "
+        "growth it also states what that claim says the business gained. WHO GETS THE CREDIT: credit "
+        "a result only to the work its statement credits. When a statement lists several measures and the last one "
+        "is followed by 'that' and a result, the result belongs to that last measure alone: never say or imply "
+        "that the list, 'together' or 'among the measures', brought it, and tell the other measures without it or "
+        "leave them out. The opening sentence tells a different piece of work from every later sentence, with its "
+        "own stated result told as something the candidate did; it is never a bare introduction followed by a second "
+        "sentence on the same work. SHOW HOW: name the one thing about the work, in its own claim's statements, that "
+        "a reader can connect to the payoff (what was built in, checked, recorded or reused), then the payoff in "
+        "ordinary spoken words; a payoff with nothing beside it that shows how reads as an assertion. ONE PAYOFF "
+        "ONCE: before writing, give every sentence its own payoff from its own claim's statements; no two sentences "
+        "end on the same kind of payoff, even in other words (being ready for audit, traceable, replayable or provable "
+        "is one kind). THE EXTRA SENTENCE: when there are fewer claims than sentences and "
+        f"{EXEC_SUMMARY_CLAIM_RESULTS_LABEL} marks a claim '{EXEC_SUMMARY_SEVERAL_RESULTS}', the extra sentence is that "
+        "claim's: one sentence tells what was built or sold and the money it brought, the other how the team was "
+        "grown and run and a different result of the same claim. Both cite that claim, each result is stated once, "
+        "and only the first says that work was converted, packaged or made reusable: the team sentence never "
+        "explains the growth by it, in any words. With no claim marked so, one sentence tells a team's whole claim, "
+        "what was built or sold, how far the team grew and the money it brought, and the extra sentence tells other "
+        f"work, for another client or industry: the {EXEC_SUMMARY_EXTRA_SENTENCE_LABEL} statement when one is given, "
+        "else a statement that gives its own result. It says that result in it: what the people who use the work can now do, check or rely on, as the statement gives it. Choose that "
+        "sentence's payoff before the others: when its statement gives only one, no other sentence ends on that kind "
+        "of payoff, the opening sentence included, which then takes a different one its own claim's statements give "
+        "(what the candidate built in or kept under control, rather than how it can be reviewed). "
+        f"Never make up a result for a claim {EXEC_SUMMARY_CLAIM_RESULTS_LABEL} marks "
+        f"'{EXEC_SUMMARY_NO_STATED_RESULT}'."
+    )
+
+
+def executive_summary_claim_results_block(rows: Sequence[Any], redact: Any = None) -> str:
+    """The writer's list of the approved result each allocated summary claim states, or "" with no claims."""
+    by_fact: dict[str, list[Any]] = {}
+    for row in rows:
+        by_fact.setdefault(str(row.get("root_id") or row.get("fact_id") or ""), []).append(row)
+    lines = []
+    for fact_id, own in by_fact.items():
+        # Two claim units may tell two approved figures of one episode, and a claim's own text may state its growth. A
+        # team's growth is told in the sentence that states the claim's result, so it is listed but is no second one.
+        results = [result for row in own if (result := executive_summary_claim_result(row))]
+        told = set().union(*(executive_summary_measured_results(result) for result in results))
+        text = " ".join(str(own[0].get("root_claim_text") or "").split())
+        several = len({redact(fact_id, result) if redact is not None else result for result in results}) > 1
+        if results and (more := executive_summary_measured_results(text) - told):
+            results.append(text)
+            several = several or any("->" not in result for result in more)
+        results = list(dict.fromkeys(redact(fact_id, result) if redact is not None else result for result in results))
+        mark = f" ({EXEC_SUMMARY_SEVERAL_RESULTS})" if several else ""
+        lines.append(f"- {fact_id}{mark}: {' / '.join(results) or EXEC_SUMMARY_NO_STATED_RESULT}")
+    if not lines:
+        return ""
+    return (
+        f"\n\n{EXEC_SUMMARY_CLAIM_RESULTS_LABEL} (the approved result each allocated claim states; restate it "
+        "plainly, and never add one where none is stated):\n" + "\n".join(lines) + "\n"
+    )
+
+
 def taught_judge_checks_rule(
     checks: Sequence[WriterTaughtJudgeCheck],
     judge_questions: Mapping[str, str],
@@ -2932,8 +3689,6 @@ def taught_judge_checks_rule(
 # A graph identifier (``metric_outcome_id``, ``role_episode_bundle_id``) marks writing guidance
 # stored where a role episode's outcome belongs.
 _PROOF_GRAPH_IDENTIFIER_RE: re.Pattern[str] = re.compile(r"\b[a-z0-9]+(?:_[a-z0-9]+)+\b")
-# Irregular past-tense forms in EXPERIENCE_STRONG_ACTION_VERBS (regular ones end in "-ed").
-_IRREGULAR_PAST_ACTION_VERBS: frozenset[str] = frozenset({"led", "built", "drove", "grew", "ran", "set", "cut", "oversaw"})
 
 
 def states_delivered_result(outcome: str) -> bool:
@@ -2958,17 +3713,77 @@ def business_outcome_proof_text(outcome: str) -> str:
     return text if experience_bullet_states_outcome(text) else ""
 
 
+def row_states_result(row: Any) -> bool:
+    """The slot has an approved result: the one proof its prompt presents as a result (``experience_bullet_mandatory_proof``).
+
+    That is a metric with a figure of its own, or an outcome its role episode states as achieved. A metric the prompt
+    calls "delivery detail, not a quantified result" is no result, whatever words it holds: "workflow boundary
+    validation" counted by the word "validation" alone, so the check asked for a result the prompt had told the
+    writer not to state, and passed only drafts that kept that word.
+    """
+    return bool(experience_bullet_mandatory_proof(row)[0])
+
+
+# The bullet selector's context key for ``resultless_bullet_slot_ids`` (read by code, never shown to the model).
+RESULTLESS_BULLET_SLOTS_KEY = "slots_without_an_approved_result"
+
+
+def resultless_bullet_slot_ids(section_plan: Any) -> frozenset[str]:
+    """The bullet slots ("bul_slalom_004") whose allocated work states no approved result.
+
+    One test for the plan's receipt (``slots_without_a_stated_result``), the writer's prompt and the evidence-density
+    check: a writer told that its slot has no result to state is not also failed for stating none. A row that
+    carries no approved claim proves nothing about its slot, so that slot is held to the whole rule.
+    """
+    plan = section_plan if isinstance(section_plan, Mapping) else {}
+    return frozenset(
+        str(row.get("claim_unit_id") or "").rsplit(":", 1)[-1]
+        for row in plan.get("allocation_assignments") or plan.get("assignments") or ()
+        if isinstance(row, Mapping)
+        and str(row.get("section_id") or "").endswith("_bullets")
+        and str(row.get("root_claim_text") or "").strip()
+        and not row_states_result(row)
+    ) - {""}
+
+
+def bullet_resultless_slots_rule(slot_ids: Iterable[str]) -> str:
+    """The writer's one exception to "every bullet states its result", or "" when every slot has a result."""
+    slots = sorted(slot_ids)
+    if not slots:
+        return ""
+    names = ", ".join(slots)
+    return (
+        f"NO APPROVED RESULT, only for {names}: the approved text of this work states no result, so only here a result "
+        "is not asked for. State the specific action, its scope and the named technology or delivery detail. The reviewers "
+        "still ask what each piece of work came to, so end on what its own statements say it was for or put in place: who "
+        "uses it and what they do with it. A result that another bullet of the section states is that bullet's: "
+        "never tell it again here in words, where it reads as a second gain. Use a result "
+        "verb or state an effect only where one of this work's own statements says it happened. Wherever these instructions ask for a result or an outcome, they mean every "
+        f"bullet but {names}, and each of those is invalid without its result."
+    )
+
+
+def metric_type_is_outcome(metric_type: Any) -> bool:
+    """Whether the career data types an approved metric as an outcome ("margin_outcome", "governance_outcome").
+
+    The type decides, never the metric's words. Every other type names what was measured ("finding_remediation_count",
+    "adoption_acceleration_metric") and does not say whether that is a result.
+    """
+    return str(metric_type or "").strip().lower().rsplit("_", 1)[-1] == "outcome"
+
+
 def experience_bullet_mandatory_proof(row: Any) -> tuple[str, str]:
     """``(kind, text)`` of the one proof a bullet slot's writer must state (``("", "")`` for none).
 
     A row the allocation stamped carries ``bullet_proof_kind`` / ``bullet_proof_text``; any other
     row (an older plan, a plan-fact projection, a metric detail row) is derived the same way: the
-    allocated metric when ``is_quantified_metric_outcome_text`` accepts it, otherwise the role
-    episode's ``root_claim_outcome`` (or ``claim_outcome``) when it states a result.
+    allocated metric when it has a figure of its own (``metric_has_own_figure``) or the career data types it as
+    an outcome (``metric_type_is_outcome``), otherwise the role episode's ``root_claim_outcome`` (or
+    ``claim_outcome``) when it states a result.
     """
     from collections.abc import Mapping
 
-    from apps_rg.runtime.contracts.metric_lexical_primitives import is_quantified_metric_outcome_text
+    from apps_rg.runtime.contracts.metric_lexical_primitives import metric_has_own_figure
 
     if not isinstance(row, Mapping):
         return "", ""
@@ -2977,8 +3792,10 @@ def experience_bullet_mandatory_proof(row: Any) -> tuple[str, str]:
         text = " ".join(str(row.get(BULLET_PROOF_TEXT_KEY) or "").split())
         return (kind, text) if kind and text else ("", "")
     metric_text = " ".join(str(row.get("metric_text") or row.get("metric_raw") or row.get("metric") or "").split())
-    if metric_text and is_quantified_metric_outcome_text(metric_text):
+    if metric_has_own_figure(metric_text):
         return BULLET_PROOF_QUANTIFIED_METRIC, metric_text
+    if metric_text and metric_type_is_outcome(row.get("metric_type")):
+        return BULLET_PROOF_BUSINESS_OUTCOME, metric_text
     outcome = business_outcome_proof_text(str(row.get("root_claim_outcome") or row.get("claim_outcome") or ""))
     return (BULLET_PROOF_BUSINESS_OUTCOME, outcome) if outcome else ("", "")
 
@@ -3062,15 +3879,91 @@ def bullet_sibling_figures_rule(owned: Any) -> str:
     return (
         f"SIBLING FIGURES: other bullets of this section own these figures: {shown}. The section allows each "
         "figure once, so never write one of them in this bullet, even where this slot's evidence or mandatory "
-        "result repeats it: state that outcome without the figure or leave it out."
+        "result repeats it. State this slot's own mandatory result without the figure; leave out any other result "
+        "the figure measures, because told again in words it reads as a second gain."
     )
 
 
-def bullet_metric_detail_note() -> str:
-    """How a bullet writer uses an allocated metric that is not a quantified outcome."""
+# The figure tokens the IBM metric-anchor check (validators/ibm_x2/metric_and_overlap_checks.py) finds in a slot's
+# metric. A metric with none ("... compressed from weeks to hours ...") passes only word for word: reading a
+# reworded change means deciding from grammar what changed, and every such reading tried also credited the change
+# to other work.
+METRIC_ANCHOR_TOKEN_RE = re.compile(r"[\$\d][\$\d\.\,\%a-z\-]*")
+
+
+def bullet_quantified_proof_note(metric: str, sentence: str = "") -> str:
+    """How a bullet writer uses the slot's quantified metric: the figure and its meaning are fixed, the wording is
+    not. A metric with no figure token is read word for word, in its own text or in the claim ``sentence``
+    approved for the same metric ("... modernization compressed ... cycles from weeks to hours"), which reads
+    as a sentence where the metric's label does not ("delivering ... cycles compressed from weeks to hours").
+    The check accepts either, but only the sentence is shown: offered both, a writer took the label and joined
+    it on with "and", and the section and whole-resume judges marked the bullet as hard to read.
+
+    Run 49: told to include the metric "exactly", the writer copied "traceable M&A technology-integration
+    synergy" into a bullet that both section judges and the whole-resume review marked as jargon.
+    """
+    if not METRIC_ANCHOR_TOKEN_RE.search(str(metric or "").lower()):
+        wordings = approved_result_wordings(metric, sentence)
+        if len(wordings) < 2:
+            return "MANDATORY: include this exact quantified metric proof, word for word, in bullet_text within the single sentence"
+        if is_experience_strong_action_verb(text_opening_word(wordings[0])):
+            from apps_rg.runtime.validators.bullet_quality_floor_x2 import (
+                check_bullet_technical_specificity_floor,
+                check_experience_bullet_evidence_density,
+            )
+
+            whole = all(
+                check("", wordings[0]).passed
+                for check in (check_experience_bullet_evidence_density, check_bullet_technical_specificity_floor)
+            )
+            ending = (
+                "so it is a whole bullet by itself: end there, or add only a detail its own statements give about that "
+                "same work"
+                if whole
+                else "but the bullet check also needs a named technology or method: add one that its own statements give "
+                "for that same work"
+            )
+            return (
+                f'MANDATORY: bullet_text opens with this approved sentence word for word: "{wordings[0]}". It tells the '
+                f"work and its result, {ending}, and never join other work to it"
+            )
+        return (
+            f'MANDATORY: bullet_text states this approved sentence word for word: "{wordings[0]}". It reads as a '
+            "sentence by itself: tell the work first, then join it on with ', and' so the whole bullet stays one "
+            "ordinary sentence; only the letter case of its first word may change"
+        )
     return (
-        "delivery detail, not a quantified result: name it as what was built or delivered, never as "
-        "the bullet's result or its only claim"
+        "MANDATORY: state this quantified metric proof in bullet_text within the single sentence, with its "
+        "exact figure and what that figure measures. The figure and the meaning are fixed; the wording is not: "
+        "RESTATE SOURCE WORDING PLAINLY applies to this line. "
+        f"Say in plain words what a coined label in it means, but {metric_restatement_form_rule()}"
+    )
+
+
+def bullet_unquantified_metric_note(metric: str, proof: str) -> str:
+    """The writer's note beside an allocated metric with no figure of its own: the slot's result, or a detail."""
+    if metric and metric == proof:
+        return "an approved result with no figure: it is this slot's mandatory_result below, so state no figure for it"
+    return bullet_metric_detail_note(slot_has_result=bool(proof))
+
+
+def bullet_metric_detail_note(*, slot_has_result: bool = True) -> str:
+    """How a bullet writer uses an allocated metric that has no figure of its own.
+
+    ``slot_has_result`` is ``row_states_result``, the test the evidence check waives the result by. A slot without
+    one has only this detail to end on. Told to state a result, its writer turned "migrating legacy wrappers to
+    LangGraph" into "eliminated legacy wrappers", which both judges refused.
+    """
+    if slot_has_result:
+        return (
+            "delivery detail, not a quantified result: name it as what was built or delivered, never as "
+            "the bullet's result or its only claim"
+        )
+    return (
+        "this slot's approved text states work and no business result, so this delivered detail completes the "
+        "bullet: tell it as part of the same action, as something the candidate did or built, never as an add-on ('delivered "
+        "with ...'). State an effect only where one of this work's "
+        "own statements says it happened: work moved off old code was moved, not said to be eliminated, reduced or enabled"
     )
 
 
@@ -3125,9 +4018,15 @@ def bullet_business_outcome_proof_rule(outcome: str) -> str:
         f"or delivered; and state this result as achieved in the same sentence with a past-tense result verb "
         f"such as {results} (', which {_named_or_first(result_verbs, 'compressed')} ...'), never as a "
         "'to <verb>' purpose clause. "
+        "A result verb says only what this line or the evidence says happened: work moved off old code was moved, "
+        "and never becomes old code 'eliminated'. "
         "When this line tells the work and then what it achieved ('Strengthened A, B and C, improving D'), A, B "
-        "and C are the work and only D is the result: open with the work, state D as achieved, and never write "
+        "and C are the work and only D is the result: open with the work (the whole in one plain phrase, or the parts "
+        "this bullet's point needs), state D as achieved, and never write "
         "one piece of that work as the cause of another ('built B, which strengthened A'). "
+        "When this line itself names what was built ('Built X'), X is this bullet's work: open with it and state "
+        "what its own statement says it did or delivered, never X as a second clause of a bullet about other work. "
+        "When this line lists several results, state the ones this bullet's point needs, at least one, in a few plain words. "
         "Drop figures beyond the figure stacking cap and any detail the executive summary owns, never the "
         "result itself; a bullet that only describes what was built is invalid. State the result in plain "
         "words with its meaning unchanged: a coined label in it is restated, never copied (RESTATE SOURCE "

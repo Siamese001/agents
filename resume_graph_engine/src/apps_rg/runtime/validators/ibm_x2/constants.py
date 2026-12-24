@@ -11,6 +11,7 @@ from apps_rg.runtime.contracts.metric_lexical_primitives import (
     WORD_RE as _SEMANTIC_OVERLAP_TOKEN_RE,
     semantic_overlap_tokens,
 )
+from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import IBM_BANNED_RUNTIME_TERMS
 
 IBM_BULLET_IDS = (
     "bul_ibm_001",
@@ -26,23 +27,7 @@ IBM_BULLET_METRIC_SOURCE_GATE_ID = "x2_ibm_metric_source_required"
 # Category-style prefix at start of resume bullet (themes belong in bullet_theme / metadata only).
 TAXONOMY_LABEL_PREFIX_PATTERN = re.compile(r"^[A-Z][A-Za-z /,&-]{3,60}:\s+")
 
-UNIFY_RUNTIME_TERM_PATTERNS = (
-    r"\bagentic\s+ai\b",
-    r"\bagentic\s+runtime\b",
-    r"\bgraphrag\b",
-    r"\bmulti[- ]?agent\s+orchestration\b",
-    r"\bdeterministic\s+routing\b",
-    r"\bsandboxed\s+execution\b",
-    r"\breplayable\s+traces\b",
-    r"\bgoverned\s+ai\s+runtime\b",
-    r"\bprompt\s+assembly\b",
-    r"\bjudge\s+mesh\b",
-    r"\bgoverned\s+spine\b",
-    r"\bc0\b",
-    r"\bl2\b",
-    r"\bexit\b",
-    r"\buwg\b",
-)
+UNIFY_RUNTIME_TERM_PATTERNS = tuple(pattern for _term, pattern in IBM_BANNED_RUNTIME_TERMS)
 
 REQUIRED_TOP_LEVEL = {
     "bullets",

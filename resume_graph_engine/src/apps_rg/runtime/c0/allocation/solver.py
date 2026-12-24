@@ -6,7 +6,11 @@ import math
 from collections import Counter, defaultdict
 from typing import Any, Mapping, Sequence
 
-from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import bullet_result_figures
+from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
+    bullet_result_figures,
+    executive_summary_measured_results,
+    row_states_result,
+)
 
 from apps_rg.runtime.c0.allocation.candidate_normalization import (
     _assignment_view,
@@ -33,6 +37,7 @@ from apps_rg.runtime.c0.allocation.jd_requirement_coverage import (
     COMPETENCIES_COVERAGE_ALIGNMENT_FLOOR,
     JD_REQUIREMENT_GAP_FILL_POLICY,
     JD_REQUIREMENT_GAP_FILL_RULE,
+    LEADERSHIP_FOURTH_CLAIM_RULE,
     JD_REQUIREMENT_SOLVER_PREFERENCE,
     credential_ids_named_by_row,
 )
@@ -129,6 +134,8 @@ COMPETENCIES_CATEGORY_FLOOR_CHECK_MAX_STEPS = 20000
 # The same fraction is the competitive floor of an optional gap-fill claim, measured against the mean
 # alignment of its section's required picks (see gap_fill_options in allocate_candidate_sets).
 EXEC_SUMMARY_MANDATE_ALIGNMENT_FLOOR = 0.8
+# An optional claim no requirement gap fills may tell a second approved figure of a required claim's episode.
+SECOND_RESULT_FILL_REASON = "second_result_of_a_required_claim"
 
 
 def _competencies_root_key(slot: _Slot, root_id: str) -> str:
@@ -271,7 +278,10 @@ def allocate_candidate_sets(
         competency_terms_restate_one_mechanism,
     )
     from apps_rg.runtime.sections.competencies_rigor import MIN_CATEGORY_COUNT
-    from apps_rg.runtime.contracts.metric_lexical_primitives import is_quantified_metric_outcome_text
+    from apps_rg.runtime.contracts.metric_lexical_primitives import (
+        is_quantified_metric_outcome_text,
+        states_only_configured_shares,
+    )
     # Distinct roots are decided by the required slots; a gap-fill slot needs an unused root anyway.
     distinct_root_sections = compute_distinct_root_sections(required_slots, eligible_by_slot)
     bullet_slot_counts_by_lane: Counter[str] = Counter(
@@ -285,6 +295,8 @@ def allocate_candidate_sets(
     unfigured_metric_roots: set[str] = set()
     # Every bullet row that states a figure, by root: who could still tell a figure another bullet leaves out.
     figured_bullet_rows_by_root: dict[str, list[tuple[_Slot, dict[str, Any]]]] = defaultdict(list)
+    # Roots whose only shares are settings of what was built (a confidence margin), not achieved results.
+    setting_only_roots: set[str] = set()
     for slot in slots:
         if not slot.section_id.endswith("_bullets") or not slot.employer_lane:
             continue
@@ -297,11 +309,27 @@ def allocate_candidate_sets(
                 fp_set = frozenset(row.get("metric_fingerprint_tokens") or ())
                 if fp_set:
                     figured_bullet_rows_by_root[rid].append((slot, row))
+                    if states_only_configured_shares(str(row.get("metric_text") or "")):
+                        setting_only_roots.add(rid)
                     opts = root_fp_options_by_lane[slot.employer_lane][rid]
                     if fp_set not in opts:
                         opts.append(fp_set)
                 else:
                     unfigured_metric_roots.add(rid)
+    # How well the posting fits the leadership episode the summary tells beside its open claim.
+    leadership_alignment_by_root: dict[str, float] = {
+        root_id: max(
+            (
+                float(row.get("target_alignment_score") or 0.0)
+                for slot in required_slots
+                if slot.section_id == "executive_summary"
+                for row in eligible_by_slot[slot.slot_id]
+                if str(row.get("root_id") or "") == root_id
+            ),
+            default=0.0,
+        )
+        for root_id in {slot.leadership_root_id for slot in required_slots if slot.leadership_root_id}
+    }
     sole_fingerprints_by_lane: dict[str, set[str]] = defaultdict(set)
     sole_fps_by_lane_root: dict[str, dict[str, frozenset[str]]] = defaultdict(dict)
     multi_option_roots_by_lane: dict[str, set[str]] = defaultdict(set)
@@ -341,7 +369,12 @@ def allocate_candidate_sets(
             return False
         if visible and fp_tokens and any(used_fingerprint_tokens[tok] > 0 for tok in fp_tokens):
             return False
-        if slot.section_id in distinct_root_sections and root_id and root_id in used_section_roots[slot.section_id]:
+        if (
+            slot.section_id in distinct_root_sections
+            and root_id
+            and root_id in used_section_roots[slot.section_id]
+            and root_id != slot.second_result_root_id
+        ):
             return False
         if (
             enforce_competencies_root_cap
@@ -512,7 +545,8 @@ def allocate_candidate_sets(
         )
 
     def _outside_category_field(row: Mapping[str, Any], slot: _Slot) -> int:
-        """1 for a competencies row whose skill reaches the slot's category only through a bound root."""
+        """1 for a competencies row whose skill reaches the slot's category only through a bound root,
+        or whose home category is another category of this section."""
         if slot.section_id != "competencies":
             return 0
         bundle_id = str(row.get("competency_bundle_id") or "")
@@ -520,7 +554,7 @@ def allocate_candidate_sets(
             return 0
         from apps_rg.runtime.sections.competency_term_slots import competency_bundle_fit
 
-        return competency_bundle_fit(bundle_id, str(row.get("skill_id") or ""))
+        return competency_bundle_fit(bundle_id, str(row.get("skill_id") or ""), competencies_bundle_slot_counts)
 
     def _defers_to_executive_term(row: Mapping[str, Any], slot: _Slot) -> int:
         """1 for a competencies row ranked behind competitive confirmed-executive rows; 0 otherwise.
@@ -598,7 +632,8 @@ def allocate_candidate_sets(
             used_section_result_figures[slot.section_id].subtract(_row_result_figures(row))
         root_id = str(row["root_id"])
         if slot.section_id in distinct_root_sections and root_id:
-            used_section_roots[slot.section_id].discard(root_id)
+            if root_id != slot.second_result_root_id:  # the claim that required it still holds it
+                used_section_roots[slot.section_id].discard(root_id)
         if slot.section_id == "competencies" and root_id:
             competencies_root_counts[_competencies_root_key(slot, root_id)] -= 1
         if slot.section_id == "competencies":
@@ -716,6 +751,10 @@ def allocate_candidate_sets(
         lane_sole_fps = sole_fingerprints_by_lane.get(slot.employer_lane, set())
         lane_root_sole_fps = sole_fps_by_lane_root.get(slot.employer_lane, {})
         lane_multi_roots = multi_option_roots_by_lane.get(slot.employer_lane, set())
+        leadership_alignment = leadership_alignment_by_root.get(slot.leadership_root_id, 0.0)
+
+        def _states_a_setting(r: Mapping[str, Any]) -> bool:
+            return is_bullet_section and states_only_configured_shares(str(r.get("metric_text") or ""))
 
         def _collides_with_other_root_sole_fp(r: Mapping[str, Any]) -> bool:
             rid = str(r.get("root_id") or "")
@@ -723,7 +762,30 @@ def allocate_candidate_sets(
             if not r_fps:
                 return False
             if slot.section_id == "executive_summary":
-                return bool(r_fps & lane_sole_fps)
+                if slot.employer_lane:
+                    return bool(r_fps & lane_sole_fps)
+                # The summary's writer is not shown a figure no approved claim states, so an open claim that takes
+                # such a row takes the figure out of the resume. Only work that fits the posting at least as well as
+                # the leadership claim is worth that; other work leaves the figure to a bullet, which can state it.
+                if (
+                    str(r.get("metric_outcome_id") or "") in slot.masked_figure_metric_ids
+                    and rid in figured_bullet_rows_by_root
+                    and float(r.get("target_alignment_score") or 0.0) < leadership_alignment
+                ):
+                    return True
+                # A claim open to several roles leaves another employer's bullets their only achieved figure.
+                own_lane = str(r.get("employer_lane") or "")
+                return any(
+                    r_fps & other_fps
+                    for lane, root_fps in sole_fps_by_lane_root.items()
+                    if lane != own_lane
+                    for other_rid, other_fps in root_fps.items()
+                    if other_rid not in setting_only_roots
+                )
+            # A share that is only a setting of what was built (a confidence margin) leaves the figure to
+            # another employer's achieved result.
+            if _states_a_setting(r) and other_employer_needs_figure(slot, r_fps):
+                return True
             # Work that can also state a result without a figure leaves the figure to another employer's
             # work that has nothing else to state.
             if rid in unfigured_metric_roots and other_employer_needs_figure(slot, r_fps):
@@ -775,7 +837,8 @@ def allocate_candidate_sets(
                 # COMPETENCIES_MAX_TERMS_PER_MEANING); one that does both comes after either.
                 _breaks_competencies_theme_cap(row, slot) + _repeats_competencies_meaning(row, slot),
                 # Competencies: a term in the category's own field comes before one that reaches the
-                # category only through a bound root (a preference: the category keeps its floor).
+                # category only through a bound root or whose home is another category shown here
+                # (a preference: the category keeps its floor).
                 _outside_category_field(row, slot),
                 # Bullets: a row that would tell a result another bullet already tells comes after
                 # rows that add a new one (a preference, so no section becomes unsatisfiable).
@@ -800,7 +863,7 @@ def allocate_candidate_sets(
                 else 0,
                 1
                 if (
-                    (not slot.metric_required or str(row.get("root_id") or "") in lane_multi_roots)
+                    (not slot.metric_required or str(row.get("root_id") or "") in lane_multi_roots or _states_a_setting(row))
                     and _collides_with_other_root_sole_fp(row)
                 )
                 else 0,
@@ -849,7 +912,9 @@ def allocate_candidate_sets(
           The route elevates a credential only when the JD asks for it, and the section's X2
           credential gate then requires the summary to surface it, so this claim is not optional and
           takes no alignment floor; or
-        - covers a JD requirement line the required picks leave uncovered, with target alignment at
+        - states an approved result (``row_states_result``: the summary's writer has to state one in
+          every sentence, so work without one gives it a claim it can only fail or invent), and
+          covers a JD requirement line the required picks leave uncovered, with target alignment at
           least EXEC_SUMMARY_MANDATE_ALIGNMENT_FLOOR of the mean alignment of the section's required
           picks. The mean, not the weakest pick, is the reference: a required pick can be held for a
           structural reason (the leadership-scale claim) rather than for alignment.
@@ -903,9 +968,11 @@ def allocate_candidate_sets(
             uncovered_credential_ids=uncovered_credentials,
         )
         funnel = {"eligible": len(eligible_by_slot[slot.slot_id]), "feasible": 0, "unused_lane_and_root": 0,
-                  "covers_uncovered_requirement": 0, "carries_uncovered_credential": 0, "clears_alignment_floor": 0}
+                  "covers_uncovered_requirement": 0, "carries_uncovered_credential": 0, "clears_alignment_floor": 0,
+                  "states_a_result": 0}
         qualifying: list[tuple[dict[str, Any], dict[str, float], list[str]]] = []
         strongest_below_floor: dict[str, Any] | None = None
+        without_result: dict[str, dict[str, Any]] = {}
         for row in eligible_by_slot[slot.slot_id]:
             if not _is_row_feasible(row, slot):
                 continue
@@ -937,10 +1004,29 @@ def allocate_candidate_sets(
                     }
                 continue
             funnel["clears_alignment_floor"] += 1
+            if not row_states_result(row):
+                root_id = str(row.get("root_id") or "")
+                refused = without_result.setdefault(
+                    root_id,
+                    {
+                        "root_id": root_id,
+                        "employer_lane": str(row.get("employer_lane") or ""),
+                        "requirement_similarity": 0.0,
+                        "requirement_ids": [],
+                    },
+                )
+                refused["requirement_similarity"] = max(refused["requirement_similarity"], *gap_lines.values())
+                refused["requirement_ids"] = sorted({*refused["requirement_ids"], *gap_lines})
+                continue
+            funnel["states_a_result"] += 1
             qualifying.append((row, gap_lines, gap_credentials))
         decision["candidate_funnel"] = funnel
         if strongest_below_floor is not None:
             decision["strongest_candidate_below_floor"] = strongest_below_floor
+        if without_result:
+            decision["refused_without_a_stated_result"] = sorted(
+                without_result.values(), key=lambda item: (-item["requirement_similarity"], item["root_id"])
+            )
         if qualifying:
             # Reached only when every qualifying row would leave a required slot without a candidate.
             reason = "every_qualifying_candidate_blocks_a_required_slot"
@@ -954,8 +1040,10 @@ def allocate_candidate_sets(
             reason = "every_candidate_shares_a_used_lane_or_root"
         elif not funnel["covers_uncovered_requirement"]:
             reason = "no_candidate_covers_an_uncovered_requirement"
-        else:
+        elif not funnel["clears_alignment_floor"]:
             reason = "no_candidate_clears_alignment_floor"
+        else:
+            reason = "no_candidate_states_a_result"
         dropped = {**decision, "decision": "dropped", "reason": reason}
         qualifying.sort(
             key=lambda item: (
@@ -985,6 +1073,52 @@ def allocate_candidate_sets(
             for rank, (row, gap_lines, gap_credentials) in enumerate(qualifying, start=1)
         ]
         return options, dropped
+
+    def fill_second_results() -> None:
+        """After the search, let a dropped optional slot tell a second approved figure of the role episode it
+        names (``second_result_root_id``): one that episode's claim text and picks do not state.
+
+        It runs once every required slot has its pick and takes only a row that still fits every hard
+        constraint, so it costs no search and never changes another pick.
+        """
+        for slot in optional_slots:
+            if slot.slot_id in optional_chosen or not slot.second_result_root_id:
+                continue
+            told = [
+                pick
+                for other in required_slots
+                if other.section_id == slot.section_id
+                and (pick := chosen.get(other.slot_id)) is not None
+                and str(pick.get("root_id") or "") == slot.second_result_root_id
+            ]
+            if not told:
+                continue
+            stated = set().union(
+                *(executive_summary_measured_results(str(pick.get(key) or "")) for pick in told for key in ("metric_text", "root_claim_text"))
+            )
+            row = next(
+                (
+                    row
+                    for row in sorted(eligible_by_slot[slot.slot_id], key=_candidate_sort_key)
+                    if str(row.get("root_id") or "") == slot.second_result_root_id
+                    and _is_row_feasible(row, slot)
+                    and executive_summary_measured_results(str(row.get("metric_text") or "")) - stated
+                ),
+                None,
+            )
+            if row is None:
+                continue
+            occupy(row, slot)
+            optional_chosen[slot.slot_id] = row
+            optional_decisions[slot.slot_id] = {
+                **optional_decisions[slot.slot_id],
+                "decision": "filled",
+                "reason": SECOND_RESULT_FILL_REASON,
+                "candidate_id": str(row["candidate_id"]),
+                "root_id": slot.second_result_root_id,
+                "employer_lane": str(row.get("employer_lane") or ""),
+                "metric_outcome_id": str(row.get("metric_outcome_id") or ""),
+            }
 
     def resolve_ready_optional_slot() -> bool | None:
         """Branch on the first optional slot whose section's required slots are all chosen.
@@ -1215,8 +1349,25 @@ def allocate_candidate_sets(
             receipt=receipt,
         )
 
+    # Bullets take their figures first: the summary's second result is only a figure no other pick states.
     restore_unstated_figures()
+    fill_second_results()
     optional_slot_decisions = [optional_decisions[slot.slot_id] for slot in optional_slots]
+    # The fourth summary claim a partnerships role spends on the leadership episode is decided with its slot.
+    optional_slot_decisions += [
+        {
+            "slot_id": slot.slot_id,
+            "section_id": slot.section_id,
+            "fill_rule": slot.fill_rule,
+            "decision": "filled",
+            "reason": slot.fill_rule,
+            "candidate_id": str(chosen[slot.slot_id]["candidate_id"]),
+            "root_id": str(chosen[slot.slot_id].get("root_id") or ""),
+            "employer_lane": str(chosen[slot.slot_id].get("employer_lane") or ""),
+        }
+        for slot in required_slots
+        if slot.fill_rule == LEADERSHIP_FOURTH_CLAIM_RULE and slot.slot_id in chosen
+    ]
     for slot in optional_slots:
         if slot.slot_id in optional_chosen:
             chosen[slot.slot_id] = optional_chosen[slot.slot_id]
@@ -1445,6 +1596,8 @@ def allocate_candidate_sets(
                 "alignment_floor_fraction": EXEC_SUMMARY_MANDATE_ALIGNMENT_FLOOR,
                 "alignment_reference": "mean_target_alignment_of_the_section_required_picks",
                 "alignment_floor_exempt": "row_names_an_uncovered_elevated_credential",
+                "stated_result_required": True,
+                "stated_result_exempt": "row_names_an_uncovered_elevated_credential",
                 "rank": [
                     "covers_an_uncovered_elevated_credential",
                     "similarity_to_an_uncovered_requirement_line",

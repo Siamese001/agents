@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Any
 
 from apps_rg.runtime.contracts.writer_limits_ssot import within_section_cosine_max
-from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import reserved_detail_gates
+from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import reserved_detail_gates, resultless_bullet_slot_ids
 from apps_rg.runtime.validators.executive_summary_x2 import (
     ALLOWED_MODELS,
     EM_DASH,
@@ -399,6 +399,7 @@ def run_unify_bullets_x2_gates(
         count_participial_gerunds,
         figure_stacking_failure_reason,
         figure_stacking_gate_rows,
+        repeated_opening_verb_gate_row,
         repeated_outcome_failure_reason,
         run_bullet_quality_floor_gates,
     )
@@ -448,9 +449,14 @@ def run_unify_bullets_x2_gates(
         "each quantified outcome claimed by one bullet of the block",
         repeated_outcome_failure_reason(repeated_outcomes) if repeated_outcomes else None,
     )
+    verb_row = repeated_opening_verb_gate_row("unify_bullets", bullets)
+    add(verb_row["gate_id"], verb_row["pass"], verb_row["observed_value"], verb_row["threshold"], verb_row["failure_reason"])
 
+    resultless_slots_u = resultless_bullet_slot_ids((runtime_payload or {}).get("selected_fact_plan"))
     evidence_density_results_u = [
-        check_experience_bullet_evidence_density(str(bullet.get("bullet_id") or ""), str(bullet.get("bullet_text") or ""))
+        check_experience_bullet_evidence_density(
+            str(bullet.get("bullet_id") or ""), str(bullet.get("bullet_text") or ""), resultless_slot_ids=resultless_slots_u
+        )
         for bullet in bullets
         if isinstance(bullet, dict) and str(bullet.get("bullet_id") or "").startswith("bul_unify_")
     ]

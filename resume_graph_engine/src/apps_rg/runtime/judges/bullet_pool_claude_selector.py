@@ -26,6 +26,8 @@ from apps_rg.runtime.providers.anthropic_prompt_cache import (
 )
 from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     DETAIL_OWNERSHIP_SLICE_KEY,
+    RESULTLESS_BULLET_SLOTS_KEY,
+    bullet_repeated_opening_verbs,
     reserved_detail_gates,
 )
 from apps_rg.runtime.contracts.selector_skip_contract import (
@@ -44,6 +46,7 @@ from apps_rg.runtime.contracts.selector_skip_contract import (
 )
 from apps_rg.runtime.reasoning.bullet_lane_self_consistency import SelfConsistencyPath
 from apps_rg.runtime.judges.employment_bullet_judge_rubric import pool_selector_scoring_instruction
+from apps_rg.runtime.judges.judge_evidence_statements import SELECTOR_EVIDENCE_PACKET_KEY, selector_evidence_block
 from apps_rg.runtime.validators.bullet_quality_floor_x2 import (
     check_experience_bullet_evidence_density,
 )
@@ -469,6 +472,8 @@ def _selector_valid_bullet_paths(
         return paths, receipt
 
     required = set(required_bullet_ids)
+    # The lane's X2 waives the result for these slots (``resultless_bullet_slot_ids``); so does this filter.
+    resultless_slots = frozenset((targeting_context or {}).get(RESULTLESS_BULLET_SLOTS_KEY) or ())
     filtered_paths: list[SelfConsistencyPath] = []
     for path in paths:
         parsed = path.parsed
@@ -530,6 +535,7 @@ def _selector_valid_bullet_paths(
             density = check_experience_bullet_evidence_density(
                 bid,
                 str(bullet.get("bullet_text") or ""),
+                resultless_slot_ids=resultless_slots,
             )
             if not density.passed:
                 path_row["rejections"].append(
@@ -662,6 +668,36 @@ def _selector_numeric_entailed_paths(
     return filtered_paths, receipt
 
 
+def pool_slot_rejections(
+    paths: list[SelfConsistencyPath],
+    *,
+    required_bullet_ids: tuple[str, ...],
+    targeting_context: dict[str, Any] | None,
+) -> dict[str, list[str]]:
+    """Why each slot's drafts never reached the selector: the failed check and what it found missing, newest draft first.
+
+    The same two filters the selection runs, so the writer is told exactly what turned its bullet down.
+    """
+    drafted = [p for p in paths if isinstance(p.parsed, dict)]
+    kept, validity = _selector_valid_bullet_paths(
+        drafted, required_bullet_ids=required_bullet_ids, targeting_context=targeting_context
+    )
+    _, entailment = _selector_numeric_entailed_paths(
+        [p for p in kept if p.parsed is not None], required_bullet_ids=required_bullet_ids, targeting_context=targeting_context
+    )
+    rows = sorted((*validity["paths"], *entailment["paths"]), key=lambda row: -int(row["path_index"]))
+    found: dict[str, list[str]] = {}
+    for rejection in (rej for row in rows for rej in row["rejections"]):
+        detail = next(
+            (rejection[key] for key in ("failure_reason", "missing_tokens", "source_fact_ids", "details") if rejection.get(key)), ""
+        )
+        text = f"{rejection.get('gate_id') or rejection['reason']}" + (f": {detail}" if detail else "")
+        reasons = found.setdefault(str(rejection.get("bullet_id") or ""), [])
+        if text not in reasons:
+            reasons.append(text)
+    return found
+
+
 def _append_entailment_receipt_round(artifact_dir: Path, doc: dict[str, Any]) -> None:
     """Rounds-append pattern (mirrors ``_write_employment_regen_artifact``) so the regen
     loop's per-invocation receipts all survive — last-write-wins would lose round 0."""
@@ -730,6 +766,7 @@ def _competencies_graph_selection_prompt(
     skills_ref = (targeting_context or {}).get("skills_graph_ref") or ""
     required_bundle_ids = _required_competency_bundle_ids(targeting_context)
     n_max = min(n_max, len(required_bundle_ids))
+    evidence = selector_evidence_block((targeting_context or {}).get(SELECTOR_EVIDENCE_PACKET_KEY))
     return (
         "You are the sole selector for competencies (graph_8x8_v1).\n"
         f"{n_paths} PROVIDER_MODEL self-consistency paths produced candidate category sets (up to {n_candidate} labels). "
@@ -764,6 +801,7 @@ def _competencies_graph_selection_prompt(
         f'"max_category_count":{n_max},'
         f'"candidate_category_count":{n_candidate},'
         f'"min_score_threshold":{min_score_threshold:.2f},"selector":"{selector_name}","mode":"graph_8x8"}}}}\n\n'
+        f"{evidence}\n\n"
         "CANDIDATE POOL:\n"
         f"{pool_text}"
     )
@@ -810,16 +848,20 @@ def _format_competency_pool(paths: list[SelfConsistencyPath]) -> str:
             taxonomy_category_id, _ = visible_graph_surface_taxonomy_for_bundle(bundle_id)
             terms = cat.get("terms") or []
             phrase_bits: list[str] = []
+            source_ids: list[str] = []
             if isinstance(terms, list):
                 for t in terms[:6]:
                     if isinstance(t, dict):
                         phrase_bits.append(str(t.get("text") or ""))
+                        for key in ("source_skill_ids", "source_fact_ids", "source_fact_id"):
+                            source_ids.extend(_as_str_list(t.get(key)))
                     else:
                         phrase_bits.append(str(t))
             lines.append(
                 f"[{label}] competency_bundle_id={bundle_id or 'MISSING'} "
                 f"taxonomy_category_id={taxonomy_category_id or 'MISSING'} "
                 f"terms={', '.join(p for p in phrase_bits if p)}"
+                + (f" | source_ids={list(dict.fromkeys(source_ids))}" if source_ids else "")
             )
         blocks.append("\n".join(lines))
     return "\n\n".join(blocks)
@@ -841,6 +883,7 @@ def _employment_bullet_selection_prompt(
     jd = (targeting_context or {}).get("jd_text") or ""
     briefing = (targeting_context or {}).get("briefing") or ""
     skills_ref = (targeting_context or {}).get("skills_graph_ref") or ""
+    evidence = selector_evidence_block((targeting_context or {}).get(SELECTOR_EVIDENCE_PACKET_KEY))
     return (
         f"You are the sole selector for {section_id} employment bullets.\n"
         f"{n_paths} PROVIDER_MODEL self-consistency paths produced candidate sets. Pick the top {n_final} bullets that PASS "
@@ -860,6 +903,7 @@ def _employment_bullet_selection_prompt(
         f'{{"selections":[{{"bullet_id":"...","path_index":0,"score":0.94,"runner_up":{{"path_index":1,"score":0.89}},"runner_up_score":0.89,"selection_margin":0.05,"passes":true,"rationale":"..."}}],'
         f'"pool_summary":{{"paths_scored":{n_paths},"final_bullet_count":{n_final},'
         f'"min_score_threshold":{min_score_threshold:.2f},"selector":"{selector_name}"}}}}\n\n'
+        f"{evidence}\n\n"
         "CANDIDATE POOL:\n"
         f"{pool_text}"
     )
@@ -930,7 +974,8 @@ def _selection_prompt(
         )
     ctx = ""
     if targeting_context:
-        shown_context = {k: v for k, v in targeting_context.items() if k != DETAIL_OWNERSHIP_SLICE_KEY}
+        for_code = (DETAIL_OWNERSHIP_SLICE_KEY, SELECTOR_EVIDENCE_PACKET_KEY, RESULTLESS_BULLET_SLOTS_KEY)
+        shown_context = {k: v for k, v in targeting_context.items() if k not in for_code}
         ctx = f"\nTargeting context (emphasis only, not proof): {json.dumps(shown_context, ensure_ascii=False)[:1200]}\n"
     return (
         f"{task}\n{ctx}\n"
@@ -1951,6 +1996,7 @@ def _bullet_passes_line_discipline(bullet: dict[str, Any] | None) -> bool:
         and check_bullet_technical_specificity_floor(bid, text).passed
         and len(count_participial_gerunds(text)) <= BULLET_MAX_GERUNDS
         and check_bullet_figure_stacking(bid, text).passed
+        and not bullet_repeated_opening_verbs(text)
     )
 
 

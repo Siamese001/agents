@@ -3,17 +3,19 @@ from __future__ import annotations
 import argparse, json, os, sys
 from pathlib import Path
 from typing import Any
-from apps_rg.runtime.c0.c0_fact_anchor import build_judge_allowed_fact_packet, hydrate_judge_allowed_fact_packet_rows
 from apps_rg.runtime.c0.resume_graph_claim_binding import merge_resume_graph_claim_binding_fields
 from apps_rg.runtime.c0.section_proof_loader import apply_proof_pool_to_usage_ledger, load_section_proof_for_lane
 from apps_rg.runtime.claim_ledger.canonical_exec_summary_v2 import build_canonical_claim_ledger_v2_payload, classify_ledger_parse_state, normalize_exec_summary_claim_ledger
 from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import role_scope_judge_evidence
 from apps_rg.runtime.core_io import write_gateway as _wg
+from apps_rg.runtime.evidence.canonical_section_evidence_set import EVIDENCE_CONTRACT_FACT_IDS_KEY
 from apps_rg.runtime.exit.ibm_narrative_x3 import aggregate_x3 as _aggregate_ibm_narrative_x3
 from apps_rg.runtime.exit.unify_narrative_x3 import aggregate_x3 as _aggregate_unify_narrative_x3
 from apps_rg.runtime.ibm_narrative_judge_preflight import run_ibm_narrative_judge_credentials_preflight
 from apps_rg.runtime.ibm_narrative_proof_accounting import build_clean_x3_allow_readiness_document, classify_certification_class, classify_generation_class, classify_judge_class, classify_proof_class, compute_decisive_accounting_label
 from apps_rg.runtime.judges.ibm_narrative_x1d import JUDGE_RUBRIC_VERSION as _IBM_NARR_RUBRIC_VERSION, run_ibm_narrative_judges
+from apps_rg.runtime.judges.intro_fact_packet import COMPANION_SOURCE_FACTS_KEY, build_intro_judge_fact_packet
+from apps_rg.runtime.judges.judge_evidence_statements import SELECTOR_EVIDENCE_PACKET_KEY
 from apps_rg.runtime.product_evidence_authority import x2_proof_pool_gate_flags
 from apps_rg.runtime.providers.provider_contract import ProviderResult
 from apps_rg.runtime.providers.section_provider_call import call_section_model_provider
@@ -33,7 +35,6 @@ from apps_rg.runtime.sections.lane_perf_sync_helpers import build_blocked_pre_ju
 from apps_rg.runtime.sections.prompt_trace_reasoning import attach_reasoning_to_prompt_trace
 from apps_rg.runtime.sections.resume_employment_bullets import collect_employment_bullets
 from apps_rg.runtime.sections.section_generation import build_section_request, generate_section, merge_transport_context, tag_reasoning_lane
-from apps_rg.runtime.sections.unify_role_episode_evidence import UNIFY_BULLET_SLOT_BUNDLE_MAP
 from apps_rg.runtime.sections.upstream_evidence_block import wire_spine_c0_fec_or_block
 from apps_rg.runtime.shadow.ibm_narrative_l6 import build_l6_shadow_package as _build_ibm_l6
 from apps_rg.runtime.shadow.l6_shadow_learning import build_l6_shadow_learning_record
@@ -44,11 +45,12 @@ from apps_rg.runtime.validators.companion_bullet_finalization import UPSTREAM_NO
 from apps_rg.runtime.validators.executive_summary_x2 import build_sentence_claim_coverage
 from apps_rg.runtime.validators.ibm_narrative_x2 import run_ibm_narrative_x2_gates
 from apps_rg.runtime.validators.narrative_quality_x2 import narrative_rewrite_floor_statement
-from apps_rg.runtime.contracts.writer_limits_ssot import narrative_bullet_cosine_rule
+from apps_rg.runtime.contracts.writer_limits_ssot import role_narrative_comma_rule, narrative_bullet_cosine_rule
 from apps_rg.runtime.sections.section_product_shape_ssot import NARRATIVE_MAX_CHARS, NARRATIVE_MAX_WORDS
 from apps_rg.runtime.validators.proof_pool_source_fact_validation import write_x2_source_fact_pool_receipt
 from apps_rg.runtime.validators.unify_narrative_x2 import run_unify_narrative_x2_gates
-from .blind_judge_and_loop import apply_ibm_narrative_judge_feedback_rewrite, run_unify_narrative_v2_healing_loop
+from .blind_judge_and_loop import apply_ibm_narrative_judge_feedback_rewrite, failed_gate_reasons, run_unify_narrative_v2_healing_loop
+from apps_rg.runtime.sections.ibm_narrative_pa import ibm_need_wording_rule
 from .employer_specs import get_employer_narrative_spec
 from .evidence_firewall import BRIEFING_DEFAULT, JD_TEXT_DEFAULT, REPO_ROOT, TARGET_COMPANY_DEFAULT, TARGET_TITLE_DEFAULT, build_narrative_runtime_payload, build_narrative_selected_fact_plan, extract_employer_employment, load_companion_bullets_context, sha16, write_json
 from .prompt_and_generate import compile_narrative_v2_prompt, normalize_ibm_narrative_parsed, normalize_unify_narrative_parsed, parse_narrative_model_json, shell_jd_alignment
@@ -89,7 +91,18 @@ def run_role_narrative_v2(
     _wg.write_text(artifact_dir / f"companion_{spec.employer_key}_bullets_context.txt", (companion_text or "(none)") + "\n", encoding="utf-8")
     if (blocked := wire_spine_c0_fec_or_block(repo_root=repo_root, artifact_dir=artifact_dir, section_id=section_id, front_spine=front_spine, pool=pool, runtime_payload=runtime_payload, provider=str(args.provider), temperature=float(args.temperature), max_tokens=spec.max_output_tokens, output_filename=spec.output_filename)) is not None:
         return blocked
-    runtime_payload["allowed_fact_ids"] = sorted(set(runtime_payload.get("allowed_fact_ids") or []) | set(allowed_fact_ids))
+    contract_ids = set(runtime_payload.get("allowed_fact_ids") or []) | set(allowed_fact_ids)
+    runtime_payload[EVIDENCE_CONTRACT_FACT_IDS_KEY] = sorted(contract_ids)
+    # One packet for the writer, the citation check and the judges; an id it holds no text for is not citable.
+    intro_packet = build_intro_judge_fact_packet(
+        runtime_payload.get("selected_fact_plan") or {},
+        companion_facts=companion_context.get(COMPANION_SOURCE_FACTS_KEY) or [],
+        allowed_fact_ids=contract_ids,
+        role_header={k: v for k, v in emp_header.items() if v not in (None, "")},
+        role_scope_evidence=role_scope_judge_evidence((runtime_payload.get("proof_pool_metadata") or {}).get("selected_graph_evidence_plan")),
+    )
+    allowed_fact_ids = set(intro_packet["allowed_fact_ids"])
+    runtime_payload["allowed_fact_ids"], runtime_payload[SELECTOR_EVIDENCE_PACKET_KEY] = sorted(allowed_fact_ids), intro_packet
     input_payload_hash = sha16(json.dumps(runtime_payload, sort_keys=True))
     section_compiled = compile_narrative_v2_prompt(section_id, runtime_payload, companion_text, run_id=runtime_payload["run_id"])
     messages = section_compiled.artifact.messages
@@ -176,23 +189,9 @@ def _finalize_unify_narrative_v2(ctx: dict[str, Any]) -> dict[str, Any]:
         return narr, led, c_doc, cov, px2, raw_x2, l2_doc
     narrative, claim_ledger, canon_doc, coverage, parsed_for_x2, raw_output_for_x2, l2_output = _sync(parsed, raw_output, parse_error)
     judge_mode = "mocked" if getattr(args, "mock_judges", False) else "blocked_if_unavailable"
-    compact_facts = [{"fact_id": f.get("fact_id"), "role_episode_bundle_id": f.get("role_episode_bundle_id"), "claim_text": f.get("claim_text"), "domain": f.get("domain"), "allowed_graph_evidence_ids": f.get("allowed_graph_evidence_ids"), "raw_chunk": str(f.get("raw_chunk") or "")} for f in ((runtime_payload.get("selected_fact_plan") or {}).get("facts") or []) if isinstance(f, dict)]
-    seen_fids = {str(f.get("fact_id") or "").strip() for f in compact_facts if str(f.get("fact_id") or "").strip()}
-    comp_by_bid = {k.strip(): v.strip() for ln in str(companion_text or "").splitlines() if ":" in ln.strip().lstrip("-*").strip() for k, v in [ln.strip().lstrip("-*").strip().split(":", 1)] if k.strip().startswith("bul_unify_") and v.strip()}
-    slot_map = (runtime_payload.get("proof_pool_metadata") or {}).get("unify_bullet_slot_bundle_map_resolved") or UNIFY_BULLET_SLOT_BUNDLE_MAP
-    for c_row in canon_bullets:
-        bid = str(c_row.get("fact_id") or "").strip() if isinstance(c_row, dict) else ""
-        if bid and bid not in seen_fids and bid in allowed_fact_ids:
-            seen_fids.add(bid)
-            m_reb = str(slot_map.get(bid) or "").strip() if isinstance(slot_map, dict) else ""
-            # A finalized companion bullet is backed by its slot's role-episode bundle, not by the base-resume
-            # bullet that happens to share its ID, so the judge reads that bundle's verified prose as evidence.
-            m_rows = hydrate_judge_allowed_fact_packet_rows(existing_facts=[], target_ids=[m_reb], repo_root=repo_root, compact_schema=True) if m_reb else []
-            m_raw = str(m_rows[0].get("raw_chunk") or "") if m_rows else ""
-            compact_facts.append({"fact_id": bid, "role_episode_bundle_id": m_reb or None, "claim_text": comp_by_bid.get(bid) or str(c_row.get("claim_text") or ""), "domain": c_row.get("domain") or "Unify Consulting finalized companion bullet", "allowed_graph_evidence_ids": [bid, *([m_reb] if m_reb else [])], "raw_chunk": m_raw or str(c_row.get("claim_text") or "")})
     def _pre_x2(cand_p: dict[str, Any], cand_px2: dict[str, Any]) -> list[dict[str, Any]]:
         return [g.to_dict() for g in run_unify_narrative_x2_gates(narrative_sentence=str(cand_p.get("narrative_sentence") or "").strip(), parsed_output=cand_px2, claim_ledger=list(cand_p.get("claim_ledger") or []), jd_text=runtime_payload["jd_text"], briefing_text=str(runtime_payload.get("briefing") or ""), runtime_generation_status=runtime_generation_status, companion_bullet_texts=companion_text or None, companion_bullets_status=str(companion_context.get("status") or "UNKNOWN"), companion_bullets_reason=str(companion_context.get("reason") or ""), candidate_name=candidate_name, provider_requested=args.provider, provider_attempted=args.provider, model_name=model_name, raw_output=json.dumps(cand_px2, ensure_ascii=False, separators=(",", ":")), x1d_judges=[], allowed_fact_ids=allowed_fact_ids, artifacts_dir=artifact_dir, srfs_source_fact_slice_gate_active=srfs_slice_x2_active, proof_pool_metadata=pp_x2, proof_pool_ref=str(pool.proof_pool_ref or ""), proof_pool_digest=str(pool.proof_pool_digest or ""))]
-    raw_output, parsed, x1d, accepted = run_unify_narrative_v2_healing_loop(messages=messages, provider_payload=provider_payload, provider_name=str(args.provider), raw_output=raw_output, parsed=parsed, runtime_payload=runtime_payload, artifact_dir=artifact_dir, runtime_generation_status=runtime_generation_status, companion_text=companion_text, judge_keys=judge_keys, judge_mode=judge_mode, allowed_fact_packet=build_judge_allowed_fact_packet(facts=compact_facts, allowed_fact_ids=allowed_fact_ids, role_header=emp_header, repo_root=repo_root, role_scope_evidence=role_scope_judge_evidence((runtime_payload.get("proof_pool_metadata") or {}).get("selected_graph_evidence_plan"))), targeting_context={"target_title": str(runtime_payload.get("target_title") or ""), "target_company": str(runtime_payload.get("target_company") or ""), "jd_text": str(runtime_payload.get("jd_text") or ""), "briefing": str(runtime_payload.get("briefing") or ""), "targeting_only": True}, run_x2_fn=_pre_x2, sync_artifacts_fn=lambda cp, cr: _sync(cp, cr, "")[4] or cp)
+    raw_output, parsed, x1d, accepted = run_unify_narrative_v2_healing_loop(messages=messages, provider_payload=provider_payload, provider_name=str(args.provider), raw_output=raw_output, parsed=parsed, runtime_payload=runtime_payload, artifact_dir=artifact_dir, runtime_generation_status=runtime_generation_status, companion_text=companion_text, judge_keys=judge_keys, judge_mode=judge_mode, allowed_fact_packet=runtime_payload[SELECTOR_EVIDENCE_PACKET_KEY], targeting_context={"target_title": str(runtime_payload.get("target_title") or ""), "target_company": str(runtime_payload.get("target_company") or ""), "jd_text": str(runtime_payload.get("jd_text") or ""), "briefing": str(runtime_payload.get("briefing") or ""), "targeting_only": True}, run_x2_fn=_pre_x2, sync_artifacts_fn=lambda cp, cr: _sync(cp, cr, "")[4] or cp)
     if accepted and isinstance(parsed, dict):
         provider_result_data["raw_model_output"] = raw_output or ""
         write_json(artifact_dir / "provider_response.json", provider_result_data)
@@ -268,7 +267,7 @@ def _finalize_ibm_narrative_v2(ctx: dict[str, Any]) -> dict[str, Any]:
         failed_ids = set(pre_judge_failed_gate_ids(gates))
         return [g for g in gates if str(g.get("gate_id") or "") in failed_ids]
     def _run_ibm_det_x2(c_narr: str, c_led: list[dict[str, Any]], c_px2: dict[str, Any], c_cov: dict[str, Any], c_raw_x2: str) -> list[str]:
-        return [str(g.get("gate_id") or "") for g in _ibm_det_x2_failures(c_narr, c_led, c_px2, c_cov, c_raw_x2)]
+        return failed_gate_reasons(_ibm_det_x2_failures(c_narr, c_led, c_px2, c_cov, c_raw_x2))
     def _gate_reasons(fails: list[dict[str, Any]]) -> str:
         return "; ".join(f"{g.get('gate_id')}: {str(g.get('failure_reason') or 'failed')[:400]}" for g in fails[:8])
     narrative, claim_ledger, canon_doc, coverage, usage_doc, parsed_for_x2, raw_output_for_x2 = _sync_ibm(parsed, raw_output)
@@ -280,8 +279,8 @@ def _finalize_ibm_narrative_v2(ctx: dict[str, Any]) -> dict[str, Any]:
         usage_snap = usage_path.read_bytes() if usage_path.is_file() else None
         draft_raw, draft_parsed = raw_output, parsed
         cos_diag = cosine_echo_diagnostic_summary(narrative, companion_bullets_as_list(companion_text))
-        floors = narrative_rewrite_floor_statement(max_words=NARRATIVE_MAX_WORDS, max_chars=NARRATIVE_MAX_CHARS)
-        pre_msgs = [*messages, {"role": "assistant", "content": raw_output}, {"role": "user", "content": f"DETERMINISTIC_X2_REVISION: the draft failed section invariants: [{_gate_reasons(pre_x2_fails)}]. Companion echo diagnostic: {cos_diag}. Rewrite narrative_sentence and claim_ledger from scratch in one crisp executive sentence at IBM synthesizing 2 to 4 concrete delivered technical capabilities attested in the companion IBM bullets using ', establishing' clause structure, cite ONLY literal bul_ibm_001..bul_ibm_005 IDs (max 2 per clause row). {narrative_bullet_cosine_rule()} Return one JSON object only. {floors}"}]
+        floors = narrative_rewrite_floor_statement(max_words=NARRATIVE_MAX_WORDS, max_chars=NARRATIVE_MAX_CHARS) + f" Use {role_narrative_comma_rule()}."
+        pre_msgs = [*messages, {"role": "assistant", "content": raw_output}, {"role": "user", "content": f"DETERMINISTIC_X2_REVISION: the draft failed section invariants: [{_gate_reasons(pre_x2_fails)}]. Companion echo diagnostic: {cos_diag}. Fix only what those checks name in narrative_sentence, keep the work the rest of it tells, and update claim_ledger to match: one crisp executive sentence at IBM. {ibm_need_wording_rule(runtime_payload, companion_text)} Cite for each clause the ALLOWED_SOURCE_FACT_IDS whose statement tells that work (max 2 per clause row). {narrative_bullet_cosine_rule()} Return one JSON object only. {floors}"}]
         pre_receipt: dict[str, Any] = {"attempted": True, "accepted": False, "initial_failed_gates": list(pre_x2_failed), "turns": []}
         # One rewrite turn plus one follow-up naming any invariant the rewrite itself broke.
         for turn in range(2):
@@ -313,7 +312,7 @@ def _finalize_ibm_narrative_v2(ctx: dict[str, Any]) -> dict[str, Any]:
             if usage_snap is not None:
                 usage_path.write_bytes(usage_snap)
         write_json(artifact_dir / "ibm_narrative_prejudge_rewrite_receipt.json", pre_receipt)
-    ibm_fact_packet = build_judge_allowed_fact_packet(facts=list((runtime_payload.get("selected_fact_plan") or {}).get("facts") or []), allowed_fact_ids=allowed_fact_ids, role_header=emp_header, repo_root=repo_root, role_scope_evidence=role_scope_judge_evidence((runtime_payload.get("proof_pool_metadata") or {}).get("selected_graph_evidence_plan")))
+    ibm_fact_packet = runtime_payload[SELECTOR_EVIDENCE_PACKET_KEY]
     ibm_targeting = {"target_title": str(runtime_payload.get("target_title") or ""), "target_company": str(runtime_payload.get("target_company") or ""), "jd_text": str(runtime_payload.get("jd_text") or ""), "briefing": str(runtime_payload.get("briefing") or ""), "targeting_only": True}
     default_ibm_j = tuple(get_section_judge_policy("ibm_narrative").required_judge_providers) or ("slot1_judge", "openai_chatgpt")
     if preflight_blocked and not judge_allowed_mock:

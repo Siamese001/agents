@@ -10,10 +10,13 @@ from apps_rg.prompt_assembly.contracts import EvidenceSource, PromptAssemblyInpu
 from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     BULLET_GERUND_CAP_ALTERNATIVE,
     EMPLOYMENT_BULLET_TAUGHT_JUDGE_CHECKS,
+    bullet_banned_words_rule,
     bullet_cliche_opener_rule,
     bullet_clause_cadence_rule,
     bullet_figure_stacking_prompt_rule,
     bullet_result_as_achieved_rule,
+    bullet_resultless_slots_rule,
+    resultless_bullet_slot_ids,
     taught_judge_checks_rule,
 )
 from apps_rg.prompt_assembly.e0_examples import resolve_e0_for_section
@@ -28,7 +31,7 @@ from apps_rg.runtime.contracts.writer_limits_ssot import (
     limit_text,
 )
 from apps_rg.runtime.dispatch.input_authority_prompt_block import finalize_section_compiled_with_proof_pool
-from apps_rg.runtime.judges.writer_taught_judge_checks import judge_check_questions
+from apps_rg.runtime.judges.writer_taught_judge_checks import judge_check_questions, whole_resume_bullet_voice_rule
 from apps_rg.runtime.judges.section_role_needs_block import render_writer_role_needs_block, section_role_needs
 from apps_rg.runtime.sections.executive_summary_pa import (
     _ordered_allowed_source_fact_ids,
@@ -125,6 +128,8 @@ def _legacy_i0(
         if reserved_terms
         else ""
     )
+    resultless_rule = bullet_resultless_slots_rule(resultless_bullet_slot_ids(runtime_payload.get("selected_fact_plan")))
+    resultless_line = f"{resultless_rule}\n" if resultless_rule else ""
     needs_block = render_writer_role_needs_block(
         "unify_bullets", section_role_needs("unify_bullets", runtime_payload.get("selected_fact_plan"))
     )
@@ -171,7 +176,7 @@ def _legacy_i0(
         f"POOL: each PROVIDER_MODEL path emits a full {bullet_count}-bullet set with semantically distinct framing; "
         "Claude selector picks best variant per slot. "
         "Each slot must use the slot-specific metric_outcome_usage_contract from C0: use exactly its one "
-        "selected_metric_outcome_id, surface its metric/surface_tokens in bullet_text, set metric_raw to that "
+        "selected_metric_outcome_id, state in bullet_text what that metric names as that contract says, set metric_raw to that "
         "one ID, and record the same one ID in change_log.metric_outcome_ids[]. Numeric claims are allowed only "
         "when supplied by the slot's selected_metric_outcome_id OR when verified same-bundle team-scaling and "
         "IP-led revenue figures explicitly appear in that slot's allowed_fact_packet and executive_scope_signals "
@@ -187,6 +192,7 @@ def _legacy_i0(
         "replayable audit proof bundles or protecting regulated deployment governance). A capability-only "
         "statement such as a framework, service, or platform with no result is invalid and will be rejected; "
         f"never omit any of the {bullet_count} allocated slots ({bullet_ids_str}).\n"
+        f"{resultless_line}"
         "No first person; no em dash; no inline source tags; no narrative paragraph; max 4 consecutive JD words. "
         "Cite ONLY bul_unify_* and linked fact_* source ids — never reference other employers' ids (bul_ibm_*, bul_insurtech_*, "
         "bul_ey_*) anywhere in the output (bullets, claim_ledger, selected_fact_plan, or change_log).\n\n"
@@ -209,11 +215,11 @@ def _legacy_i0(
         f"use noun compounds or {BULLET_GERUND_CAP_ALTERNATIVE} instead). "
         f"{bullet_result_as_achieved_rule()} "
         f"{bullet_cliche_opener_rule()} "
+        f"{bullet_banned_words_rule('unify_bullets')} "
         f"{bullet_figure_stacking_prompt_rule()} {bullet_overlap_rule()} "
         f"{taught_judge_checks_rule(EMPLOYMENT_BULLET_TAUGHT_JUDGE_CHECKS, judge_check_questions('unify_bullets'))} "
-        "Dense mechanism "
-        "inventory is allowed in at most one bullet (no comma-stack of routing/orchestration/gating/"
-        "traces across bullets). CROSS-SECTION DIFFERENTIATION: Slalom owns bi-temporal knowledge-graph "
+        f"{whole_resume_bullet_voice_rule()} "
+        "CROSS-SECTION DIFFERENTIATION: Slalom owns bi-temporal knowledge-graph "
         "and 'GraphRAG' retrieval; NEVER emit the term 'GraphRAG' in Unify bullets (even if a graph skill ID "
         "contains that substring). For Unify's agentic platform control-plane slot, foreground deterministic "
         "route policies, sandboxed tool execution, and replayable audit "
@@ -270,8 +276,8 @@ def compile_unify_bullets_prompt(
             f"Synthesize exactly {bullet_count} Unify bullets ({bullet_ids_str}) by composing proof from "
             f"{GRAPH_BULLET_EVIDENCE_PACK_MARKER} and bound_skills. "
             "Use TARGET_TITLE, JD_TEXT, and BRIEFING only for emphasis and ordering — not as proof. "
-            "Every bullet must carry one approved slot metric_outcome_id, visibly surface that outcome "
-            "in bullet_text, and record it in change_log.metric_outcome_ids. "
+            "Every bullet must carry one approved slot metric_outcome_id, state in bullet_text what it "
+            "names, in the wording its slot contract asks for, and record it in change_log.metric_outcome_ids. "
             f"Return one JSON object with bullets[{bullet_count}], complete claim_ledger, jd_alignment (themes + "
             "targeting_only flags), change_log with role_episode_bundle_id/skill_ids_used/"
             "fact_ids_used/metric_outcome_ids per slot, and self_check."

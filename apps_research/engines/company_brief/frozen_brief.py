@@ -256,6 +256,13 @@ def _require_judged(condition: bool, reason: str) -> None:
         raise FrozenBriefUnjudgedError(f"frozen brief has no recorded judge pass ({reason}); {REFREEZE_HINT}")
 
 
+def _current_brief_pass_mark() -> float:
+    """Today's brief judge pass mark: a brief frozen under a lower mark must be judged again."""
+    from apps_eval.graders.judge.v3_registry import JudgeRubricRegistryV3  # noqa: PLC0415
+
+    return float(JudgeRubricRegistryV3.load().get_profile(BRIEF_JUDGE_PROFILE).pass_threshold)
+
+
 def _validate_frozen_judges(entry: Mapping[str, Any]) -> None:
     """Both judges passed the frozen text when it was frozen; raise :class:`FrozenBriefUnjudgedError` if not."""
     from apps_research.integrations.apps_rg_handoff import (  # noqa: PLC0415
@@ -297,8 +304,8 @@ def _validate_frozen_judges(entry: Mapping[str, Any]) -> None:
     score = _float(brief.get("normalized_unit_score"))
     threshold = _float(brief.get("pass_threshold"))
     _require_judged(
-        score is not None and threshold is not None and score >= threshold,
-        "the brief judge score is below its threshold",
+        score is not None and threshold is not None and score >= max(threshold, _current_brief_pass_mark()),
+        "the brief judge score is below its threshold or the current pass mark",
     )
     _require_judged(bool(str(brief.get("judge_model_id") or "").strip()), "the brief judge model is not recorded")
     sidecar = entry.get("handoff_sidecar")

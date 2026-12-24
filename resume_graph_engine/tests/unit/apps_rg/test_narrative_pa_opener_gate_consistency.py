@@ -59,6 +59,34 @@ def test_narrative_pa_prompts_do_not_suggest_forbidden_openers() -> None:
         )
 
 
+def _refused_by_the_check(section_id: str) -> set[str]:
+    """Every word of either opener list the lane's own check refuses as a first word."""
+    from apps_rg.runtime.validators import narrative_mechanical_x2 as m
+
+    if section_id in ("unify_narrative", "ibm_narrative"):
+        words = {*m.EXEC_SUMMARY_MECHANICAL_OPENERS, *m.NARRATIVE_FORBIDDEN_LEADIN_PREPOSITIONS}
+        return {w for w in words if not m.check_narrative_forbidden_opener(f"{w} the platform.")[0]}
+    return set(m.ROLE_EPISODE_REFUSED_OPENING_WORDS)
+
+
+def test_every_intro_writer_is_told_each_opening_word_its_check_refuses() -> None:
+    """On 12/23 a Unify draft opened "As ...": the check refused it and the prompt had named "At" alone."""
+    from apps_rg.runtime.sections.section_prompt_judge_alignment import collect_section_prompt_corpus
+
+    prompts = {
+        **_rendered_opener_prompts(),
+        **{s: collect_section_prompt_corpus(s) for s in ("slalom_narrative", "insurtech_narrative")},
+    }
+    for section_id, text in prompts.items():
+        told = re.findall(r"REFUSED OPENING WORDS: [^:]*: ([^.]*)\.", text)
+        assert len(told) == 1, section_id
+        refused = _refused_by_the_check(section_id)
+        # The candidate's own name is refused by the check and never printed to a writer.
+        name = refused & {"amit"}
+        assert bool(name) == (section_id in ("slalom_narrative", "insurtech_narrative")), section_id
+        assert {"as", "in"} <= refused and set(told[0].split(", ")) == refused - name, section_id
+
+
 def test_ibm_narrative_pa_names_deterministic_gate_ids() -> None:
     text = Path(ibm_narrative_pa.__file__).read_text(encoding="utf-8")
     assert "x2_ibm_narrative_forbidden_opener" in text

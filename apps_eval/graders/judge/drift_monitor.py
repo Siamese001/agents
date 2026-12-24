@@ -376,7 +376,7 @@ def build_drift_flywheel_escalation_payload(
         "remediation_tier": "TIER_B_OR_C_ATOMIC_HITL",
         "auto_apply_permitted": False,
         "never_auto_lower_judge_floors": True,
-        "protected_floors": {"resume_engine_x1d": 0.80, "outreach_engine_x1d": 0.85},
+        "protected_floors": {"resume_engine_x1d": 0.85, "outreach_engine_x1d": 0.85},
         "root_cause_codes": sorted(causes),
         "finding_digest": finding_digest,
         "violations": list(violations),

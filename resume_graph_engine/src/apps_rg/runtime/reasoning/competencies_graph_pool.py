@@ -2124,6 +2124,7 @@ def align_competency_category_display_labels(
     """
     from apps_rg.runtime.sections.competency_category_labels import (
         apply_backed_category_header,
+        drop_repeated_category_headers,
         skill_graph_wording,
     )
 
@@ -2180,6 +2181,7 @@ def align_competency_category_display_labels(
                 supports_hpc=supports_hpc,
             )
             apply_backed_category_header(cat)
+        drop_repeated_category_headers(cats)
     return parsed
 
 

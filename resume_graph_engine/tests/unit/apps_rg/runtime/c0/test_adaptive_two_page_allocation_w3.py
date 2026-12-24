@@ -48,8 +48,12 @@ def test_ethos_insurer_cto_proves_the_elevated_credential_and_expands_actuarial_
         for row in plan["assignments"]
         if row["section_id"] == "executive_summary"
     }
-    # No lane is preset beyond the two current roles; the fourth claim proves the FSA credential this JD elevates.
-    assert {"slalom", "unify"}.issubset(exec_lanes)
+    # The leadership claim is the Unify team's (operator decision of 12/22/2026: the 105-person team stays in the
+    # Slalom section); the fourth claim proves the FSA credential this JD elevates.
+    assert "unify" in exec_lanes
+    exec_roots = {row["root_id"] for row in plan["assignments"] if row["section_id"] == "executive_summary"}
+    assert "reb_unify_platform_commercialization_leadership" in exec_roots
+    assert "reb_slalom_engineering_practice_leadership" not in exec_roots
     (gap,) = plan["optional_slot_decisions"]
     assert (gap["decision"], gap["reason"]) == ("filled", "covers_uncovered_credential")
     assert gap["employer_lane"] in exec_lanes & {"early_career", "ey", "insurtech"}
@@ -149,10 +153,12 @@ def test_saas_svp_engineering_compresses_early_career_and_ey_and_drops_the_unnee
     assert counts["unify_bullets"] == 6
     assert plan["mandate_route"]["requires_commercial_pairing"] is True
     # This JD elevates no summary credential, so no early-career claim is forced in: the fourth claim is
-    # dropped with its reason recorded and the three required claims cover both current roles.
+    # dropped with its reason recorded. The leadership claim is the Unify team's, so the Slalom role may be told
+    # by its own section alone (operator decision of 12/22/2026).
     exec_rows = [row for row in plan["assignments"] if row["section_id"] == "executive_summary"]
     assert len(exec_rows) == 3
-    assert {row["employer_lane"] for row in exec_rows} == {"slalom", "unify"}
+    assert "reb_unify_platform_commercialization_leadership" in {row["root_id"] for row in exec_rows}
+    assert "reb_slalom_engineering_practice_leadership" not in {row["root_id"] for row in exec_rows}
     (gap,) = plan["optional_slot_decisions"]
     assert gap["decision"] == "dropped"
     assert gap["reason"]

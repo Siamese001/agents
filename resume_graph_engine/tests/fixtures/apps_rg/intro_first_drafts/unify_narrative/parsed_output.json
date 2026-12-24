@@ -1,0 +1,27 @@
+{
+ "parsed": {
+  "jd_alignment": {
+   "targeting_rationale": "The sentence leads with team leadership, then agentic platform productization and AI compliance, which follows the two fixed role needs. The job description and briefing shaped emphasis only.",
+   "selected_jd_themes": [
+    "Lead the development team",
+    "Compliance of AI systems",
+    "Agent and AI platform ownership"
+   ],
+   "selected_briefing_themes": [
+    "Human oversight and controlled AI operation"
+   ],
+   "jd_used_as_proof": false,
+   "briefing_used_as_proof": false
+  },
+  "claim_ledger": [
+   {
+    "claim_text": "Directed an engineering organization that grew from 8 to 28 people, turned core functions of the agentic AI platform into reusable commercial products, and established AI oversight and automatic compliance checks for regulated financial institutions.",
+    "source_fact_ids": [
+     "reb_unify_platform_commercialization_leadership",
+     "reb_unify_regulated_enterprise_ai_governance"
+    ]
+   }
+  ],
+  "narrative_sentence": "Directed an engineering organization that grew from 8 to 28 people, turned core functions of the agentic AI platform into reusable commercial products, and established AI oversight and automatic compliance checks for regulated financial institutions."
+ }
+}

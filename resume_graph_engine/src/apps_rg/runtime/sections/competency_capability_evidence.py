@@ -262,6 +262,22 @@ HELD_INTERNAL_COMPETENCY_SKILL_IDS: frozenset[str] = frozenset(
 )
 
 
+def skill_row_held_from_skills_section(row: Mapping[str, Any]) -> bool:
+    """Whether a graph skill row's own fields keep it out of the Skills section and every packet that shows one:
+    the operator holds it, it is not active, or its support level is not for outside readers."""
+    from apps_rg.fact_inventory.skills_graph.constants import OPERATOR_HOLD_MODES
+    from apps_rg.runtime.c0.c03_resume_graph_contracts import ACTIVE_STATUSES, BLOCKED_SUPPORT_LEVELS
+
+    def field(name: str) -> str:
+        return str(row.get(name) or "").strip().upper()
+
+    return (
+        field("operator_hold_mode") in OPERATOR_HOLD_MODES
+        or field("activation_status") not in ACTIVE_STATUSES
+        or field("support_level") in BLOCKED_SUPPORT_LEVELS
+    )
+
+
 @lru_cache(maxsize=1)
 def operator_held_skill_ids() -> frozenset[str]:
     """Skills the operator holds out of external claims (``operator_hold_mode``, graph skill rows).
@@ -270,20 +286,18 @@ def operator_held_skill_ids() -> frozenset[str]:
     list one (``skill_x1_x2_x3_exit_control`` reached a run's Skills section as "independent
     assessment, enforcement and single disposition"), so the competencies lane reads the hold too.
     """
-    from apps_rg.fact_inventory.skills_graph.constants import OPERATOR_HOLD_MODES
-
     return frozenset(
         str(row.get("skill_id") or "").strip()
         for row in load_augmented_skills_graph().get("skill_rows") or ()
         if isinstance(row, dict)
         and str(row.get("skill_id") or "").strip()
-        and str(row.get("operator_hold_mode") or "").strip().upper() in OPERATOR_HOLD_MODES
+        and skill_row_held_from_skills_section(row)
     )
 
 
 def is_held_internal_competency_skill_id(skill_id: Any) -> bool:
     """Return True if a skill must not surface in Skills output or judge packets: an internal
-    C03/unindexed skill, one the operator holds out of external claims, or one whose name a cold
+    C03/unindexed skill, one the operator holds out of external claims, an inactive one, or one whose name a cold
     reader cannot read because it spells a name coined inside the candidate's engine
     (``competency_skill_clarity.skill_name_cold_reader_clear``). Only the Skills section reads this
     hold; the same skills still back bullets and every other section."""
@@ -303,6 +317,13 @@ def is_held_internal_competency_skill_id(skill_id: Any) -> bool:
 
 VISIBLE_GRAPH_TERMS_MIN = 3
 VISIBLE_GRAPH_TERMS_MAX = 3
+
+
+def skills_section_source_sentences(skill_id: Any, row: Mapping[str, Any]) -> list[str]:
+    """The source sentences of a graph skill row the Skills section may show; none for a held or inactive skill."""
+    if is_held_internal_competency_skill_id(skill_id) or skill_row_held_from_skills_section(row):
+        return []
+    return [str(text) for text in row.get("source_snippets") or ()]
 
 
 def _source_fact_root_id(raw: Any) -> str:

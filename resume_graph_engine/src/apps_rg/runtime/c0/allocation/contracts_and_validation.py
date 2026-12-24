@@ -177,6 +177,12 @@ class _Slot:
     fill_rule: str = ""
     # Elevated credentials a gap-fill slot treats as requirements of its section.
     gap_fill_credential_ids: tuple[str, ...] = ()
+    # The role episode a gap-fill slot may tell a second approved figure of when no other row qualifies.
+    second_result_root_id: str = ""
+    # An open summary claim: the approved metrics whose figure the summary's writer is not shown
+    # (c0_fact_anchor.approved_claim_states_figures), and the leadership episode told beside it.
+    masked_figure_metric_ids: tuple[str, ...] = ()
+    leadership_root_id: str = ""
     # Competencies term slots of an executive-level role carry the Skills seniority layout
     # (competency_term_slots.COMPETENCIES_SENIORITY_LAYOUT_EXECUTIVE): with operator-confirmed tags in
     # the pool, a category holds at most one hands-on term, and a slot its category's executive terms
@@ -228,6 +234,9 @@ def _slot_from_row(row: Mapping[str, Any]) -> _Slot:
         optional=bool(row.get("optional")),
         fill_rule=str(row.get("fill_rule") or "").strip(),
         gap_fill_credential_ids=tuple(_strings(row.get("gap_fill_credential_ids"))),
+        second_result_root_id=str(row.get("second_result_root_id") or "").strip(),
+        masked_figure_metric_ids=tuple(_strings(row.get("masked_figure_metric_ids"))),
+        leadership_root_id=str(row.get("leadership_root_id") or "").strip(),
         competency_seniority_layout=str(row.get("competency_seniority_layout") or "").strip(),
         competency_category_term_floor=max(0, int(row.get("competency_category_term_floor") or 0)),
     )

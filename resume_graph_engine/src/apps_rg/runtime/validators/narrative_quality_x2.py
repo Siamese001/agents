@@ -38,6 +38,7 @@ from apps_rg.runtime.quality.rare_term_lexicon import RareTermLexicon
 from apps_rg.runtime.quality.text_units import (
     compute_reference_ngram_recall,
     tokenize_text as _tokenize,
+    without_negated_terms,
 )
 from apps_rg.runtime.validators.bullet_ngram_overlap_x2 import (
     compute_max_ngram_overlap_multi_reference,
@@ -138,7 +139,8 @@ def check_narrative_technical_specificity(
 ) -> NarrativeQualityResult:
     """Require ≥1 named mechanism or technology token from the mechanism vocab."""
     vocab = mechanism_vocab if mechanism_vocab is not None else MECHANISM_VOCAB
-    tokens = set(_tokenize(text))
+    # A hyphenated compound names each of its parts: "hybrid-cloud workloads" names cloud.
+    tokens = {part for token in _tokenize(without_negated_terms(text)) for part in (token, *token.split("-"))}
     hits = list(vocab & tokens)
     passed = len(hits) >= 1
     return NarrativeQualityResult(

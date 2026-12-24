@@ -39,7 +39,7 @@ from apps_rg.runtime.spine.c0_fec_compose import merge_compiled_prompt_artifact_
 from apps_rg.runtime.spine.section_x3_finalize import finalize_section_lane_x3
 from apps_rg.runtime.validators.headline_x2 import evaluate_headline_literal_grounding, has_valid_headline_prefix, headline_word_count, recite_canonical_segments_to_bundle_facts, repair_headline_segment_citations_for_grounding, run_headline_x2_gates, validate_raw_headline_claim_ledger
 from apps_rg.runtime.validators.proof_pool_source_fact_validation import write_x2_source_fact_pool_receipt
-from .blind_judge_and_loop import apply_headline_content_signal_repair, retry_headline_proof_shape, retry_headline_word_and_pipe, retry_provider_for_parse
+from .blind_judge_and_loop import apply_headline_content_signal_repair, headline_judge_packet, retry_headline_proof_shape, retry_headline_word_and_pipe, retry_provider_for_parse
 from .evidence_firewall import BRIEFING_DEFAULT, HEADLINE_JSON_OUTPUT_STATUSES, HEADLINE_MAX_OUTPUT_TOKENS, JD_TEXT_DEFAULT, LANE_KEY, PROMPT_ID, REPO_ROOT, TARGET_COMPANY_DEFAULT, TARGET_TITLE_DEFAULT, TRACE_RUNTIME_PATH_DEFAULT, build_headline_allowed_fact_packet, build_runtime_payload, coerce_segment_claim_ledger_rows, collect_employer_names_lower, extract_candidate_name_tokens, sha16, snapshot_raw_jd_alignment, sync_selected_fact_plan_required_ids, write_json
 from .prompt_and_generate import normalize_parsed_output, parse_model_json
 from .x2_invariants import headline_proof_bundle_labels, headline_resume_native_clarity_report, infer_product_quality, snapshot_needs_headline_proof_retry, write_x2_gate_outputs
@@ -198,7 +198,7 @@ def _finalize_headline_v2(ctx: dict[str, Any]) -> dict[str, Any]:
             if isinstance(cl := parsed.setdefault("change_log", []), list):
                 cl.append({"operation": "recite_canonical_segments_to_bundle_facts", "reason": "canonical positioning segments re-cited to registry linked_source_fact_ids", "receipt_ref": "headline_bundle_recitation_receipt.json"})
     if isinstance(parsed, dict) and claim_ledger and headline_line:
-        rep_led, rec_rec = repair_headline_segment_citations_for_grounding(headline_line=headline_line, parsed_output=parsed, claim_ledger=claim_ledger)
+        rep_led, rec_rec = repair_headline_segment_citations_for_grounding(headline_line=headline_line, parsed_output=parsed, claim_ledger=claim_ledger, allowed_fact_packet=headline_judge_packet(runtime_payload, allowed_fact_ids))
         if rec_rec.get("any_changed"):
             claim_ledger = parsed["claim_ledger"] = rep_led
             write_json(artifact_dir / "headline_segment_recitation_receipt.json", rec_rec)

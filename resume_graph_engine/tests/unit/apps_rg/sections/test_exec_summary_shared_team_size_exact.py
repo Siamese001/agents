@@ -3,8 +3,8 @@
 Run 519a2dfdd69d (run 40): the summary wrote "Led 100+ software engineers and data leaders" while
 the Slalom narrative wrote "105 software engineers and data leaders", the same team two ways. The
 summary prompt's lower-bound rule used "105 -> 100+" as its example, the summary was never told the
-shared team size, and the number gate accepted the rounded floor. Operator decision (run
-ea8f794a4f80): "In both. Summary keeps 'Led 105', the Slalom section says it too." A shared team
+shared team size, and the number gate accepted the rounded floor. Since the operator
+decision of 12/22/2026 the summary shares the Unify team's size, not the 105. A shared team
 size now has no sanctioned lower bound; every other figure keeps today's rules.
 """
 from __future__ import annotations

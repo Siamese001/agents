@@ -938,11 +938,15 @@ def _bullet_line_limits() -> str:
         BULLET_MIN_WORDS,
     )
 
-    from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import bullet_figure_stacking_prompt_rule
+    from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
+        bullet_figure_stacking_prompt_rule,
+        bullet_one_work_rule,
+    )
 
     return (
         f"Every bullet stays one sentence of at least {BULLET_MIN_WORDS} words and at most {BULLET_MAX_CHARS} "
-        f"characters, with at most {BULLET_MAX_GERUNDS} -ing verbs. {bullet_figure_stacking_prompt_rule()}"
+        f"characters, with at most {BULLET_MAX_GERUNDS} -ing verbs. {bullet_figure_stacking_prompt_rule()} "
+        f"{bullet_one_work_rule()}"
     )
 
 
@@ -1091,8 +1095,8 @@ def run_bullet_judge_llm_rewrite(
                 f"Return only these bullet slots ({open_slots}), each revised so its named defect is gone; code keeps "
                 "the other bullets. Use ONLY each slot's assigned ALLOWED_SOURCE_FACT_IDS and "
                 f"verified slot metrics, keeping pairwise within-section cosine <= {limit_text(within_section_cosine_max())} "
-                "and zero generic "
-                f"consulting phrases. {_bullet_line_limits()} Return one compact JSON object only, with \"bullets\" "
+                "and no word from the BANNED WORDS list above. "
+                f"{_bullet_line_limits()} Return one compact JSON object only, with \"bullets\" "
                 "and \"claim_ledger\" holding just those slots."
             ),
         },

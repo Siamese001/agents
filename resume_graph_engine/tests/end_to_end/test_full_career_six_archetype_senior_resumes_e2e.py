@@ -168,13 +168,17 @@ def test_six_archetype_full_career_senior_resume_e2e(
     assert spec["expected_credential"] in plan["credential_elevation_ids"]
     assert plan["mandate_route"]["requires_commercial_pairing"] is spec["require_commercial_pairing"]
 
-    # Three required summary claims, always spanning both current roles. The fourth claim is filled only when
+    # Three required summary claims. The leadership claim is the Unify team's with its $22M, and the 105-person team
+    # stays in the Slalom section (operator decision of 12/22/2026). The fourth claim is filled only when
     # the JD needs it (jd_requirement_coverage.JD_REQUIREMENT_GAP_FILL_RULE); no lane is preset for it.
     exec_rows = [row for row in plan["assignments"] if row["section_id"] == "executive_summary"]
-    exec_lanes = {row["employer_lane"] for row in exec_rows}
     dropped = "executive_summary:claim:04" in plan["budget_receipt"]["dropped_optional_slot_ids"]
     assert len(exec_rows) == (3 if dropped else 4)
-    assert {"slalom", "unify"}.issubset(exec_lanes)
+    exec_lanes = {row["employer_lane"] for row in exec_rows}
+    exec_roots = {row["root_id"] for row in exec_rows}
+    assert "reb_unify_platform_commercialization_leadership" in exec_roots
+    assert "reb_slalom_engineering_practice_leadership" not in exec_roots
+    assert [row["section_id"] for row in plan["assignments"] if "$22M" in str(row.get("metric_text") or "")] == ["executive_summary"]
     # A credential the JD elevates into the summary always has a claim that proves it.
     summary_credentials = filter_executive_summary_credential_elevation_ids(plan["credential_elevation_ids"])
     exec_plan = {"allocation_assignments": exec_rows}
@@ -271,6 +275,6 @@ def test_six_archetype_full_career_senior_resume_e2e(
         section_id="executive_summary",
         candidate_text=exec_text,
     )
-    assert failed_eval["score"] == failed_eval["threshold"] == 0.85
+    assert failed_eval["score"] == 0.85 < failed_eval["threshold"]
     assert failed_eval["pass"] is False
     assert failed_eval["decisive_failure"] is True

@@ -21,10 +21,17 @@ from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     BULLET_PROOF_QUANTIFIED_METRIC,
     BULLET_SIBLING_FIGURES_KEY,
     bullet_business_outcome_proof_rule,
-    bullet_metric_detail_note,
+    bullet_unquantified_metric_note,
+    approved_result_wordings,
+    bullet_quantified_proof_note,
     bullet_sibling_figures_rule,
     experience_bullet_mandatory_proof,
+    resultless_bullet_slot_ids,
+    slot_business_outcome,
+    slot_own_intent,
+    slot_own_signals,
 )
+from apps_rg.runtime.judges.intro_fact_packet import intro_writer_evidence_block
 from apps_rg.runtime.judges.judge_evidence_statements import mask_unallocated_figures
 from apps_rg.runtime.base_resume_employment import employment_time_window, role_episode_bundle_title
 from apps_rg.runtime.sections.ibm_graph_role_episode_registry import (
@@ -193,6 +200,32 @@ def approved_promotable_metric_evidence(
             }
         )
     return out
+
+
+def ibm_approved_result_wordings(metric: str) -> tuple[str, ...]:
+    """The approved wordings of an IBM result with no figure: the metric's text and its own approved claim sentence.
+
+    Only an approved, promotable outcome that states no held figure has a second wording, and only the claim
+    recorded for that same outcome; ``()`` when the metric states a figure (its wording is free).
+    """
+    text = " ".join(str(metric or "").split())
+    nodes = _ibm_metric_outcome_nodes()
+    for mid in PROMOTABLE_METRIC_OUTCOME_IDS:
+        node = nodes.get(mid) or {}
+        if text and " ".join(str(node.get("metric") or "").split()).casefold() == text.casefold():
+            claim = str(node.get("claim_text") or "")
+            return approved_result_wordings(text, "" if scan_forbidden_metrics_in_text(claim) else claim)
+    return approved_result_wordings(text)
+
+
+def ibm_approved_wordings_by_slot(plan_facts: list[dict[str, Any]]) -> dict[str, tuple[str, ...]]:
+    """slot id -> the approved wordings its writer copies word for word (``ibm_approved_result_wordings``)."""
+    return {
+        str(fact.get("fact_id") or ""): wordings
+        for fact in plan_facts
+        if isinstance(fact, dict) and (wordings := ibm_approved_result_wordings(str(fact.get("metric_raw") or "")))
+    }
+
 
 IBM_FORBIDDEN_C0_PROMPT_SUBSTRINGS: tuple[str, ...] = (
     "CANONICAL IBM FACTS",
@@ -479,6 +512,7 @@ def format_ibm_role_episode_evidence_pack(
         for fid in ordered:
             header_lines.append(f"- {fid}")
 
+    evidence = intro_writer_evidence_block(runtime_payload) if section_id == "ibm_narrative" else ""
     _plan_fact_by_slot: dict[str, dict[str, Any]] = {}
     for _pf in (plan.get("facts") or []):
         if isinstance(_pf, dict):
@@ -516,6 +550,8 @@ def format_ibm_role_episode_evidence_pack(
                 header_lines.append(f"- {_metric_label(mid)}")
         else:
             header_lines.append("- (none - all active slots are qualitative; do NOT emit numeric metrics)")
+    elif section_id == "ibm_narrative" and evidence:
+        header_lines.append("\nPROMOTABLE_METRIC_OUTCOME_IDS: none. This sentence states no figure; the bullets carry them.")
     else:
         header_lines.append(
             "\nPROMOTABLE_METRIC_OUTCOME_IDS "
@@ -526,6 +562,12 @@ def format_ibm_role_episode_evidence_pack(
 
     header = "\n".join(header_lines)
 
+    if section_id == "ibm_narrative" and evidence:
+        # The judges' own rows, word for word. Every other episode of the employer stays out: the writer could
+        # build its sentence on work the judges were never shown.
+        out = f"{header}\n\n{evidence}"
+        assert_ibm_role_episode_evidence_pack_has_no_forbidden_leaks(out)
+        return out
     if section_id == "ibm_narrative":
         blocks = [_format_narrative_bundle_block(b, skill_index=_skill_rows_by_id()) for b in packet["role_episode_bundles"]]
         out = header + "\n\n" + "\n\n".join(blocks)
@@ -552,6 +594,7 @@ def format_ibm_role_episode_evidence_pack(
     if isinstance(meta, dict):
         meta["ibm_bullet_slot_bundle_map_resolved"] = dict(resolved_slot_map)
     active_slots = [s for s in IBM_BULLET_SLOT_IDS if s in _plan_fact_by_slot] if _plan_fact_by_slot else list(IBM_BULLET_SLOT_IDS)
+    _resultless_slots = resultless_bullet_slot_ids(plan)
     slot_blocks: list[str] = []
     grounding_corpora: list[str] = []
     for slot_id in active_slots:
@@ -578,18 +621,23 @@ def format_ibm_role_episode_evidence_pack(
 
         _raw_outcome = str(bundle.get("claim_outcome") or "").strip()
         if is_qualitative_slot:
-            _slot_outcome = "Qualitative business outcome only (do NOT emit any numeric metric from bundle metadata)."
+            _slot_outcome = (
+                "none approved for this slot"
+                if slot_id in _resultless_slots
+                else "Qualitative business outcome only (do NOT emit any numeric metric from bundle metadata)."
+            )
         else:
-            _slot_outcome = _raw_outcome
-        # A qualitative slot keeps its episode's verified results, stated without their figures: the
-        # allocation gave the slot no figure (each figure appears once per resume), not no result.
+            _slot_outcome = slot_business_outcome(plan, bundle_id, _raw_outcome)
+        # A qualitative slot keeps its episode's verified results, stated without their figures, unless the prompt
+        # tells it that it has no approved result: the figure is withheld because another line of the resume states
+        # that result, and told again in words it reads as a second gain (both reviewers refused it for IBM's $10M).
         _results_without_figure = (
             [
                 str(row.get("claim_text") or "").strip()
                 for row in approved_promotable_metric_evidence(section_id, bundle_ids={bundle_id})
                 if str(row.get("claim_text") or "").strip()
             ]
-            if is_qualitative_slot
+            if is_qualitative_slot and slot_id not in _resultless_slots
             else []
         )
 
@@ -603,7 +651,7 @@ def format_ibm_role_episode_evidence_pack(
             f"  graph_business_outcome: {_slot_outcome}",
             "  executive_scope_signals:",
         ]
-        for sig in bundle.get("executive_scope_signals") or []:
+        for sig in slot_own_signals(plan, bundle_id, bundle.get("executive_scope_signals")):
             lines.append(f"    - {sig}")
         _slot_anchor = _slot_fact.get("fact_anchor") if isinstance(_slot_fact.get("fact_anchor"), dict) else {}
         _raw_chunk = str(
@@ -622,7 +670,7 @@ def format_ibm_role_episode_evidence_pack(
         _unanchored_jargon = IBM_UNANCHORED_JARGON
         _arch_signals = [
             str(sig).strip()
-            for sig in (bundle.get("architecture_scope_signals") or [])
+            for sig in slot_own_signals(plan, bundle_id, bundle.get("architecture_scope_signals"))
             if str(sig).strip()
             and not (
                 _raw_chunk
@@ -640,12 +688,15 @@ def format_ibm_role_episode_evidence_pack(
         for _result in _results_without_figure:
             lines.append(
                 f"  verified_result_without_figure: {mask_unallocated_figures(_result, frozenset())} "
-                "(this slot states no figure: state this result in words without its number, or leave it out)"
+                "(this slot states no figure: state this result in words without its number)"
             )
         lines.append(
-            "  bullet_intent: Compose a qualitative, outcome-oriented bullet grounded in slot_fact_story with NO numeric metric."
+            "  bullet_intent: Compose a bullet grounded in slot_fact_story that says what was done and what it was for. "
+            "This slot has no approved result: state none, and no number."
+            if is_qualitative_slot and slot_id in _resultless_slots
+            else "  bullet_intent: Compose a qualitative, outcome-oriented bullet grounded in slot_fact_story with NO numeric metric."
             if is_qualitative_slot
-            else f"  bullet_intent: {bundle.get('bullet_intent')}"
+            else f"  bullet_intent: {slot_own_intent(plan, bundle_id, bundle.get('bullet_intent'))}"
         )
         lines.append("  graph_bundle_story:")
         lines.append(f"    claim_action: {bundle.get('claim_action')}")
@@ -655,17 +706,17 @@ def format_ibm_role_episode_evidence_pack(
         if _story or _raw_chunk:
             lines.append(
                 "  slot_fact_story (X1D GRADING ANCHOR — this bullet MUST restate THIS activity "
-                "and restrict ALL technical mechanism phrasing strictly to verbatim bound_skills.allowed_phrases "
-                "and verbatim_grounding_anchor/raw_chunk atoms; NEVER invent ungrounded technical sub-phrases "
-                "such as 'dimensional BI semantic views' or 'metadata lineage controls' unless present verbatim "
-                "below. EVERY bullet must ALSO satisfy ALL of: "
+                "and name ONLY technical mechanisms that bound_skills.allowed_phrases or the "
+                "verbatim_grounding_anchor/raw_chunk below name, said in plain words (RESTATE SOURCE WORDING PLAINLY); "
+                "NEVER invent ungrounded technical sub-phrases such as 'dimensional BI semantic views' or 'metadata "
+                "lineage controls' that nothing below names. EVERY bullet must ALSO satisfy ALL of: "
                 "(1) open with an active executive verb that claims no more ownership than this slot's evidence "
                 "states (a delivery verb such as Built, Delivered, Designed or Architected; Led, Directed or Owned "
                 "only for what a statement says the candidate led, directed or owned, with the object that "
                 "statement gives: owning a role within an effort is not owning the effort; never "
                 "the ledger's weak verb like 'Conducted'); (2) carry an organizational scale signal "
                 "(enterprise/portfolio/cross-functional); (3) name >=1 concrete technology or "
-                "mechanism token grounded verbatim below — a bullet with zero named tech fails "
+                "mechanism that the evidence below names — a bullet with zero named tech fails "
                 "the deterministic specificity gate even when the story is faithful):"
             )
             # The writer is never handed a held figure this slot may not state (the hold gate's own
@@ -681,11 +732,12 @@ def format_ibm_role_episode_evidence_pack(
             # allocation froze the proof on the plan fact); a mechanism-label metric is a delivery detail.
             _proof_kind, _proof_text = experience_bullet_mandatory_proof(_slot_fact)
             if _mr and _proof_kind == BULLET_PROOF_QUANTIFIED_METRIC:
+                _wordings = ibm_approved_result_wordings(_mr)
                 lines.append(
-                    f"    approved_metric: {_mr} (MANDATORY: include this exact quantified metric proof in bullet_text within the single sentence)"
+                    f"    approved_metric: {_wordings[0] if _wordings else _mr} ({bullet_quantified_proof_note(_mr, _wordings[0] if _wordings else '')})"
                 )
             elif _mr:
-                lines.append(f"    approved_metric: {_mr} ({bullet_metric_detail_note()})")
+                lines.append(f"    approved_metric: {_mr} ({bullet_unquantified_metric_note(_mr, _proof_text)})")
                 if _proof_kind == BULLET_PROOF_BUSINESS_OUTCOME and _proof_text:
                     lines.append(f"    {bullet_business_outcome_proof_rule(_proof_text)}")
             else:
@@ -694,7 +746,7 @@ def format_ibm_role_episode_evidence_pack(
                 lines.append(f"    {_sibling_rule}")
 
         if skill_ids:
-            lines.append("  bound_skills (graph authority — verbatim allowed_phrases anchors only):")
+            lines.append("  bound_skills (graph authority — allowed_phrases anchors only):")
             for sid in skill_ids:
                 sk = skill_index.get(sid) or {}
                 phrases = redact_ibm_held_figures(", ".join(list(sk.get("allowed_phrases") or [])[:5]), slot_id=slot_id)
@@ -747,6 +799,7 @@ def format_ibm_role_episode_evidence_pack(
     judge_block = render_judge_evidence_block(
         statements,
         role_needs_block=render_writer_role_needs_block(section_id, section_role_needs(section_id, plan)),
+        bullet_lane=section_id.endswith("_bullets"),
     )
     out = header + "\n\n" + "\n\n".join(slot_blocks) + (f"\n\n{judge_block}" if judge_block else "")
     assert_ibm_role_episode_evidence_pack_has_no_forbidden_leaks(out)

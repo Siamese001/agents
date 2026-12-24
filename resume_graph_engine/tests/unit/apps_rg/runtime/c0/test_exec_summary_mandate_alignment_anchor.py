@@ -182,12 +182,13 @@ def test_multi_track_jd_executive_summary_anchors_are_unchanged() -> None:
         bundle["section_plans"]["executive_summary"], mandate_route=plan["mandate_route"]
     )
     assert not any(spec.get("mandate_alignment_first") for spec in exec_specs)
-    # Pinned anchors of the required claims for the multi-track bank mandate. The IBM claim moved off
-    # reb_ibm_nlp_ml_decision_support when its 20% result was held: no fact places that result at IBM.
+    # Pinned anchors of the required claims for the multi-track bank mandate. Claim 2 is the Unify team since the
+    # operator decision of 12/22/2026. The IBM claim moved off reb_ibm_nlp_ml_decision_support when its 20% result
+    # was held: no fact places that result at IBM.
     rows = _exec_rows(plan)
     assert {slot: row["root_id"] for slot, row in rows.items() if slot != "executive_summary:claim:04"} == {
         "executive_summary:claim:01": "reb_unify_regulated_enterprise_ai_governance",
-        "executive_summary:claim:02": "reb_slalom_engineering_practice_leadership",
+        "executive_summary:claim:02": "reb_unify_platform_commercialization_leadership",
         "executive_summary:claim:03": "reb_ibm_cognitive_business_decision_support",
     }
     # Derivatives stress testing elevates the actuarial credential, so claim 4 is a claim whose own

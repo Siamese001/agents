@@ -345,6 +345,45 @@ def test_recovery_revision_turns_and_other_lanes_still_reach_the_writer(monkeypa
     assert rb.recovered_opening_draft("unify_bullets", opening) is None
 
 
+def test_a_bullet_retry_in_recovery_reaches_the_writer_and_never_gets_the_saved_draft_back(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """The retry note is a user turn, so the retry was taken for the opening call and got the refused draft again."""
+    from apps_rg.runtime.judges.bullet_pool_claude_selector import PoolSelectionResult
+    from apps_rg.runtime.providers import section_provider_call as spc
+    from apps_rg.runtime.reasoning import bullet_lane_generation as generation
+
+    _bind(monkeypatch, tmp_path, _finished_lane(tmp_path / "first", FAIL_S3))
+    asked: list[str] = []
+
+    def writer(**kwargs: Any) -> Any:
+        def generate(_profile: Any, prompt: Any, **_k: Any) -> Any:
+            asked.append("\n".join(block.content for block in prompt.prompt_blocks))
+            raise RuntimeError("the stub writer was reached")
+
+        return SimpleNamespace(generate=generate)
+
+    monkeypatch.setattr(spc, "build_section_provider_gateway", writer)
+    monkeypatch.setattr(
+        generation,
+        "run_claude_bullet_pool_selection",
+        lambda **_: PoolSelectionResult(
+            merged_parsed={"bullets": [], "claim_ledger": []}, selections=[], judge_output=None, selection_mode="test", source_path_by_slot={}
+        ),
+    )
+    ids = tuple(str(b["bullet_id"]) for b in BULLETS)
+    payload = {"messages": [{"role": "user", "content": "Write"}], "force_new_seed": True, "_reasoning_section_lane": "ibm_bullets"}
+    try:
+        generation.generate_bullet_lane_with_sc_and_claude(
+            section_lane="ibm_bullets", slot_kind="bullets", provider_payload=payload, provider_profile="external_claude",
+            parse_model_json=lambda text: (json.loads(text), ""), normalize_parsed=lambda p: p, artifact_dir=tmp_path,
+            required_bullet_ids=ids, targeting_context={}, judge_mode="blocked_if_unavailable", use_sc_path=True,
+        )  # fmt: skip
+    except RuntimeError:
+        pass
+    assert asked and all("RETRY:" in prompt for prompt in asked)
+
+
 def test_only_a_lane_a_real_judge_failed_has_a_base(tmp_path: Path) -> None:
     lanes = {
         "passed": _finished_lane(tmp_path / "a", PASS_ALL),

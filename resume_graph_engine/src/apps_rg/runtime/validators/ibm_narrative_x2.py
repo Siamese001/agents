@@ -7,7 +7,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
-from apps_rg.runtime.contracts.writer_limits_ssot import narrative_bullet_cosine_max
+from apps_rg.runtime.contracts.writer_limits_ssot import ROLE_NARRATIVE_MAX_COMMAS, narrative_bullet_cosine_max
 from apps_rg.runtime.contracts.metric_lexical_primitives import ibm_held_metric_figures_label
 from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import employer_team_relation_gates, reserved_detail_gates
 from apps_rg.runtime.validators.narrative_mandate_scope_x2 import narrative_team_mandate_scope_gates
@@ -949,13 +949,13 @@ def run_ibm_narrative_x2_gates(
     )
 
     comma_count = narrative_sentence.count(",")
-    stacked_summary = comma_count >= 5 or narrative_sentence.count(";") >= 2
+    stacked_summary = comma_count > ROLE_NARRATIVE_MAX_COMMAS or narrative_sentence.count(";") >= 2
     add(
         "x2_no_five_bullet_roll_up_tone",
         not stacked_summary,
         comma_count,
-        "<5 commas",
-        "Reads like stacked bullet summary.",
+        f"<{ROLE_NARRATIVE_MAX_COMMAS + 1} commas",
+        f"Reads like stacked bullet summary: {comma_count} commas, at most {ROLE_NARRATIVE_MAX_COMMAS} allowed.",
     )
 
     add(

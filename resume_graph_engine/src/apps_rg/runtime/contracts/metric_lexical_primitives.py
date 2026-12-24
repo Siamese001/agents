@@ -137,6 +137,9 @@ _HELD_NUMBER_WORDS: Final[dict[str, str]] = {
     "50": "fifty",
 }
 _HELD_PERCENT_UNIT = r"(?:%|percent\b|per\s+cent\b)"
+# "30-40%", "$10-15M": the unit is written once, after the second end, and belongs to both.
+_RANGE_END = rf"(?:\d+(?:\.\d+)?|{'|'.join(_HELD_NUMBER_WORDS.values())})"
+_RANGE_JOIN = r"\s*(?:-|\u2013|\u2014|\bto\b)\s*"
 _HELD_MILLION_UNIT = r"(?:mm|mn|mil|million|m)\b"
 _HELD_CURRENCY_PREFIX = r"(?:US\s*\$|\$|\bUSD\s*)"
 _HELD_CURRENCY_SUFFIX = r"(?:dollars|usd)\b"
@@ -149,8 +152,13 @@ def _held_figure_pattern(figure: str) -> re.Pattern[str]:
     digits = rf"{re.escape(number)}(?:\.0+)?"
     word = _HELD_NUMBER_WORDS.get(number)
     if figure.endswith("%"):
+        # A range with this figure at either end is one figure: masking one end left "30-[held figure]".
+        unit = rf"\s*-?\s*(?:{_HELD_PERCENT_UNIT}|pct\b)"
+        end = rf"(?:{digits}|{word})" if word else digits
         # A whole number only: "150%" and "0.50%" are not "50%".
         alternatives = [
+            rf"(?<![\w.$]){end}{_RANGE_JOIN}{_RANGE_END}{unit}",
+            rf"(?<![\w.$]){_RANGE_END}{_RANGE_JOIN}{end}{unit}",
             rf"(?<![\d.]){digits}\s*-?\s*{_HELD_PERCENT_UNIT}",
             # "30 pct" / "30pct" as prose, never inside an identifier such as skill_nps_25pct
             rf"(?<![\w.]){digits}\s*-?\s*pct\b",
@@ -160,7 +168,19 @@ def _held_figure_pattern(figure: str) -> re.Pattern[str]:
         return re.compile("|".join(alternatives), re.IGNORECASE)
     # Held dollar figures are whole millions ("$15M").
     full = re.escape(f"{int(number) * 1_000_000:,}")
+    end = rf"(?:{digits}|{word})" if word else digits
+    signed, unit = rf"(?:{_HELD_CURRENCY_PREFIX}\s*)", rf"(?:\s*-?\s*{_HELD_MILLION_UNIT})"
     alternatives = [
+        # A range with this figure at either end is one figure: $10-15M, $15M to $20M, $10 to 15 million
+        *(
+            rf"(?<![\w.,$]){signed}{first}{unit}?{_RANGE_JOIN}{signed}?{second}{unit}"
+            for first, second in ((end, _RANGE_END), (_RANGE_END, end))
+        ),
+        # 10 to 15 million
+        *(
+            rf"(?<![\w.,$]){first}(?:\s*million)?{_RANGE_JOIN}{second}\s*-?\s*(?:mm|mn|million)\b"
+            for first, second in ((end, _RANGE_END), (_RANGE_END, end))
+        ),
         # $15M, $15MM, $15 mn, $15-million, USD 15M, US$15 million
         rf"{_HELD_CURRENCY_PREFIX}\s*{digits}\s*-?\s*{_HELD_MILLION_UNIT}",
         # $15,000,000 / 15,000,000 dollars (never $15,000,000,000)
@@ -492,14 +512,54 @@ QUANTIFIED_METRIC_OUTCOME_RE: Final[re.Pattern[str]] = re.compile(
 )
 
 
+# "Fortune 500 clients", "a Fortune-500 client", "Global 2000 clients", "S&P 500 clients": the number names a
+# published list that ranks companies. It counts nothing the work did, so it states no result.
+_COMPANY_RANK_RE: Final[re.Pattern[str]] = re.compile(
+    r"\b(?:(?:fortune|forbes|ftse|inc\.?|am\s?law|russell|s\s?&\s?p)(?:\s+global)?[\s-]+\d[\d,]*|global[\s-]+(?:500|1,?000|2,?000|5,?000))\b"
+    r"(?:\s*(?:/|-|\u2013|\bto\b)\s*\d[\d,]*\b)?",
+    re.IGNORECASE,
+)
+
+
+def without_company_ranks(value: str) -> str:
+    """``value`` less the rank of each company list it names ("Fortune 500 clients" -> "clients")."""
+    return _COMPANY_RANK_RE.sub(" ", str(value or ""))
+
+
 def is_quantified_metric_outcome_text(value: str) -> bool:
     """True when ``value`` expresses a concrete quantified outcome rather than a qualitative surface."""
-    text = str(value or "").strip()
+    text = without_company_ranks(value).strip()
     if not text:
         return False
     if extract_exact_metric_value_unit(text)[0]:
         return True
     return bool(QUANTIFIED_METRIC_OUTCOME_RE.search(text))
+
+
+_OPENING_COUNT_RE: Final[re.Pattern[str]] = re.compile(r"^\d[\d,]*\+?\s+[a-z]", re.IGNORECASE)
+
+
+def metric_has_own_figure(value: str) -> bool:
+    """True when a metric states a quantified outcome, or opens with the count of what was done ("28 carrier CISO,
+    internal audit, and regulator cloud-adoption objections resolved"). A size named further in ("handoffs across a
+    20-member team") or a published rank ("Fortune 500 clients") is no figure of the metric's own."""
+    text = " ".join(without_company_ranks(value).split())
+    return bool(text) and (is_quantified_metric_outcome_text(text) or bool(_OPENING_COUNT_RE.match(text)))
+
+
+_PERCENT_RE: re.Pattern[str] = re.compile(r"\b\d[\d,.]*\s?%")
+_PERCENT_SETTING_RE: re.Pattern[str] = re.compile(
+    r"\b\d[\d,.]*\s?%\s+(?:confidence\s+)?(?:margin|floor|threshold|cutoff|tolerance|limit)\b", re.IGNORECASE
+)
+
+
+def states_only_configured_shares(value: str) -> bool:
+    """True when every share ``value`` gives is a setting of the thing built ("a 20% confidence margin and
+    65% floor"), not something the work achieved. "Gross margin expansion" is an achievement: the share is
+    followed by "gross"."""
+    text = str(value or "")
+    shares = _PERCENT_RE.findall(text)
+    return bool(shares) and len(shares) == len(_PERCENT_SETTING_RE.findall(text))
 
 
 def canonicalize_unify_gate_metric_text(text: str) -> str:
@@ -743,7 +803,7 @@ __all__ = [
     "ibm_held_metric_figures_label", "ibm_held_metric_spellings", "ibm_section_held_figures",
     "held_figures_for_section", "SUMMARY_LEVEL_HELD_FIGURE_SECTIONS", "VALUE_BAR_SECTION_ID", "ibm_held_figure_slot_id", "planned_ibm_held_figures",
     "redact_ibm_held_figures", "scan_held_figures", "scan_ibm_held_figures", "strip_held_figures",
-    "is_quantified_metric_outcome_text", "one_significant_digit_lower_bound", "renders_sanctioned_lower_bound",
+    "is_quantified_metric_outcome_text", "metric_has_own_figure", "without_company_ranks", "one_significant_digit_lower_bound", "renders_sanctioned_lower_bound",
     "metric_surface_tokens", "metric_token_visible_in_text", "narrative_ledger_tokens",
     "normalize_dollar_token", "normalize_metric_signature", "normalize_numeric_token",
     "proof_fact_surface_tokens", "semantic_overlap_tokens", "stem_token", "surface_norm",

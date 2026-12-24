@@ -17,28 +17,17 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import CONSULTING_DELIVERY_PHRASES
 from apps_rg.runtime.validators.bullet_ngram_overlap_x2 import (
     compute_max_ngram_overlap_multi_reference,
 )
 from apps_rg.runtime.validators.narrative_quality_x2 import (
     MECHANISM_VOCAB,
-    NARRATIVE_CONSULTING_PHRASES,
     NARRATIVE_STRONG_VERBS,
 )
 
 # Generic consulting-delivery phrases that demote a senior engineering role arc.
-GENERIC_CONSULTING_PHRASES: frozenset[str] = NARRATIVE_CONSULTING_PHRASES | frozenset({
-    "delivered consulting engagements",
-    "consulting delivery",
-    "client delivery engagements",
-    "professional services delivery",
-    "managed client relationships",
-    "delivery oversight",
-    "stakeholder management",
-    "cross-functional collaboration",
-    "subject matter expertise",
-    "drove business outcomes",
-})
+GENERIC_CONSULTING_PHRASES: frozenset[str] = CONSULTING_DELIVERY_PHRASES
 
 # Architecture / platform mechanism signal (technical specificity proxy).
 ARCHITECTURE_MECHANISM_VOCAB: frozenset[str] = MECHANISM_VOCAB | frozenset({

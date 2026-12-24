@@ -5,10 +5,13 @@ from __future__ import annotations
 from typing import Any, Mapping, Sequence
 
 from apps_rg.runtime.c0.allocator_employer_weights import allocator_employer_weights
+from apps_rg.runtime.c0.c0_fact_anchor import approved_claim_states_figures
+from apps_rg.runtime.c0.summary_leadership_claim import choose_summary_leadership_claim, money_metric_texts
 from apps_rg.runtime.sections.unify_graph_role_episode_registry import load_unify_bullet_slot_contract
 from apps_rg.runtime.contracts.metric_lexical_primitives import planned_ibm_held_figures
 from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     EXEC_SUMMARY_INTERNAL_PLUMBING_ROOTS,
+    executive_summary_text_states_result,
     filter_executive_summary_credential_elevation_ids,
 )
 from apps_rg.runtime.c0.allocation.candidate_normalization import _candidate_sort_key
@@ -19,6 +22,7 @@ from apps_rg.runtime.c0.mandate_routing_engine import (
 )
 from apps_rg.runtime.c0.allocation.jd_requirement_coverage import (
     JD_REQUIREMENT_GAP_FILL_RULE,
+    LEADERSHIP_FOURTH_CLAIM_RULE,
     credential_ids_named_by_row,
 )
 from apps_rg.runtime.c0.allocation.contracts_and_validation import (
@@ -103,14 +107,6 @@ def _executive_summary_slot_specs(
         if has_non_plumbing_exec
         else exec_grouped_all
     )
-    available_exec_lanes = {
-        str(r.get("employer_lane") or "")
-        for bucket in exec_grouped.values()
-        for r in bucket["root"]
-        if r.get("authority_pass") is True
-        and any(s.get("authority_pass") is True for s in bucket["leaf_skill"])
-        and any(f.get("authority_pass") is True for f in bucket["source_fact"])
-    }
     def _exec_root_eligible(rid: str) -> bool:
         bkt = exec_grouped.get(rid)
         return bool(
@@ -120,9 +116,53 @@ def _executive_summary_slot_specs(
             and any(f.get("authority_pass") is True for f in bkt["source_fact"])
         )
 
-    def _exec_lane_has_metric(lane: str) -> bool:
+    def _summary_metrics(rid: str) -> dict[str, str]:
+        """The approved metrics the summary may state for ``rid``: id -> text."""
+        return {
+            str(m.get("candidate_id") or ""): str(m.get("metric") or "")
+            for m in exec_grouped[rid]["metric_outcome"]
+            if m.get("authority_pass") is True
+            and m.get("approved", True) is True
+            and (not m.get("section_eligibility") or "executive_summary" in m["section_eligibility"])
+        }
+
+    def _leadership_metric_ids(rid: str) -> tuple[str, ...]:
+        """The figures the leadership claim may state: money earned, or else any exact figure that is a result."""
+        exact = {
+            mid: text
+            for mid, text in _summary_metrics(rid).items()
+            if executive_summary_text_states_result(text) and all(extract_exact_metric_value_unit(text))
+        }
+        money = set(money_metric_texts(list(exact.values())))
+        return tuple(sorted(mid for mid, text in exact.items() if not money or text in money))
+
+    leadership = choose_summary_leadership_claim(
+        {
+            rid: (
+                next(r for r in bkt["root"] if r.get("authority_pass") is True),
+                list(_summary_metrics(rid).values()),
+            )
+            for rid, bkt in exec_grouped.items()
+            if _exec_root_eligible(rid)
+        }
+    )
+    leadership_root_id, leadership_index = "", 2
+    # A leadership episode with no approved result stays out of every summary (operator decision of 12/22/2026).
+    yielded_root_ids = leadership.yielded_root_ids
+    exec_grouped = {rid: bkt for rid, bkt in exec_grouped.items() if rid not in yielded_root_ids}
+    available_exec_lanes = {
+        str(r.get("employer_lane") or "")
+        for bucket in exec_grouped.values()
+        for r in bucket["root"]
+        if r.get("authority_pass") is True
+        and any(s.get("authority_pass") is True for s in bucket["leaf_skill"])
+        and any(f.get("authority_pass") is True for f in bucket["source_fact"])
+    }
+
+    def _exec_lane_has_metric(lane: str, without: str = "") -> bool:
         return any(
-            any(r.get("authority_pass") is True and str(r.get("employer_lane") or "") == lane for r in bkt["root"])
+            rid != without
+            and any(r.get("authority_pass") is True and str(r.get("employer_lane") or "") == lane for r in bkt["root"])
             and any(s.get("authority_pass") is True for s in bkt["leaf_skill"])
             and any(f.get("authority_pass") is True for f in bkt["source_fact"])
             and any(
@@ -131,9 +171,14 @@ def _executive_summary_slot_specs(
                 and all(extract_exact_metric_value_unit(str(m.get("metric") or "")))
                 for m in bkt["metric_outcome"]
             )
-            for bkt in exec_grouped.values()
+            for rid, bkt in exec_grouped.items()
         )
 
+    gap_fill_credential_ids = list(
+        filter_executive_summary_credential_elevation_ids(
+            route.get("credential_elevation_ids") or exec_plan.get("credential_elevation_ids") or ()
+        )
+    )
     slalom_eligible_roots = [
         rid
         for rid, bkt in exec_grouped.items()
@@ -143,7 +188,7 @@ def _executive_summary_slot_specs(
     ]
     if exec_profile == "ai_partnerships_gtm":
         claim1_lane = "slalom" if _exec_lane_has_metric("slalom") else next(
-            (l for l in ("unify", "ey", "ibm", "insurtech", "early_career") if _exec_lane_has_metric(l)),
+            (l for l in ("unify", "ey", "ibm", "insurtech", "early_career") if _exec_lane_has_metric(l, leadership.root_id)),
             next((l for l in ("slalom", "unify", "ey", "ibm", "insurtech", "early_career") if l in available_exec_lanes), "slalom"),
         )
         claim2_lane = (
@@ -155,42 +200,54 @@ def _executive_summary_slot_specs(
             tuple(l for l in ("ey", "unify", "ibm") if l in available_exec_lanes)
             or tuple(l for l in ("insurtech", "slalom", "early_career") if l in available_exec_lanes)
         )
+        # The three claims tell the partner work, so the leadership claim is a fourth one. A credential the
+        # posting elevates needs that place; the leadership claim then takes the second.
+        leadership_root_id = leadership.root_id
+        leadership_index = 2 if gap_fill_credential_ids else 4
     else:
-        claim1_lane = (
-            "unify"
-            if _exec_lane_has_metric("unify")
-            else next(
-                (l for l in ("slalom", "ey", "ibm", "insurtech", "early_career") if _exec_lane_has_metric(l)),
-                next((l for l in ("unify", "slalom", "ey", "ibm", "insurtech", "early_career") if l in available_exec_lanes), "unify"),
+        # Claim 1 tells other work than the leadership claim: a figure first, else any eligible episode.
+        other_lanes = {
+            str(r.get("employer_lane") or "")
+            for rid, bkt in exec_grouped.items()
+            if _exec_root_eligible(rid) and rid != leadership.root_id
+            for r in bkt["root"]
+        }
+        lane_order = ("unify", "slalom", "ey", "ibm", "insurtech", "early_career")
+        claim1_lane = next(
+            (l for l in lane_order if _exec_lane_has_metric(l, leadership.root_id)),
+            next((l for l in lane_order if l in other_lanes), ""),
+        )
+        if leadership.root_id and claim1_lane:
+            leadership_root_id = leadership.root_id
+            claim2_lane = ""
+        else:
+            claim1_lane = claim1_lane or next((l for l in lane_order if l in available_exec_lanes), "unify")
+            claim2_lane = (
+                "slalom"
+                if claim1_lane != "slalom" and slalom_eligible_roots
+                else (
+                    "unify"
+                    if "unify" in available_exec_lanes
+                    else next((l for l in ("ey", "ibm", "insurtech", "slalom", "early_career") if l in available_exec_lanes), "unify")
+                )
             )
-        )
-        reserve_scale_on_claim2 = (
-            _exec_root_eligible("reb_slalom_engineering_practice_leadership")
-            and (claim1_lane != "slalom" or len(slalom_eligible_roots) >= 2)
-        )
-        claim2_lane = (
-            "slalom"
-            if (reserve_scale_on_claim2 or (claim1_lane != "slalom" and slalom_eligible_roots))
-            else (
-                "unify"
-                if "unify" in available_exec_lanes
-                else next((l for l in ("ey", "ibm", "insurtech", "slalom", "early_career") if l in available_exec_lanes), "unify")
-            )
-        )
         claim3_lanes = (
             tuple(l for l in ("unify", "ey", "ibm") if l in available_exec_lanes)
             or tuple(l for l in ("insurtech", "slalom", "early_career") if l in available_exec_lanes)
             or ("ibm",)
         )
-    exec_claim_specs: tuple[tuple[str, tuple[str, ...]], ...] = (
+    exec_claim_specs: list[tuple[str, tuple[str, ...]]] = [
         (claim1_lane, ()),
         (claim2_lane, ()),
         ("", claim3_lanes) if len(claim3_lanes) > 1 else (claim3_lanes[0], ()),
-    )
+    ]
+    if leadership_root_id:
+        leadership_lane = next(str(r.get("employer_lane") or "") for r in exec_grouped[leadership_root_id]["root"] if r.get("authority_pass") is True)
+        exec_claim_specs[leadership_index - 1 : leadership_index] = [(leadership_lane, ())]
     mandate_alignment_first = _mandate_is_single_track_dominant(route)
     exec_slots: list[dict[str, Any]] = []
     for index, (employer_lane, allowed_lanes) in enumerate(exec_claim_specs, start=1):
-        has_metric = _exec_lane_has_metric(employer_lane) if employer_lane else any(_exec_lane_has_metric(l) for l in allowed_lanes)
+        has_metric = any(_exec_lane_has_metric(l, leadership_root_id) for l in ((employer_lane,) if employer_lane else allowed_lanes))
         exec_slot: dict[str, Any] = {
             "slot_id": f"executive_summary:claim:{index:02d}",
             "section_id": "executive_summary",
@@ -199,14 +256,37 @@ def _executive_summary_slot_specs(
         }
         if allowed_lanes:
             exec_slot["allowed_employer_lanes"] = allowed_lanes
+            if leadership_root_id:
+                exec_slot["leadership_root_id"] = leadership_root_id
+                exec_slot["masked_figure_metric_ids"] = [
+                    mid
+                    for rid in exec_grouped
+                    for mid, text in _summary_metrics(rid).items()
+                    if not approved_claim_states_figures(rid, text)
+                ]
+        if leadership_root_id and index == leadership_index:
+            exec_slot["bound_root_id"] = leadership_root_id
+            # The claim's figure is what its sentence states: the writer sees only an allocated one.
+            exec_slot["required_metric_ids"] = _leadership_metric_ids(leadership_root_id)
+            exec_slot["metric_required"] = bool(exec_slot["required_metric_ids"])
+            if index > 3:
+                exec_slot["fill_rule"] = LEADERSHIP_FOURTH_CLAIM_RULE
+        elif leadership_root_id or yielded_root_ids:
+            exec_slot["excluded_root_ids"] = tuple(rid for rid in (leadership_root_id, *yielded_root_ids) if rid)
+        exec_slot["yielded_root_ids"] = yielded_root_ids
         if mandate_alignment_first and not exec_slot["metric_required"]:
             exec_slot["mandate_alignment_first"] = True
         exec_slots.append(exec_slot)
+    if len(exec_slots) > 3:
+        return exec_slots
     # The fourth claim is optional and JD-driven, with no lane or root preset: the solver fills it
     # after the required claims, only with a row from a lane and root the summary does not use yet
     # that covers a requirement the other claims leave uncovered (a JD requirement line, or a
     # credential the mandate route elevates from the JD) and whose alignment is competitive with
-    # theirs; otherwise the slot is dropped and the summary keeps its required claims.
+    # theirs. The summary has at least four sentences and each states its own result, so when no such row
+    # qualifies the slot takes a second approved figure of the leadership claim (one figure is allocated per
+    # claim unit, and only an allocated figure may be written), where no other work is left without its own figure
+    # by it. Without one it is dropped.
     exec_slots.append(
         {
             "slot_id": "executive_summary:claim:04",
@@ -215,14 +295,37 @@ def _executive_summary_slot_specs(
             "employer_lane": "",
             "optional": True,
             "fill_rule": JD_REQUIREMENT_GAP_FILL_RULE,
-            "gap_fill_credential_ids": list(
-                filter_executive_summary_credential_elevation_ids(
-                    route.get("credential_elevation_ids") or exec_plan.get("credential_elevation_ids") or ()
-                )
-            ),
+            "excluded_root_ids": yielded_root_ids,
+            "second_result_root_id": leadership_root_id,
+            "gap_fill_credential_ids": gap_fill_credential_ids,
         }
     )
     return exec_slots
+
+
+def _cosell_work_left_out(
+    sec_plan: Mapping[str, Any],
+    route: Mapping[str, Any],
+    buckets: Mapping[str, Mapping[str, Sequence[Mapping[str, Any]]]],
+    slot_count: int,
+    *,
+    only_roots: Sequence[str] | set[str] | None = None,
+) -> bool:
+    """True when a section leaves its co-sell work out: the posting does not ask for it and enough other work is left."""
+    requirement_ids = set(sec_plan.get("canonical_jd_requirement_ids") or ())
+    if requirement_ids & PARTNER_ONLY_REQUIREMENT_IDS:
+        return False
+    fde_only = bool(route.get("fde_context")) or "forward_deployed_execution" in requirement_ids
+    if not fde_only and str(sec_plan.get("target_role_profile") or "") not in COSELL_OFF_MANDATE_PROFILES:
+        return False
+    other_work = sum(
+        1
+        for rid, bucket in buckets.items()
+        if rid not in COSELL_HEAVY_ROOT_IDS
+        and (only_roots is None or rid in only_roots)
+        and all(any(r.get("authority_pass") is True for r in bucket[kind]) for kind in ("root", "leaf_skill", "source_fact"))
+    )
+    return other_work >= slot_count
 
 
 def _default_slot_specs(
@@ -265,10 +368,16 @@ def _default_slot_specs(
             "unify_bullets: slot-to-role-episode contract contains an empty root",
             receipt={"schema_version": "resume_graph_allocation_failure_v1", "unsatisfied_constraints": ["unify_slot_role_episode_contract"]},
         )
+    exec_slots = _executive_summary_slot_specs(exec_plan, mandate_route=route)
+    # A leadership episode the summary passed over states no result, and a bullet without one is refused. Its
+    # role's narrative tells it (``c0_fact_anchor.select_disjoint_narrative_candidates``), not a bullet.
+    told_by_summary = {str(slot["bound_root_id"]) for slot in exec_slots if slot.get("bound_root_id")}
+    told_by_narrative = {rid for slot in exec_slots for rid in slot.get("yielded_root_ids") or ()}
     for section_id, all_claim_units in CANONICAL_BULLET_CLAIM_UNITS.items():
         if section_id not in section_plans or not all_claim_units:
             continue
         section_roots_map = _authority_rows_by_root(section_plans.get(section_id, {}))
+        excluded_root_ids = tuple(sorted(told_by_narrative & set(section_roots_map)))
         authorized_root_count = sum(
             1
             for bucket in section_roots_map.values()
@@ -287,6 +396,8 @@ def _default_slot_specs(
         active_count = max(0, min(int(requested_count), len(all_claim_units), authorized_root_count))
         if active_count == 0:
             continue
+        if active_count > authorized_root_count - len(excluded_root_ids):
+            excluded_root_ids = ()
         if section_id == "unify_bullets" and active_count < len(all_claim_units):
             # Keep numeric-outcome tail slots (Unify slot contract) prioritized alongside leading slots.
             tail_numeric = [
@@ -359,9 +470,30 @@ def _default_slot_specs(
                     ),
                     "metric_outcome_required": section_id == "unify_bullets",
                     "employer_lane": EMPLOYER_LANE_BY_SECTION[section_id],
+                    **({"excluded_root_ids": excluded_root_ids} if excluded_root_ids else {}),
                 }
             )
-    slots.extend(_executive_summary_slot_specs(exec_plan, mandate_route=route))
+    # The summary states the leadership episode's number, so the Unify bullets have one numbered episode less. A slot
+    # outside the numeric tail gives up its number when there are more such slots than episodes left.
+    unify_plan = section_plans.get("unify_bullets", {})
+    unify_buckets = _authority_rows_by_root(unify_plan)
+    unify_slot_count = sum(1 for slot in slots if slot["section_id"] == "unify_bullets")
+    cosell_left_out = _cosell_work_left_out(unify_plan, route, unify_buckets, unify_slot_count)
+    numbered_left = sum(
+        1
+        for root_id, bucket in unify_buckets.items()
+        if root_id not in told_by_summary
+        and not (cosell_left_out and root_id in COSELL_HEAVY_ROOT_IDS)
+        and any(r.get("authority_pass") is True and str(r.get("employer_lane") or "") == EMPLOYER_LANE_BY_SECTION["unify_bullets"] for r in bucket["root"])
+        and any(m.get("authority_pass") is True and extract_exact_metric_value_unit(str(m.get("metric") or ""))[0] for m in bucket["metric_outcome"])
+    )
+    numbered_slots = [slot for slot in slots if slot["section_id"] == "unify_bullets" and slot["metric_required"]]
+    tail_slot_ids = {f"unify_bullets:{unit}" for unit in load_unify_bullet_slot_contract().numeric_tail_slot_ids}
+    if told_by_summary and len(numbered_slots) > numbered_left:
+        spare = [slot for slot in reversed(numbered_slots) if slot["slot_id"] not in tail_slot_ids]
+        for slot in spare[: len(numbered_slots) - numbered_left]:
+            slot["metric_required"] = False
+    slots.extend(exec_slots)
     exec_profile = str(route.get("selector_profile") or exec_plan.get("target_role_profile") or "").strip()
     preferred_t1 = allocator_employer_weights().track1_candidates_for_profile(exec_profile)
     track_weights = dict(route.get("track_weights") or {})
@@ -437,8 +569,13 @@ def rank_candidate_pools(
             continue
         if str(spec.get("fill_rule") or "") == JD_REQUIREMENT_GAP_FILL_RULE:
             credential_ids = [str(cid) for cid in spec.get("gap_fill_credential_ids") or ()]
+            second_root = str(spec.get("second_result_root_id") or "")
             out[slot_id] = [
-                row for row in ranked if row.get("jd_requirement_ids") or credential_ids_named_by_row(row, credential_ids)
+                row
+                for row in ranked
+                if row.get("jd_requirement_ids")
+                or credential_ids_named_by_row(row, credential_ids)
+                or (second_root and str(row.get("root_id") or "") == second_root)
             ]
             continue
         out[slot_id] = diversify_slot_candidates(
@@ -488,31 +625,22 @@ def _raw_candidate_sets_from_section_plans(
     for raw_slot in slot_specs:
         slot = _slot_from_row(raw_slot)
         sec_plan = section_plans.get(slot.section_id) or {}
-        sec_profile = str(sec_plan.get("target_role_profile") or "")
-        sec_reqs = set(sec_plan.get("canonical_jd_requirement_ids") or ())
-        has_explicit_cosell = bool(sec_reqs & PARTNER_ONLY_REQUIREMENT_IDS)
         route = (
             dict(mandate_route)
             if isinstance(mandate_route, Mapping)
             else dict(sec_plan.get("mandate_route") or {})
         )
-        is_fde_only = bool(route.get("fde_context")) or ("forward_deployed_execution" in sec_reqs)
         requires_commercial = bool(route.get("requires_commercial_pairing"))
         employer_root_weights, employer_weights, enforce_career_band, primary_secondary_roots = compute_career_band_filter(
             section_id=slot.section_id, sec_plan=sec_plan, grouped_section_buckets=grouped_by_section[slot.section_id],
         )
-        cosell_roots = COSELL_HEAVY_ROOT_IDS
-        non_cosell_root_count = sum(
-            1
-            for rid, bkt in grouped_by_section[slot.section_id].items()
-            if rid not in cosell_roots
-            and (not enforce_career_band or rid in primary_secondary_roots)
-            and any(r.get("authority_pass") is True for r in bkt["root"])
-            and any(r.get("authority_pass") is True for r in bkt["leaf_skill"])
-            and any(r.get("authority_pass") is True for r in bkt["source_fact"])
-        )
         sec_slot_count = sum(1 for rs in slot_specs if str(rs.get("section_id") or "") == slot.section_id)
-        exec_scale_root_id = "reb_slalom_engineering_practice_leadership"
+        cosell_left_out = _cosell_work_left_out(
+            sec_plan, route, grouped_by_section[slot.section_id], sec_slot_count,
+            only_roots=primary_secondary_roots if enforce_career_band else None,
+        )
+        excluded_root_ids = {str(rid) for rid in raw_slot.get("excluded_root_ids") or ()}
+        required_metric_ids = {str(mid) for mid in raw_slot.get("required_metric_ids") or ()}
         exec_has_non_plumbing = (
             slot.section_id == "executive_summary"
             and any(
@@ -521,42 +649,12 @@ def _raw_candidate_sets_from_section_plans(
                 for rid, b in grouped_by_section[slot.section_id].items()
             )
         )
-        def _bkt_ok(rid: str) -> bool:
-            b = grouped_by_section[slot.section_id].get(rid)
-            return bool(
-                b
-                and any(r.get("authority_pass") is True for r in b["root"])
-                and any(s.get("authority_pass") is True for s in b["leaf_skill"])
-                and any(f.get("authority_pass") is True for f in b["source_fact"])
-            )
-        exec_slalom_roots = [
-            rid
-            for rid, b in grouped_by_section[slot.section_id].items()
-            if (not exec_has_non_plumbing or rid not in EXEC_SUMMARY_INTERNAL_PLUMBING_ROOTS)
-            and any(r.get("authority_pass") is True and str(r.get("employer_lane") or "") == "slalom" for r in b["root"])
-            and any(s.get("authority_pass") is True for s in b["leaf_skill"])
-            and any(f.get("authority_pass") is True for f in b["source_fact"])
-        ]
-        claim1_uses_slalom = any(
-            str(s.get("slot_id") or "") == "executive_summary:claim:01"
-            and str(s.get("employer_lane") or "") == "slalom"
-            for s in slot_specs
-        )
-        pin_scale_claim2 = (
-            slot.section_id == "executive_summary"
-            and sec_profile != "ai_partnerships_gtm"
-            and _bkt_ok(exec_scale_root_id)
-            and (len(exec_slalom_roots) >= 2 if claim1_uses_slalom else len(exec_slalom_roots) >= 1)
-        )
         rows: list[dict[str, Any]] = []
         for root_id, bucket in grouped_by_section[slot.section_id].items():
             if exec_has_non_plumbing and root_id in EXEC_SUMMARY_INTERNAL_PLUMBING_ROOTS:
                 continue
-            if pin_scale_claim2:
-                if slot.slot_id == "executive_summary:claim:02" and root_id != exec_scale_root_id:
-                    continue
-                if slot.slot_id == "executive_summary:claim:01" and root_id == exec_scale_root_id:
-                    continue
+            if root_id in excluded_root_ids or (raw_slot.get("bound_root_id") and root_id != raw_slot["bound_root_id"]):
+                continue
             if (
                 enforce_career_band
                 and not slot.employer_lane
@@ -567,21 +665,7 @@ def _raw_candidate_sets_from_section_plans(
                 and root_id not in primary_secondary_roots
             ):
                 continue
-            if (
-                is_fde_only
-                and not has_explicit_cosell
-                and not slot.required_root_id
-                and root_id in cosell_roots
-                and non_cosell_root_count >= sec_slot_count
-            ):
-                continue
-            if (
-                sec_profile in COSELL_OFF_MANDATE_PROFILES
-                and not has_explicit_cosell
-                and not slot.required_root_id
-                and root_id in cosell_roots
-                and non_cosell_root_count >= sec_slot_count
-            ):
+            if cosell_left_out and not slot.required_root_id and root_id in COSELL_HEAVY_ROOT_IDS:
                 continue
             roots = [row for row in bucket["root"] if row.get("authority_pass") is True]
             skills = [row for row in bucket["leaf_skill"] if row.get("authority_pass") is True]
@@ -595,6 +679,7 @@ def _raw_candidate_sets_from_section_plans(
                     not row.get("section_eligibility")
                     or slot.section_id in {str(v).strip() for v in (row.get("section_eligibility") or []) if str(v).strip()}
                 )
+                and (not required_metric_ids or str(row.get("candidate_id") or "") in required_metric_ids)
             ]
             if not roots or not skills or not facts:
                 continue
@@ -676,7 +761,7 @@ def _raw_candidate_sets_from_section_plans(
                             sec_plan=section_plans.get(slot.section_id) or {},
                         )
                         metric_boost = metric_alignment_boost(
-                            section_id=slot.section_id, metric_outcome_id=metric_id, target_role_profile=sec_profile
+                            section_id=slot.section_id, metric_outcome_id=metric_id, target_role_profile=str(sec_plan.get("target_role_profile") or "")
                         )
                         if metric_boost:
                             align_score = round(align_score + metric_boost, 6)
@@ -703,6 +788,9 @@ def _raw_candidate_sets_from_section_plans(
                             candidate["competency_bundle_id"] = slot.competency_bundle_id
                             candidate["skill_text"] = str(skill.get("skill_text") or "")
                         candidate["candidate_id"] = "alloc-cand:" + stable_digest(candidate)[:24]
+                        # Attached after the identity digest, like the tier below: the type says what the metric is.
+                        if metric_type := str((metric or {}).get("metric_type") or ""):
+                            candidate["metric_type"] = metric_type
                         # The operator-confirmed seniority tier is attached after the identity digest,
                         # so tagging a skill never changes a candidate's id; untagged rows carry no key.
                         seniority_tier = (

@@ -370,3 +370,41 @@ def test_retry32_runtime_reliability_is_an_evidence_bearing_grounding_token() ->
     assert ok is True, failure
     runtime = observed["segments"][0]
     assert "reliability" in runtime["grounded_tokens"]
+
+
+# --- The check reads the statements the writer was shown ---------------------------------------
+
+_GOVERNANCE_ROW = {
+    "fact_id": "reb_unify_regulated_enterprise_ai_governance",
+    "role_episode_bundle_id": "reb_unify_regulated_enterprise_ai_governance",
+    "claim_text": "Established automated compliance verification workflows",
+    "raw_chunk": "Steered enterprise AI governance and model-risk controls for regulated banking and financial-services deployments.",
+    "domain": "Compliance Automation & Model Risk",
+}
+
+
+def _grounding(phrase: str, packet: list[dict[str, object]] | None) -> tuple[bool, str | None]:
+    from apps_rg.runtime.validators.headline_x2 import evaluate_headline_literal_grounding
+
+    fact_id = str(_GOVERNANCE_ROW["fact_id"])
+    line = f"Agentic AI Platform Leader | {phrase} | {phrase} | {phrase}"
+    ok, _, reason = evaluate_headline_literal_grounding(
+        headline_line=line,
+        parsed_output={"headline_line": line, "selected_fact_plan": {"facts": [{k: _GOVERNANCE_ROW[k] for k in ("fact_id", "claim_text", "domain")}]}},
+        claim_ledger=[{"claim_text": phrase, "source_fact_ids": [fact_id]}],
+        proof_pool_metadata=None,
+        allowed_fact_ids={fact_id},
+        allowed_fact_packet=packet,
+    )
+    return ok, reason
+
+
+def test_a_pillar_is_read_against_the_statements_the_writer_was_shown() -> None:
+    """The writer read "regulated banking" in the row's statement; the check read only its one-line claim and refused the pillar."""
+    assert not _grounding("Banking AI Governance", None)[0]
+    assert _grounding("Banking AI Governance", [_GOVERNANCE_ROW]) == (True, None)
+
+
+def test_a_pillar_no_shown_statement_backs_is_still_refused() -> None:
+    ok, reason = _grounding("Genomics Laboratory Robotics", [_GOVERNANCE_ROW])
+    assert not ok and "Genomics Laboratory Robotics" in str(reason)

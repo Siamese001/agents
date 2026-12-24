@@ -235,6 +235,16 @@ def classify_lane_proof_bundle_completeness(run_dir: Path) -> str:
     return "COMPLETE"
 
 
+# Set by a job-intro lane whose citable list (``allowed_fact_ids``) is narrower than its evidence contract.
+EVIDENCE_CONTRACT_FACT_IDS_KEY = "evidence_contract_fact_ids"
+
+
+def evidence_contract_fact_ids(runtime_payload: dict[str, Any]) -> set[str]:
+    """The ids of the section's evidence contract: its own list when the lane narrowed what may be cited."""
+    ids = runtime_payload.get(EVIDENCE_CONTRACT_FACT_IDS_KEY) or runtime_payload.get("allowed_fact_ids") or ()
+    return {str(x).strip() for x in ids if str(x).strip()}
+
+
 def collect_prompt_c0_fact_ids(runtime_payload: dict[str, Any]) -> set[str]:
     """Extract fact ids referenced by compiled prompt / FEC consumption surfaces."""
     ids: set[str] = set()
@@ -292,6 +302,8 @@ def validate_downstream_subset(
 
 
 __all__ = [
+    "EVIDENCE_CONTRACT_FACT_IDS_KEY",
+    "evidence_contract_fact_ids",
     "CanonicalSectionEvidenceSet",
     "PROOF_CLASS_INCOMPLETE",
     "X2_BLOCK_ID_NAMESPACE_SPLIT",

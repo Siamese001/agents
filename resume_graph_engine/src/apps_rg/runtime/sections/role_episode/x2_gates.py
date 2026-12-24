@@ -28,6 +28,7 @@ from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     BULLET_REPEATED_OUTCOME_GATE_SUFFIX,
     NARRATIVE_SEGMENT_QUALIFIER_GATE_SUFFIX,
     narrative_unsupported_segment_qualifiers,
+    resultless_bullet_slot_ids,
 )
 from apps_rg.runtime.validators.bullet_quality_floor_x2 import (
     BULLET_MAX_GERUNDS,
@@ -35,9 +36,13 @@ from apps_rg.runtime.validators.bullet_quality_floor_x2 import (
     count_participial_gerunds,
     figure_stacking_failure_reason,
     figure_stacking_gate_rows,
+    repeated_opening_verb_gate_row,
     repeated_outcome_failure_reason,
 )
-from apps_rg.runtime.validators.narrative_mechanical_x2 import check_narrative_exactly_one_sentence
+from apps_rg.runtime.validators.narrative_mechanical_x2 import (
+    ROLE_EPISODE_REFUSED_OPENING_WORDS,
+    check_narrative_exactly_one_sentence,
+)
 from apps_rg.runtime.quality.overlap_engine import (
     evaluate_bullets_section_overlap,
     evaluate_narrative_section_overlap,
@@ -276,6 +281,14 @@ def _x2_gates(
     if cfg.is_bullet_lane:
         bundle_consumed = bool(l2.get("role_episode_bundle_consumed", True))
         bullets = list(l2.get("bullets") or [])
+        resultless_slots = resultless_bullet_slot_ids(selected_plan_obj)
+        density_results = [
+            check_experience_bullet_evidence_density(
+                str(b.get("bullet_id") or ""), str(b.get("bullet_text") or ""), resultless_slot_ids=resultless_slots
+            )
+            for b in bullets
+            if isinstance(b, dict)
+        ]
         gates.extend(
             [
                 _x2_gate(
@@ -308,28 +321,9 @@ def _x2_gates(
                 ),
                 _x2_gate(
                     f"x2_{cfg.section_id}_bullet_evidence_density_required",
-                    (
-                        bool(bullets)
-                        and all(
-                            check_experience_bullet_evidence_density(
-                                str(b.get("bullet_id") or ""),
-                                str(b.get("bullet_text") or ""),
-                            ).passed
-                            for b in bullets
-                            if isinstance(b, dict)
-                        )
-                    )
-                    if expected_bullet_count > 0
-                    else all(
-                        check_experience_bullet_evidence_density(
-                            str(b.get("bullet_id") or ""),
-                            str(b.get("bullet_text") or ""),
-                        ).passed
-                        for b in bullets
-                        if isinstance(b, dict)
-                    ),
+                    all(r.passed for r in density_results) and (bool(bullets) or expected_bullet_count <= 0),
                     "each experience bullet needs an action, concrete delivery detail, and a graph-bound outcome",
-                    [asdict(check_experience_bullet_evidence_density(str(b.get("bullet_id") or ""), str(b.get("bullet_text") or ""))) for b in bullets if isinstance(b, dict)],
+                    [asdict(r) for r in density_results],
                 ),
             ]
         )
@@ -376,7 +370,8 @@ def _x2_gates(
                 selected_plan_obj or {}, allowed, header_row if isinstance(header_row, dict) else None
             ),
         )
-        gates.append(_x2_gate(binding["gate_id"], binding["pass"], binding["failure_reason"] or "", binding["observed_value"]))
+        for row in (binding, repeated_opening_verb_gate_row(cfg.section_id, bullets)):
+            gates.append(_x2_gate(row["gate_id"], row["pass"], row["failure_reason"] or "", row["observed_value"]))
         stacking_violations, repeated_outcomes = figure_stacking_gate_rows(bullets)
         gates.append(
             _x2_gate(
@@ -400,8 +395,7 @@ def _x2_gates(
         is_ey_narrative = (cfg.section_id == "ey_narrative")
         words = sent.split()
         first_word = words[0].rstrip(",.:;") if words else ""
-        _FORBIDDEN_OPENERS = {"senior", "director", "vp", "svp", "the", "he", "she", "amit", "candidate", "in", "as"}
-        action_verb_ok = (not sent) or bool(first_word and first_word.lower() not in _FORBIDDEN_OPENERS)
+        action_verb_ok = (not sent) or bool(first_word and first_word.lower() not in ROLE_EPISODE_REFUSED_OPENING_WORDS)
         lane_floor = role_episode_narrative_min_words(cfg.section_id)
         min_words_ok = (len(words) == 0) if is_ey_narrative else (len(words) >= lane_floor if lane_floor else len(words) >= 10)
         word_budget_ok = (

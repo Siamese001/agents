@@ -15,6 +15,9 @@ from apps_rg.runtime.orchestration.ResumeRunRecoveryAgent import (
     ResumeRunRecoveryReceipt,
     is_resume_run_recovery_enabled,
 )
+# Imported before any test patches the certification block: these modules bind that function by name, so a
+# first import inside a patch would keep the mock for every later test in the session.
+from apps_rg.runtime.orchestration import canonical_dispatch, r3r4_whole_run_orchestration  # noqa: F401
 from tests.helpers.frozen_allocation import seed_frozen_allocation
 
 

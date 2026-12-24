@@ -35,6 +35,7 @@ from typing import Any
 
 from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     BULLET_PROOF_BUSINESS_OUTCOME,
+    METRIC_PHRASE_MIN_STEM_RATIO,
     experience_bullet_mandatory_proof,
 )
 from apps_rg.runtime.contracts.metric_lexical_primitives import (
@@ -127,7 +128,7 @@ def metric_phrase_entailed_in_text(
     metric: str,
     text: str,
     *,
-    min_stem_ratio: float = 0.60,
+    min_stem_ratio: float = METRIC_PHRASE_MIN_STEM_RATIO,
     fact_anchor: dict[str, Any] | None = None,
 ) -> bool:
     """Return True when ``text`` contains ``metric`` verbatim OR entails all numeric

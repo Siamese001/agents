@@ -14,10 +14,13 @@ from apps_rg.prompt_assembly.contracts import EvidenceSource, PromptAssemblyInpu
 from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     BULLET_GERUND_CAP_ALTERNATIVE,
     EMPLOYMENT_BULLET_TAUGHT_JUDGE_CHECKS,
+    bullet_banned_words_rule,
     bullet_cliche_opener_rule,
     bullet_clause_cadence_rule,
     bullet_figure_stacking_prompt_rule,
     bullet_result_as_achieved_rule,
+    bullet_resultless_slots_rule,
+    resultless_bullet_slot_ids,
     employer_team_relation_rule,
     taught_judge_checks_rule,
 )
@@ -26,7 +29,7 @@ from apps_rg.runtime.bindings.section_prompt_adapter import SectionCompiledPromp
 from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import reserved_details_prompt_block
 from apps_rg.runtime.contracts.writer_limits_ssot import bullet_gerund_cap_text, bullet_gerund_stack_text, bullet_overlap_rule
 from apps_rg.runtime.dispatch.input_authority_prompt_block import finalize_section_compiled_with_proof_pool
-from apps_rg.runtime.judges.writer_taught_judge_checks import judge_check_questions
+from apps_rg.runtime.judges.writer_taught_judge_checks import judge_check_questions, whole_resume_bullet_voice_rule
 from apps_rg.runtime.dispatch.unify_ibm_pa_common import (
     BULLETS_R0,
     load_w7_shell_slot_bodies,
@@ -48,6 +51,8 @@ def _legacy_i0(
     header = runtime_payload["ibm_header"]
     bullet_ids_str = ", ".join(active_bullet_ids)
     bullet_count = len(active_bullet_ids)
+    resultless_rule = bullet_resultless_slots_rule(resultless_bullet_slot_ids(runtime_payload.get("selected_fact_plan")))
+    resultless_line = f"{resultless_rule}\n" if resultless_rule else ""
     return (
         "<!-- UNIFY_IBM_PROMPT_CORE_LAW_V3 — section I0; X2 gate IDs in PRODUCT_SHAPE only -->\n\n"
         "# Role\n"
@@ -70,10 +75,10 @@ def _legacy_i0(
         "statement names). "
         "Organic generation: bullet_text must be newly written executive prose from bound_skills + "
         "proof_atoms only — do not reuse IBM base-resume bullet templates. "
-        "Authenticity: material claims bind to allowed_source_fact_ids; technical mechanism phrasing MUST stay "
-        "strictly grounded in verbatim bound_skills.allowed_phrases and raw_chunk/slot_fact_story atoms — "
+        "Authenticity: material claims bind to allowed_source_fact_ids; every technical mechanism MUST be one "
+        "that the slot's bound_skills.allowed_phrases or raw_chunk/slot_fact_story atoms name, said in plain words — "
         "NEVER invent or extrapolate ungrounded technical sub-phrases (for example, 'dimensional BI semantic views', "
-        "'metadata lineage controls', or 'semantic layer') unless those exact phrases appear in the slot's "
+        "'metadata lineage controls', or 'semantic layer') unless the slot's evidence names them in its "
         "verbatim_grounding_anchor or bound_skills.allowed_phrases. "
         "claim_ledger: one row per bullet; claim_text non-empty after trim; source_fact_ids must match "
         "ALLOWED_SOURCE_FACT_IDS exactly.\n"
@@ -81,26 +86,27 @@ def _legacy_i0(
         "Claude selector picks best variant per bul_ibm_* slot. "
         "Metrics are expected when the graph supplies differentiated allowed_metric_outcome_ids; "
         "do not under-surface approved graph metrics. Metrics allowed only when bound to "
-        "allowed_metric_outcome_ids from role episode bundles. Approved IBM metric examples include "
-        "metric_ibm_20pct_joint_revenue_growth, metric_ibm_stress_test_cycle_weeks_to_hours, "
-        "metric_ibm_budget_portfolio_bi_views, and metric_ibm_value_realization_account_reviews. "
+        "allowed_metric_outcome_ids from role episode bundles. The approved IBM metrics are the "
+        "PROMOTABLE_METRIC_OUTCOME_IDS the evidence pack lists, each on the slot it is given to. "
         "Forbidden: unapproved held-value, overload, ARR, or generic cost-savings metrics.\n"
         "METRIC SURFACING (PROMOTABLE metrics only): when a bullet's selected_fact_plan fact has "
         "has_metric=true AND its metric binds a promotable metric_outcome_id, the bullet_text MUST "
-        "literally include that metric token, inside the SAME single sentence (never append the metric "
+        "state that metric's figure exactly (a metric with no figure is stated word for word, in the approved sentence its slot gives), inside the SAME single sentence (never append the metric "
         "as a second sentence). Do NOT write a qualitative bullet that drops its own approved metric. "
         "Example: a slot bound to metric_ibm_20pct_joint_revenue_growth must state '20%'; "
-        "a slot bound to metric_ibm_stress_test_cycle_weeks_to_hours must state 'weeks to hours'. "
+        "a slot bound to metric_ibm_stress_test_cycle_weeks_to_hours must state its approved result in the approved "
+        "sentence its slot gives, word for word, 'weeks to hours' included. "
         "This rule NEVER applies to forbidden/HOLD figures: even if a fact carries one, "
         "write that bullet qualitatively with NO numeric figure. "
         "Mirror promotable metric_raw figures exactly; set has_metric=true and bind metric_outcome_ids.\n"
         "QUALITY FLOOR: before returning each bullet, verify it states (1) a specific executive action, "
         "(2) a named delivery detail, and (3) an evidence-backed business, adoption, risk, or delivery "
         "result that the slot's own evidence states (for qualitative bullets where has_metric=false, state "
-        "the slot's verified_result_without_figure in words, or the outcome a statement of the slot's evidence "
+        "the slot's verified_result_without_figure in words where the slot shows one, or the outcome a statement of the slot's evidence "
         "gives; never present a consideration, goal or deliverable as an achieved result). "
         "A capability-only statement such as a framework, service, or platform with no result is "
         "invalid and will be rejected.\n"
+        f"{resultless_line}"
         "GATED-METRIC BAN: NEVER emit a metric whose outcome_id is only *_gated / unconfirmed. "
         "If a savings/efficiency figure is not bound to a confirmed promotable metric_outcome_id, "
         "write that bullet qualitatively with NO numeric figure.\n"
@@ -133,14 +139,14 @@ def _legacy_i0(
         f"use noun compounds or {BULLET_GERUND_CAP_ALTERNATIVE} instead). "
         f"{bullet_result_as_achieved_rule()} "
         f"{bullet_cliche_opener_rule()} "
+        f"{bullet_banned_words_rule('ibm_bullets')} "
         f"{bullet_figure_stacking_prompt_rule()} {bullet_overlap_rule()} "
         f"{taught_judge_checks_rule(EMPLOYMENT_BULLET_TAUGHT_JUDGE_CHECKS, judge_check_questions('ibm_bullets'))} "
+        f"{whole_resume_bullet_voice_rule()} "
         f"{employer_team_relation_rule('ibm_bullets')} "
         "Regulatory lineage (Basel/CCAR) belongs to the EY phase — NOT the IBM story. "
         "NOT the Unify agentic-platform story either.\n"
-        "Forbidden Unify/runtime vocab: agentic runtime, agentic AI, GraphRAG, multi-agent orchestration, "
-        "judge mesh, governed spine, deterministic routing, sandboxed execution, replayable traces, "
-        "governed AI runtime, prompt assembly, C0, L2, Exit, UWG.\n\n"
+        "Forbidden Unify/runtime vocab: the BANNED WORDS list above.\n\n"
         "# Targeting (U0 / JD block)\n"
         "Use JD_TEXT and BRIEFING to choose emphasis, ordering, and which bound_skills to foreground — "
         "not to invent employers, tools, platforms, or metrics. "

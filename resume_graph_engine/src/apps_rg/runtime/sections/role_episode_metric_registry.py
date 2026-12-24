@@ -9,7 +9,10 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from apps_rg.runtime.sections.role_episode_bundle_registry import load_role_episode_bundle_doc
+from apps_rg.runtime.sections.role_episode_bundle_registry import (
+    ROLE_EPISODE_BUNDLE_DIR,
+    load_role_episode_bundle_doc,
+)
 
 
 def metric_outcome_nodes_from_doc(doc: dict[str, Any]) -> dict[str, dict[str, Any]]:
@@ -29,6 +32,14 @@ def metric_outcome_nodes_from_doc(doc: dict[str, Any]) -> dict[str, dict[str, An
 def metric_outcome_nodes_from_path(path: Path) -> dict[str, dict[str, Any]]:
     """Return graph-native metric outcome nodes for an employer graph file."""
     return metric_outcome_nodes_from_doc(load_role_episode_bundle_doc(path))
+
+
+def role_episode_metric_nodes_by_id() -> dict[str, dict[str, Any]]:
+    """Every employer's metric outcome nodes by ID, read once for a caller that resolves many sources."""
+    found: dict[str, dict[str, Any]] = {}
+    for path in sorted(ROLE_EPISODE_BUNDLE_DIR.glob("*_role_episode_bundles.json")):
+        found.update(metric_outcome_nodes_from_path(path))
+    return found
 
 
 def approved_metric_outcome_ids_from_doc(doc: dict[str, Any]) -> tuple[str, ...]:

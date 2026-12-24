@@ -23,6 +23,15 @@ domain_required_signals:
 # role graph): their pillar, not their domain, says which mandates they fit.
 pillar_required_signals:
   pillar_banking_platform_responsible_ai: [banking_mrm, insurance]
+# Home category of skills whose domain maps to several bundles. When the section shows the home
+# category, the skill fills another category only after that category's own skills: a reuse or
+# commercialization term under an engineering-leadership heading blurs the two categories. It is a
+# ranking preference (allocation solver), never a filter, and it is silent when the section does not
+# show the home category. A skill's own entry wins over its domain's.
+domain_home_bundle:
+  domain_productization_enterprise_adoption: ccb_platform_productization
+skill_home_bundle:
+  skill_operating_model_for_agentic_ai: ccb_engineering_leadership
 domain_bundles:
   # Governed agentic platform architecture
   domain_agentic_systems_architecture: [ccb_agentic_platforms]

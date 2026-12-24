@@ -13,6 +13,7 @@ from typing import Any, Mapping
 
 from apps_rg.runtime.judges.grade_only_judge_packet import PROOF_BOUNDARY, render_proof_boundary
 from apps_rg.runtime.c0.allocation.section_role_needs import SECTION_ROLE_NEEDS_KEY
+from apps_rg.runtime.judges.ibm_held_source_mask import mask_ibm_held_figures
 from apps_rg.runtime.judges.section_role_needs_block import render_judge_role_needs_block, section_role_needs
 from apps_rg.runtime.judges.v3_section_judge import render_section_v3_rubric
 
@@ -37,12 +38,15 @@ def enrich_allowed_fact_packet_for_judges(
     allowed_fact_packet: Any,
     allowed_fact_ids: set[str] | frozenset[str] | list[str] | None = None,
 ) -> Any:
-    from apps_rg.runtime.c0.c0_fact_anchor import approved_claim_stating_allocated_figures
+    from apps_rg.runtime.c0.c0_fact_anchor import approved_claim_for_the_extra_sentence, approved_claim_stating_allocated_figures
     from apps_rg.runtime.sections.executive_summary_synthesis_contract import (
         FACT_C0_DISPLAY_OVERRIDES,
     )
 
     allowed_set = {str(x) for x in allowed_fact_ids} if allowed_fact_ids is not None else None
+
+    fact_rows = allowed_fact_packet.get("facts") if isinstance(allowed_fact_packet, Mapping) else allowed_fact_packet
+    extra_fact_id, extra_claim = approved_claim_for_the_extra_sentence(fact_rows if isinstance(fact_rows, list) else ())
 
     def _enrich_row(row: Any) -> Any:
         if not isinstance(row, Mapping):
@@ -58,15 +62,20 @@ def enrich_allowed_fact_packet_for_judges(
             # figure outside the authorized fields) and both judges read the same proof for it.
             out["display_override_text"] = approved
             out["display_substrate_authority"] = "union_claim_text_and_display_override_text"
+        if extra_claim and fid == extra_fact_id and extra_claim not in str(out.get("display_override_text") or ""):
+            # The summary owes one sentence more than the plan has claims. The approved claim that sentence tells
+            # stands beside the others: in the raw notes alone, one judge took it as proof and the other refused it.
+            out["display_override_text"] = " ".join(filter(None, (str(out.get("display_override_text") or ""), extra_claim)))
+            out["display_substrate_authority"] = "union_claim_text_and_display_override_text"
         return out
 
     if isinstance(allowed_fact_packet, Mapping):
         clean = {k: v for k, v in allowed_fact_packet.items() if k not in {"allocation_assignments", "selection_rationale"}}
         if isinstance(clean.get("facts"), list):
             clean["facts"] = [_enrich_row(r) for r in clean["facts"]]
-        return clean
+        return mask_ibm_held_figures(clean)
     if isinstance(allowed_fact_packet, list):
-        return [_enrich_row(row) for row in allowed_fact_packet]
+        return mask_ibm_held_figures([_enrich_row(row) for row in allowed_fact_packet])
     return allowed_fact_packet
 
 

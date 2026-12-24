@@ -44,8 +44,9 @@ row lends the narrative the role's scope and nothing else: it is not evidence fo
 (the summary keeps every detail it had) and its wording is not reused. Its team size (the led
 group's head count, as ``row_role_scope`` states it: "105 software engineers and data leaders",
 or a led group's growth) is shared: the summary previews it and this one narrative backs it up,
-once each (operator decision on run ea8f794a4f80, "In both. Summary keeps 'Led 105', the Slalom
-section says it too"). Both payloads list it under ``shared_role_scale``. Every other section, the
+once each (operator decision of 12/22/2026: the summary tells the Unify team's growth from 8 to 28 with its
+$22M, and the 105-person team appears only in the Slalom section, which replaces the decision on run
+ea8f794a4f80: ``summary_leadership_claim``). Both payloads list it under ``shared_role_scale``. Every other section, the
 role's own bullets included, still leaves it to the summary (rule 2), so it appears at most once
 within the role; a count the summary must itself leave to a role section (rules 1 and 3) is not
 shared. Every other detail the derived row's prose states, its charter or program counts and its
@@ -79,6 +80,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
+    RESERVED_RESULTS_KEY,
     ROLE_SCALE_SHARE_RULE,
     ROLE_SCOPE_RELATION_GUIDES,
     ROLE_SCOPE_RELATION_LEADS,
@@ -111,6 +113,7 @@ COMPETENCIES_SECTION_ID = "competencies"
 RESERVED_ROLE_SCOPE_KEY = "reserved_role_scope"
 ROLE_SECTION_SUFFIXES = ("_bullets", "_narrative")
 NARRATIVE_SECTION_SUFFIX = "_narrative"
+BULLETS_SECTION_SUFFIX = "_bullets"
 ROLE_SCOPE_KEY = ROLE_SCOPE_SLICE_KEY
 # Row prose that says what a role covered. The outcome and the allocated metric are achievements.
 ROLE_SCOPE_FIELDS: tuple[str, ...] = ("root_bundle_theme", "root_claim_text", "root_claim_action", "root_claim_scope")
@@ -478,6 +481,48 @@ def _reserve(target: list[dict[str, Any]], detail: ResumeDetail, *, owner: str, 
     target.append({**detail.to_dict(), "owner_section_id": owner, "rule": rule})
 
 
+def _reserved_results(allocation_plan: Mapping[str, Any], section_id: str) -> list[dict[str, Any]]:
+    """The results the summary tells of work ``section_id``'s bullets are allocated a different result of.
+
+    One role episode can state two results. The summary was allocated the 40% faster submissions and a Unify
+    bullet the 35% fewer findings, and the bullet, with only the figure reserved, told the summary's result again
+    in the summary's words ("that automated compliance reviews"). The whole statement goes to the summary.
+    """
+    rows = [row for row in allocation_plan.get("assignments") or () if isinstance(row, Mapping)]
+    told = [row for row in rows if str(row.get("section_id") or "").strip() == SUMMARY_SECTION_ID and row.get("metric_text")]
+    out: list[dict[str, Any]] = []
+    for row in rows:
+        root_id, metric_id = str(row.get("root_id") or ""), str(row.get("metric_outcome_id") or "")
+        own = " ".join(str(row.get("bullet_proof_text") or row.get("metric_text") or "").split())
+        if str(row.get("section_id") or "").strip() != section_id or not (root_id and metric_id and own):
+            continue
+        for summary_row in told:
+            if summary_row.get("root_id") != root_id or summary_row.get("metric_outcome_id") in ("", None, metric_id):
+                continue
+            result = " ".join(str(summary_row["metric_text"]).split())
+            figures = extract_details(result)
+            statements = [result]
+            for sentence in _row_texts(row, ("root_claim_outcome",)):
+                if sentence != own and any(names_detail(figures, detail) for detail in extract_details(sentence)):
+                    statements.append(sentence)
+            unit = str(row.get("claim_unit_id") or "").split(":", 1)[-1]
+            entry = next((e for e in out if e["metric_outcome_id"] == summary_row["metric_outcome_id"] and e["own_result"] == own), None)
+            if entry is not None:
+                entry["claim_unit_ids"].append(unit)
+                continue
+            out.append(
+                {
+                    "metric_outcome_id": summary_row["metric_outcome_id"],
+                    "root_id": root_id,
+                    "claim_unit_ids": [unit],
+                    "own_result": own,
+                    "statements": statements,
+                    "owner_section_id": SUMMARY_SECTION_ID,
+                }
+            )
+    return out
+
+
 def _locked_sentences_sharing_evidence(locked_lines: Sequence[str], evidence_texts: Sequence[str]) -> list[str]:
     from apps_rg.runtime.validators.bullet_ngram_overlap_x2 import compute_max_ngram_overlap_multi_reference
 
@@ -597,6 +642,8 @@ def decide_detail_ownership(
         out[sid] = {"section_id": sid, "reserved_details": reserved}
         if shared:
             out[sid][SHARED_ROLE_SCALE_KEY] = shared
+        if sid.endswith(BULLETS_SECTION_SUFFIX) and (results := _reserved_results(allocation_plan, sid)):
+            out[sid][RESERVED_RESULTS_KEY] = results
         role_scope = (
             _narrative_role_scope(allocation_plan, sid, reserved, shared) if sid.endswith(NARRATIVE_SECTION_SUFFIX) else None
         )

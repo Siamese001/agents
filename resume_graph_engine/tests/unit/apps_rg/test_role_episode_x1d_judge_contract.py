@@ -35,7 +35,7 @@ def test_rubric_enforces_proof_namespace_discipline() -> None:
 def test_judge_metadata_constants() -> None:
     assert JUDGE_RUBRIC_VERSION == "role_episode_judge_v3"
     assert "judge_rubrics_v3.json" in JUDGE_RUBRIC_REF
-    assert DEFAULT_THRESHOLD == 0.80
+    assert DEFAULT_THRESHOLD == 0.85
 
 
 def test_run_role_episode_judges_stamps_section_scoped_metadata() -> None:

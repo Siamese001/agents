@@ -6,6 +6,7 @@ import hashlib
 import json
 import os
 import sys
+from apps_rg.runtime.assembly import coherence_plan_evidence as _plan_evidence
 from apps_rg.runtime.assembly.coherence_figure_evidence import section_figure_evidence
 from apps_rg.runtime.assembly.coherence_prompt_compact import (
     compact_evidence_packet_for_prompt as _compact_evidence_packet_for_prompt,
@@ -17,7 +18,13 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from apps_rg.runtime.assembly.full_resume_text import flatten_final_resume_to_text
+from apps_rg.runtime.assembly.full_resume_text import (
+    base_role_header_lines_from_final_resume,
+    flatten_final_resume_to_text,
+    format_cert,
+    format_edu,
+)
+from apps_rg.runtime.judges.ibm_held_source_mask import mask_ibm_held_figures
 from apps_rg.runtime.judges.v3_section_judge import judge_evidence_texts
 from apps_rg.runtime.judges.executive_summary_x1d import (
     DEFAULT_THRESHOLD,
@@ -30,8 +37,13 @@ from apps_rg.runtime.judges.executive_summary_x1d import (
     resolve_x1d_provider_credentials,
 )
 from apps_rg.runtime.judges.section_judge_profile import resolve_section_proof_judge_model
+from apps_rg.runtime.judges.section_role_needs_block import (
+    render_whole_resume_role_needs_block,
+    whole_resume_role_needs,
+)
 from apps_rg.runtime.judges.v3_section_judge import get_apps_rg_v3_profile
 from apps_rg.runtime.section_judge_policy import REQUIRED_JUDGE_PROVIDER_KEYS
+from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import ROLE_SCOPE_RELATION_JUDGE_RULE
 from apps_rg.runtime.sections.competencies_certification_contract import (
     check_competencies_no_reserved_certification_category,
 )
@@ -122,7 +134,9 @@ def _load_approved_metric_outcome_nodes() -> dict[str, dict[str, Any]]:
     return out
 
 
-def build_full_resume_evidence_packet(final_resume: dict[str, Any]) -> dict[str, Any]:
+def build_full_resume_evidence_packet(
+    final_resume: dict[str, Any], allocation_plan: dict[str, Any] | None = None
+) -> dict[str, Any]:
     """Compact candidate-proof context for the whole-resume coherence panel.
 
     This projection intentionally excludes traversal, ranking, and candidate-pool
@@ -130,9 +144,12 @@ def build_full_resume_evidence_packet(final_resume: dict[str, Any]) -> dict[str,
     and approved graph metric_outcome_nodes so the judge can verify every metric
     (including single-section Executive Summary metrics) against candidate proof
     without requiring body-section repetition that would violate zero_cross_section_metric_echo.
+    ``allocation_plan`` is the sealed plan the sections were written from (``bound_allocation_plan``).
     """
     metric_index = _load_approved_metric_outcome_nodes()
     section_evidence: list[dict[str, Any]] = []
+    sources = _plan_evidence.EvidenceSources(allocation_plan, metric_index)
+    evidence_by_section: dict[str, list[tuple[str, str]]] = {}
     for section in final_resume.get("sections") or []:
         if not isinstance(section, dict):
             continue
@@ -193,6 +210,11 @@ def build_full_resume_evidence_packet(final_resume: dict[str, Any]) -> dict[str,
                         ).strip(),
                     }
                 )
+            # A plan the writer returned carries no fact rows: the sealed allocation does.
+            if allocation_plan is not None and not facts:
+                facts = _plan_evidence.allocated_facts(allocation_plan, sid)
+            facts = mask_ibm_held_figures(facts, section_id=sid)
+            role_scope = _plan_evidence.section_role_scope_evidence(allocation_plan, sid) if allocation_plan is not None else None
             verified_claim_metrics: list[dict[str, str]] = []
             for mid in cited_metric_ids_in_section:
                 mnode = metric_index.get(mid)
@@ -236,13 +258,41 @@ def build_full_resume_evidence_packet(final_resume: dict[str, Any]) -> dict[str,
                 "graph_claim_bindings": bindings,
             }
             if verified_claim_metrics:
-                section_entry["verified_claim_metrics"] = verified_claim_metrics
+                section_entry["verified_claim_metrics"] = mask_ibm_held_figures(verified_claim_metrics, section_id=sid)
             # Every figure the section's claims state, with the verified sentence that states it
             # (plan fact rows, cited metric nodes, cited role-episode bundles): run 44's IBM plans
             # carry no fact rows and the prompt kept only claim text and metric values.
-            figure_evidence, unbacked_figures = section_figure_evidence(
-                snapshot, (cl["claim_text"] for cl in claims), metric_index
+            allocated_texts = (
+                _plan_evidence.plan_evidence_texts(facts, role_scope) if allocation_plan is not None else []
             )
+            evidence, own_evidence = (
+                _plan_evidence.section_evidence(
+                    snapshot, metric_index, sources, section_id=sid, allocated_texts=allocated_texts, own_facts_only=own
+                )
+                for own in (False, True)
+            )
+            evidence_by_section[sid] = evidence
+            verified_statements = _plan_evidence.section_verified_statements(
+                claims,
+                own_evidence,
+                sources,
+                section_id=sid,
+                skill_ids=[
+                    str(row.get("skill_id") or "")
+                    for row in (allocation_plan or {}).get("assignments") or ()
+                    if sid == "competencies" and row.get("section_id") == sid
+                ],
+            )
+            if verified_statements:
+                section_entry["verified_statements"] = verified_statements
+            figure_evidence, unbacked_figures = section_figure_evidence(
+                snapshot,
+                (cl["claim_text"] for cl in claims),
+                metric_index,
+                evidence=evidence,
+            )
+            if role_scope:
+                section_entry["role_scope_evidence"] = role_scope
             if figure_evidence:
                 section_entry["figure_evidence"] = figure_evidence
             if unbacked_figures:
@@ -345,11 +395,12 @@ def build_full_resume_evidence_packet(final_resume: dict[str, Any]) -> dict[str,
                     if not isinstance(item, dict):
                         continue
                     item_fact_id = str(item.get("fact_id") or f"fact_{sid}_{idx}").strip()
+                    # The line the resume prints, honors and year included: run 49's packet left both out,
+                    # and the review called the locked credentials unverified.
                     if "degree" in item:
-                        item_text = f"{item.get('degree', '')} - {item.get('institution', '')}".strip(" -")
+                        item_text = format_edu(item)
                     elif "name" in item:
-                        org = f" ({item.get('issuing_organization', '')})" if item.get("issuing_organization") else ""
-                        item_text = f"{item.get('name', '')}{org}".strip()
+                        item_text = format_cert(item)
                     else:
                         item_text = str(item.get("text") or item).strip()
                     if not item_text:
@@ -420,6 +471,7 @@ def build_full_resume_evidence_packet(final_resume: dict[str, Any]) -> dict[str,
                     }
                 )
 
+            evidence_by_section[sid] = [(row["fact_id"], row["claim_text"]) for row in locked_facts]
             if locked_claims or locked_facts or locked_bindings:
                 section_evidence.append(
                     {
@@ -459,7 +511,10 @@ def build_full_resume_evidence_packet(final_resume: dict[str, Any]) -> dict[str,
         "schema": "apps_rg.full_resume_candidate_evidence_packet.v1",
         "authority_semantics": [
             "This packet is authoritative verified candidate proof; TARGETING_CONTEXT is not proof.",
-            "For end_to_end_factual_consistency, verify every claim and numeric figure against BOTH the rendered body sections AND this CANDIDATE_EVIDENCE_PACKET (including selected_candidate_facts, metric_outcome_ids, metric_values, and verified_claim_metrics).",
+            "For end_to_end_factual_consistency, verify every claim and numeric figure against BOTH the rendered body sections AND this CANDIDATE_EVIDENCE_PACKET (including selected_candidate_facts, verified_statements, metric_outcome_ids, metric_values, and verified_claim_metrics).",
+            "Each verified_statements entry names the work and employer it comes from; a statement about one employer never supports a claim about another.",
+            ROLE_SCOPE_RELATION_JUDGE_RULE,
+            "verified_role_headers and every LOCKED_BASE_RESUME section are the candidate's own verified base resume, printed as written.",
             "Graph IDs, source-fact IDs, and approved metric_outcome_nodes in CANDIDATE_EVIDENCE_PACKET are verified candidate claim authority.",
             "Whole-resume allocation intentionally places a verified graph fact or metric in exactly one rendered section (for example, Executive Summary only) to satisfy zero_cross_section_metric_echo, except a role's team size listed in shared_role_scale, which the Executive Summary previews and that role's own section backs up (SCALE_PREVIEW_RULE); surface-text repetition is not required for support, and NEVER flag a graph-verified Executive Summary metric as HALLUCINATED_FACT merely because it is not repeated in body experience bullets.",
         ],
@@ -468,6 +523,11 @@ def build_full_resume_evidence_packet(final_resume: dict[str, Any]) -> dict[str,
             {"label": str(row.get("label") or ""), "section_id": str(row.get("section_id") or "")}
             for row in shared_role_scale
         ],
+        "verified_role_headers": base_role_header_lines_from_final_resume(final_resume),
+        "same_number_different_results": _plan_evidence.same_number_different_results(
+            section_evidence, evidence_by_section, sources
+        ),
+        "whole_resume_role_needs": whole_resume_role_needs(allocation_plan) if allocation_plan is not None else [],
         "overlap_engine_report": ov_report.to_dict(),
     }
 
@@ -483,8 +543,10 @@ def _build_prompt(
     jd_block = f"\nTARGETING_CONTEXT (not proof):\ncompany={target_company}\nrole={target_role}\n{jd_context}\n"
     evidence_block = ""
     if evidence_packet:
-        from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import role_scale_echo_rule
+        from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import role_scale_echo_rule, same_number_rule
 
+        different_results = same_number_rule(evidence_packet.get("same_number_different_results") or ())
+        role_needs = render_whole_resume_role_needs_block(evidence_packet.get("whole_resume_role_needs") or ())
         prompt_packet = _compact_evidence_packet_for_prompt(evidence_packet)
         evidence_block = (
             "\nFACTUAL_CONSISTENCY_PROOF_RULE: For end_to_end_factual_consistency, verify all claims "
@@ -492,7 +554,8 @@ def _build_prompt(
             "never flag a graph-verified Executive Summary metric as HALLUCINATED_FACT merely because "
             "it was intentionally not repeated in body bullets to satisfy zero_cross_section_metric_echo.\n"
             f"{role_scale_echo_rule(evidence_packet.get('shared_role_scale') or ())}\n"
-            "CANDIDATE_EVIDENCE_PACKET (candidate proof):\n"
+            + "".join(f"{block}\n" for block in (different_results, role_needs) if block)
+            + "CANDIDATE_EVIDENCE_PACKET (candidate proof):\n"
             + json.dumps(
                 prompt_packet,
                 ensure_ascii=False,
@@ -900,7 +963,8 @@ def emit_full_resume_llm_coherence_review(
 
     provider_artifact_base = output_dir / "coherence_judge_providers"
     provider_artifact_base.mkdir(parents=True, exist_ok=True)
-    evidence_packet = build_full_resume_evidence_packet(final_resume)
+    allocation_plan, plan_problem = _plan_evidence.bound_allocation_plan(final_resume, final_resume_path)
+    evidence_packet = build_full_resume_evidence_packet(final_resume, allocation_plan)
     evidence_packet_digest = hashlib.sha256(
         json.dumps(
             evidence_packet,
@@ -909,7 +973,7 @@ def emit_full_resume_llm_coherence_review(
             separators=(",", ":"),
         ).encode("utf-8")
     ).hexdigest()
-    det_blockers = _deterministic_preflight_blockers(final_resume)
+    det_blockers = [*_deterministic_preflight_blockers(final_resume), *([plan_problem] if plan_problem else [])]
     if det_blockers and mode != "mocked":
         judges = []
     else:

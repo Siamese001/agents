@@ -21,10 +21,7 @@ RG_SRC = RG_ROOT / "src"
 if str(RG_SRC) not in sys.path:
     sys.path.insert(0, str(RG_SRC))
 
-from apps_rg.runtime.c0.resume_graph_allocation import (  # noqa: E402
-    build_whole_resume_graph_allocation,
-    validate_resume_graph_allocation_plan,
-)
+from apps_rg.runtime.c0.resume_graph_allocation import validate_resume_graph_allocation_plan  # noqa: E402
 from apps_rg.runtime.judges.executive_summary_judge_packet import (  # noqa: E402
     build_executive_summary_judge_packet,
     render_judge_prompt_from_packet,
@@ -36,60 +33,14 @@ from apps_rg.runtime.sections.executive_summary_v2.evidence_firewall import (  #
 from apps_rg.runtime.sections.executive_summary_v2.x2_invariants import (  # noqa: E402
     evaluate_executive_summary_v2_x2,
 )
-from tools.audit_resume_fact_provenance import audit_fact_provenance  # noqa: E402
-
-TARGETING_DIR = RG_SRC / "apps_rg" / "config" / "targeting"
-
-SIX_CANONICAL_JDS: tuple[dict[str, Any], ...] = (
-    {
-        "case_id": "truist_fde",
-        "company": "Truist Financial Corporation",
-        "role": "Head of Forward Deployed Engineering",
-        "jd_file": "truist_head_forward_deployed_engineering_jd.txt",
-        "brief_file": "truist_head_forward_deployed_engineering_briefing.md",
-        "is_insurance": False,
-    },
-    {
-        "case_id": "citi_ai_strategy",
-        "company": "Citigroup",
-        "role": "Head of AI Strategy",
-        "jd_file": "citi_head_of_ai_strategy_jd.txt",
-        "brief_file": "citi_head_of_ai_strategy_briefing.md",
-        "is_insurance": False,
-    },
-    {
-        "case_id": "anthropic_partnerships",
-        "company": "Anthropic",
-        "role": "Manager, Applied AI Architecture & Partnerships",
-        "jd_file": "anthropic_manager_applied_ai_architecture_partnerships_jd.txt",
-        "brief_file": "anthropic_manager_applied_ai_architecture_partnerships_briefing.md",
-        "is_insurance": False,
-    },
-    {
-        "case_id": "brown_brown_insurance",
-        "company": "Brown & Brown",
-        "role": "SVP IT Strategy & Innovation",
-        "jd_file": "brown_brown_svp_it_strategy_innovation_jd.txt",
-        "brief_file": "brown_brown_svp_it_strategy_innovation_briefing.md",
-        "is_insurance": True,
-    },
-    {
-        "case_id": "neo4j_vp_product",
-        "company": "Neo4j",
-        "role": "VP Product Management, Agentic AI",
-        "jd_file": "neo4j_vp_product_management_agentic_ai_jd.txt",
-        "brief_file": "neo4j_vp_product_management_agentic_ai_briefing.md",
-        "is_insurance": False,
-    },
-    {
-        "case_id": "invesco_advanced_eng",
-        "company": "Invesco",
-        "role": "Global Head of Advanced Engineering",
-        "jd_file": "invesco_global_head_advanced_engineering_jd.txt",
-        "brief_file": "invesco_global_head_advanced_engineering_briefing.md",
-        "is_insurance": False,
-    },
+from tests.helpers.six_canonical_postings import (  # noqa: E402
+    SIX_CANONICAL_JDS,
+    SUMMARY_SCALE_SENTENCES,
+    plan_for_posting,
+    posting_texts,
+    summary_rows,
 )
+from tools.audit_resume_fact_provenance import audit_fact_provenance  # noqa: E402
 
 PINNED_V4_ROBOTIC_DRAFT = (
     "Agentic AI and enterprise platform engineering leader who builds governed multi-agent architectures "
@@ -114,22 +65,14 @@ def test_fact_graph_truth_firewall_zero_agent_synthesis_e2e() -> None:
 
 @pytest.mark.parametrize("case", SIX_CANONICAL_JDS, ids=[c["case_id"] for c in SIX_CANONICAL_JDS])
 def test_six_jd_multi_industry_allocation_truth_firewall_and_v2_gates_e2e(case: dict[str, Any]) -> None:
-    jd_text = (TARGETING_DIR / case["jd_file"]).read_text(encoding="utf-8")
-    brief_text = (TARGETING_DIR / case["brief_file"]).read_text(encoding="utf-8")
-
-    bundle = build_whole_resume_graph_allocation(
-        repo_root=RG_ROOT,
-        target_role=case["role"],
-        jd_text=jd_text,
-        briefing_text=brief_text,
-    )
-    plan = bundle["allocation_plan"]
+    # The plan is built in the environment the test is given. test_six_postings_semantic_match.py (resume_graph_engine)
+    # runs the same postings with the semantic match off and on.
+    jd_text, brief_text = posting_texts(case)
+    plan = plan_for_posting(case)
     assert validate_resume_graph_allocation_plan(plan) == []
     assert plan["uniqueness_receipt"]["pass"] is True
 
-    exec_rows = [r for r in plan["assignments"] if r["section_id"] == "executive_summary"]
-    assert len(exec_rows) >= 3
-
+    exec_rows = summary_rows(plan, case["case_id"])
     lanes = {str(r.get("employer_lane") or "") for r in exec_rows}
     assert "ey" not in lanes, f"EY leaked into executive_summary on {case['case_id']}"
     if case["is_insurance"]:
@@ -183,18 +126,12 @@ def test_six_jd_multi_industry_allocation_truth_firewall_and_v2_gates_e2e(case: 
         assert banned not in blob, f"Quarantined token {banned!r} leaked on {case['case_id']}"
 
     fids = sorted(allowed_ids)[:3]
-    # Every plan gives the summary one verified scale statement: the engineering practice, or for a
-    # partnerships role the partner channel and its revenue.
-    scale_sentences = {
-        "reb_slalom_engineering_practice_leadership": "Led 105 software engineers and data leaders across an energy and utility company, managing client relationships, delivery execution, and sales pipeline.",
-        "reb_unify_partner_channel_cosell": "Generated $3M in partner-derived revenue from a global AI channel program, pairing cloud alliances with joint solution blueprints.",
-    }
-    scale_id = next((rid for rid in scale_sentences if rid in allowed_ids), "")
+    scale_id = next((rid for rid in SUMMARY_SCALE_SENTENCES if rid in allowed_ids), "")
     assert scale_id, f"no verified leadership-scale work in the summary on {case['case_id']}"
     s1 = "Enterprise AI and platform engineering executive with 20+ years scaling governed cloud and multi-agent architectures into enterprise production."
     s2 = "Productized reusable agentic orchestration and deterministic validation blueprints across regulated enterprise accounts, accelerating solution delivery and executive adoption."
     s3 = "Partnered with C-suite technology leaders to modernize data platforms with strict auditability."
-    s4 = scale_sentences[scale_id]
+    s4 = SUMMARY_SCALE_SENTENCES[scale_id]
     positive_human_draft = f"{s1} {s2} {s3} {s4}"
     pos_ledger = [
         {"claim_text": s1, "source_fact_ids": [fids[0]]},

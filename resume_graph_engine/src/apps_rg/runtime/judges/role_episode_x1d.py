@@ -14,7 +14,7 @@ from apps_rg.runtime.judges.v3_section_judge import render_section_v3_rubric
 from apps_rg.runtime.judges.writer_taught_judge_checks import assert_writer_taught_checks_are_judged
 
 JUDGE_RUBRIC_VERSION = "role_episode_judge_v3"
-DEFAULT_THRESHOLD = 0.80
+DEFAULT_THRESHOLD = 0.85
 JUDGE_RUBRIC_REF = "config/governance/judge_rubrics_v3.json#resume_sections:role_narrative"
 ROLE_EPISODE_RUBRIC = render_section_v3_rubric("role_episode")
 

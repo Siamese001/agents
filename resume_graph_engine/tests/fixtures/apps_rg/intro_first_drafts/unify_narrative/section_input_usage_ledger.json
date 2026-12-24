@@ -1,0 +1,39 @@
+{
+ "required_input_usage": {
+  "target_title": {
+   "required": true,
+   "used": true,
+   "authority": "POSITIONING_INPUT",
+   "used_for": []
+  },
+  "target_company": {
+   "required": true,
+   "used": true,
+   "authority": "POSITIONING_INPUT",
+   "used_for": []
+  },
+  "jd_text": {
+   "required": true,
+   "used": true,
+   "authority": "TARGETING_INPUT",
+   "used_for": []
+  },
+  "briefing_research": {
+   "required": true,
+   "used": true,
+   "authority": "CONTEXT_INPUT",
+   "used_for": []
+  }
+ },
+ "evidence_boundary": {},
+ "claim_support_summary": {
+  "displayed_claim_count": 1,
+  "claims_supported_by_selected_resume_facts": 1,
+  "claims_with_targeting_input_in_source_fact_ids": 0,
+  "claims_with_context_input_in_source_fact_ids": 0,
+  "unsupported_claim_count": 0,
+  "orphan_source_fact_id_count": 0
+ },
+ "proof_pool_ref": "apps_rg/fact_inventory/master_skills_arsenal_ledger.json",
+ "schema": "section_input_usage_ledger_v1"
+}

@@ -21,7 +21,7 @@ from apps_eval.graders.judge.v3_registry import (
 )
 
 JUDGE_RUBRIC_VERSION = "judge_v3_atomic_binary"
-DEFAULT_THRESHOLD = 0.80
+DEFAULT_THRESHOLD = 0.85
 _X1D_V2_RUBRIC_PATH = Path(__file__).resolve().parents[4] / "config" / "exit_eval_rubrics" / "x1d_v2.yaml"
 
 

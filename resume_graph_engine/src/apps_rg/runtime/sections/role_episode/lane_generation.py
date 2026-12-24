@@ -13,6 +13,9 @@ from apps_rg.runtime.claim_ledger.canonical_exec_summary_v2 import (
 from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import RESERVED_DETAIL_GATE_IDS
 from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     bullet_figure_stacking_prompt_rule,
+    bullet_one_work_rule,
+    bullet_resultless_slots_rule,
+    resultless_bullet_slot_ids,
     companion_bullet_lines,
     judge_quoted_span_rewrite_block,
     text_opening_word,
@@ -24,6 +27,7 @@ from apps_rg.runtime.contracts.writer_limits_ssot import (
     within_section_cosine_max,
 )
 from apps_rg.runtime.exit.executive_summary_x3 import aggregate_x3
+from apps_rg.runtime.judges.judge_evidence_statements import SELECTOR_EVIDENCE_PACKET_KEY
 from apps_rg.runtime.providers import ProviderGatewayError
 from apps_rg.runtime.providers.provider_contract import ProviderResult
 from apps_rg.runtime.reasoning.bullet_lane_generation import generate_bullet_lane_with_sc_and_claude
@@ -38,6 +42,7 @@ from apps_rg.runtime.sections.lane_artifact_io import runtime_payload_for_json, 
 from apps_rg.runtime.sections.section_generation import build_section_request
 from apps_rg.runtime.validators.proof_pool_source_fact_validation import write_x2_source_fact_pool_receipt
 from ._parent import parent_attr
+from .judge_fact_packet import role_episode_judge_fact_packet
 from .lane_config import (
     REPO_ROOT,
     ROLE_EPISODE_FINAL_MATERIALIZED_SELECTION_CONTRACT,
@@ -223,10 +228,14 @@ def run_role_episode_generation_stage(
                 run_id=run_id,
                 base_temperature=float(args.temperature),
                 required_bullet_ids=effective_required_ids,
-                targeting_context=build_employment_targeting_context(
-                    runtime_payload,
-                    section_lane=sid,
-                ),
+                targeting_context={
+                    **build_employment_targeting_context(runtime_payload, section_lane=sid),
+                    SELECTOR_EVIDENCE_PACKET_KEY: role_episode_judge_fact_packet(
+                        selected_fact_plan,
+                        allowed_fact_ids,
+                        runtime_payload.get(cfg.header_key) if isinstance(runtime_payload.get(cfg.header_key), dict) else None,
+                    ),
+                },
                 judge_mode="mocked"
                 if bool(getattr(args, "mock_judges", False) and getattr(args, "allow_test_mock_judges", False))
                 else "blocked_if_unavailable",
@@ -517,6 +526,7 @@ def run_role_episode_generation_stage(
         cur_draft_raw = raw_output or ""
         cur_x2 = x2
         cur_x1d = x1d
+        cur_narrative = str(l2.get("narrative_sentence") or "")
         # Bullets: the judged draft each try is spliced into, and the slots its reviewers flagged.
         base_doc: dict[str, Any] = {}
         judged_bullets: list[Any] = []
@@ -549,12 +559,13 @@ def run_role_episode_generation_stage(
                     f"Return only these bullets ({', '.join(slot_scope.open_ids)}); code keeps the others. Each is a distinct proof-bearing achievement "
                     "citing only ALLOWED_SOURCE_FACT_IDS with within-section pairwise cosine "
                     f"<= {limit_text(within_section_cosine_max())} and zero targeting-only buzzwords. "
-                    f"{bullet_figure_stacking_prompt_rule()}"
+                    f"{bullet_figure_stacking_prompt_rule()} {bullet_one_work_rule()} "
+                    f"{bullet_resultless_slots_rule(resultless_bullet_slot_ids(selected_fact_plan) & set(slot_scope.open_ids))}"
                 )
                 span_evidence = ""
             else:
                 comp_blob = " ".join(companion_text) if isinstance(companion_text, list) else str(companion_text or "")
-                narr_cur = str(l2.get("narrative_sentence") or cur_draft_raw)
+                narr_cur = cur_narrative or cur_draft_raw
                 comp_words = set(re.findall(r"[a-z]{4,}", comp_blob.lower()))
                 narr_words = set(re.findall(r"[a-z]{4,}", narr_cur.lower()))
                 stop_ok = {
@@ -810,6 +821,9 @@ def run_role_episode_generation_stage(
                             cur_x2 = cand_x2
                             if cfg.is_bullet_lane:
                                 base_doc = cand_parsed  # same open slots; every other bullet is the judged one
+                            else:
+                                # The next turn shows this refused sentence, so its note tells this refusal alone.
+                                cur_narrative, cur_x1d = str(cand_l2.get("narrative_sentence") or ""), []
                     finally:
                         if not rewrite_accepted and selection_snapshot is not None:
                             selection_path.write_bytes(selection_snapshot)
@@ -819,6 +833,7 @@ def run_role_episode_generation_stage(
                         cur_draft_raw = raw_output or ""
                         cur_x2 = x2
                         cur_x1d = x1d
+                        cur_narrative = str(l2.get("narrative_sentence") or "")
                         base_doc = {}
             else:
                 break

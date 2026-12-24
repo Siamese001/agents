@@ -10,6 +10,7 @@ from apps_rg.runtime.providers.wallclock_http_guard import (
 )
 
 MAX_COMPACT_CLAIM_CHARS = 420
+LOCKED_SECTION_SOURCE = "LOCKED_BASE_RESUME"
 
 
 def resolve_coherence_judge_effort(effort: str | None) -> str:
@@ -83,6 +84,7 @@ def compact_evidence_packet_for_prompt(evidence_packet: dict[str, Any]) -> dict[
             bindings_compact.append(b_entry)
         compact_sec: dict[str, Any] = {
             "section_id": sec.get("section_id"),
+            **({"copied_from": LOCKED_SECTION_SOURCE} if sec.get("allocation_plan_digest") == LOCKED_SECTION_SOURCE else {}),
             "selected_candidate_facts": facts_compact,
             "graph_claim_bindings": bindings_compact,
         }
@@ -94,6 +96,18 @@ def compact_evidence_packet_for_prompt(evidence_packet: dict[str, Any]) -> dict[
                 for row in sec["figure_evidence"]
                 if isinstance(row, dict)
             ]
+        if sec.get("verified_statements"):
+            shown = {str(fact.get("claim_text") or "") for fact in facts_compact}
+            by_source: dict[tuple[str, str], list[str]] = {}
+            for row in sec["verified_statements"]:
+                if row["statement"] not in shown:
+                    by_source.setdefault((row["source_id"], row["employer"]), []).append(row["statement"])
+            compact_sec["verified_statements"] = [
+                {"source_id": source, **({"employer": employer} if employer else {}), "statements": statements}
+                for (source, employer), statements in by_source.items()
+            ]
+        if sec.get("role_scope_evidence"):
+            compact_sec["role_scope_evidence"] = sec["role_scope_evidence"]
         if sec.get("unbacked_figures"):
             compact_sec["unbacked_figures"] = list(sec["unbacked_figures"])
         if sec.get("section_id") == "executive_summary" and sec.get("visible_claims"):
@@ -111,6 +125,8 @@ def compact_evidence_packet_for_prompt(evidence_packet: dict[str, Any]) -> dict[
         "authority_semantics": evidence_packet.get("authority_semantics") or [],
         "sections": compact_sections,
     }
+    if evidence_packet.get("verified_role_headers"):
+        out["verified_role_headers"] = dict(evidence_packet["verified_role_headers"])
     if evidence_packet.get("shared_role_scale"):
         out["shared_role_scale"] = list(evidence_packet["shared_role_scale"])
     return out

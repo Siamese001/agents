@@ -80,7 +80,7 @@ def test_mandate_differentiation_failure_blocks_even_when_weighted_score_reaches
     assert res["decisive_failure"] is True
     assert res["dimension_verdicts"]["unified_mandate_arc"]["critical"] is True
 
-    # The same veto on the summary: mandate_fit_without_clutter = NO (weight 0.15) leaves exactly the 0.85 pass mark.
+    # The same veto on the summary: mandate_fit_without_clutter = NO (weight 0.15) scores 0.85, below the pass mark.
     raw_exec = {
         "cold_read_takeaway": "Generic summary drops actuarial and insurance proof for digital insurer CTO.",
         "checks": {
@@ -98,7 +98,7 @@ def test_mandate_differentiation_failure_blocks_even_when_weighted_score_reaches
         section_id="executive_summary",
         candidate_text=candidate_text,
     )
-    assert res_exec["score"] == res_exec["threshold"] == 0.85
+    assert res_exec["score"] == 0.85 < res_exec["threshold"]
     assert res_exec["pass"] is False
     assert res_exec["decisive_failure"] is True
 

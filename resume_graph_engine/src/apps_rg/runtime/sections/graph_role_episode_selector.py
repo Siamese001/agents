@@ -93,6 +93,7 @@ _SHARED_SECTION_ELIGIBILITY = {
     "competencies": _SHARED_CROSS_EMPLOYER_ELIGIBILITY,
 }
 
+from apps_rg.runtime.c0.summary_leadership_claim import choose_summary_leadership_claim
 from apps_rg.runtime.c0.mandate_routing_engine import (
     COSELL_HEAVY_ROOT_IDS as _COSELL_HEAVY_ROOT_IDS,
     COSELL_OFF_MANDATE_PROFILES as _COSELL_OFF_MANDATE_PROFILES,
@@ -476,7 +477,17 @@ def _select_shared_roots_with_requirement_coverage(
     # it covers a requirement no picked root covers yet. It is never filler for a leftover slot.
     unelevated_credential_root_id = ""
     if section_id == "executive_summary":
-        exec_reserved_ids.append("reb_slalom_engineering_practice_leadership")
+        leadership = choose_summary_leadership_claim(
+            {
+                str(root["bundle"].get("role_episode_bundle_id") or ""): (
+                    {**root["bundle"], "ranking_score": root.get("ranking_score")},
+                    [str((m.get("node") or {}).get("metric") or "") for m in root.get("metrics") or () if m["authority"]["authority_pass"]],
+                )
+                for root in eligible_roots
+            }
+        )
+        if leadership.root_id:
+            exec_reserved_ids.append(leadership.root_id)
         if filter_executive_summary_credential_elevation_ids(credential_elevation_ids):
             exec_reserved_ids.append(_CREDENTIALS_ROOT_ID)
         else:

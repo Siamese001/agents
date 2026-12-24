@@ -26,9 +26,10 @@ from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     reserved_details_prompt_block,
     taught_judge_checks_rule,
 )
-from apps_rg.runtime.judges.section_role_needs_block import writer_role_needs_text
+from apps_rg.runtime.judges.section_role_needs_block import plan_with_role_needs, section_role_needs, writer_role_needs_text
 from apps_rg.runtime.judges.writer_taught_judge_checks import judge_check_questions
-from apps_rg.runtime.contracts.writer_limits_ssot import narrative_bullet_cosine_rule, narrative_length_rule
+from apps_rg.runtime.validators.narrative_mechanical_x2 import narrative_refused_opening_words_rule
+from apps_rg.runtime.contracts.writer_limits_ssot import role_narrative_comma_rule, narrative_bullet_cosine_rule, narrative_length_rule
 from apps_rg.runtime.dispatch.input_authority_prompt_block import finalize_section_compiled_with_proof_pool
 from apps_rg.runtime.dispatch.unify_ibm_pa_common import (
     NARRATIVE_R0,
@@ -216,10 +217,8 @@ def _theme_budget_block(companion_text: str = "") -> str:
         "verb is essential, that row may cite exactly one bullet root.\n"
         "- OPENER LAW (deterministic opener gate; PRODUCT_SHAPE carries the gate ID): the sentence "
         "MUST begin with a past-tense action verb that is NOT used to open any companion bullet. "
-        "NEVER open with a preposition or scene-setting lead-in (At/In/As/With/During/While/"
-        "Throughout/Across/Within/From/Upon/Amid) - 'At IBM, ...' is auto-rejected. Avoid mechanical "
-        "openers led/successfully/also/built/delivered/designed/implemented/architected/scaled/"
-        "productized and avoid robotic AI filler openers like 'Operationalized'; "
+        f"{narrative_refused_opening_words_rule('ibm_narrative')} "
+        "Avoid robotic AI filler openers like 'Operationalized'; "
         f"prefer {', '.join(allowed_openers)}.{used_openers_clause} "
         "Keep the employer anchor 'IBM' mid-sentence, never as the opener.",
     ]
@@ -384,10 +383,10 @@ def _i0_from_spec(runtime_payload: dict[str, Any], companion_text: str = "") -> 
         "- Required JSON keys: narrative_sentence, selected_fact_plan, claim_ledger, jd_alignment, "
         "gap_notes, change_log, self_check.\n"
         "- narrative_sentence: exactly one crisp executive sentence; third person or implied subject; include the employer anchor "
-        f"\"IBM\" once; no em dash; no inline source tags; {narrative_length_rule()}.\n"
+        f"\"IBM\" once; no em dash; no inline source tags; {narrative_length_rule()}; {role_narrative_comma_rule()}.\n"
         "- claim_ledger: rows {claim_text, source_fact_ids}; claim_text non-empty after trim; "
-        "source_fact_ids non-empty, ALLOWED_SOURCE_FACT_IDS only; each material theme needs matching bul_ibm_* "
-        "(see claim_ledger_coverage_contract in spec).\n"
+        "source_fact_ids non-empty, ALLOWED_SOURCE_FACT_IDS only: cite the id whose statement tells that work, and for a "
+        "finished bullet's theme that bullet's bul_ibm_* id.\n"
         "- Proof/targeting: pa_proof_binding_v1 + pa_targeting_only_v1 (pa_core_law_v1.yaml).\n"
         "- JD and briefing are targeting context only — never treated as résumé proof.\n"
         "- When ACCEPTED_IBM_BULLETS companion context exists (U-tier): use it as primary synthesis context "
@@ -400,7 +399,7 @@ def _i0_from_spec(runtime_payload: dict[str, Any], companion_text: str = "") -> 
         "already identifies them.\n"
         "- Use implied subject or role-first framing without naming the person.\n\n"
         "SCOPE:\n"
-        "- Proof binds strictly to IBM employment facts corresponding to bul_ibm_* IDs from ALLOWED_SOURCE_FACT_IDS.\n"
+        "- Proof binds strictly to the IBM facts in ALLOWED_SOURCE_FACT_IDS.\n"
         "- No Unify / InsurTech / EY / education / certification / early-career facts.\n"
         f"- {employer_team_relation_rule('ibm_narrative')}\n"
         f"- {taught_judge_checks_rule(ROLE_NARRATIVE_TAUGHT_JUDGE_CHECKS, judge_check_questions('ibm_narrative'))}\n\n"
@@ -426,7 +425,7 @@ def _i0_from_spec(runtime_payload: dict[str, Any], companion_text: str = "") -> 
         f"{layers}"
     )
     ownership = reserved_details_prompt_block((runtime_payload.get("proof_pool_metadata") or {}).get("selected_graph_evidence_plan"))
-    return mechanical.strip() + writer_role_needs_text("ibm_narrative", runtime_payload) + ownership
+    return mechanical.strip() + writer_role_needs_text("ibm_narrative", runtime_payload) + ibm_need_wording_rule(runtime_payload, companion_text) + ownership
 
 
 def _is_partner_alliance_target(runtime_payload: dict[str, Any] | None) -> bool:
@@ -436,8 +435,44 @@ def _is_partner_alliance_target(runtime_payload: dict[str, Any] | None) -> bool:
     return any(tok in title_low for tok in ("partner", "alliance", "ecosystem", "channel", "gtm"))
 
 
+def _listed_needs(runtime_payload: dict[str, Any] | None) -> list[dict[str, Any]]:
+    return section_role_needs("ibm_narrative", plan_with_role_needs(runtime_payload or {}))
+
+
+def ibm_need_wording_rule(runtime_payload: dict[str, Any] | None, companion_text: str) -> str:
+    """How a listed need is told when no finished bullet tells it ("" for a section with no list).
+
+    The rules above and below hold the sentence to the bullets' themes, mechanisms and ids. A need is often work the
+    bullets leave to this sentence, so a writer that followed them hid what the work was, and both judges marked the
+    need as missing.
+    """
+    from apps_rg.runtime.validators.narrative_quality_x2 import MECHANISM_VOCAB
+
+    if not (needs := _listed_needs(runtime_payload)):
+        return ""
+    named = {w for need in needs for w in re.findall(r"[a-z0-9]+", str(need.get("statement") or "").lower())}
+    refused = sorted(named & MECHANISM_VOCAB - set(_companion_mechanism_terms(companion_text)))
+    return (
+        "THE LISTED NEEDS COME FIRST: every instruction that holds this sentence to the finished bullets' themes, "
+        "mechanisms or bul_ibm_* ids is about the rest of the sentence. The work a FIXED ROLE NEED names is told even "
+        "when no bullet tells it, with the kind of technology its statement names, and it cites the id whose statement "
+        "tells it."
+        + (
+            f" Do not write these short words for it, which the mechanism check accepts only from a cited bullet: "
+            f"{', '.join(refused)}. Use the everyday or full name of that technology."
+            if refused
+            else ""
+        )
+    )
+
+
 def ibm_remit_focus(runtime_payload: dict[str, Any] | None) -> str:
     """The IBM remit the narrative foregrounds for this target role, read by the first draft and by the judge rewrite."""
+    if _listed_needs(runtime_payload):
+        return (
+            "the work the FIXED ROLE NEEDS name comes first; add at most one more piece of this role's scope, from the "
+            "evidence, that serves the target role"
+        )
     if _is_partner_alliance_target(runtime_payload):
         return "executive workshops, commercial pilot validation, and reusable AWS/AI accelerators grounded in C0 IBM role-episode evidence"
     return (
@@ -451,6 +486,7 @@ def _u0(companion_text: str, runtime_payload: dict[str, Any] | None = None) -> s
     companion_nonempty = bool(str(companion_text or "").strip())
     mech_terms = _companion_mechanism_terms(companion_text)
     used_openers = _companion_opening_verbs(companion_text)
+    need_rule = ibm_need_wording_rule(runtime_payload, companion_text)
     mech_clause = (
         f" (using ONLY supported companion mechanisms from [{', '.join(mech_terms)}] — NEVER invent "
         "absent tokens such as 'BI', 'NLP', or 'cloud modernization' if not in the finalized bullets)"
@@ -466,8 +502,8 @@ def _u0(companion_text: str, runtime_payload: dict[str, Any] | None = None) -> s
         "Write exactly one crisp narrative_sentence: frame the IBM regulated banking and insurance "
         f"architecture and delivery remit ({ibm_remit_focus(runtime_payload)}){mech_clause}, polished SVP-level "
         "executive prose readable on first pass, third person or implied subject, "
-        f"IBM as employer anchor once, one period, {narrative_length_rule()}."
-        f"{opener_clause} "
+        f"IBM as employer anchor once, one period, {narrative_length_rule()}, {role_narrative_comma_rule()}."
+        f"{opener_clause} {need_rule + ' ' if need_rule else ''}"
         "NEVER write the literal word \"Partner\" / \"partner\" in narrative_sentence when absent "
         "from ACCEPTED_IBM_BULLETS (no \"Lead Client Partner remit\", \"Partner remit\", or "
         "\"Owned IBM's Partner remit\"), and NEVER write \"client leadership\", \"Stewarded IBM "

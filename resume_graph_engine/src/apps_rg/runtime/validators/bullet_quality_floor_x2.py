@@ -13,25 +13,32 @@ of an SVP Engineering-level candidate narrative.
 from __future__ import annotations
 
 import re
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
 from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
+    BULLET_CONSULTING_PHRASES,
     BULLET_FULL_OUTCOME_WORDS,
+    BULLET_INTERNAL_PLUMBING_PHRASES,
     BULLET_MAX_ABSOLUTE_OUTCOMES,
     BULLET_MAX_BULLETS_PER_QUANTIFIED_OUTCOME,
     BULLET_MAX_SAME_FIGURE_REPEATS,
+    BULLET_REPEATED_VERB_GATE_SUFFIX,
     BULLET_ZERO_OUTCOME_WORDS,
     EXPERIENCE_BULLET_NUMERIC_SIGNAL_RE,
     EXPERIENCE_STRONG_ACTION_VERBS,
     EXPERIENCE_WEAK_ACTION_VERBS,
     ING_NOUN_SENSE_WORDS,
     PARTICIPIAL_CLAUSE_OPENERS,
+    bullet_repeated_opening_verbs,
     experience_bullet_states_outcome,
     is_experience_cliche_opener,
     is_experience_strong_action_verb,
+    without_approved_wordings,
 )
 from apps_rg.runtime.contracts.stopword_vocab_ssot import OUTCOME_PHRASE_BOUNDARY_WORDS
+from apps_rg.runtime.quality.text_units import without_negated_terms
 from apps_rg.runtime.validators.bullet_line_discipline_x2 import DEFAULT_BULLET_MAX_CHARS
 
 # ---------------------------------------------------------------------------
@@ -121,40 +128,13 @@ def _score_bullet_seniority(bullet_text: str) -> tuple[int, list[str]]:
 # ---------------------------------------------------------------------------
 
 # Consulting-speak substitution patterns that replace specific technical mechanisms
-GENERIC_CONSULTING_SUBSTITUTIONS: frozenset[str] = frozenset({
-    # Plan-spec blocklist
-    "drive strategic value",
-    "ensure alignment",
-    "stakeholder management",
-    "delivered solutions",
-    "managed the relationship",
-    "worked closely with",
-    "collaborated to deliver",
-    "ensured the platform",
-    "leveraged best practices",
-    # Additional consulting filler
-    "best-in-class solutions",
-    "value-added solutions",
-    "end-to-end solutions",
-    "key stakeholders",
-    "thought leadership",
-    "strategic alignment",
-    "holistic approach",
-    "synergies",
-    "robust framework",
-    "go-to-market strategy",
-    "driving growth",
-    "enabling innovation",
-    "key deliverables",
-    "seamless integration",
-    "best practices",
-    "actionable insights",
-})
+GENERIC_CONSULTING_SUBSTITUTIONS: frozenset[str] = BULLET_CONSULTING_PHRASES
 
 _TECH_TOKEN_PATTERN = re.compile(
     r"\b(?:"
     r"aws|azure|gcp|databricks|kafka|kubernetes|docker|terraform|"
-    r"python|scala|spark|sql|api|rest|graphql|hpc|microservices|"
+    # "hpc" and its spelled-out form are one term: writers are told to avoid unexplained acronyms.
+    r"python|scala|spark|sql|api|rest|graphql|hpc|high[- ]performance[- ]computing|microservices|"
     r"llm|gpt|claude|ai|ml|nlp|rag|graphrag|vector|embedding|"
     r"lineage|observability|telemetry|latency|throughput|sla|uptime|"
     r"runtime|control.plane|route.policy|deterministic|policy.gate|"
@@ -180,6 +160,7 @@ def _has_technical_specificity(bullet_text: str, mechanism_vocab: list[str] | No
     - Known technology tokens (AWS, Databricks, Kafka, etc.)
     - Mechanism vocabulary tokens from the proof bundle for this bullet slot
     """
+    bullet_text = without_negated_terms(bullet_text)
     if _TECH_TOKEN_PATTERN.search(bullet_text):
         return True
     if mechanism_vocab:
@@ -194,31 +175,7 @@ def _has_consulting_substitution(bullet_text: str) -> list[str]:
     return [phrase for phrase in GENERIC_CONSULTING_SUBSTITUTIONS if phrase in text_lower]
 
 
-INTERNAL_PLUMBING_AND_STUTTER_BANNED_SUBSTRINGS: frozenset[str] = frozenset({
-    "119-package",
-    "119 modular subpackages",
-    "32 readiness gates",
-    "thirty-two readiness gates",
-    "32 fail-closed",
-    "six mcp servers",
-    "6 custom mcp servers",
-    "6 mcp servers",
-    "sqlite wal",
-    "fts5",
-    "1024-d",
-    "bge-m3",
-    "dirichlet-laplace",
-    "merkle-cached",
-    "merkle subgraph",
-    "universal write gateway",
-    "8-surface system learning",
-    "8 closed-loop system learning",
-    "dual-track live executive copilot",
-    "pcm audio spooler",
-    "mlx whisper",
-    "regulated enterprise regulatory findings",
-    "regulated enterprises regulatory findings",
-})
+INTERNAL_PLUMBING_AND_STUTTER_BANNED_SUBSTRINGS: frozenset[str] = BULLET_INTERNAL_PLUMBING_PHRASES
 
 REAL_L2_MOCK_LANGUAGE_BANNED_SUBSTRINGS: tuple[str, ...] = tuple(
     sorted(INTERNAL_PLUMBING_AND_STUTTER_BANNED_SUBSTRINGS)
@@ -335,12 +292,16 @@ def check_experience_bullet_evidence_density(
     bullet_text: str,
     *,
     mechanism_vocab: list[str] | None = None,
+    resultless_slot_ids: Collection[str] = frozenset(),
 ) -> QualityFloorResult:
     """Reject capability-only experience bullets that lack detail or a result.
 
     This is intentionally content-only.  The lane's existing proof-pool and
     metric-lineage gates remain responsible for proving that any asserted
     outcome belongs to the cited graph path.
+
+    ``resultless_slot_ids`` (``resultless_bullet_slot_ids`` of the section's plan) waives the result, and only the
+    result, for a slot whose approved work states none: its writer is told to state none.
     """
 
     text = str(bullet_text or "").strip()
@@ -352,6 +313,7 @@ def check_experience_bullet_evidence_density(
         mechanism_vocab=mechanism_vocab,
     )
     has_outcome = experience_bullet_states_outcome(text)
+    outcome_met = has_outcome or bullet_id in resultless_slot_ids
     capability_only = bool(_CAPABILITY_ONLY_PATTERN.search(text)) and not has_outcome
     plumbing_hits = _has_internal_plumbing_or_stutter(text)
     signals = [
@@ -360,18 +322,19 @@ def check_experience_bullet_evidence_density(
             (f"strong_verb:{action}", has_action),
             ("concrete_delivery_detail", has_delivery_detail),
             ("outcome_signal", has_outcome),
+            ("no_approved_result_to_state", outcome_met and not has_outcome),
             ("capability_only", capability_only),
             (f"internal_plumbing_or_stutter:{plumbing_hits}", bool(plumbing_hits)),
         )
         if present
     ]
-    passed = has_action and has_delivery_detail and has_outcome and not capability_only and not plumbing_hits
+    passed = has_action and has_delivery_detail and outcome_met and not capability_only and not plumbing_hits
     missing = [
         label
         for label, present in (
             ("specific_action", has_action),
             ("concrete_delivery_detail", has_delivery_detail),
-            ("business_or_delivery_outcome", has_outcome),
+            ("business_or_delivery_outcome", outcome_met),
         )
         if not present
     ]
@@ -627,6 +590,27 @@ def figure_stacking_gate_rows(bullets: list[Any]) -> tuple[list[dict[str, Any]],
     return stacking, find_block_repeated_quantified_outcomes(bullets)
 
 
+def repeated_opening_verb_gate_row(section_id: str, bullets: Sequence[Any]) -> dict[str, Any]:
+    """The X2 gate row for bullets that write an opening verb twice (``bullet_one_work_rule`` states it)."""
+    found = [
+        {"bullet_id": str(b.get("bullet_id") or f"B{n}"), "repeated": repeated}
+        for n, b in enumerate(bullets, start=1)
+        if isinstance(b, dict) and (repeated := bullet_repeated_opening_verbs(str(b.get("bullet_text") or "")))
+    ]
+    return {
+        "gate_id": f"x2_{section_id}_{BULLET_REPEATED_VERB_GATE_SUFFIX}",
+        "pass": not found,
+        "observed_value": found,
+        "threshold": "each opening verb appears once in its bullet",
+        "failure_reason": (
+            "a bullet writes its opening verb again; tell one piece of work and, where its slot has an approved result, keep that result: "
+            + "; ".join(f"{v['bullet_id']}: {', '.join(v['repeated'])}" for v in found)
+            if found
+            else None
+        ),
+    }
+
+
 def figure_stacking_failure_reason(stacking: list[dict[str, Any]]) -> str:
     return "bullet stacks too many figures: " + " | ".join(str(v["failure_reason"]) for v in stacking)
 
@@ -645,6 +629,7 @@ def run_bullet_quality_floor_gates(
     section_id: str,
     mechanism_vocab_by_slot: dict[str, list[str]] | None = None,
     seniority_floor: int = SENIORITY_FLOOR_SCORE,
+    approved_wordings_by_slot: Mapping[str, Sequence[str]] | None = None,
 ) -> tuple[
     bool,  # seniority gate overall pass
     list[QualityFloorResult],  # per bullet seniority results
@@ -653,7 +638,11 @@ def run_bullet_quality_floor_gates(
     bool,  # no-generic-consulting gate overall pass
     list[QualityFloorResult],  # per bullet consulting results
 ]:
-    """Run all three quality floor gates across all bullets in a section."""
+    """Run all three quality floor gates across all bullets in a section.
+
+    ``approved_wordings_by_slot``: approved results the writer was told to copy word for word; a banned
+    word inside that exact text is the writer's instruction, not its choice.
+    """
     bullet_id_prefix = "bul_ibm_" if section_id == "ibm_bullets" else "bul_unify_"
     seniority_results: list[QualityFloorResult] = []
     tech_results: list[QualityFloorResult] = []
@@ -677,7 +666,9 @@ def run_bullet_quality_floor_gates(
             check_bullet_technical_specificity_floor(bid, text, mechanism_vocab=vocab)
         )
         consulting_results.append(
-            check_bullet_no_generic_consulting_substitution(bid, text)
+            check_bullet_no_generic_consulting_substitution(
+                bid, without_approved_wordings(text, (approved_wordings_by_slot or {}).get(bid) or ())
+            )
         )
 
     seniority_pass = all(r.passed for r in seniority_results) if seniority_results else True
@@ -702,6 +693,7 @@ __all__ = [
     "check_bullet_figure_stacking",
     "figure_stacking_failure_reason",
     "figure_stacking_gate_rows",
+    "repeated_opening_verb_gate_row",
     "find_block_repeated_quantified_outcomes",
     "quantified_outcome_keys",
     "repeated_outcome_failure_reason",

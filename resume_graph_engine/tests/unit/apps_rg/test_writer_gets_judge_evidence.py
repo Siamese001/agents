@@ -283,13 +283,13 @@ def _summary_plan() -> dict[str, Any]:
             {
                 "fact_id": "f_claims",
                 "claim_text": "Set up claims review controls for 12 regional insurers.",
-                "raw_chunk": "Set up claims review controls for 12 regional insurers. Cut audit findings by 35% and sped filings by 40%.",
+                "raw_chunk": "Set up claims review controls for 12 regional insurers. Cut audit findings by 45% and sped filings by 40%.",
                 "metric_values": ["40% faster filings"],
             },
             {
                 "fact_id": "f_team",
-                "claim_text": "Led 30 engineers and cut rework by 35%.",
-                "raw_chunk": "Led 30 engineers and cut rework by 35%.",
+                "claim_text": "Led 30 engineers and cut rework by 45%.",
+                "raw_chunk": "Led 30 engineers and cut rework by 45%.",
             },
         ]
     }
@@ -303,10 +303,10 @@ def test_the_summary_writer_sees_only_figures_its_judges_are_told_are_authorized
     block = executive_summary_judge_evidence_block(_summary_plan(), ["f_claims", "f_team"])
     claims, team = block.split("[f_team]")
     # Neither the raw-note figure nor the allocated metric is authorized by the claim, so both are masked.
-    assert "35%" not in claims.split("[f_claims]")[1] and "40%" not in claims
+    assert "45%" not in claims.split("[f_claims]")[1] and "40%" not in claims
     assert "12 regional insurers" in claims
     # Authority is per fact: the same figure stays where the fact's own claim states it.
-    assert "35%" in team
+    assert "45%" in team
 
 
 def test_a_metric_the_claim_does_not_state_leaves_the_summary_fact_row_with_its_id() -> None:
@@ -314,7 +314,7 @@ def test_a_metric_the_claim_does_not_state_leaves_the_summary_fact_row_with_its_
 
     rows = [
         {"fact_id": "f_claims", "citable_ids": ["f_claims", "metric_40pct"], "verified_metrics": ["40% faster filings"]},
-        {"fact_id": "f_team", "citable_ids": ["f_team", "metric_rework"], "verified_metrics": ["35% less rework"]},
+        {"fact_id": "f_team", "citable_ids": ["f_team", "metric_rework"], "verified_metrics": ["45% less rework"]},
     ]
     claims, team = rows_with_authorized_figures(rows, _summary_plan())
     assert claims["verified_metrics"] == [] and claims["citable_ids"] == ["f_claims"]

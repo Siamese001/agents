@@ -10,6 +10,7 @@ from __future__ import annotations
 from typing import Any, Mapping, Sequence
 
 from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
+    BULLET_ONE_POINT_CHECK,
     COMPETENCIES_TAUGHT_JUDGE_CHECKS,
     EMPLOYMENT_BULLET_TAUGHT_JUDGE_CHECKS,
     EXECUTIVE_SUMMARY_TAUGHT_JUDGE_CHECKS,
@@ -42,16 +43,21 @@ def judge_voice_check_ids(section_id: str) -> frozenset[str]:
     return frozenset(chk.id for chk in get_apps_rg_v3_profile(section_id).checks if chk.pillar == JUDGE_VOICE_PILLAR)
 
 
+def assert_taught_check_ids_are_asked(section_id: str, checks: Sequence[WriterTaughtJudgeCheck]) -> None:
+    """Every check in ``checks`` is one the judges of ``section_id`` ask."""
+    asked = judge_check_questions(section_id)
+    unjudged = [check.check_id for check in checks if check.check_id not in asked]
+    if unjudged:
+        raise ValueError(f"{section_id}: the writer is taught checks no judge of this section asks: {unjudged}")
+
+
 def assert_writer_taught_checks_are_judged(
     section_id: str,
     checks: Sequence[WriterTaughtJudgeCheck],
 ) -> None:
     """Every check in ``checks`` is one the judges of ``section_id`` ask, and every taught voice check
     carries the source-wording restatement rule (the voice checks fail copied insider wording)."""
-    asked = judge_check_questions(section_id)
-    unjudged = [check.check_id for check in checks if check.check_id not in asked]
-    if unjudged:
-        raise ValueError(f"{section_id}: the writer is taught checks no judge of this section asks: {unjudged}")
+    assert_taught_check_ids_are_asked(section_id, checks)
     voice = judge_voice_check_ids(section_id)
     untaught = [c.check_id for c in checks if c.check_id in voice and SOURCE_WORDING_RESTATEMENT_RULE not in c.rule]
     if untaught:
@@ -60,6 +66,18 @@ def assert_writer_taught_checks_are_judged(
 
 assert_writer_taught_checks_are_judged(EMPLOYMENT_BULLETS_PROFILE_SECTION, EMPLOYMENT_BULLET_TAUGHT_JUDGE_CHECKS)
 assert_writer_taught_checks_are_judged(ROLE_NARRATIVE_PROFILE_SECTION, ROLE_NARRATIVE_TAUGHT_JUDGE_CHECKS)
+
+WHOLE_RESUME_PROFILE_SECTION = "full_resume_coherence"
+# Its source-wording rule is already in every bullet prompt, with the section's own voice check.
+assert_taught_check_ids_are_asked(WHOLE_RESUME_PROFILE_SECTION, (BULLET_ONE_POINT_CHECK,))
+
+
+def whole_resume_bullet_voice_rule() -> str:
+    """The one-point rule every bullet writer is told, with the voice question the whole-resume review asks.
+    A review that stops asking it is refused at import, above."""
+    return taught_judge_checks_rule((BULLET_ONE_POINT_CHECK,), judge_check_questions(WHOLE_RESUME_PROFILE_SECTION))
+
+
 def executive_summary_taught_checks_rule() -> str:
     """The executive summary writer's taught checks, each with the question its judges ask."""
     return taught_judge_checks_rule(EXECUTIVE_SUMMARY_TAUGHT_JUDGE_CHECKS, judge_check_questions("executive_summary"))
@@ -101,6 +119,8 @@ __all__ = [
     "executive_summary_judge_evidence_block",
     "EMPLOYMENT_BULLETS_PROFILE_SECTION",
     "ROLE_NARRATIVE_PROFILE_SECTION",
+    "WHOLE_RESUME_PROFILE_SECTION",
+    "whole_resume_bullet_voice_rule",
     "assert_writer_taught_checks_are_judged",
     "executive_summary_taught_checks_rule",
     "judge_check_questions",

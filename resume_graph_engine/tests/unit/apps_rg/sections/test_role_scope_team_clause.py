@@ -14,6 +14,7 @@ from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     ROLE_SCOPE_GATE_ID,
     ROLE_SCOPE_SLICE_KEY,
     ROLE_SCOPE_TEAM_CLAUSE_RULE,
+    ROLE_SCOPE_TEAM_SETTING_OWN_RULE,
     reserved_details_prompt_block,
     role_scope_gates,
     role_scope_prompt_block,
@@ -48,8 +49,9 @@ def test_the_rule_forbids_a_fact_hung_off_the_team_and_allows_the_slalom_shape()
     assert "object of a leading verb" in rule
     assert "never hang another fact, system, control or result off the team phrase" in rule
     assert "'a 20-member team with model lineage controls'" in rule
-    # The Slalom narrative's two continuations are both named as allowed.
-    assert "'... serving an energy and utility company'" in rule
+    # The Slalom narrative's two continuations are both allowed; whom the group served only where the
+    # executive summary does not already say it (test_coherence_plan_evidence.py).
+    assert "whom or where the group served may follow it" in ROLE_SCOPE_TEAM_SETTING_OWN_RULE
     assert "'..., with a mandate to ...'" in rule
 
 

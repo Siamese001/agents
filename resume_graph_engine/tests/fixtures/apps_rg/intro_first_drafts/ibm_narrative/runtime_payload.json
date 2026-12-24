@@ -1,0 +1,101 @@
+{
+ "proof_pool_metadata": {
+  "selected_graph_evidence_plan": {
+   "detail_ownership": {
+    "role_scope": {
+     "led": [
+      "20-member distributed global team"
+     ]
+    }
+   }
+  },
+  "role_episode_bundles": [
+   {}
+  ],
+  "role_episode_bundle_ids": [
+   "reb_ibm_data_modeling_bi_decision_support"
+  ],
+  "proof_pool_type": "augmented_skills_graph"
+ },
+ "selected_fact_plan": {
+  "allocation_assignments": [
+   {
+    "derived_from_claim_unit_id": "ibm_bullets:bul_ibm_004",
+    "section_id": "ibm_narrative"
+   }
+  ],
+  "allocation_plan_digest": "47067c72e076a06dfd711083d3d9650b3db61bab0e0e158d2f56d45d96741076"
+ },
+ "section_fec_bridge": {
+  "allowed_fact_ids": [
+   "skill_p2_tech_reference_architecture"
+  ]
+ },
+ "jd_text": "Chief AI Officer — SteerSuite (Miami, FL, Hybrid). Executive, Full-time. Software Development.\n\nAbout SteerSuite\nSteerSuite HQ is a virtual office where AI agents, the Steeries, take over and improve business processes, side by side with human experts. Startups and small companies get a team on demand instead of filling every role one by one. Launched HQ in Miami in November 2026; onboarding first customers and preparing a funding round targeted to close by end of Q1 2027. US C-corp in Miami with a German GmbH in Düsseldorf. Live product, first users, transatlantic startup and investor network, founding team with large-corporation and digital transformation experience.\n\nThe role\nAs Chief AI Officer (CAIO), you make sure the Steeries do real work reliably and that SteerSuite stays ahead on technology. Part of the executive team, seat on the Board of Directors, reports to the CEO.\n\nWhat you'll do\n- Own the AI strategy and agent architecture of SteerSuite HQ.\n- Build and improve agents: orchestration, tools and connectors, evaluation, quality.\n- Help shape the security, privacy and compliance of our AI systems (EU AI Act, ISO 27001).\n- Lead technical partners and the development team, and assess new models and methods quickly.\n\nWhat you bring\n- You've taken LLM-based products or agents into production.\n- You write code yourself and make architecture decisions.\n- You translate between engineering, product and customers.\n- You have a track record that speaks for itself and take ownership like a founder.\n- You work confidently with AI tools and can show us an agent or AI workflow you already use.\n\nNice to have\n- Experience with Azure, the Anthropic or OpenAI APIs, or multi-agent systems.\n\nWhat we offer\nSalary plus equity (stock options, 4-year vesting). Direct influence on strategy, growth and fundraising. Hybrid in Miami, FL. Start March or April 2027.\n\nHow to apply\nA few sentences on why you want to help build SteerSuite, what you've built so far, and one agent or AI workflow you use in your own work today. CV or LinkedIn profile is enough.",
+ "c0_metrics": {
+  "retrieval_sources": [],
+  "source_class_coverage": {
+   "candidate_profile": false,
+   "project_evidence": false,
+   "approved_examples": false,
+   "rubrics": false,
+   "governance_docs": false,
+   "receipts": false
+  },
+  "final_evidence_digest": "bb4996bfa817bdcbeb281696cabc4d9f1a25f28cd35cd5c11c87cf62262ac0b7",
+  "evidence_counts": {
+   "total": 3,
+   "excluded": 0,
+   "blocked": 0
+  },
+  "run_id": "ibm_narrative_20261224_051334",
+  "route_id": "R3R4_MANAGED_WORKFLOW",
+  "schema_version": "c0_metrics.v1",
+  "retrieval_mode": "NATIVE_C0",
+  "briefing_source_type": "NATIVE_C0",
+  "support_status": "PASS",
+  "company_brief_provenance": null,
+  "support_target_met": true,
+  "excluded_evidence_refs": [],
+  "blocked_source_refs": [],
+  "freshness_receipts": [],
+  "citation_map": [],
+  "support_score_profile": {}
+ },
+ "canonical_section_evidence_set": {
+  "pool_ids_ordered": [
+   "reb_ibm_customer_success_value_realization",
+   "skill_p2_tech_adoption_derisking",
+   "skill_partner_workshops",
+   "metric_ibm_executive_workshop_adoption_cadence",
+   "fact_data_analytics_001",
+   "reb_ibm_devsecops_release_resilience",
+   "metric_ibm_release_gate_security_scanning_coverage",
+   "fact_data_analytics_002",
+   "skill_sr_regulated_financial_institutions_fluency",
+   "reb_ibm_nlp_ml_decision_support",
+   "skill_watson_studio_fraud_aml",
+   "skill_p2_tech_reference_architecture"
+  ]
+ },
+ "evidence_contract_fact_ids": [
+  "fact_data_analytics_002",
+  "reb_ibm_customer_success_value_realization",
+  "reb_ibm_devsecops_release_resilience",
+  "reb_ibm_nlp_ml_decision_support",
+  "skill_p2_tech_reference_architecture"
+ ],
+ "allowed_fact_ids": [
+  "bul_ibm_001",
+  "bul_ibm_002",
+  "bul_ibm_003",
+  "bul_ibm_004",
+  "bul_ibm_005",
+  "reb_ibm_customer_success_value_realization",
+  "reb_ibm_devsecops_release_resilience",
+  "reb_ibm_nlp_ml_decision_support"
+ ],
+ "canonical_evidence_set_digest": "8c9746b53ebbd5e67580bd78b9c3bb84f8718ce23164af03c3f161b3aa1e9737",
+ "fec_allowed_fact_ids_digest": "8c9746b53ebbd5e67580bd78b9c3bb84f8718ce23164af03c3f161b3aa1e9737",
+ "section_id": "ibm_narrative"
+}

@@ -27,6 +27,7 @@ from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     COMPETENCIES_FORBIDDEN_CREDENTIAL_TOKENS,
     COMPETENCIES_TERM_MAX_WORDS,
     COMPETENCIES_TERMS_PER_CATEGORY_MIN,
+    COMPETENCY_ECHO_RULE,
     competencies_shape_rule,
     competencies_term_word_rule,
     sanitize_allocated_skill_concept_hint,
@@ -532,9 +533,7 @@ def _allocated_only_u0() -> str:
         "the row's graph skill.\n\n"
         "DISPLAY PATTERN (resume-facing intent): Category Label: compact phrase, compact phrase, compact phrase\n"
         "Do NOT use full sentences, impact narratives, metrics, counts (team sizes, head counts, growth from one number to another), or accomplishment prose inside terms.\n"
-        "NO HEADING ECHO: a term never restates its own category label. When a skill's wording shares most of its "
-        "words with the label above it (an architecture skill under an architecture heading), phrase the term as what "
-        "that skill adds beyond the label: the mechanism, control or scope its JUDGE_VISIBLE_EVIDENCE statements name.\n"
+        f"NO ECHO: {COMPETENCY_ECHO_RULE}.\n"
         f"{_competencies_taught_checks_rule()}\n\n"
         "Return RAW JSON only: first character {, last character }. No ``` fences.\n\n"
         "OUTPUT CONTRACT (top-level object):\n"

@@ -234,6 +234,7 @@ def _unit_gate_kwargs() -> dict[str, Any]:
 def test_unit_gate_failures_charge_only_the_failing_units_and_match_x2() -> None:
     from apps_rg.runtime.validators.competencies_x2 import (
         COMPETENCY_DUPLICATE_GATE_IDS,
+        COMPETENCY_ECHO_GATE_IDS,
         COMPETENCY_PER_TERM_GATE_IDS,
         COMPETENCY_REPETITION_GATE_IDS,
         competency_unit_gate_failures,
@@ -246,7 +247,10 @@ def test_unit_gate_failures_charge_only_the_failing_units_and_match_x2() -> None
     assert set(fails) == {"competencies:skill:02", "competencies:skill:04"}
     assert [r["gate_id"] for r in fails["competencies:skill:02"]] == [_GROUNDING_GATE]
     assert "quantum" in fails["competencies:skill:02"][0]["detail"]
-    assert {r["gate_id"] for r in fails["competencies:skill:04"]} == set(COMPETENCY_DUPLICATE_GATE_IDS)
+    assert {r["gate_id"] for r in fails["competencies:skill:04"]} == {
+        *COMPETENCY_DUPLICATE_GATE_IDS,
+        *COMPETENCY_ECHO_GATE_IDS,  # a duplicated term also adds nothing to the term it repeats
+    }
 
     with tempfile.TemporaryDirectory() as tmp:
         gates = run_competencies_x2_gates(
@@ -262,7 +266,12 @@ def test_unit_gate_failures_charge_only_the_failing_units_and_match_x2() -> None
             artifacts_dir=Path(tmp),
             proof_pool_metadata=_ledger_meta(),
         )
-    unit_gates = set(COMPETENCY_PER_TERM_GATE_IDS) | set(COMPETENCY_REPETITION_GATE_IDS) | set(COMPETENCY_DUPLICATE_GATE_IDS)
+    unit_gates = {
+        *COMPETENCY_PER_TERM_GATE_IDS,
+        *COMPETENCY_REPETITION_GATE_IDS,
+        *COMPETENCY_DUPLICATE_GATE_IDS,
+        *COMPETENCY_ECHO_GATE_IDS,
+    }
     x2_failed = {g.gate_id for g in gates if not g.pass_ and g.gate_id in unit_gates}
     assert x2_failed == {r["gate_id"] for rows in fails.values() for r in rows}
 
@@ -450,7 +459,10 @@ def test_voice_repair_sends_only_failing_units_with_their_evidence_and_composes_
     assert "reword from the verified evidence shown" in prompt
     from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import COMPETENCY_INTERNAL_NAME_RULE
 
+    from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import COMPETENCY_PLAIN_TERM_RULE
+
     assert COMPETENCY_INTERNAL_NAME_RULE in prompt
+    assert COMPETENCY_PLAIN_TERM_RULE in prompt
     assert "as the plain capability they deliver" not in prompt
     assert "own skill wording" not in prompt
 
@@ -660,9 +672,10 @@ def test_lane_prejudge_rewrite_sends_only_the_failing_unit(monkeypatch: pytest.M
     monkeypatch.setattr(cle, "rel_posix", lambda *_a, **_k: "artifacts/test/comp")
     monkeypatch.setattr("apps_rg.runtime.c0.section_proof_loader.apply_proof_pool_to_usage_ledger", lambda doc, _p: doc)
     monkeypatch.setattr(cle, "competencies_provider_preflight_disabled", lambda: True)
+    selector_contexts: list[dict[str, Any]] = []
     monkeypatch.setattr(
         "apps_rg.runtime.reasoning.bullet_lane_generation.generate_bullet_lane_with_sc_and_claude",
-        lambda **_k: (
+        lambda **k: selector_contexts.append(k["targeting_context"]) or (
             ProviderResult(
                 provider_requested="external_claude",
                 provider_attempted=True,
@@ -743,6 +756,10 @@ def test_lane_prejudge_rewrite_sends_only_the_failing_unit(monkeypatch: pytest.M
         artifact_dir_override=out_dir,
         print_output=False,
     )
+
+    # The pool selector is handed the packet the Skills judges read, from this lane's own facts.
+    packet = selector_contexts[0]["judge_fact_packet"]
+    assert {r["fact_id"]: r["claim_text"] for r in packet["facts"]} == {f["fact_id"]: f["claim_text"] for f in facts}
 
     assert diagnostics, "the pre-judge rewrite never called the repair agent"
     assert "competency_unit_rewrite" in diagnostics[0], "the pre-judge rewrite sent the whole section"
@@ -1323,7 +1340,7 @@ def test_writer_table_and_unit_rewrite_prompt_state_the_sibling_phrase_rule() ->
         competency_unit_rewrite_request,
     )
 
-    assert "'dense/sparse retrieval'" in COMPETENCY_SIBLING_PHRASE_RULE
+    assert "'dense and sparse retrieval'" in COMPETENCY_SIBLING_PHRASE_RULE
     assert "never from a sibling row's" in COMPETENCY_SIBLING_PHRASE_RULE
     table = allocated_competency_term_table(_allocation_rows(), ["ccb_platform", "ccb_governance"])
     assert COMPETENCY_SIBLING_PHRASE_RULE in table

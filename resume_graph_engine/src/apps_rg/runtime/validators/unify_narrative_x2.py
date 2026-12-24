@@ -7,7 +7,7 @@ from dataclasses import dataclass, asdict
 from pathlib import Path
 from typing import Any
 
-from apps_rg.runtime.contracts.writer_limits_ssot import narrative_bullet_cosine_max
+from apps_rg.runtime.contracts.writer_limits_ssot import ROLE_NARRATIVE_MAX_COMMAS, narrative_bullet_cosine_max
 from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import reserved_detail_gates
 from apps_rg.runtime.validators.narrative_mandate_scope_x2 import narrative_team_mandate_scope_gates
 from apps_rg.runtime.section_proof.section_input_usage_ledger import (
@@ -481,8 +481,14 @@ def run_unify_narrative_x2_gates(
     )
 
     comma_count = narrative_sentence.count(",")
-    six_summary = comma_count >= 5 or narrative_sentence.count(";") >= 2
-    add("x2_no_six_bullet_summary", not six_summary, comma_count, "<5 commas", "Reads like stacked bullet summary.")
+    six_summary = comma_count > ROLE_NARRATIVE_MAX_COMMAS or narrative_sentence.count(";") >= 2
+    add(
+        "x2_no_six_bullet_summary",
+        not six_summary,
+        comma_count,
+        f"<{ROLE_NARRATIVE_MAX_COMMAS + 1} commas",
+        f"Reads like stacked bullet summary: {comma_count} commas, at most {ROLE_NARRATIVE_MAX_COMMAS} allowed.",
+    )
 
     lbl_hit = _forbidden_bullet_label_hit(narrative_sentence)
     add(

@@ -1,0 +1,10 @@
+{
+ "claim_ledger": [
+  {
+   "claim_text": "Guided a 20-member distributed global team spanning EMEA, APAC, and North America, designed systems at IBM that used machine learning and language processing to turn unstructured regulatory and risk signals into compliance workflows for banks and insurers, and led the architecture for moving regulated workloads to AWS",
+   "source_fact_ids": [
+    "bul_ibm_004"
+   ]
+  }
+ ]
+}

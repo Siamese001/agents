@@ -24,10 +24,17 @@ from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     BULLET_PROOF_KIND_KEY,
     BULLET_PROOF_QUANTIFIED_METRIC,
     BULLET_SIBLING_FIGURES_KEY,
+    METRIC_LABEL_PLAIN_RULE,
     bullet_business_outcome_proof_rule,
+    BULLET_FINISHED_WORK_RULE,
     bullet_sibling_figures_rule,
     experience_bullet_mandatory_proof,
+    slot_business_outcome,
+    slot_own_intent,
+    slot_own_signals,
 )
+from apps_rg.runtime.contracts.writer_limits_ssot import unify_fact_copy_rule, unify_fact_copy_slot_rule
+from apps_rg.runtime.judges.intro_fact_packet import intro_writer_evidence_block
 
 UNIFY_ROLE_EPISODE_EVIDENCE_MARKER = "UNIFY_ROLE_EPISODE_EVIDENCE_PACK"
 # Unify's bullet slots (which bundle backs which base-resume bullet, and which slots keep their
@@ -560,12 +567,13 @@ def format_unify_role_episode_evidence_pack(
         "- skill_id alone is not proof; linked_source_fact_ids and approved metric_outcome_ids bind claims.",
         (
             "- metric_outcome_usage_contract: every bul_unify_* bullet MUST use its one "
-            "slot-assigned metric_outcome_id, surface one of that node's metric/surface_tokens "
-            "in bullet_text (as the bullet's result when that metric is quantified, otherwise as "
-            "its delivery detail beside the slot's mandatory_result), set metric_raw to that ID, "
+            "slot-assigned metric_outcome_id and state in bullet_text what that node names, as the slot's own "
+            "contract line says (a quantified metric's figure and what it measures as the bullet's result; any "
+            "other in plain words as its delivery detail), set metric_raw to that ID, "
             "and record the same single ID in change_log.metric_outcome_ids[]. Do not emit another "
             "metric or outcome from the same bundle."
         ),
+        f"- {unify_fact_copy_rule()}",
         "- Internal-only signals (identity controls, API gateways) are supporting context — not external metrics.",
     ]
     if allowed_fact_ids_raw:
@@ -576,6 +584,12 @@ def format_unify_role_episode_evidence_pack(
             header_lines.append(f"- {fid}")
     header = "\n".join(header_lines)
 
+    if section_id == "unify_narrative" and (evidence := intro_writer_evidence_block(runtime_payload)):
+        # The judges' own rows, word for word. Every other episode of the employer stays out: the writer could
+        # build its sentence on work the judges were never shown.
+        out = f"{header}\n\n{evidence}"
+        assert_unify_role_episode_evidence_pack_has_no_forbidden_leaks(out)
+        return out
     if section_id == "unify_narrative":
         blocks = [_format_narrative_bundle_block(b) for b in packet["role_episode_bundles"]]
         out = header + "\n\n" + "\n\n".join(blocks)
@@ -698,7 +712,9 @@ def format_unify_role_episode_evidence_pack(
         _outcome_proof = _proof_text if _proof_kind == BULLET_PROOF_BUSINESS_OUTCOME else ""
         _metric_usage_note = (
             "  metric_outcome_usage_contract: use exactly the selected_metric_outcome_id for this "
-            "bullet; surface its quantified metric in bullet_text; record that one ID in "
+            "bullet; state its quantified metric in bullet_text, the figure exactly and what it measures in plain "
+            "words, as the result only of the work this metric's own line names with it: give any other work of the "
+            "slot its own clause with no figure (', and <past-tense verb> ...'); record that one ID in "
             "change_log.metric_outcome_ids; set metric_raw to that one ID; do not emit any "
             "other metric/outcome from this bundle"
             + (
@@ -711,14 +727,19 @@ def format_unify_role_episode_evidence_pack(
             )
             if _selected_is_quantified
             else "  metric_outcome_usage_contract: use exactly the selected_metric_outcome_id for this "
-            "bullet; name one of its surface_tokens as the bullet's delivery detail (what was built), "
-            "never as its result, and state the slot's mandatory_result below; record that one ID in "
+            "bullet; it is the slot's mandatory_result below, an approved result with no figure; record that one ID in "
+            "change_log.metric_outcome_ids; set metric_raw to that one ID; do not invent numbers."
+            if _outcome_proof and _outcome_proof == str(_slot_fact.get("metric_raw") or _selected_metric_text)
+            else "  metric_outcome_usage_contract: use exactly the selected_metric_outcome_id for this "
+            f"bullet; {METRIC_LABEL_PLAIN_RULE}, as the bullet's delivery detail (what was built), "
+            "never as its result: take the token that reads most naturally there, put its words in the clause that says what "
+            "was built, and keep them out of the list of results, and state the slot's mandatory_result below; record that one ID in "
             "change_log.metric_outcome_ids; set metric_raw to that one ID; do not invent numbers."
             if _outcome_proof
             else "  metric_outcome_usage_contract: use exactly the selected_metric_outcome_id for this "
-            "bullet and surface its surface_tokens. The approved evidence states no measured result for "
-            "this work: say what the finished work provides (its availability, reliability, or adoption) "
-            "in the evidence's own words, and never add a result no statement states; record that one ID in "
+            f"bullet; {METRIC_LABEL_PLAIN_RULE}. "
+            + BULLET_FINISHED_WORK_RULE
+            + "; record that one ID in "
             "change_log.metric_outcome_ids; set metric_raw to that one ID; do not invent numbers."
         )
         lines = [
@@ -730,19 +751,20 @@ def format_unify_role_episode_evidence_pack(
             f"  allowed_metric_outcome_ids: {[_metric_option_label(mid) for mid in allowed_metrics]}",
             _metric_usage_note,
             *([f"  {bullet_business_outcome_proof_rule(_outcome_proof)}"] if _outcome_proof else []),
+            *([f"  {_copy_rule}"] if (_copy_rule := unify_fact_copy_slot_rule(str(_slot_fact.get("claim_text") or ""))) else []),
             *([f"  {_sibling_rule}"] if (_sibling_rule := bullet_sibling_figures_rule(_slot_fact.get(BULLET_SIBLING_FIGURES_KEY))) else []),
             "  metric_outcome_options:",
             *[f"    - {_metric_option_label(mid)}" for mid in allowed_metrics],
-            f"  graph_business_outcome: {bundle.get('claim_outcome')}",
+            f"  graph_business_outcome: {slot_business_outcome(plan, bundle_id, str(bundle.get('claim_outcome') or ''))}",
             "  executive_scope_signals:",
         ]
-        for sig in bundle.get("executive_scope_signals") or []:
+        for sig in slot_own_signals(plan, bundle_id, bundle.get("executive_scope_signals")):
             lines.append(f"    - {_scrub_reserved_terms_for_prompt(str(sig), reserved_terms)}")
         lines.append("  architecture_scope_signals:")
-        for sig in bundle.get("architecture_scope_signals") or []:
+        for sig in slot_own_signals(plan, bundle_id, bundle.get("architecture_scope_signals")):
             lines.append(f"    - {_scrub_reserved_terms_for_prompt(str(sig), reserved_terms)}")
         lines.append(f"  operating_context: {_scrub_reserved_terms_for_prompt(str(bundle.get('operating_context') or ''), reserved_terms)}")
-        lines.append(f"  bullet_intent: {bundle.get('bullet_intent')}")
+        lines.append(f"  bullet_intent: {slot_own_intent(plan, bundle_id, bundle.get('bullet_intent'))}")
         skill_ids = list(bundle.get("graph_skill_node_ids") or [])
         if skill_ids:
             lines.append("  bound_skills (graph authority — vocabulary anchors only):")

@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 import re
 from pathlib import Path
-from typing import Any, Mapping
+from typing import Any, Collection, Mapping
 
 from apps_rg.runtime.claim_ledger.canonical_exec_summary_v2 import normalize_exec_summary_claim_ledger
 from apps_rg.runtime.validators.ibm_bullets_x2 import IBM_BULLET_IDS
@@ -323,8 +323,11 @@ def _materialize_ibm_bullets_from_frozen_allocation(
     from apps_rg.runtime.validators.bullet_quality_floor_x2 import (
         check_bullet_technical_specificity_floor, check_experience_bullet_evidence_density,
     )
+    from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import resultless_bullet_slot_ids, states_approved_wording
+    from apps_rg.runtime.sections.ibm_role_episode_evidence import ibm_approved_result_wordings
     from apps_rg.runtime.validators.narrative_quality_x2 import compute_text_cosine_similarity
 
+    resultless_slots = resultless_bullet_slot_ids(selected_fact_plan)
     ordered: list[dict[str, Any]] = []
     rehydrated_any = False
     rehydrated_bullet_ids: list[str] = []
@@ -343,9 +346,14 @@ def _materialize_ibm_bullets_from_frozen_allocation(
         )
         keep_existing = (
             bool(existing_text)
-            and check_experience_bullet_evidence_density(bullet_id, existing_text).passed
+            and check_experience_bullet_evidence_density(
+                bullet_id, existing_text, resultless_slot_ids=resultless_slots
+            ).passed
             and check_bullet_technical_specificity_floor(bullet_id, existing_text).passed
-            and metric_phrase_entailed_in_text(metric, existing_text)
+            and (
+                metric_phrase_entailed_in_text(metric, existing_text)
+                or states_approved_wording(existing_text, ibm_approved_result_wordings(metric))
+            )
             and (existing_max_cos <= 0.35 or existing_max_cos <= alloc_max_cos)
         )
         if not keep_existing:
@@ -374,6 +382,7 @@ def reconcile_ibm_frozen_materialized_selection_gate(
     parsed: dict[str, Any],
     gen_meta: dict[str, Any],
     active_bullet_ids: tuple[str, ...],
+    resultless_slot_ids: Collection[str] = frozenset(),
 ) -> dict[str, Any] | None:
     """Re-evaluate selector quality against the final frozen-materialized IBM bullets."""
     from apps_rg.runtime.reasoning.employment_bullet_pool import (
@@ -428,7 +437,7 @@ def reconcile_ibm_frozen_materialized_selection_gate(
         if (
             bid in rehydrated_set
             and bullet_text
-            and check_experience_bullet_evidence_density(bid, bullet_text).passed
+            and check_experience_bullet_evidence_density(bid, bullet_text, resultless_slot_ids=resultless_slot_ids).passed
             and check_bullet_technical_specificity_floor(bid, bullet_text).passed
         ):
             cur_score = float(row.get("score") or 0.0)

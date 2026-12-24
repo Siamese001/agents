@@ -1,7 +1,8 @@
 """The executive-summary claims the C0.3 allocation slice really carries.
 
-The summary has three required claims and an optional fourth one that the allocator fills only when
-it covers a JD requirement the others leave open (``jd_requirement_coverage.JD_REQUIREMENT_GAP_FILL_RULE``).
+The summary has three required claims (four for a partnerships role) and an optional fourth one that the allocator fills when it covers
+a JD requirement the others leave open (``jd_requirement_coverage.JD_REQUIREMENT_GAP_FILL_RULE``), else with a
+second approved figure of the leadership claim (``_Slot.second_result_root_id``), else not at all.
 The writer prompt and the judge packet read the claim count, the claim that carries an elevated
 credential, and the career eras the claims span from here, so neither assumes a fourth claim.
 """
@@ -12,7 +13,7 @@ from typing import Any, Mapping, Sequence
 
 from apps_rg.runtime.c0.allocation.jd_requirement_coverage import credential_ids_named_by_row
 from apps_rg.runtime.c0.resume_graph_claim_binding import required_allocation_fact_bindings
-from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import filter_executive_summary_credential_elevation_ids
+from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import EXEC_SUMMARY_EXTRA_SENTENCE_LABEL, filter_executive_summary_credential_elevation_ids
 
 SUMMARY_SECTION_ID = "executive_summary"
 
@@ -42,6 +43,14 @@ def summary_assignments(selected_fact_plan: Mapping[str, Any] | None) -> list[di
         and row.get("counts_toward_global_uniqueness") is not False
     ]
     return sorted(rows, key=lambda row: str(row.get("claim_unit_id") or ""))
+
+
+def extra_sentence_prompt_line(selected_fact_plan: Mapping[str, Any] | None) -> str:
+    """The writer's line for the sentence no allocated claim fills, or "": the claim its judges are given for it."""
+    from apps_rg.runtime.c0.c0_fact_anchor import approved_claim_for_the_extra_sentence
+
+    fact_id, claim = approved_claim_for_the_extra_sentence((selected_fact_plan or {}).get("facts") or ())
+    return f"\n{EXEC_SUMMARY_EXTRA_SENTENCE_LABEL} (the approved statement the extra sentence tells; cite {fact_id}): {claim}\n" if claim else ""
 
 
 def summary_claim_career_tracks(selected_fact_plan: Mapping[str, Any] | None) -> list[str]:
@@ -84,7 +93,9 @@ def allocated_claim_prompt_fields(
     required_bindings: Sequence[Mapping[str, Any]],
 ) -> dict[str, str]:
     """Template fields that tell the writer how many claims it has and which carries the credential."""
-    count = len(summary_assignments(selected_fact_plan)) or len(required_bindings)
+    # Two claim units may tell two figures of one episode; the writer binds sentences to the episodes it is listed.
+    rows = summary_assignments(selected_fact_plan)
+    count = len({str(row.get("root_id") or row.get("fact_id") or "") for row in rows}) or len(required_bindings)
     return {
         "allocated_claim_count": str(count),
         "credential_claim_json": json.dumps(credential_claim(selected_fact_plan, credential_elevation_ids), ensure_ascii=False),
@@ -112,6 +123,7 @@ __all__ = [
     "EMPLOYER_LANE_CAREER_TRACK",
     "allocated_claim_prompt_fields",
     "credential_claim",
+    "extra_sentence_prompt_line",
     "required_claim_rows_first",
     "summary_assignments",
     "summary_claim_career_tracks",

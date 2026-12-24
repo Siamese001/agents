@@ -217,7 +217,7 @@ def _normalize_candidate(
 def _assignment_view(row: Mapping[str, Any], *, slot: _Slot) -> dict[str, Any]:
     fields = (
         "candidate_id", "section_id", "claim_unit_id", "skill_id", "skill_label", "fact_id",
-        "metric_outcome_id", "metric_text", "metric_value", "metric_unit",
+        "metric_outcome_id", "metric_text", "metric_type", "metric_value", "metric_unit",
         "normalized_metric_signature", "metric_fingerprint_tokens", "root_id", "employer_lane", "source_family",
         "proof_strength_raw", "target_alignment_score", "claim_entailment_score",
         "metric_binding_score", "path_confidence_raw", "source_independence_score",

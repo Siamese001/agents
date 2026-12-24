@@ -1,8 +1,9 @@
 """apps-test-model: LAW. A role's team size appears in the summary and its own role section, nowhere else.
 
-Operator decision on run ea8f794a4f80 ("In both. Summary keeps 'Led 105', the Slalom section says
-it too"): a job's team size (the head count of the group it led) may appear in the executive
-summary and in that one job's own section, once each. Nothing else of that fact is shared: its
+A job's team size (the head count of the group it led) may appear in the executive summary and in
+that one job's own section, once each. Since the operator decision of 12/22/2026 the summary tells the
+Unify team and the 105-person team appears only in the Slalom section, so the 105 rows below show the
+rule on a plan that still allocates it to the summary. Nothing else of that fact is shared: its
 charter or program counts and its budget, portfolio, or statement-of-work money stay in the
 summary. Run 89fb00004417 shows the wider rule failing: the Slalom narrative was told it shared
 "$25M" and two charter counts, wrote the SOW portfolio, and the judge blocked it as a summary echo.

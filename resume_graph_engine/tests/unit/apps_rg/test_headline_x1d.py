@@ -8,7 +8,7 @@ from apps_rg.runtime.judges.v3_section_judge import DEFAULT_THRESHOLD
 def test_headline_rubric_v3_atomic_checks_and_word_budget() -> None:
     rubric = HEADLINE_RUBRIC.lower()
     assert JUDGE_RUBRIC_VERSION == "headline_judge_v3"
-    assert DEFAULT_THRESHOLD == 0.80
+    assert DEFAULT_THRESHOLD == 0.85
     assert "source_fact_grounding" in rubric
     assert "no_target_as_experience" in rubric
     assert "target_mandate_alignment" in rubric

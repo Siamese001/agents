@@ -44,6 +44,8 @@ from apps_rg.runtime.quality.rare_term_lexicon import RareTermLexicon, extract_z
 from apps_rg.runtime.quality.text_units import (
     _NUMBER_UNIT_RE,
     ENGLISH_GRAMMAR_STOPWORDS,
+    NUMBER_WORD,
+    NUMBER_WORDS,
     content_stem,
     extract_number_unit_contexts,
     normalize_number_unit,
@@ -604,6 +606,185 @@ def restated_role_scope_figures(text: str | Sequence[str], statements: Sequence[
     return found
 
 
+_GROWTH_LABEL_RE = re.compile(r"^(.+?) from (\d{1,6}) to (\d{1,6})$")
+
+
+def shared_growth_parts(label: str) -> tuple[str, int, int] | None:
+    """("engineering organization", 8, 28) for a shared growth label; None for a head count."""
+    match = _GROWTH_LABEL_RE.match(" ".join(str(label or "").split()))
+    return (match.group(1), int(match.group(2)), int(match.group(3))) if match else None
+
+
+def _group_name_stem(word: str) -> str:
+    stem = _singular(word)
+    return stem[:-3] if stem.endswith("ing") and len(stem) > 6 else stem
+
+
+# A plain whole number, in digits or words. Money, a percent, a decimal and "24/7" are none; "one" is an article.
+_PLAIN_NUMBER_RE = re.compile(
+    rf"(?<![\w$.,/])(?:(?P<digits>\d{{1,6}})(?P<plus>\+?)|(?P<words>(?:{NUMBER_WORD})(?:[ -](?:{NUMBER_WORD}))?))"
+    r"(?![\w%/]|[.,]\d|\s*(?:%|percent\b))",
+    re.IGNORECASE,
+)
+_VAGUE_HEAD_COUNT_RE = re.compile(r"\b(?:dozens?|scores|hundreds?|thousands?)\b", re.IGNORECASE)
+_RANGE_JOIN_RE = re.compile(r"\s*(?:to|or|and|-|–)\s*\Z", re.IGNORECASE)
+_PEOPLE_WORDS: frozenset[str] = frozenset({_singular(head) for head in ROLE_SCOPE_PEOPLE_HEADS}) | {
+    "people", "person", "staff", "headcount", "workforce", "strong",
+}
+_DURATION_WORDS: frozenset[str] = frozenset({_singular(head) for head in DETAIL_COUNT_DURATION_HEADS})
+
+
+def _words_counted(after: str, limit: int = 4) -> list[str]:
+    """The words a number stands in front of: up to the next grammar word or punctuation mark."""
+    words: list[str] = []
+    for tok in re.findall(r"[A-Za-z]+|[^\sA-Za-z-]", after)[:limit]:
+        if not tok.isalpha() or tok.lower() in ENGLISH_GRAMMAR_STOPWORDS:
+            break
+        words.append(tok.lower())
+    return words
+
+
+def _is_people_count(before: str, value: int, after: str) -> bool:
+    """Whether a number counts people: it stands before a people word, or before no other counted thing."""
+    if re.search(r"[A-Za-z]-\Z", before):  # "GPT-4"
+        return False
+    counted = _words_counted(after)
+    if any(_singular(word) in _PEOPLE_WORDS for word in counted):
+        return True
+    if any(_singular(word) in _DURATION_WORDS or (word.endswith("s") and not word.endswith("ss")) for word in counted):
+        return False
+    # "Llama 3", "Phase 2": a capitalized word inside the sentence takes the number into its name.
+    if re.search(r"[^\s.:;]\s+[A-Z][A-Za-z]*\s\Z", before) and not after.startswith("-"):
+        return False
+    # "in 2023", "SOC 2": a year, or part of a name.
+    return not 1900 <= value <= 2100 and not re.search(r"\b[A-Z]{2,}\s\Z", before)
+
+
+def _number_value(match: re.Match[str]) -> int:
+    """The whole number ``_PLAIN_NUMBER_RE`` matched, in digits or words."""
+    if words := match.group("words"):
+        return sum(NUMBER_WORDS[word] for word in re.split(r"[ -]", words.lower()))
+    return int(match.group("digits"))
+
+
+def _tells_growth_backwards(sentence: str, low: int, high: int) -> bool:
+    """True for "from 28 to 8" where the team grew from 8 to 28. "To 28 people, up from 8" keeps the order."""
+    ends: dict[int, re.Match[str]] = {}
+    for match in _PLAIN_NUMBER_RE.finditer(sentence):
+        ends.setdefault(_number_value(match), match)
+    first, second = ends.get(high), ends.get(low)
+    if first is None or second is None or first.start() > second.start():
+        return False
+    return bool(
+        re.search(r"\bfrom\s+(?:[a-z]+\s+){0,2}\Z", sentence[: first.start()], re.IGNORECASE)
+        or re.search(r"(?:\bto|[-\u2013])\s*\Z", sentence[: second.start()], re.IGNORECASE)
+    )
+
+
+def head_counts(sentence: str) -> list[str]:
+    """Every head count one sentence states, as a number ("eight" is "8"; "28+" and "dozens" stay as written)."""
+    found: list[str] = []
+    follows: tuple[int, bool] | None = None  # where the next number starts, and whether it counts people
+    for match in reversed(list(_PLAIN_NUMBER_RE.finditer(sentence))):
+        value = _number_value(match)
+        # Both ends of "8 to 28 people" count what the last one counts.
+        if follows and _RANGE_JOIN_RE.fullmatch(sentence[match.end() : follows[0]]):
+            people = follows[1]
+        else:
+            people = _is_people_count(sentence[: match.start()], value, sentence[match.end() :])
+        follows = (match.start(), people)
+        if people:
+            found.insert(0, f"{value}{match.group('plus') or ''}")
+    for match in _VAGUE_HEAD_COUNT_RE.finditer(sentence):
+        after = re.sub(r"\A\s*of\b", "", sentence[match.end() :])
+        if any(_singular(word) in _PEOPLE_WORDS for word in _words_counted(after)):
+            found.append(match.group(0).lower())
+    return found
+
+
+def _named_groups(text: str) -> list[set[str]]:
+    """The words naming each group ``text`` mentions, in order (empty for a bare "the team")."""
+    tokens = tokenize_text(text)
+    groups: list[set[str]] = []
+    for index, tok in enumerate(tokens):
+        if tok not in ROLE_SCOPE_GROUP_NOUNS or tok == "people":
+            continue
+        name: set[str] = set()
+        for word in reversed(tokens[max(0, index - 3) : index]):
+            if word in ENGLISH_GRAMMAR_STOPWORDS or word in ROLE_SCOPE_LEADING_VERBS or word.isdigit():
+                break
+            name.add(_group_name_stem(word))
+        groups.append(name)
+    return groups
+
+
+def _growth_counts_other_things(body: str, group: str, low: int, high: int) -> list[str]:
+    """What "from 8 to 28" counts where that is not the people of ``group``: "from 8 to 28 managers", "grew clients
+    from 8 to 28". The approved growth counts the group's people, so its noun is a word for people in general or for
+    this group ("engineers" of the engineering organization)."""
+    own = {_group_name_stem(word) for word in tokenize_text(group)}
+    general = _PEOPLE_WORDS - {_singular(head) for head in ROLE_SCOPE_PEOPLE_HEADS}
+
+    def _other(words: Sequence[str]) -> list[str]:
+        things = [w for w in words if w not in ROLE_SCOPE_LEADING_VERBS and _singular(w) not in _DURATION_WORDS and (
+            _singular(w) in _PEOPLE_WORDS or w in ROLE_SCOPE_GROUP_NOUNS or (w.endswith("s") and not w.endswith("ss")))]  # fmt: skip
+        named = any(_singular(w) in general or w in ROLE_SCOPE_GROUP_NOUNS or _group_name_stem(w) in own for w in things)
+        return [] if named else things[:1]
+
+    numbers = list(_PLAIN_NUMBER_RE.finditer(body))
+    found: list[str] = []
+    for first, second in zip(numbers, numbers[1:], strict=False):
+        between = body[first.end() : second.start()]
+        if (_number_value(first), _number_value(second)) != (low, high) or not re.fullmatch(r"\s+(?:[A-Za-z-]+\s+){0,3}to\s+|\s*[-\u2013]\s*", between):
+            continue
+        grown = re.search(r"([A-Za-z]+)\s+(?:from\s+)?\Z", body[: first.start()])
+        found += _other([grown.group(1).lower()] if grown else []) or _other(_words_counted(body[second.end() :]))
+    return found
+
+
+def shared_growth_problems(text: str | Sequence[str], label: str) -> list[str]:
+    """What is wrong with how the prose tells a shared team growth ("engineering organization from 8 to 28").
+
+    The rule reads numbers, not grammar, so any wording is free: in a sentence about this team the head counts are
+    the growth's two figures, both or neither, and no other head count. A sentence that gives those two figures to
+    another named group is wrong too. Prose that tells no head count has no problem.
+    """
+    parts = shared_growth_parts(label)
+    if parts is None:
+        return []
+    group, low, high = parts
+    names = {_group_name_stem(tok) for tok in tokenize_text(group) if _singular(tok) not in _group_heads(group)}
+    growth = (str(low), str(high))
+    problems: list[str] = []
+    for unit in prose_units(text):
+        body = " ".join(unit.split())
+        counts = head_counts(body)
+        for thing in _growth_counts_other_things(body, group, low, high):
+            problems.append(f"gives the growth from {low} to {high} to {thing}; it counts the people of the {group}")
+        if not counts:
+            continue
+        first = next((m.start() for m in _PLAIN_NUMBER_RE.finditer(body)), len(body))
+        before, everywhere = _named_groups(body[:first]), _named_groups(body)
+        # The group the counts follow, else the one they stand in front of ("a 28-person sales team").
+        told_of = before[-1] if before else next(iter(everywhere), None)
+        counted_by_name = names <= {_group_name_stem(tok) for tok in tokenize_text(body[first:])}
+        if told_of and not names <= told_of and not counted_by_name:
+            if set(growth) <= set(counts):
+                problems.append(f"gives the growth from {low} to {high} to another group than the {group}")
+            continue
+        if told_of is None and not set(growth) & set(counts):
+            continue  # a head count of a group this sentence does not name
+        for count in dict.fromkeys(c for c in counts if c not in growth):
+            problems.append(f"gives the {group} a head count of {count}, which does not state {low} to {high}")
+        if _tells_growth_backwards(body, low, high):
+            problems.append(f"gives the growth of the {group} backwards; it grew from {low} to {high}")
+        missing = [figure for figure in growth if figure not in counts]
+        if len(missing) == 1:
+            stated = growth[1 - growth.index(missing[0])]
+            problems.append(f"gives {stated} without the other figure of the growth from {low} to {high}")
+    return list(dict.fromkeys(problems))
+
+
 def stated_shared_role_scale(text: str | Sequence[str], entries: Iterable[Any]) -> list[str]:
     """Labels of the shared team-size rows (a people count or a led group's growth) the prose states."""
     rows = [row for row in entries if isinstance(row, Mapping)]
@@ -611,6 +792,11 @@ def stated_shared_role_scale(text: str | Sequence[str], entries: Iterable[Any]) 
     statements = [str(row.get("label") or "") for row in rows if ResumeDetail.from_mapping(row) is None]
     found = [d.display() for d in stated_reserved_details(text, details)]
     found.extend(hit for hit in restated_role_scope_figures(text, statements) if hit not in found)
+    counts = [set(head_counts(unit)) for unit in prose_units(text)]
+    for label in statements:  # a growth told in other words than its label's
+        growth = shared_growth_parts(label)
+        if growth and not found and any({str(growth[1]), str(growth[2])} <= stated for stated in counts):
+            found.append(label)
     return found
 
 
@@ -752,6 +938,9 @@ __all__ = [
     "role_scope_statements",
     "ruled_team_relation_upgrades",
     "scope_statement_figures",
+    "head_counts",
+    "shared_growth_parts",
+    "shared_growth_problems",
     "shared_word_runs",
     "stated_reserved_details",
     "same_role_scope_group",

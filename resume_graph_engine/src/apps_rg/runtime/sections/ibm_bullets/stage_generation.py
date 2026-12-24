@@ -13,6 +13,8 @@ from apps_rg.runtime.claim_ledger.canonical_exec_summary_v2 import (
 )
 from apps_rg.runtime.core_io import write_gateway as _wg
 from apps_rg.runtime.judges.ibm_bullets_x1d import run_ibm_bullets_judges
+from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import resultless_bullet_slot_ids
+from apps_rg.runtime.judges.judge_evidence_statements import SELECTOR_EVIDENCE_PACKET_KEY
 from apps_rg.runtime.product_evidence_authority import x2_proof_pool_gate_flags
 from apps_rg.runtime.reasoning.bullet_lane_generation import (
     generate_bullet_lane_with_sc_and_claude,
@@ -123,6 +125,15 @@ def run_ibm_generation_and_x2_stage(
     _ibm_targeting_ctx = build_employment_targeting_context(runtime_payload, section_lane=LANE_KEY)
     if _ibm_has_frozen_allocation:
         _ibm_targeting_ctx["frozen_allocation_materialized"] = True
+    judge_packet_args = {
+        "ibm_facts": ibm_facts,
+        "ibm_header": ibm_header,
+        "proof_pool_ref": str(pool.proof_pool_ref or ""),
+        "proof_pool_digest": str(pool.proof_pool_digest or ""),
+    }
+    _ibm_targeting_ctx[SELECTOR_EVIDENCE_PACKET_KEY] = parent_attr(
+        "ibm_bullets_judge_fact_packet", ibm_bullets_judge_fact_packet
+    )(**judge_packet_args)
     _frozen_ibm_materialized = False
 
     result, raw_output, parsed, parse_error, gen_meta = parent_attr("generate_bullet_lane_with_sc_and_claude", generate_bullet_lane_with_sc_and_claude)(
@@ -198,6 +209,7 @@ def run_ibm_generation_and_x2_stage(
                         parsed=parsed,
                         gen_meta=gen_meta,
                         active_bullet_ids=active_bullet_ids,
+                        resultless_slot_ids=resultless_bullet_slot_ids(selected_fact_plan),
                     )
             parent_attr("_bind_ibm_change_log_to_frozen_allocation", _bind_ibm_change_log_to_frozen_allocation)(
                 parsed,
@@ -369,12 +381,7 @@ def run_ibm_generation_and_x2_stage(
         and str(g.get("gate_id") or "") not in {"x2_x1d_required_judges_present", "x2_x1d_schema_valid"}
     ]
 
-    allowed_fact_packet = parent_attr("ibm_bullets_judge_fact_packet", ibm_bullets_judge_fact_packet)(
-        ibm_facts=ibm_facts,
-        ibm_header=ibm_header,
-        proof_pool_ref=str(pool.proof_pool_ref or ""),
-        proof_pool_digest=str(pool.proof_pool_digest or ""),
-    )
+    allowed_fact_packet = parent_attr("ibm_bullets_judge_fact_packet", ibm_bullets_judge_fact_packet)(**judge_packet_args)
     # Variance-class alignment (2026-06): on the employment-pool path the Claude pool
     # SELECTOR has already model-scored every slot, but that selector is advisory-only. The
     # formal X1D proof row still comes from the section policy provider roster.

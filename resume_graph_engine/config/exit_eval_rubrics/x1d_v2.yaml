@@ -1,7 +1,7 @@
 gate: X1D
 version: X1D@v2
 composition: hybrid
-aggregate_threshold: 0.80
+aggregate_threshold: 0.85
 blocking_differentiation_check_ids:
   - mandate_fit_without_clutter
   - target_mandate_alignment
@@ -44,19 +44,19 @@ dimensions:
     scale: [0.0, 1.0]
     weight: 0.40
     is_hard_gate: false
-    threshold: 0.80
+    threshold: 0.85
     abstain_allowed: false
   - name: metric_and_commercial_impact
     grader_class: model_based
     scale: [0.0, 1.0]
     weight: 0.35
     is_hard_gate: false
-    threshold: 0.80
+    threshold: 0.85
     abstain_allowed: false
   - name: cross_section_coherence
     grader_class: model_based
     scale: [0.0, 1.0]
     weight: 0.25
     is_hard_gate: false
-    threshold: 0.80
+    threshold: 0.85
     abstain_allowed: false
