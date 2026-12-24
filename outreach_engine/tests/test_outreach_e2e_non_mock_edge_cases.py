@@ -355,12 +355,12 @@ def test_edge_5_7_connection_note_no_double_ellipsis_and_long_title_trimming(tmp
 
 def test_edge_11a_mission_loader_structure_1_chosen_bullets_and_enums() -> None:
     """Edge Case 11A: MissionLoader.load_from_dict (Structure 1) preserves chosen
-    base resume bullets, recipient_class, and relationship_distance."""
+    career records, recipient_class, and relationship_distance."""
     raw = {
         "sender_profile": {
             "name": "Amit Ayer",
             "title": "AI Safety & Platform Executive",
-            "base_resume_bullet_ids": ["bul_unify_003"],
+            "career_record_ids": ["reb_unify_runtime_reliability_governance"],
         },
         "recipient_profile": {
             "name": "Dario Amodei",
@@ -378,7 +378,7 @@ def test_edge_11a_mission_loader_structure_1_chosen_bullets_and_enums() -> None:
     cand, opp = MissionLoader.load_from_dict(raw)
     assert opp.recipient_class == RecipientClass.BOARD_MEMBER
     assert opp.relationship_distance == RelationshipDistance.WARM_REFERRAL
-    assert [f.fact_id for f in cand.verified_facts] == ["bul_unify_003"]
+    assert [f.fact_id for f in cand.verified_facts] == ["reb_unify_runtime_reliability_governance"]
 
 
 # ---------------------------------------------------------------------------

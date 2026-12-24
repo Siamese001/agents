@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ast
+import dataclasses
 import json
 import os
 import subprocess
@@ -40,7 +41,8 @@ from apps_lic.runtime.providers.host_cli_drafting import (
     HostCliOutreachDrafter,
     recipient_contract_lines,
 )
-from infrastructure.config.base_resume_reader import BaseResumeError, HeldFigureError, load_base_resume
+from infrastructure.config import career_record_reader
+from infrastructure.config.career_record_reader import CareerRecordError, HeldCareerFigureError
 from infrastructure.sdks_mcps.host_cli_drafting_transport import ClaudeResult
 
 ENGINE_ROOT = Path(__file__).resolve().parents[1]
@@ -80,7 +82,7 @@ _OWN_FACT = {"statement": "Won $15M of partner revenue", "employer": "IBM", "sou
     {"achievements": ["Won an award"]},
 ])
 def test_a_mission_may_not_state_facts_or_jobs_for_the_sender(sender: dict) -> None:
-    with pytest.raises(BaseResumeError, match="base_resume_bullet_ids"):
+    with pytest.raises(CareerRecordError, match="career_record_ids"):
         MissionLoader.load_from_dict({**_FULL_MISSION, "sender_profile": {"name": "Amit Ayer", **sender}})
 
 
@@ -93,22 +95,27 @@ def test_a_mission_may_not_state_facts_or_jobs_for_the_sender(sender: dict) -> N
     {"payload": {"company_name": "Truist", "company_brief": "A bank.", "role_title": SOUGHT_ROLE}},
 ])
 def test_no_mission_shape_accepts_a_claim_at_the_top_level(mission: dict, claim: dict) -> None:
-    with pytest.raises(BaseResumeError, match="base_resume_bullet_ids"):
+    with pytest.raises(CareerRecordError, match="career_record_ids"):
         MissionLoader.load_from_dict({**mission, **claim})
 
 
-def test_a_mission_may_choose_base_resume_bullets_but_not_held_or_unknown_ones() -> None:
+def test_a_mission_may_choose_career_records_but_not_held_or_unknown_ones(monkeypatch: pytest.MonkeyPatch) -> None:
     def load(ids: Any) -> CandidateProfile:
-        return MissionLoader.load_from_dict({"recipient_company": "Truist", "base_resume_bullet_ids": ids})[0]
+        return MissionLoader.load_from_dict({"recipient_company": "Truist", "career_record_ids": ids})[0]
 
-    chosen = load(["bul_unify_003", "bul_ey_002"])
-    assert [f.source_reference for f in chosen.verified_facts] == ["base_resume:bul_unify_003", "base_resume:bul_ey_002"]
-    with pytest.raises(HeldFigureError):
-        load(["bul_ibm_002"])
-    with pytest.raises(BaseResumeError, match="no bullet"):
+    chosen = load(["reb_unify_runtime_reliability_governance", "reb_ey_erm_risk_governance"])
+    assert [f.source_reference for f in chosen.verified_facts] == ["career_record:reb_unify_runtime_reliability_governance", "career_record:reb_ey_erm_risk_governance"]
+    with pytest.raises(CareerRecordError, match="no record"):
+        load(["bul_unify_004"])  # a base resume bullet is never a fact
+    with pytest.raises(CareerRecordError, match="no record"):
         load(["made_up"])
-    with pytest.raises(BaseResumeError, match="non-empty list"):
-        load("bul_unify_003")
+    with pytest.raises(CareerRecordError, match="non-empty list"):
+        load("reb_unify_runtime_reliability_governance")
+    records = career_record_reader.load_career_records()
+    held = dataclasses.replace(records, held_record_ids=frozenset({"reb_ibm_nlp_ml_decision_support"}))
+    monkeypatch.setattr("apps_lic.domain.models.load_career_records", lambda: held)
+    with pytest.raises(HeldCareerFigureError):
+        load(["reb_ibm_nlp_ml_decision_support"])
 
 
 @pytest.mark.parametrize("extra", [
@@ -119,12 +126,12 @@ def test_a_profile_file_may_not_state_facts_or_a_title(
     extra: dict, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     path = tmp_path / "profile.json"
-    path.write_text(json.dumps({"full_name": "Amit Ayer", "base_resume_bullet_ids": ["bul_unify_004"], **extra}))
+    path.write_text(json.dumps({"full_name": "Amit Ayer", "career_record_ids": ["reb_unify_production_adoption_lifecycle"], **extra}))
     monkeypatch.setenv("OUTREACH_CANDIDATE_PROFILE_PATH", str(path))
-    with pytest.raises(BaseResumeError, match="may not state"):
+    with pytest.raises(CareerRecordError, match="may not state"):
         CandidateProfileLoader.load_default()
     path.write_text(json.dumps({"full_name": "Amit Ayer"}))
-    with pytest.raises(BaseResumeError, match="non-empty list"):
+    with pytest.raises(CareerRecordError, match="non-empty list"):
         CandidateProfileLoader.load_default()
 
 
@@ -132,7 +139,7 @@ def test_a_profile_file_may_not_state_facts_or_a_title(
     {"current_title": SOUGHT_ROLE}, {"current_employer": "Truist"}, {"verified_facts": [CandidateFact("f", "c", "x")]},
 ])
 def test_callers_may_not_override_the_senders_job_or_facts(override: dict) -> None:
-    with pytest.raises(BaseResumeError, match="may not be overridden"):
+    with pytest.raises(CareerRecordError, match="may not be overridden"):
         CandidateProfileLoader.load_default(overrides=override)
 
 
@@ -186,7 +193,7 @@ def test_a_false_job_or_a_held_figure_fails_every_gate(sentence: str, code: str,
     draft = OutreachMessageDraft(
         draft_id="d", channel=ChannelType.LINKEDIN_INMAIL, subject=sentence if in_subject else "Truist care centers",
         body=f"Hi Dana,\n\n{plain if in_subject else sentence}\n\nWhat would you weigh more, speed or audit?",
-        grounded_facts_used=["bul_unify_004"],
+        grounded_facts_used=["reb_unify_production_adoption_lifecycle"],
     )
     sender = _sender()
     checked = OutreachOrchestrator(offline_smoke=True).validate_draft(draft, sender, _opportunity())
@@ -277,14 +284,16 @@ def test_a_company_name_with_an_ampersand_is_recognized(company: str, sentence: 
 
 
 def test_a_held_figure_from_another_job_passes_only_when_that_fact_is_cited() -> None:
-    resume = load_base_resume()
-    assert "$15M" in resume.find_bullet("bul_ey_001")[1].statement
-    sender = _sender(base_resume_bullet_ids=["bul_ey_001", "bul_ibm_001"])
+    ibm = _sender(career_record_ids=["reb_ibm_aws_modernization_architecture"])
+    other_job = CandidateFact(
+        "other_job", "experience", "Directed a $15M transformation program", source_reference="test", employer="Ernst & Young"
+    )
+    sender = dataclasses.replace(ibm, verified_facts=[other_job, *ibm.verified_facts])
     check = SenderClaimsValidator().validate
     text = "I directed a $15M transformation program."
-    assert check(text, sender, _opportunity(), cited_fact_ids=["bul_ey_001"])[0]
-    assert not check(text, sender, _opportunity(), cited_fact_ids=["bul_ibm_001"])[0]
-    assert not check("At IBM I won $15M.", sender, _opportunity(), cited_fact_ids=["bul_ey_001"])[0]
+    assert check(text, sender, _opportunity(), cited_fact_ids=["other_job"])[0]
+    assert not check(text, sender, _opportunity(), cited_fact_ids=["reb_ibm_aws_modernization_architecture"])[0]
+    assert not check("At IBM I won $15M.", sender, _opportunity(), cited_fact_ids=["other_job"])[0]
 
 
 def test_a_role_the_sender_really_held_may_be_named() -> None:
@@ -300,7 +309,7 @@ class _Writer:
     """Stands in for the drafting CLI: returns the queued bodies and keeps every prompt."""
 
     def __init__(self, *bodies: str) -> None:
-        self.bodies, self.prompts, self.fact_ids = list(bodies), [], ["bul_unify_004"]
+        self.bodies, self.prompts, self.fact_ids = list(bodies), [], ["reb_unify_production_adoption_lifecycle"]
 
     def __call__(self, prompt: str, *, model: str, **_kwargs: Any) -> ClaudeResult:
         self.prompts.append(prompt)
@@ -370,30 +379,30 @@ def test_campaign_redrafts_keep_the_first_text_of_every_touch(monkeypatch: pytes
 def test_the_follow_up_is_told_which_result_the_first_note_used(monkeypatch: pytest.MonkeyPatch) -> None:
     orchestrator, writer = _live(monkeypatch, _GOOD)
     orchestrator.generate_full_campaign(_sender(), _opportunity(), auto_research=False)
-    told = ["The earlier note already used [fact_id:bul_unify_004]" in prompt for prompt in writer.prompts]
+    told = ["The earlier note already used [fact_id:reb_unify_production_adoption_lifecycle]" in prompt for prompt in writer.prompts]
     assert told == [False, True, False]
     # With one fact in all there is no other result to turn to, so nothing is ruled out.
     orchestrator, writer = _live(monkeypatch, _GOOD)
     orchestrator.generate_full_campaign(
-        _sender(base_resume_bullet_ids=["bul_unify_004"]), _opportunity(), auto_research=False
+        _sender(career_record_ids=["reb_unify_production_adoption_lifecycle"]), _opportunity(), auto_research=False
     )
     assert not any("The earlier note already used" in prompt for prompt in writer.prompts)
 
 
 def test_the_follow_up_is_written_after_the_first_note_is_settled(monkeypatch: pytest.MonkeyPatch) -> None:
     orchestrator, writer = _live(monkeypatch, _NO_QUESTION, _GOOD)
-    writer.fact_ids = ["bul_unify_004", "bul_unify_001", "bul_insurtech_002"]
+    writer.fact_ids = ["reb_unify_production_adoption_lifecycle", "reb_unify_agentic_platform_architecture", "reb_insurtech_regulated_aws_control_implementation"]
     sequence = orchestrator.generate_full_campaign(_sender(), _opportunity(), auto_research=False)
     asked = [int(prompt.split("touch_number must be ", 1)[1][0]) for prompt in writer.prompts]
     assert asked == [1, 1, 2, 3]
-    assert "The earlier note already used [fact_id:bul_unify_001]." in writer.prompts[2]
-    assert [t.draft.grounded_facts_used for t in sequence.touches[:2]] == [["bul_unify_001"], ["bul_insurtech_002"]]
+    assert "The earlier note already used [fact_id:reb_unify_agentic_platform_architecture]." in writer.prompts[2]
+    assert [t.draft.grounded_facts_used for t in sequence.touches[:2]] == [["reb_unify_agentic_platform_architecture"], ["reb_insurtech_regulated_aws_control_implementation"]]
     assert sequence.touches[0].draft.metadata["writer_first_draft"]["raw_body"] == _NO_QUESTION
 
     # Redrafting only the follow-up later still rules out the result the kept first note used.
     writer.prompts.clear()
     redone = orchestrator.sequence_planner.regenerate_failing_touch(sequence, 2, _sender(), _opportunity())
-    assert len(writer.prompts) == 1 and "The earlier note already used [fact_id:bul_unify_001]." in writer.prompts[0]
+    assert len(writer.prompts) == 1 and "The earlier note already used [fact_id:reb_unify_agentic_platform_architecture]." in writer.prompts[0]
     assert redone.touches[0] is sequence.touches[0]
 
 

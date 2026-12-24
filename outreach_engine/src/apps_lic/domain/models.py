@@ -10,7 +10,8 @@ from enum import Enum
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from infrastructure.config.base_resume_reader import BaseResumeError, base_resume_fingerprint, load_base_resume
+from infrastructure.config.base_resume_reader import base_resume_fingerprint, load_base_resume
+from infrastructure.config.career_record_reader import CareerRecordError, career_records_fingerprint, load_career_records
 from infrastructure.config.env_loader import get_env_str
 
 
@@ -317,7 +318,7 @@ class CandidateFact:
     statement: str
     metric: Optional[str] = None
     source_reference: Optional[str] = None
-    # The job this fact comes from; blank for facts that did not come from the base resume.
+    # The job this fact comes from; blank for facts that did not come from the career records.
     employer: str = ""
     role_title: str = ""
     dates: str = ""
@@ -376,31 +377,34 @@ class CandidateProfile:
         return [f for f in self.verified_facts if f.has_provenance]
 
 
-# What a file may say about the sender. Facts, titles held and employers come only from the base resume.
+# What a file may say about the sender. Facts come only from the career records, and
+# titles held and employers only from the base resume.
 PROFILE_FILE_KEYS: frozenset[str] = frozenset(
     {"schema_version", "candidate_id", "full_name", "name", "target_title", "key_competencies", "linkedin_url", "linkedin",
-     "github_url", "github", "phone", "email", "location", "base_resume_bullet_ids"}
+     "github_url", "github", "phone", "email", "location", "career_record_ids"}
 )
-_FROM_BASE_RESUME_ONLY: frozenset[str] = frozenset(
+_NEVER_STATED_BY_CALLERS: frozenset[str] = frozenset(
     {"verified_facts", "current_title", "current_employer", "executive_summary"}
 )
 
 
 def require_only_known_sender_keys(data: Dict[str, Any], allowed: frozenset[str], where: str) -> None:
-    """Refuse a file that states its own facts, title or employer for the sender instead of base resume bullet ids."""
+    """Refuse a file that states its own facts, title or employer for the sender instead of career record ids."""
     extra = sorted(str(k) for k, v in data.items() if k not in allowed and v not in (None, "", [], {}))
     if extra:
-        raise BaseResumeError(
-            f"{where} may not state {', '.join(extra)} for the sender. The sender's facts, title and employer come only "
-            f"from the base resume: list base_resume_bullet_ids instead. Allowed keys: {', '.join(sorted(allowed))}."
+        raise CareerRecordError(
+            f"{where} may not state {', '.join(extra)} for the sender. The sender's facts come only from the "
+            f"career records: list career_record_ids instead. Titles and employers come "
+            f"from the base resume. Allowed keys: {', '.join(sorted(allowed))}."
         )
 
 
 class CandidateProfileLoader:
     """Authoritative loader for candidate profiles.
 
-    The profile file holds contact details, competencies and the base resume bullet ids outreach may
-    use. Facts, titles and employers are read from the approved base resume, never from the profile.
+    The profile file holds contact details, competencies and the career record ids outreach may
+    use. Facts are read from the approved career records; the base resume supplies only the job behind each
+    one (employer, title, dates).
     """
 
     _lock = threading.Lock()
@@ -421,32 +425,32 @@ class CandidateProfileLoader:
         return default_path
 
     @staticmethod
-    def _facts_from_base_resume(raw_ids: Any) -> List[CandidateFact]:
+    def _facts_from_career_records(raw_ids: Any) -> List[CandidateFact]:
         if not isinstance(raw_ids, list) or not raw_ids:
-            raise BaseResumeError("base_resume_bullet_ids must be a non-empty list of base resume bullet ids.")
-        resume = load_base_resume()
+            raise CareerRecordError("career_record_ids must be a non-empty list of career record ids.")
+        records = load_career_records()
         facts: List[CandidateFact] = []
-        for bullet_id in dict.fromkeys(str(x) for x in raw_ids):
-            job, bullet = resume.find_bullet(bullet_id)
+        for record_id in dict.fromkeys(str(x) for x in raw_ids):
+            record = records.find(record_id)
             facts.append(
                 CandidateFact(
-                    fact_id=bullet.bullet_id,
-                    category=bullet.domain or "experience",
-                    statement=bullet.statement,
-                    metric=bullet.metric,
-                    source_reference=bullet.source_reference,
-                    employer=job.employer,
-                    role_title=job.title,
-                    dates=job.dates,
+                    fact_id=record.record_id,
+                    category=record.domain or "experience",
+                    statement=record.statement,
+                    metric="; ".join(record.results) or None,
+                    source_reference=record.source_reference,
+                    employer=record.job.employer,
+                    role_title=record.job.title,
+                    dates=record.job.dates,
                 )
             )
         return facts
 
     @classmethod
     def load_from_dict(cls, data: Dict[str, Any], overrides: Optional[Dict[str, Any]] = None) -> CandidateProfile:
-        """Build the profile. Facts and the current job come from the base resume, whatever ``data`` says."""
+        """Build the profile. Facts come from the career records, the current job from the base resume."""
         require_only_known_sender_keys(data, PROFILE_FILE_KEYS, "The candidate profile file")
-        facts = cls._facts_from_base_resume(data.get("base_resume_bullet_ids"))
+        facts = cls._facts_from_career_records(data.get("career_record_ids"))
         current_job = load_base_resume().current_job
         profile_data: Dict[str, Any] = {
             "candidate_id": str(data.get("candidate_id", "cand_exec")),
@@ -464,14 +468,15 @@ class CandidateProfileLoader:
             "location": str(data.get("location") or ""),
         }
         if overrides:
-            stated = sorted(k for k in _FROM_BASE_RESUME_ONLY if overrides.get(k))
+            stated = sorted(k for k in _NEVER_STATED_BY_CALLERS if overrides.get(k))
             if stated:
-                raise BaseResumeError(
-                    f"{', '.join(stated)} may not be overridden: the sender's facts and current job come only from the "
-                    "base resume. Pass base_resume_bullet_ids to choose facts, or build a CandidateProfile directly."
+                raise CareerRecordError(
+                    f"{', '.join(stated)} may not be overridden: the sender's facts come only from the career "
+                    "records and the current job from the base resume. Pass career_record_ids to choose facts, "
+                    "or build a CandidateProfile directly."
                 )
-            if overrides.get("base_resume_bullet_ids") is not None:
-                profile_data["verified_facts"] = cls._facts_from_base_resume(overrides["base_resume_bullet_ids"])
+            if overrides.get("career_record_ids") is not None:
+                profile_data["verified_facts"] = cls._facts_from_career_records(overrides["career_record_ids"])
             if _plain_words(overrides.get("full_name") or profile_data["full_name"]) != _plain_words(profile_data["full_name"]):
                 # The current job in the base resume belongs to the person the profile names.
                 profile_data["current_title"] = profile_data["current_employer"] = ""
@@ -492,7 +497,7 @@ class CandidateProfileLoader:
         if not resolved.is_file():
             raise FileNotFoundError(f"Candidate profile not found: {resolved}")
 
-        cache_key = (resolved, resolved.stat().st_mtime_ns, base_resume_fingerprint())
+        cache_key = (resolved, resolved.stat().st_mtime_ns, base_resume_fingerprint(), career_records_fingerprint())
         with cls._lock:
             if cls._cached_profile is not None and cls._cached_key == cache_key and not overrides:
                 return replace(

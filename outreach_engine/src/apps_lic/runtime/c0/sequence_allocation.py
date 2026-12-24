@@ -25,7 +25,7 @@ from infrastructure.candidate_evidence.contracts import (
 from infrastructure.candidate_evidence.quad_hybrid_retriever import (
     QuadHybridCandidateRetriever,
 )
-from infrastructure.config.base_resume_reader import BASE_RESUME_SOURCE_PREFIX
+from infrastructure.config.career_record_reader import CAREER_RECORD_SOURCE_PREFIX
 from infrastructure.config.env_loader import get_outreach_candidate_graph_db_path
 from infrastructure.types.metric_lexical_primitives import (
     COMMON_LEXICAL_STOPWORDS,
@@ -350,11 +350,11 @@ def solve_sequence_allocation(
     )
 
 
-def _uses_base_resume_facts(candidate: Any) -> bool:
-    """Return True when every fact the candidate may state is a base resume bullet."""
+def _uses_career_record_facts(candidate: Any) -> bool:
+    """Return True when every fact the candidate may state is an approved career record."""
     grounded = list(getattr(candidate, "grounded_facts", ()) or ())
     return bool(grounded) and all(
-        str(getattr(fact, "source_reference", "") or "").startswith(BASE_RESUME_SOURCE_PREFIX) for fact in grounded
+        str(getattr(fact, "source_reference", "") or "").startswith(CAREER_RECORD_SOURCE_PREFIX) for fact in grounded
     )
 
 
@@ -398,13 +398,13 @@ def retrieve_calibrated_lead_fact_for_opportunity(
     bundle_path: str | Path | None = None,
     db_path: str | Path | None = None,
 ) -> Any | None:
-    """Pick which of the candidate's own base resume facts should lead a draft.
+    """Pick which of the candidate's own career records should lead a draft.
 
     The calibrated 4-channel retrieval ranks career-graph facts for the opportunity. Each one votes for the
-    base resume facts it shares wording with; words that few of those facts use count more. Nothing from the graph is returned: the
+    career records it shares wording with; words that few of those facts use count more. No other graph fact is returned: the
     result is one of ``candidate.grounded_facts``, or None when the graph has no say.
     """
-    if not _uses_base_resume_facts(candidate):
+    if not _uses_career_record_facts(candidate):
         return None
 
     resolved_db = Path(db_path) if db_path is not None else get_outreach_candidate_graph_db_path()

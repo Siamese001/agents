@@ -1,4 +1,4 @@
-"""Outreach states only base resume facts, never claims the sought role, and steers each recipient type."""
+"""Outreach states only approved career records, never claims the sought role, and steers each recipient type."""
 
 from __future__ import annotations
 
@@ -34,8 +34,9 @@ from apps_lic.pipeline.orchestrator import OutreachOrchestrator
 from apps_lic.runtime.c0 import sequence_allocation
 from apps_lic.runtime.dispatch import canonical_dispatch
 from apps_lic.runtime.providers.host_cli_drafting import HostCliOutreachDrafter, salutation_for
-from infrastructure.config import base_resume_reader
-from infrastructure.config.base_resume_reader import BaseResumeError, HeldFigureError, load_base_resume
+from infrastructure.config import base_resume_reader, career_record_reader
+from infrastructure.config.base_resume_reader import BaseResumeError, load_base_resume
+from infrastructure.config.career_record_reader import CareerRecordError, load_career_records
 
 ENGINE_ROOT = Path(__file__).resolve().parents[1]
 PROFILE = json.loads((ENGINE_ROOT / "config" / "candidate_profile.json").read_text(encoding="utf-8"))
@@ -64,27 +65,51 @@ def _trusted_instructions(recipient_class: RecipientClass, touch_number: int = 1
 # --- facts -----------------------------------------------------------------------------------------
 
 
-def test_every_default_fact_is_a_base_resume_bullet() -> None:
-    resume = load_base_resume()
+def test_every_default_fact_is_a_career_record_with_its_base_resume_job() -> None:
+    records, jobs = load_career_records(), {job.job_id: job for job in load_base_resume().jobs}
     facts = CandidateProfileLoader.load_default().verified_facts
-    assert [f.fact_id for f in facts] == PROFILE["base_resume_bullet_ids"]
+    assert [f.fact_id for f in facts] == PROFILE["career_record_ids"]
     for fact in facts:
-        job, bullet = resume.find_bullet(fact.fact_id)
-        assert bullet.text.endswith(fact.statement) and fact.metric == bullet.metric
+        record = records.find(fact.fact_id)
+        job = jobs[record.job.job_id]
+        assert fact.statement == record.statement and fact.metric == ("; ".join(record.results) or None)
         assert (fact.employer, fact.role_title, fact.dates) == (job.employer, job.title, job.dates)
-        assert fact.source_reference == f"base_resume:{bullet.bullet_id}"
+        assert fact.source_reference == f"career_record:{record.record_id}"
+
+
+def test_no_base_resume_accomplishment_reaches_outreach(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    before = CandidateProfileLoader.load_default()
+    resume = json.loads(base_resume_reader.active_base_resume_path().read_text(encoding="utf-8"))
+    for job in resume["facts"]["employment"]:
+        for bullet in job["bullets"]:
+            bullet.update(text="ZZBASEONLY saved $999M", metric_raw="$999M")
+    copy = tmp_path / "resume.json"
+    copy.write_text(json.dumps(resume), encoding="utf-8")
+    monkeypatch.setattr(base_resume_reader, "active_base_resume_path", lambda _root=None: copy)
+    CandidateProfileLoader.clear_cache()
+    try:
+        assert CandidateProfileLoader.load_default() == before
+    finally:
+        CandidateProfileLoader.clear_cache()
 
 
 def test_profile_file_states_no_facts_titles_or_summary() -> None:
     assert not {"verified_facts", "target_title", "current_title", "executive_summary"} & set(PROFILE)
-    with pytest.raises(BaseResumeError):
+    with pytest.raises(CareerRecordError):
         CandidateProfileLoader.load_from_dict({**PROFILE, "current_title": "Chief Example Officer"})
 
 
-@pytest.mark.parametrize("bullet_id", ["bul_ibm_002", "bul_ibm_005"])
-def test_held_bullets_cannot_be_listed_in_the_profile(bullet_id: str) -> None:
-    with pytest.raises(HeldFigureError):
-        CandidateProfileLoader.load_from_dict({**PROFILE, "base_resume_bullet_ids": [bullet_id]})
+@pytest.mark.parametrize("bullet_id", ["bul_ibm_001", "bul_ibm_002"])
+def test_base_resume_bullets_cannot_be_listed_in_the_profile(bullet_id: str) -> None:
+    with pytest.raises(CareerRecordError, match="no record"):
+        CandidateProfileLoader.load_from_dict({**PROFILE, "career_record_ids": [bullet_id]})
+
+
+def test_missing_career_records_fail_closed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    CandidateProfileLoader.clear_cache()
+    monkeypatch.setattr(career_record_reader, "_RECORDS_REL", tmp_path)
+    with pytest.raises(CareerRecordError):
+        CandidateProfileLoader.load_default()
 
 
 def test_missing_base_resume_or_profile_fails_closed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -112,7 +137,7 @@ def test_editing_the_resume_file_refreshes_the_cached_profile(tmp_path: Path, mo
 
 
 @pytest.mark.parametrize("name", ["charles_truist_mission.json", "truist_pascal_brief.json"])
-def test_missions_without_facts_use_the_base_resume_facts(name: str) -> None:
+def test_missions_without_facts_use_the_profile_career_records(name: str) -> None:
     candidate, _ = MissionLoader.load_from_file(ENGINE_ROOT / "data" / "fixtures" / name)
     assert candidate.verified_facts == CandidateProfileLoader.load_default().verified_facts
 
@@ -121,7 +146,7 @@ def test_the_career_graph_only_ranks_the_senders_own_facts(monkeypatch: pytest.M
     from types import SimpleNamespace
 
     candidate = CandidateProfileLoader.load_default()
-    wanted = next(f for f in candidate.verified_facts if f.fact_id == "bul_insurtech_002")
+    wanted = next(f for f in candidate.verified_facts if f.fact_id == "reb_insurtech_regulated_aws_control_implementation")
 
     def chunk(text: str) -> SimpleNamespace:
         return SimpleNamespace(fact_id="graph_1", verbatim_span=text, final_score=0.9)
@@ -146,8 +171,8 @@ def test_the_career_graph_only_ranks_the_senders_own_facts(monkeypatch: pytest.M
     *sorted((ENGINE_ROOT / "config" / "targeting").glob("*_briefing.md")),
     *sorted((ENGINE_ROOT / "data" / "fixtures").glob("*.json")),
 ], ids=lambda p: p.name)
-def test_every_offline_draft_states_only_base_resume_facts(path: Path, tmp_path: Path) -> None:
-    allowed = {b.bullet_id: b.statement for job in load_base_resume().jobs for b in job.bullets}
+def test_every_offline_draft_states_only_career_records(path: Path, tmp_path: Path) -> None:
+    allowed = {r.record_id: r.statement for r in load_career_records().records}
     candidate, opportunity = MissionLoader.load_from_file(path)
     before = list(candidate.verified_facts)
     draft, verdict = OutreachOrchestrator(offline_smoke=True).generate_single_draft(
@@ -158,7 +183,7 @@ def test_every_offline_draft_states_only_base_resume_facts(path: Path, tmp_path:
     assert allowed[draft.grounded_facts_used[0]].rstrip(".")[1:60] in draft.body
     assert candidate.verified_facts == before
     saved = json.loads((tmp_path / "run_manifest.json").read_text(encoding="utf-8"))["candidate"]["verified_facts"]
-    assert {f["source_reference"] for f in saved} == {f"base_resume:{f.fact_id}" for f in before}
+    assert {f["source_reference"] for f in saved} == {f"career_record:{f.fact_id}" for f in before}
 
 
 def test_writer_and_judge_see_the_same_fact_text_with_its_job(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -246,7 +271,7 @@ def test_saved_run_keeps_the_job_behind_each_fact(tmp_path: Path) -> None:
     )
     rebuilt, _ = _reconstruct_eval_context(tmp_path / "run_manifest.json")
     assert rebuilt.current_role == candidate.current_role
-    assert rebuilt.verified_facts[: len(PROFILE["base_resume_bullet_ids"])] == CandidateProfileLoader.load_default().verified_facts
+    assert rebuilt.verified_facts[: len(PROFILE["career_record_ids"])] == CandidateProfileLoader.load_default().verified_facts
 
 
 # --- recipient types -------------------------------------------------------------------------------
