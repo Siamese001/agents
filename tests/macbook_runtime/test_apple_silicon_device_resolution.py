@@ -15,8 +15,11 @@ from infrastructure.device.device_manager import (
 pytestmark = [pytest.mark.unit]
 
 
-def test_device_manager_resolves_mps_on_apple_silicon() -> None:
-    """Asserts that on Darwin with MPS available, optimal device is 'mps'."""
+def test_device_manager_resolves_mps_on_apple_silicon(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Asserts that on Darwin with MPS available and no override, optimal device is 'mps'."""
+    # Importing agents.cli loads the operator's shared settings file, which may pin a device.
+    for name in ("DEVICE", "EMBEDDING_DEVICE", "APPS_RG_HYDRATION_DEVICE", "VECTOR_DB_DEVICE"):
+        monkeypatch.delenv(name, raising=False)
     if sys.platform == "darwin" and torch.backends.mps.is_available():
         assert resolve_optimal_device() == "mps"
 

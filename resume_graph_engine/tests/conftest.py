@@ -65,20 +65,17 @@ def _isolate_operator_otel_environment() -> None:
 
 @pytest.fixture(autouse=True)
 def _reset_operator_otel_environment_between_tests(tmp_path: Path) -> None:
-    """Remove OTel values reloaded from the home dotenv and isolate per-test cache root."""
-    for name in _OTEL_HOME_DOTENV_KEYS:
-        os.environ.pop(name, None)
-    prev_cache = os.environ.get("APPS_RG_R1B_CACHE_ROOT")
-    os.environ["APPS_RG_R1B_CACHE_ROOT"] = str(tmp_path / "r1b_cache")
-    try:
-        yield
-    finally:
+    """Drop OTel values reloaded from the home dotenv, isolate the cache root, and undo every env write after.
+
+    First function fixture here, so it is torn down after monkeypatch.
+    """
+    from infrastructure.runtime.process_env_isolation import process_env_restored
+
+    with process_env_restored():
         for name in _OTEL_HOME_DOTENV_KEYS:
             os.environ.pop(name, None)
-        if prev_cache is None:
-            os.environ.pop("APPS_RG_R1B_CACHE_ROOT", None)
-        else:
-            os.environ["APPS_RG_R1B_CACHE_ROOT"] = prev_cache
+        os.environ["APPS_RG_R1B_CACHE_ROOT"] = str(tmp_path / "r1b_cache")
+        yield
 
 
 @pytest.fixture(scope="session", autouse=True)

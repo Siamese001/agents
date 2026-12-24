@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import contextlib
-import os
 import sys
 from collections.abc import Iterator
 from pathlib import Path
@@ -81,21 +80,11 @@ def _openai_cli_home_for_tests(tmp_path_factory: pytest.TempPathFactory) -> Path
 
 @pytest.fixture(autouse=True)
 def _process_env_restored() -> Iterator[None]:
-    """Give every test the environment the last one started with.
+    """Give every test the environment the last one started with; first in, so last out."""
+    from infrastructure.runtime.process_env_isolation import process_env_restored
 
-    The runtime bootstrap writes os.environ itself, and monkeypatch only undoes its own writes, so one test's
-    path enforcement used to fail an unrelated later test. This is the first function fixture set up, before
-    monkeypatch, so it is the last torn down and also catches what monkeypatch puts back.
-    """
-    saved = dict(os.environ)
-    yield
-    for name in set(os.environ) | set(saved):
-        if name == "PYTEST_CURRENT_TEST":  # pytest's own marker for the running phase
-            continue
-        if name not in saved:
-            del os.environ[name]
-        elif os.environ.get(name) != saved[name]:
-            os.environ[name] = saved[name]
+    with process_env_restored():
+        yield
 
 
 @pytest.fixture(autouse=True)
