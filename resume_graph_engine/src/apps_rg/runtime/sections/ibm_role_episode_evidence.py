@@ -26,6 +26,7 @@ from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     bullet_quantified_proof_note,
     bullet_sibling_figures_rule,
     experience_bullet_mandatory_proof,
+    resultless_bullet_slot_ids,
     slot_business_outcome,
     slot_own_intent,
     slot_own_signals,
@@ -593,6 +594,7 @@ def format_ibm_role_episode_evidence_pack(
     if isinstance(meta, dict):
         meta["ibm_bullet_slot_bundle_map_resolved"] = dict(resolved_slot_map)
     active_slots = [s for s in IBM_BULLET_SLOT_IDS if s in _plan_fact_by_slot] if _plan_fact_by_slot else list(IBM_BULLET_SLOT_IDS)
+    _resultless_slots = resultless_bullet_slot_ids(plan)
     slot_blocks: list[str] = []
     grounding_corpora: list[str] = []
     for slot_id in active_slots:
@@ -619,18 +621,23 @@ def format_ibm_role_episode_evidence_pack(
 
         _raw_outcome = str(bundle.get("claim_outcome") or "").strip()
         if is_qualitative_slot:
-            _slot_outcome = "Qualitative business outcome only (do NOT emit any numeric metric from bundle metadata)."
+            _slot_outcome = (
+                "none approved for this slot"
+                if slot_id in _resultless_slots
+                else "Qualitative business outcome only (do NOT emit any numeric metric from bundle metadata)."
+            )
         else:
             _slot_outcome = slot_business_outcome(plan, bundle_id, _raw_outcome)
-        # A qualitative slot keeps its episode's verified results, stated without their figures: the
-        # allocation gave the slot no figure (each figure appears once per resume), not no result.
+        # A qualitative slot keeps its episode's verified results, stated without their figures, unless the prompt
+        # tells it that it has no approved result: the figure is withheld because another line of the resume states
+        # that result, and told again in words it reads as a second gain (both reviewers refused it for IBM's $10M).
         _results_without_figure = (
             [
                 str(row.get("claim_text") or "").strip()
                 for row in approved_promotable_metric_evidence(section_id, bundle_ids={bundle_id})
                 if str(row.get("claim_text") or "").strip()
             ]
-            if is_qualitative_slot
+            if is_qualitative_slot and slot_id not in _resultless_slots
             else []
         )
 
@@ -684,7 +691,10 @@ def format_ibm_role_episode_evidence_pack(
                 "(this slot states no figure: state this result in words without its number)"
             )
         lines.append(
-            "  bullet_intent: Compose a qualitative, outcome-oriented bullet grounded in slot_fact_story with NO numeric metric."
+            "  bullet_intent: Compose a bullet grounded in slot_fact_story that says what was done and what it was for. "
+            "This slot has no approved result: state none, and no number."
+            if is_qualitative_slot and slot_id in _resultless_slots
+            else "  bullet_intent: Compose a qualitative, outcome-oriented bullet grounded in slot_fact_story with NO numeric metric."
             if is_qualitative_slot
             else f"  bullet_intent: {slot_own_intent(plan, bundle_id, bundle.get('bullet_intent'))}"
         )

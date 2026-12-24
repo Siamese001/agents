@@ -3756,8 +3756,8 @@ def bullet_resultless_slots_rule(slot_ids: Iterable[str]) -> str:
         f"NO APPROVED RESULT, only for {names}: the approved text of this work states no result, so only here a result "
         "is not asked for. State the specific action, its scope and the named technology or delivery detail. The reviewers "
         "still ask what each piece of work came to, so end on what its own statements say it was for or put in place: who "
-        "uses it and what they do with it. Where the slot's evidence gives a verified result without its figure, state that "
-        "result in words. Use a result "
+        "uses it and what they do with it. A result that another bullet of the section states is that bullet's: "
+        "never tell it again here in words, where it reads as a second gain. Use a result "
         "verb or state an effect only where one of this work's own statements says it happened. Wherever these instructions ask for a result or an outcome, they mean every "
         f"bullet but {names}, and each of those is invalid without its result."
     )
@@ -3879,7 +3879,8 @@ def bullet_sibling_figures_rule(owned: Any) -> str:
     return (
         f"SIBLING FIGURES: other bullets of this section own these figures: {shown}. The section allows each "
         "figure once, so never write one of them in this bullet, even where this slot's evidence or mandatory "
-        "result repeats it: state that outcome without the figure or leave it out."
+        "result repeats it. State this slot's own mandatory result without the figure; leave out any other result "
+        "the figure measures, because told again in words it reads as a second gain."
     )
 
 

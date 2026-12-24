@@ -6,6 +6,7 @@ prompt calls "delivery detail" is none, whatever words it holds, and the check w
 """
 from __future__ import annotations
 
+import re
 from typing import Any
 
 import pytest
@@ -13,6 +14,8 @@ import pytest
 from apps_rg.runtime.c0.allocation import bullet_result_preference as preference
 from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     bullet_metric_detail_note,
+    bullet_resultless_slots_rule,
+    bullet_sibling_figures_rule,
     resultless_bullet_slot_ids,
     row_states_result,
 )
@@ -20,6 +23,7 @@ from apps_rg.runtime.judges.bullet_pool_claude_selector import _selection_prompt
 from apps_rg.runtime.reasoning.bullet_lane_self_consistency import SelfConsistencyPath
 from apps_rg.runtime.reasoning.employment_bullet_pool import build_employment_targeting_context
 from apps_rg.runtime.sections.ibm_bullets_pa import _legacy_i0 as ibm_i0
+from apps_rg.runtime.sections.ibm_role_episode_evidence import PROMOTABLE_METRIC_OUTCOME_IDS, format_ibm_role_episode_evidence_pack
 from apps_rg.runtime.sections.role_episode.lane_config import _ROLE_LANES
 from apps_rg.runtime.sections.role_episode.prompt_compiler import _compiled_prompt
 from apps_rg.runtime.sections.role_episode.x2_gates import run_slalom_bullets_x2_gates
@@ -216,6 +220,38 @@ def test_an_honest_draft_passes_whether_or_not_it_keeps_the_word_the_check_reads
     slots = resultless_bullet_slot_ids(plan)
     assert slots == {"bul_slalom_001"}
     assert check_experience_bullet_evidence_density("bul_slalom_001", text, resultless_slot_ids=slots).passed
+
+
+def _ibm_sales_slot(*, resultless: bool) -> str:
+    """The evidence block of a sales slot whose own $10M the plan withheld, because a sibling bullet states it."""
+    root = "reb_ibm_revenue_sales_target_execution"
+    fact = {"fact_id": "bul_ibm_002", "role_episode_bundle_id": root, "claim_text": "Ran quota-aligned solution cadence for cloud pursuits"}
+    row = {"section_id": "ibm_bullets", "claim_unit_id": "ibm_bullets:bul_ibm_002", "root_id": root, "root_claim_text": fact["claim_text"]}
+    plan = {"facts": [fact], "allocation_assignments": [row] if resultless else []}
+    assert resultless_bullet_slot_ids(plan) == ({"bul_ibm_002"} if resultless else frozenset())
+    return format_ibm_role_episode_evidence_pack({"selected_fact_plan": plan}, section_id="ibm_bullets")
+
+
+def test_a_slot_told_it_has_no_result_is_never_also_told_to_state_one_in_words() -> None:
+    pack = _ibm_sales_slot(resultless=True)
+    assert "verified_result_without_figure" not in pack and "state this result in words" not in pack
+    assert "graph_business_outcome: none approved for this slot" in pack
+    assert "outcome-oriented" not in pack and "state none, and no number" in pack
+    # A plan that says nothing about the slot's result still shows the result, without its figure.
+    assert "verified_result_without_figure" in _ibm_sales_slot(resultless=False)
+
+
+def test_a_gain_another_bullet_states_is_not_told_again_in_words() -> None:
+    rule = bullet_resultless_slots_rule({"bul_ibm_002"})
+    assert "reads as a second gain" in rule and "in words where" not in rule and "state that result" not in rule
+    sibling = bullet_sibling_figures_rule([{"figure": "$10m", "claim_unit_id": "ibm_bullets:bul_ibm_005"}])
+    assert "reads as a second gain" in sibling and "State this slot's own mandatory result without the figure" in sibling
+
+
+def test_the_ibm_prompt_names_no_metric_that_is_not_approved() -> None:
+    prompt = ibm_i0({"ibm_header": dict.fromkeys(("employer", "title", "location", "start_date", "end_date"), "x")})
+    named = set(re.findall(r"\bmetric_ibm_\w+", prompt))
+    assert named and named <= set(PROMOTABLE_METRIC_OUTCOME_IDS)
 
 
 def test_the_plans_receipt_the_prompt_and_the_check_use_one_test() -> None:

@@ -14,6 +14,7 @@ from apps_rg.runtime.c0.allocation.bullet_result_preference import (
 )
 from apps_rg.runtime.c0.allocation.contracts_and_validation import ResumeGraphAllocationError
 from apps_rg.runtime.c0.allocation.role_scope_coverage import row_states_role_scope
+from apps_rg.runtime.c0.allocation.section_role_needs import CLAUSE_TIER
 from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     experience_bullet_mandatory_proof,
     experience_bullet_states_outcome,
@@ -251,3 +252,72 @@ def test_a_head_count_is_not_a_result_for_a_summary_claim() -> None:
     row = _row(slot, "reb_team", 3.0, claim=HEAD_COUNT, outcome=HEAD_COUNT)
     before, plan, receipt = _summary_run([row])
     assert plan is before and receipt["slots"][0]["decision"] == "no_candidate_states_a_result"
+
+
+REVENUE = "sales analytics that generated $10M in new recurring revenue"
+
+
+def _run_beside_revenue(pool: list[dict[str, Any]], **kwargs: Any) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any]]:
+    """The sibling bullet states the $10M, so work that rests on the same figure is refused its own copy."""
+    sibling = _row(OTHER, "reb_sibling", 4.0, metric="executive alignment driving $10M in net-new revenue")
+    before = {"assignments": [pool[0], sibling]}
+    needs = kwargs.pop("role_needs", None) or _needs(kwargs.pop("needs", {}))
+    solve = _solver([], infeasible=frozenset(kwargs.pop("infeasible", ())))
+
+    def one_figure_once(specs: Any, pools: Any) -> dict[str, Any]:
+        return solve(specs, {k: [r for r in v if k == OTHER or "$10M" not in r["metric_text"]] for k, v in pools.items()})
+
+    plan, receipt = prefer_bullets_with_results(
+        before, candidate_sets={SLOT: pool, OTHER: [sibling]}, slot_specs=[{"slot_id": SLOT}, {"slot_id": OTHER}],
+        solve=one_figure_once, role_needs=needs,
+    )  # fmt: skip
+    return before, plan, receipt
+
+
+def test_work_whose_only_result_a_sibling_states_gives_way_to_other_work() -> None:
+    pool = [_row(SLOT, "reb_sales", 5.0), _row(SLOT, "reb_sales", 5.5, metric=REVENUE), _row(SLOT, "reb_models", 3.0)]
+    _, plan, receipt = _run_beside_revenue(pool)
+    assert _picked(plan) == {SLOT: "reb_models", OTHER: "reb_sibling"}
+    assert receipt["slots"][0]["decision"] == "slot_takes_work_that_repeats_no_sibling_result"
+    assert receipt["slots_without_a_stated_result"] == [SLOT]
+
+
+def test_the_work_that_fits_the_role_best_is_tried_first() -> None:
+    """Without a figure to rank by, the solver took work close to a sibling's over work that fits the role far better."""
+    pool = [_row(SLOT, "reb_sales", 5.0), _row(SLOT, "reb_workshops", 0.6, metric="workshops"), _row(SLOT, "reb_models", 2.4)]
+    pool.append(_row(SLOT, "reb_sales", 5.5, metric=REVENUE))
+    _, plan, receipt = _run_beside_revenue(pool)
+    assert _picked(plan)[SLOT] == "reb_models"
+    assert [r["root_ids"] for r in receipt["slots"][0]["refused"]] == [["reb_sales"]]  # its $10M is a sibling's
+    # The best fit has no solution: the next one is tried.
+    _, plan, receipt = _run_beside_revenue(pool, infeasible={"reb_models"})
+    assert _picked(plan)[SLOT] == "reb_workshops"
+    assert [r["root_ids"] for r in receipt["slots"][0]["refused"]] == [["reb_sales"], ["reb_models"]]
+
+
+@pytest.mark.parametrize(("moves_from", "taken"), [("other_bullets", "reb_models"), ("executive_summary", "reb_workshops")])
+def test_a_need_may_move_from_another_jobs_bullets_to_this_one_and_from_nowhere_else(moves_from: str, taken: str) -> None:
+    def role_needs(assignments: Any) -> dict[str, Any]:
+        section = "acme_bullets" if any(r["root_id"] == "reb_models" for r in assignments) else moves_from
+        return {"sections": {section: [{"source": "job_posting", "source_id": "ask", "match_tier": CLAUSE_TIER}]}}
+
+    pool = [
+        _row(SLOT, "reb_sales", 5.0), _row(SLOT, "reb_sales", 5.5, metric=REVENUE),
+        _row(SLOT, "reb_models", 2.4), _row(SLOT, "reb_workshops", 0.6),
+    ]  # fmt: skip
+    assert _picked(_run_beside_revenue(pool, role_needs=role_needs)[1])[SLOT] == taken
+
+
+def test_repeating_work_stays_when_it_is_the_only_answer_to_a_role_need_or_all_there_is() -> None:
+    sales = [_row(SLOT, "reb_sales", 5.0), _row(SLOT, "reb_sales", 5.5, metric=REVENUE)]
+    before, plan, receipt = _run_beside_revenue([*sales, _row(SLOT, "reb_models", 3.0)], needs={"reb_sales": "sell"})
+    assert plan is before and receipt["slots"][0]["decision"] == "work_that_only_repeats_a_sibling_result_kept"
+    twin = [_row(SLOT, "reb_twin", 3.0), _row(SLOT, "reb_twin", 3.5, metric="pipeline that added $10M in revenue")]
+    before, plan, _ = _run_beside_revenue([*sales, *twin])
+    assert plan is before
+
+
+def test_resultless_work_is_kept_when_it_has_another_result_no_sibling_states() -> None:
+    pool = [_row(SLOT, "reb_sales", 5.0), _row(SLOT, "reb_sales", 5.5, metric=REVENUE), _row(SLOT, "reb_sales", 5.4, metric="20% joint revenue growth"), _row(SLOT, "reb_models", 3.0)]
+    before, plan, _ = _run_beside_revenue(pool, infeasible={"reb_sales"})
+    assert plan is before

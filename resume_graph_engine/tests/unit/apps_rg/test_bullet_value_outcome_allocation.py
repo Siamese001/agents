@@ -225,7 +225,8 @@ def test_truist_fde_c0_allocation_states_every_approved_figure_its_bullets_can()
     why = {s["slot_id"]: (s["decision"], [r["reason"] for r in s["refused"]]) for s in receipt["slots"]}
     assert {slot_id: why[slot_id] for slot_id in resultless} == {
         "ibm_bullets:bul_ibm_002": ("resultless_work_kept", ["no_solution"]),
-        "ibm_bullets:bul_ibm_004": ("resultless_work_kept", ["no_solution"]),
+        # Its sales work could only tell the $10M a sibling bullet states again, so it gave way to work that repeats none.
+        "ibm_bullets:bul_ibm_004": ("slot_takes_work_that_repeats_no_sibling_result", ["no_solution"]),
         "slalom_bullets:bul_slalom_004": ("no_candidate_states_a_result", []),
         "unify_bullets:bul_unify_003": ("no_candidate_states_a_result", []),
     }
