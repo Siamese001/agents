@@ -5,6 +5,7 @@ core-governance AskUserQuestion/ask_question hook) and the legacy ``hitl_decisio
 A record counts only when it names the branch being merged, and the newest such record wins.
 Anything but the recommended option or a short plain yes ("yes, merge it") holds the merge and costs one re-ask;
 this is how ``OVERRIDDEN`` (another option was picked) and ``ANSWERED`` (typed text, or a pick with a note) are read.
+A recommended option that does not approve ("Fix the tests first") holds too, so an older yes never outlives it.
 A question the human never answered is neither a yes nor a hold.
 """
 from __future__ import annotations
@@ -24,7 +25,7 @@ from .merge_lock import resolve_git_common_dir
 _MERGE_CATEGORIES = ("pr_merge_authorization", "merge_approval", "pr_merge")
 _HUMAN_ACTIONS = frozenset({"APPROVED", "HUMAN_SELECTED", "ANSWERED", "OVERRIDDEN"})
 _STRICT_ACTIONS = frozenset({"ANSWERED", "OVERRIDDEN"})
-_NOT_ANSWERED_RE = re.compile(r"^\s*\[(?:User did not answer|User dismissed|No preference)[^\]]*\]?\s*")
+_NOT_ANSWERED_RE = re.compile(r"^\s*\[(?:(?:User did not answer|User dismissed)[^\]]*\]?|No preference\])\s*")
 _SYNTHETIC_MARKERS = (
     "autonomous_gate",
     "proceed_autonomously",
@@ -52,7 +53,8 @@ def _chosen_answer(prompt: str, selected: str) -> Optional[tuple[str, str]]:
     """Return ``(answer, its option description)``.
 
     The hook stores the whole tool response, which repeats every offered option, so only the
-    ``answers`` entry may be read. An unreadable response returns None (never an approval).
+    ``answers`` entry may be read. An unreadable response, or only a free text reply, returns None (a hold);
+    one without any answer reads as empty.
     """
     text = selected.strip()
     if not text.startswith("{"):
@@ -64,8 +66,10 @@ def _chosen_answer(prompt: str, selected: str) -> Optional[tuple[str, str]]:
         with contextlib.suppress(ValueError):
             data = json.loads(text)
     answers = data.get("answers") if isinstance(data, dict) else None
-    if not isinstance(answers, dict) or not answers:
+    if not isinstance(answers, dict):
         return None
+    if not answers:
+        return None if data.get("response") else ("", "")
     value = answers.get(prompt) if prompt in answers else (next(iter(answers.values())) if len(answers) == 1 else None)
     if value is None:
         return None
@@ -163,13 +167,11 @@ def find_branch_merge_approval(repo_root: Path, branch: str, db_files: Iterable[
             provenance = _provenance(row)
             noted = strict and bool(str(provenance.get("note") or "").strip())
             chosen = _chosen_answer(prompt, selected)
-            if chosen is None:
-                if not strict:
-                    continue
-                chosen = ("", "")  # still a hold: the recommended option was not simply taken
-            answer, description = _NOT_ANSWERED_RE.sub("", chosen[0]), chosen[1]
-            if chosen[0] and not answer and not noted:
-                continue
+            unreadable = chosen is None
+            shown, description = chosen or ("", "")
+            answer = _NOT_ANSWERED_RE.sub("", shown).strip()
+            if not (answer or noted or unreadable) and (shown.strip() or not strict):
+                continue  # never answered
             picked = str(provenance.get("picked_description") or "")
             text = " ".join((prompt, str(row.get("context_summary") or ""), answer, description, picked))
             if str(row.get("branch") or "") != branch and not _names_branch(text, branch):
@@ -177,9 +179,8 @@ def find_branch_merge_approval(repo_root: Path, branch: str, db_files: Iterable[
             recorded = _parse_time(str(row.get("recorded_at") or row.get("created_at") or ""))
             if recorded is None:
                 continue
-            declined = _is_decline(answer) or noted or (strict and not _is_plain_yes(answer, branch))
-            if not declined and not _AFFIRMATIVE_RE.search(answer):
-                continue
+            approves = _is_plain_yes(answer, branch) if strict else bool(_AFFIRMATIVE_RE.search(answer))
+            declined = noted or not approves or _is_decline(answer)
             matches.append((recorded, declined, row))
 
     if not matches:

@@ -46,15 +46,16 @@ def _prepare_live_x3_failure(monkeypatch, tmp_path: Path) -> tuple[dict[str, obj
     )
     resolved_resume = bare_pipeline.resolve_resume_for_lanes(
         repo_root=bare_pipeline._repo_root(),
-        require_json_document=False,
+        require_json_document=True,
     )
+    candidate_record = bare_pipeline._candidate_record_source(resolved_resume.raw_utf8)
     tailored_resume = bare_pipeline._render_deterministic_resume(
-        resume_source=resolved_resume.raw_utf8,
+        resume_source=candidate_record,
         company=bare_pipeline.DEFAULT_TARGET_COMPANY,
         role=bare_pipeline.DEFAULT_TARGET_ROLE,
     )
     outreach_email = bare_pipeline._render_deterministic_email(
-        resume_source=resolved_resume.raw_utf8,
+        resume_source=candidate_record,
         company=bare_pipeline.DEFAULT_TARGET_COMPANY,
         role=bare_pipeline.DEFAULT_TARGET_ROLE,
     )
@@ -233,15 +234,16 @@ def test_live_x3_provider_receipt_preserves_terminal_identity(monkeypatch, tmp_p
     )
     resolved_resume = bare_pipeline.resolve_resume_for_lanes(
         repo_root=bare_pipeline._repo_root(),
-        require_json_document=False,
+        require_json_document=True,
     )
+    candidate_record = bare_pipeline._candidate_record_source(resolved_resume.raw_utf8)
     tailored_resume = bare_pipeline._render_deterministic_resume(
-        resume_source=resolved_resume.raw_utf8,
+        resume_source=candidate_record,
         company=bare_pipeline.DEFAULT_TARGET_COMPANY,
         role=bare_pipeline.DEFAULT_TARGET_ROLE,
     )
     outreach_email = bare_pipeline._render_deterministic_email(
-        resume_source=resolved_resume.raw_utf8,
+        resume_source=candidate_record,
         company=bare_pipeline.DEFAULT_TARGET_COMPANY,
         role=bare_pipeline.DEFAULT_TARGET_ROLE,
     )
@@ -356,7 +358,7 @@ def test_resume_x3_reuses_sealed_artifacts_without_replaying_openai(monkeypatch,
     run_dir = Path(str(failed["artifact_dir"]))
     assert (run_dir / bare_pipeline.X3_RESUME_MANIFEST_FILENAME).is_file()
     assert (run_dir / bare_pipeline.X3_RESUME_JD_FILENAME).is_file()
-    assert (run_dir / bare_pipeline.X3_RESUME_BASE_RESUME_FILENAME).is_file()
+    assert (run_dir / bare_pipeline.X3_CANDIDATE_RECORD_FILENAME).is_file()
 
     def successful_gemini(*, run_dir: Path, **_kwargs):
         bare_pipeline._write_text(
