@@ -383,7 +383,6 @@
       "graph_skill_node_ids": [
         "skill_sr_cloud_data_platform_engineering",
         "skill_dense_sparse_exact_retrieval_design",
-        "skill_provider_and_egress_governance",
         "skill_runtime_resilience_controls"
       ],
       "linked_source_fact_ids": [
@@ -511,7 +510,8 @@
         "exp_unify_001",
         "fact_partnerships_gtm_001",
         "fact_partnerships_gtm_003",
-        "fact_partnerships_gtm_004"
+        "fact_partnerships_gtm_004",
+        "fact_sales_accounts_005"
       ],
       "linked_archive_signal_ids": [],
       "linked_metric_outcome_ids": [
@@ -540,7 +540,8 @@
         "exp_unify_001",
         "fact_partnerships_gtm_001",
         "fact_partnerships_gtm_003",
-        "fact_partnerships_gtm_004"
+        "fact_partnerships_gtm_004",
+        "fact_sales_accounts_005"
       ]
     },
     {
@@ -579,7 +580,8 @@
         "exp_unify_001",
         "fact_sales_accounts_001",
         "fact_revenue_ops_003",
-        "fact_exec_002"
+        "fact_exec_002",
+        "fact_sales_accounts_004"
       ],
       "linked_archive_signal_ids": [],
       "linked_metric_outcome_ids": [
@@ -608,7 +610,8 @@
         "exp_unify_001",
         "fact_sales_accounts_001",
         "fact_revenue_ops_003",
-        "fact_exec_002"
+        "fact_exec_002",
+        "fact_sales_accounts_004"
       ]
     },
     {
@@ -864,8 +867,7 @@
         "skill_ai_platform_commercialization",
         "skill_audit_grade_observability",
         "skill_c03_metric_heterogeneity_selection",
-        "skill_c03_sibling_skill_rejection_reasoning",
-        "skill_ibm_automated_release_pipelines"
+        "skill_c03_sibling_skill_rejection_reasoning"
       ]
     },
     "metric_unify_policy_gated_agent_execution_surface": {
@@ -1062,8 +1064,7 @@
         "skill_ai_platform_commercialization",
         "skill_audit_grade_observability",
         "skill_c03_metric_heterogeneity_selection",
-        "skill_c03_sibling_skill_rejection_reasoning",
-        "skill_ibm_automated_release_pipelines"
+        "skill_c03_sibling_skill_rejection_reasoning"
       ]
     },
     "metric_unify_cloud_data_runtime_integration_patterns": {
@@ -1236,7 +1237,8 @@
         "executive_summary"
       ],
       "provenance_source_refs": [
-        "exp_unify_001"
+        "exp_unify_001",
+        "fact_revenue_ops_003"
       ]
     },
     "metric_unify_agentic_l0_route_policy_dispatch_surface": {

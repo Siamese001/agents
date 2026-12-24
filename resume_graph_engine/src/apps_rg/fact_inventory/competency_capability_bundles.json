@@ -511,13 +511,14 @@
         "skill_sr_enterprise_portfolio_data_governance"
       ],
       "linked_source_fact_ids": [
-        "fact_solutions_002"
+        "fact_governance_003",
+        "fact_governance_004"
       ],
       "employer_bindings": [
-        "employment_exp_ibm_001"
+        "employment_exp_early_career_001"
       ],
       "role_episode_bindings": [
-        "reb_ibm_data_modeling_bi_decision_support"
+        "reb_ey_regulatory_analytics_modernization"
       ],
       "allowed_sections": [
         "competencies"

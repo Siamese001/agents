@@ -35,6 +35,7 @@ from pathlib import Path
 from typing import Any
 
 from apps_rg.fact_inventory.skills_graph.topology import (
+    BACKING_FACT_RULE_ID,
     FACT_TO_EMPLOYMENT_MAP,
     fact_supports_employment,
     normalize_employment_id,
@@ -73,11 +74,21 @@ ROLE_EPISODE_BUNDLE_GLOB: str = "*_role_episode_bundles.json"
 
 #: Re-pointed facts for EY bundles where linked_source_fact_ids contained employment IDs (Wave 3)
 EY_BUNDLE_FACTS_MAP: dict[str, list[str]] = {
-    "reb_ey_regulatory_analytics_modernization": ["fact_bcbs239_001", "fact_governance_004", "fact_three_lines_001"],
+    "reb_ey_regulatory_analytics_modernization": [
+        "fact_bcbs239_001",
+        "fact_governance_003",
+        "fact_governance_004",
+        "fact_three_lines_001",
+    ],
     "reb_ey_capital_optimization_solvency": ["fact_solvency_001", "fact_insurance_software_001"],
     "reb_ey_ccar_capital_liquidity_stress_testing": ["fact_credit_001", "fact_three_lines_001"],
     "reb_ey_insurance_core_modernization": ["fact_ey_guidewire_001", "fact_insurance_software_001"],
-    "reb_ey_erm_risk_governance": ["fact_consulting_001", "fact_consulting_002"],
+    "reb_ey_erm_risk_governance": [
+        "fact_bcbs239_001",
+        "fact_three_lines_001",
+        "fact_consulting_001",
+        "fact_consulting_002",
+    ],
 }
 
 
@@ -292,6 +303,64 @@ def _metric_outcome_to_edge_rows(
     return edges
 
 
+def _is_quarantined(metric: dict[str, Any]) -> bool:
+    approval = str(metric.get("approval_status") or "").strip().upper()
+    return not bool(metric.get("approved")) or approval in ("QUARANTINED_UNVERIFIED_SYNTHETIC", "BLOCKED", "RETIRED")
+
+
+def _proof_metric_edge(
+    proof_id: str, metric_id: str, *, origin: str, quarantined: bool, rule_id: str = ""
+) -> dict[str, Any]:
+    """Return the edge from a fact or base resume bullet to a metric it proves."""
+    is_bullet = proof_id.startswith("bul_")
+    edge_type = "locked_bullet_has_metric_outcome" if is_bullet else "fact_has_metric_outcome"
+    return {
+        "edge_id": f"edge_{edge_type}__{proof_id}__{metric_id}",
+        "source_node_id": proof_id,
+        "target_node_id": metric_id,
+        "edge_family": "fact_metric",
+        "edge_type": edge_type,
+        "weight": 0.0 if quarantined else 1.0,
+        "confidence": "LOW" if quarantined else "HIGH",
+        "directional": 1,
+        "evidence_status": "quarantined_synthetic" if quarantined else "approved_graph_ssot",
+        "section_fit": "ALL",
+        "source_authority": "augmented_skills_graph",
+        "assertion_type": "METRIC_BINDING",
+        "assertion_basis": "source_field_derivation",
+        "origin_kind": "bundle_row",
+        "origin_ref": f"{origin}::{proof_id}->{metric_id}",
+        "derivation_rule_id": rule_id or f"rule_{edge_type}",
+        "canonical_assertion_text": (
+            f"{'Locked bullet' if is_bullet else 'Fact'} {proof_id} has metric outcome {metric_id}."
+        ),
+        "lifecycle_disposition": "HELD_NON_ACTIVE_ENDPOINT" if quarantined else "ACTIVE_POLICY_GATED",
+        "assertion_basis_refs": [f"fact:{proof_id}", f"metric:{metric_id}"],
+        "traversable": 0 if quarantined else 1,
+    }
+
+
+def metric_backing_facts(rows: dict[str, dict[str, Any]]) -> dict[str, list[str]]:
+    """Return the ledger facts each metric record names as its source, from its own employer only.
+
+    A fact that every metric of an employer names is boilerplate: it says which job, not which figure, so it is
+    left out. Base resume bullets are left out too, because the resume does not decide whether a figure is true.
+    """
+    named: dict[str, list[str]] = {}
+    by_job: dict[str, list[str]] = {}
+    for mid, metric in rows.items():
+        job = normalize_employment_id(str(metric.get("employer_node_id") or "").strip())
+        by_job.setdefault(f"{job}|{metric.get('employer') or ''}", []).append(mid)
+        refs = [str(ref).strip() for ref in metric.get("provenance_source_refs") or []]
+        named[mid] = [r for r in dict.fromkeys(refs) if r.startswith("fact_") and fact_supports_employment(r, job)]
+    for mids in by_job.values():
+        if len(mids) > 1:
+            boilerplate = set.intersection(*(set(named[mid]) for mid in mids))
+            for mid in mids:
+                named[mid] = [r for r in named[mid] if r not in boilerplate]
+    return {mid: refs for mid, refs in named.items() if refs}
+
+
 def load_metric_outcome_rows_from_bundles(
     repo_root: Path,
     *,
@@ -456,6 +525,20 @@ def metric_outcome_node_and_edge_rows(
             cur = skill_redirect_map[cur]
         return cur
 
+    # The facts a metric record names as its source come first: deduplication keeps the first edge for a pair,
+    # so a fact the role episode also lists stays marked as this figure's own proof.
+    for mid, fids in sorted(metric_backing_facts(rows).items()):
+        edge_rows.extend(
+            _proof_metric_edge(
+                fid,
+                mid,
+                origin=str((rows[mid].get("bundle_bindings") or [mid])[0]),
+                quarantined=_is_quarantined(rows[mid]),
+                rule_id=BACKING_FACT_RULE_ID,
+            )
+            for fid in fids
+        )
+
     # Multi-hop metric outcomes: link bundle facts and skills to candidate metrics
     for path in discover_role_episode_bundle_files(repo_root, bundles_dir=bundles_dir):
         try:
@@ -490,46 +573,12 @@ def metric_outcome_node_and_edge_rows(
                 mid_s = str(mid).strip()
                 if not mid_s or mid_s not in rows:
                     continue
-                metric_row = rows.get(mid_s) or {}
-                metric_approval = str(metric_row.get("approval_status") or "").strip().upper()
-                is_metric_quarantined = (
-                    not bool(metric_row.get("approved"))
-                    or metric_approval in ("QUARANTINED_UNVERIFIED_SYNTHETIC", "BLOCKED", "RETIRED")
-                )
+                is_metric_quarantined = _is_quarantined(rows[mid_s])
                 for fid_s in resolved_fids:
                     if bundle_emp and not fact_supports_employment(fid_s, bundle_emp):
                         continue
-                    is_bullet = fid_s.startswith("bul_")
-                    et = "locked_bullet_has_metric_outcome" if is_bullet else "fact_has_metric_outcome"
-                    rule_id = "rule_locked_bullet_has_metric_outcome" if is_bullet else "rule_fact_has_metric_outcome"
-                    desc = (
-                        f"Locked bullet {fid_s} has metric outcome {mid_s}."
-                        if is_bullet
-                        else f"Fact {fid_s} has metric outcome {mid_s}."
-                    )
                     edge_rows.append(
-                        {
-                            "edge_id": f"edge_{et}__{fid_s}__{mid_s}",
-                            "source_node_id": fid_s,
-                            "target_node_id": mid_s,
-                            "edge_family": "fact_metric",
-                            "edge_type": et,
-                            "weight": 0.0 if is_metric_quarantined else 1.0,
-                            "confidence": "LOW" if is_metric_quarantined else "HIGH",
-                            "directional": 1,
-                            "evidence_status": "quarantined_synthetic" if is_metric_quarantined else "approved_graph_ssot",
-                            "section_fit": "ALL",
-                            "source_authority": "augmented_skills_graph",
-                            "assertion_type": "METRIC_BINDING",
-                            "assertion_basis": "source_field_derivation",
-                            "origin_kind": "bundle_row",
-                            "origin_ref": f"{reb_id}::{fid_s}->{mid_s}",
-                            "derivation_rule_id": rule_id,
-                            "canonical_assertion_text": desc,
-                            "lifecycle_disposition": "HELD_NON_ACTIVE_ENDPOINT" if is_metric_quarantined else "ACTIVE_POLICY_GATED",
-                            "assertion_basis_refs": [f"fact:{fid_s}", f"metric:{mid_s}"],
-                            "traversable": 0 if is_metric_quarantined else 1,
-                        }
+                        _proof_metric_edge(fid_s, mid_s, origin=reb_id, quarantined=is_metric_quarantined)
                     )
                 if is_metric_quarantined:
                     continue
@@ -687,6 +736,7 @@ __all__ = [
     "ROLE_EPISODE_BUNDLE_GLOB",
     "discover_role_episode_bundle_files",
     "load_metric_outcome_rows_from_bundles",
+    "metric_backing_facts",
     "metric_outcome_node_and_edge_rows",
     "resolve_metric_outcome_graph_node",
 ]

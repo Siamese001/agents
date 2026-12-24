@@ -510,7 +510,8 @@ def test_source_fact_concentration_limit_fails_anthropic_shape():
     assert "fact_engineering_platform_001" in str(result.observed_value)
 
 
-def test_bundle_graph_hydration_repairs_anthropic_default_fact_collapse():
+@pytest.mark.parametrize("withheld", (True, False), ids=("episode-withheld", "full-plan"))
+def test_bundle_graph_hydration_repairs_anthropic_default_fact_collapse(withheld: bool):
     """apps-test-model: APP CONTRACT
 
     Regression: taxonomy projection assigned one default fact to most Anthropic
@@ -539,6 +540,13 @@ def test_bundle_graph_hydration_repairs_anthropic_default_fact_collapse():
         for fid in (plan.get("allowed_graph_evidence_ids") or [])
         if str(fid).strip()
     } | {fallback_fact}
+    # This posting's plan holds one episode that proves platform engineering, since the career graph files
+    # the agentic skills under Slalom. One case withholds it, so the repair still meets categories that
+    # have no evidence of their own; the other keeps the plan as built.
+    platform_episode = "reb_slalom_agentic_client_delivery"
+    assert platform_episode in allowed
+    if withheld:
+        allowed -= {platform_episode}
     categories: list[dict] = []
     for idx, rec in enumerate(packet["competency_bundles"][:8]):
         label = str(rec.get("display_label_candidate") or f"Category {idx}")
@@ -579,16 +587,23 @@ def test_bundle_graph_hydration_repairs_anthropic_default_fact_collapse():
         }
     }
 
-    # This partnerships role's plan holds no platform-engineering evidence. Those categories keep the
-    # default fact and get no score; the repair never lends them another role's facts.
-    unsupported = [cat for cat in categories if cat.get("selection_score") is None]
-    assert {cat["competency_bundle_id"] for cat in unsupported} == {
+    platform_categories = {
         "ccb_agentic_platforms",
         "ccb_runtime_governance",
         "ccb_retrieval_context_engineering",
         "ccb_llmops_reliability",
     }
-    assert all(cat["source_fact_ids"] == [fallback_fact] for cat in unsupported)
+    unsupported = [cat for cat in categories if cat.get("selection_score") is None]
+    if withheld:
+        # Without that episode the plan holds no platform-engineering evidence. Those categories keep the
+        # default fact and get no score; the repair never lends them another role's facts.
+        assert {cat["competency_bundle_id"] for cat in unsupported} == platform_categories
+        assert all(cat["source_fact_ids"] == [fallback_fact] for cat in unsupported)
+    else:
+        assert unsupported == []
+        platform = [cat for cat in categories if cat["competency_bundle_id"] in platform_categories]
+        assert len(platform) == len(platform_categories)
+        assert all(platform_episode in cat["source_fact_ids"] for cat in platform)
     categories = [cat for cat in categories if cat.get("selection_score") is not None]
     assert all(fallback_fact not in cat["source_fact_ids"] for cat in categories)
     assert len({cat["selection_score"] for cat in categories}) > 1

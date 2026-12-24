@@ -28,8 +28,8 @@
   },
   "excluded_metrics_by_policy": [
     "generic absolute cloud savings claims without workload-level proof",
-    "TCO percentage claims are held unless reframed as graph-approved cloud economics comparison scope",
-    "uptime percentage claims are held unless source-backed service availability artifacts are approved"
+    "TCO percentage claims other than the confirmed 40% infrastructure cost reduction are held unless reframed as graph-approved cloud economics comparison scope",
+    "uptime percentage claims other than the confirmed 99.99% availability are held unless source-backed service availability artifacts are approved"
   ],
   "bundles": [
     {
@@ -39,13 +39,13 @@
       "employer_node_id": "employment_exp_insurtech_001",
       "root_capability_node_id": "founder_led_market_creation",
       "bundle_theme": "Founder-Led Market Creation for Insurance Cloud Adoption",
-      "claim_text": "Founded and shaped a cloud-native engineering firm around early insurer AWS modernization demand.",
-      "claim_action": "Founded and shaped a cloud-native engineering firm around early insurer AWS modernization demand.",
+      "claim_text": "Co-founded and shaped a cloud-native engineering firm around early insurer AWS modernization demand.",
+      "claim_action": "Co-founded and shaped a cloud-native engineering firm around early insurer AWS modernization demand.",
       "claim_scope": "2014-2017 InsurTech Co-Founder & VP of Engineering stealth-startup role episode for AWS modernization of regulated insurance workloads.",
       "claim_outcome": "converting 62% of architecture pilots (5 of 8) into $2.4M in signed SOWs",
       "support_level": "verified_base_resume",
       "executive_scope_signals": [
-        "Founded and shaped a cloud-native engineering firm around early insurer AWS modernization demand.",
+        "Co-founded and shaped a cloud-native engineering firm around early insurer AWS modernization demand.",
         "Founder-Led Market Creation for Insurance Cloud Adoption"
       ],
       "architecture_scope_signals": [
@@ -300,26 +300,15 @@
       ],
       "linked_archive_signal_ids": [],
       "linked_metric_outcome_ids": [
+        "metric_insurtech_aws_tco_reduction_pct",
         "metric_insurtech_cloud_economics_comparison_models",
         "metric_insurtech_reserved_instance_coverage_pct",
         "metric_insurtech_cost_allocation_coverage_pct",
         "metric_insurtech_core_workloads_migrated_count"
       ],
-      "held_metrics": [
-        "40% TCO reduction (HOLD - source artifact required before numeric claim)"
-      ],
+      "held_metrics": [],
       "excluded_metrics": [],
-      "metric_candidates": [
-        {
-          "metric_id": "metric_insurtech_aws_tco_reduction_pct",
-          "claim_text_pattern": "Reduced insurer platform TCO by X% through AWS modernization and technical-debt retirement.",
-          "proof_shape": "Corroborated financial model; existing 40% claim remains held until source-backed.",
-          "approval_status": "HELD_PENDING_ARCHIVE_CORROBORATION",
-          "allowed_roots": [
-            "reb_insurtech_aws_cloud_economics"
-          ]
-        }
-      ],
+      "metric_candidates": [],
       "operating_context": "2014-2017 InsurTech Co-Founder & VP of Engineering stealth-startup role episode for AWS modernization of regulated insurance workloads.",
       "bullet_intent": "Use only role_episode_bundle_id-bound evidence; metric_outcome_nodes are the approved metric surface.",
       "section_eligibility": [
@@ -377,9 +366,7 @@
         "metric_insurtech_core_workloads_migrated_count",
         "metric_insurtech_cutover_downtime_hours"
       ],
-      "held_metrics": [
-        "40% TCO reduction (HOLD - source artifact required before numeric claim)"
-      ],
+      "held_metrics": [],
       "excluded_metrics": [],
       "metric_candidates": [],
       "operating_context": "2014-2017 InsurTech Co-Founder & VP of Engineering stealth-startup role episode for AWS modernization of regulated insurance workloads.",
@@ -714,25 +701,14 @@
       ],
       "linked_archive_signal_ids": [],
       "linked_metric_outcome_ids": [
+        "metric_insurtech_core_workload_uptime_pct",
         "metric_insurtech_rto_rpo_targets_met_count",
         "metric_insurtech_incident_runbooks_count",
         "metric_insurtech_guidewire_workflows_mapped_count"
       ],
-      "held_metrics": [
-        "99.99% uptime (HOLD - source artifact required before numeric claim)"
-      ],
+      "held_metrics": [],
       "excluded_metrics": [],
-      "metric_candidates": [
-        {
-          "metric_id": "metric_insurtech_core_workload_uptime_pct",
-          "claim_text_pattern": "Sustained X% uptime for insurer operational workloads.",
-          "proof_shape": "Monitoring/SLA report; existing 99.99% claim remains held until source-backed.",
-          "approval_status": "HELD_PENDING_ARCHIVE_CORROBORATION",
-          "allowed_roots": [
-            "reb_insurtech_resilient_core_operations"
-          ]
-        }
-      ],
+      "metric_candidates": [],
       "operating_context": "2014-2017 InsurTech Co-Founder & VP of Engineering stealth-startup role episode for AWS modernization of regulated insurance workloads.",
       "bullet_intent": "Use only role_episode_bundle_id-bound evidence; metric_outcome_nodes are the approved metric surface.",
       "section_eligibility": [
@@ -758,26 +734,6 @@
       "allowed_roots": [
         "reb_insurtech_public_vs_private_cloud_strategy",
         "reb_insurtech_aws_cloud_economics"
-      ],
-      "claim_authority": "not_claimable_until_promoted_to_metric_outcome_nodes"
-    },
-    {
-      "metric_id": "metric_insurtech_aws_tco_reduction_pct",
-      "claim_text_pattern": "Reduced insurer platform TCO by X% through AWS modernization and technical-debt retirement.",
-      "proof_shape": "Corroborated financial model; existing 40% claim remains held until source-backed.",
-      "approval_status": "HELD_PENDING_ARCHIVE_CORROBORATION",
-      "allowed_roots": [
-        "reb_insurtech_aws_cloud_economics"
-      ],
-      "claim_authority": "not_claimable_until_promoted_to_metric_outcome_nodes"
-    },
-    {
-      "metric_id": "metric_insurtech_core_workload_uptime_pct",
-      "claim_text_pattern": "Sustained X% uptime for insurer operational workloads.",
-      "proof_shape": "Monitoring/SLA report; existing 99.99% claim remains held until source-backed.",
-      "approval_status": "HELD_PENDING_ARCHIVE_CORROBORATION",
-      "allowed_roots": [
-        "reb_insurtech_resilient_core_operations"
       ],
       "claim_authority": "not_claimable_until_promoted_to_metric_outcome_nodes"
     }
@@ -1536,6 +1492,61 @@
       "proof_shape": "Runbook repository or operating manual.",
       "quarantine_reason": "Unverified synthetic count/percentage ('16 runbooks', '54% MTTR reduction') absent from exp_insurtech_001.",
       "provenance_source_refs": []
+    },
+    "metric_insurtech_aws_tco_reduction_pct": {
+      "metric_outcome_id": "metric_insurtech_aws_tco_reduction_pct",
+      "metric": "40% lower client infrastructure cost through monolith-to-AWS transformation",
+      "metric_type": "cloud_cost_metric",
+      "employer": "InsurTech Cloud Solutions",
+      "approved": true,
+      "approval_status": "APPROVED_GRAPH_SSOT",
+      "support_level": "verified_operator_confirmed",
+      "bundle_bindings": [
+        "reb_insurtech_aws_cloud_economics"
+      ],
+      "claim_text": "Cut client infrastructure costs by 40% through monolith-to-AWS transformation for regional P&C carriers.",
+      "surface_tokens": [
+        "40% lower client infrastructure cost",
+        "infrastructure costs by 40%",
+        "40%"
+      ],
+      "section_eligibility": [
+        "insurtech_bullets",
+        "insurtech_narrative",
+        "competencies",
+        "executive_summary"
+      ],
+      "proof_shape": "The operator confirmed the 40% lower infrastructure cost on 12/23/2026.",
+      "provenance_source_refs": [
+        "exp_insurtech_001"
+      ]
+    },
+    "metric_insurtech_core_workload_uptime_pct": {
+      "metric_outcome_id": "metric_insurtech_core_workload_uptime_pct",
+      "metric": "99.99% underwriting availability across Multi-AZ AWS architectures",
+      "metric_type": "availability_metric",
+      "employer": "InsurTech Cloud Solutions",
+      "approved": true,
+      "approval_status": "APPROVED_GRAPH_SSOT",
+      "support_level": "verified_operator_confirmed",
+      "bundle_bindings": [
+        "reb_insurtech_resilient_core_operations"
+      ],
+      "claim_text": "Achieved 99.99% underwriting availability across Multi-AZ AWS architectures.",
+      "surface_tokens": [
+        "99.99% underwriting availability",
+        "99.99%"
+      ],
+      "section_eligibility": [
+        "insurtech_bullets",
+        "insurtech_narrative",
+        "competencies",
+        "executive_summary"
+      ],
+      "proof_shape": "The operator confirmed the 99.99% underwriting availability on 12/23/2026.",
+      "provenance_source_refs": [
+        "exp_insurtech_001"
+      ]
     }
   },
   "approved_metric_outcome_ids": {
@@ -1551,7 +1562,9 @@
     "metric_insurtech_guidewire_workflows_mapped_count": "18 Guidewire PolicyCenter, ClaimCenter, and BillingCenter workflows mapped and decoupled into AWS microservices",
     "metric_insurtech_reporting_latency_reduction": "65% actuarial and underwriting reporting latency reduction (compressing overnight 12-hour batch runs to <45 minutes)",
     "metric_insurtech_real_time_ingestion_feeds_count": "9 real-time Kinesis and S3 ingestion feeds streaming policy, claim, MVR, and catastrophe-risk signals",
-    "metric_insurtech_decision_cycle_time_reduction": "52% commercial underwriting turnaround compression across Multi-AZ AWS architectures"
+    "metric_insurtech_decision_cycle_time_reduction": "52% commercial underwriting turnaround compression across Multi-AZ AWS architectures",
+    "metric_insurtech_aws_tco_reduction_pct": "40% lower client infrastructure cost through monolith-to-AWS transformation",
+    "metric_insurtech_core_workload_uptime_pct": "99.99% underwriting availability across Multi-AZ AWS architectures"
   },
   "metric_surface_policy": {
     "approval_model": "presence_in_metric_outcome_nodes_is_approval",

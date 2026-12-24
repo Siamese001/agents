@@ -39,7 +39,9 @@ SCORING_CODE_REL_PATHS: tuple[tuple[str, ...], ...] = (
     ("fact_inventory", "skills_graph", "materializer_indexing.py"),
     ("fact_inventory", "skills_graph", "materializer_ingress.py"),
     ("fact_inventory", "skills_graph", "promotions.py"),
+    ("fact_inventory", "skills_graph", "topology.py"),
     ("fact_inventory", "skills_graph", "topology_hierarchy.py"),
+    ("fact_inventory", "skills_graph", "topology_normalization.py"),
 )
 # Decides which base resume bullets a passage may quote, so a new figure hold makes an older graph stale.
 _BASE_RESUME_READER_REL = "infrastructure/config/base_resume_reader.py"

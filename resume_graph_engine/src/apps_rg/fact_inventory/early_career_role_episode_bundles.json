@@ -126,13 +126,11 @@
         "skill_greeks_vega",
         "skill_greeks_theta",
         "skill_greeks_rho",
-        "skill_greeks_convexity",
-        "skill_risk_greek_stress_testing"
+        "skill_greeks_convexity"
       ],
       "linked_source_fact_ids": [
         "exp_early_career_001",
-        "fact_quant_hpc_003",
-        "fact_quant_hpc_001"
+        "fact_quant_hpc_003"
       ],
       "linked_archive_signal_ids": [],
       "linked_metric_outcome_ids": [
@@ -229,20 +227,20 @@
       "title": "Fellow of the Society of Actuaries (FSA) & Columbia M.S. Biostatistics",
       "employer_node_id": "employment_exp_early_career_001",
       "root_capability_node_id": "credentials_quantitative_pedigree",
-      "bundle_theme": "FSA Actuarial Charter, Columbia M.S. Biostatistics (Distinction), and Cloud/AI Credentials",
-      "claim_text": "Combines Fellow of the Society of Actuaries (FSA) charter and Columbia University M.S. in Biostatistics (with Distinction) alongside Brown University B.A. (Cum Laude) and AWS Solutions Architect Professional credentials for regulated insurance, healthcare payer, and financial AI leadership.",
-      "claim_action": "Combines Fellow of the Society of Actuaries (FSA) charter and Columbia University M.S. in Biostatistics (with Distinction) with cloud architecture credentials.",
-      "claim_scope": "Executive credential differentiation across actuarial science, biostatistics, medical loss ratio (MLR) analytics, regulated financial modeling, and cloud AI architecture.",
-      "claim_outcome": "Provides rare cross-disciplinary actuarial, biostatistical, and cloud-AI executive pedigree.",
+      "bundle_theme": "FSA Actuarial Charter, Columbia M.S. Biostatistics (Distinction), and Brown B.A.",
+      "claim_text": "Combines Fellow of the Society of Actuaries (FSA) charter and Columbia University M.S. in Biostatistics (with Distinction) alongside a Brown University B.A. (Cum Laude) for regulated insurance, healthcare payer, and financial AI leadership.",
+      "claim_action": "Combines Fellow of the Society of Actuaries (FSA) charter and Columbia University M.S. in Biostatistics (with Distinction).",
+      "claim_scope": "Executive credential differentiation across actuarial science, biostatistics, medical loss ratio (MLR) analytics, and regulated financial modeling.",
+      "claim_outcome": "quantitative foundation later applied to AI-driven risk and trading systems",
       "support_level": "verified_base_resume",
       "executive_scope_signals": [
         "Fellow of the Society of Actuaries (FSA) executive actuarial charter",
         "Columbia University M.S. in Biostatistics (Graduated with Distinction) for payer, healthcare, and statistical AI rigor",
-        "Brown University B.A. in Biology (Cum Laude) and AWS Certified Solutions Architect Professional"
+        "Brown University B.A. in Biology (Cum Laude)"
       ],
       "architecture_scope_signals": [
         "Biostatistical modeling and healthcare/insurance risk quantification",
-        "Actuarial charter discipline paired with AWS cloud architecture certifications"
+        "Actuarial charter discipline applied to regulated financial modeling"
       ],
       "graph_skill_node_ids": [
         "skill_actuarial_fsa_fellowship",
@@ -316,7 +314,6 @@
       "proof_shape": "Base resume certification cert_fsa_001 and verified early-career actuarial employment spine.",
       "provenance_source_refs": [
         "exp_early_career_001",
-        "fact_certs_001",
         "fact_quant_act_001"
       ]
     },
@@ -415,12 +412,13 @@
       "provenance_source_refs": [
         "exp_early_career_001",
         "bul_early_career_001",
-        "fact_quant_hpc_003"
+        "fact_quant_hpc_003",
+        "fact_quant_act_003"
       ]
     },
     "metric_early_career_fsa_biostat_credential_elevation": {
       "metric_outcome_id": "metric_early_career_fsa_biostat_credential_elevation",
-      "metric": "FSA Charter + Columbia M.S. Biostatistics (with Distinction) + AWS Solutions Architect Professional",
+      "metric": "FSA Charter + Columbia M.S. Biostatistics (with Distinction)",
       "metric_type": "credential_elevation_anchor",
       "employer": "Early Career Roles",
       "employer_node_id": "employment_exp_early_career_001",
@@ -430,12 +428,11 @@
       "bundle_bindings": [
         "reb_early_career_credentials_quantitative_pedigree"
       ],
-      "claim_text": "Holds the Fellow of the Society of Actuaries (FSA) charter, a Columbia University M.S. in Biostatistics (with Distinction), and the AWS Solutions Architect Professional certification.",
+      "claim_text": "Holds the Fellow of the Society of Actuaries (FSA) charter and a Columbia University M.S. in Biostatistics (with Distinction).",
       "surface_tokens": [
         "FSA",
         "Columbia M.S. Biostatistics",
-        "Biostatistics",
-        "AWS Solutions Architect Professional"
+        "Biostatistics"
       ],
       "section_eligibility": [
         "early_career_bullets",
@@ -444,12 +441,11 @@
         "headline",
         "competencies"
       ],
-      "proof_shape": "Base resume certifications cert_fsa_001, cert_aws_sa_pro_001, and education edu_columbia_ms_001.",
+      "proof_shape": "Base resume certification cert_fsa_001 and education edu_columbia_ms_001.",
       "provenance_source_refs": [
         "cert_fsa_001",
         "edu_columbia_ms_001",
-        "edu_brown_ba_001",
-        "fact_certs_001"
+        "edu_brown_ba_001"
       ]
     }
   },

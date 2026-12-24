@@ -127,7 +127,7 @@
       "current_skill_rows_sha256": "39498230a87e38b346435887223182a597f311011203fbf6a0cfc195ee8bf1aa"
     },
     "node_count": 366,
-    "edge_count": 2738
+    "edge_count": 2726
   },
   "graph_metadata": {
     "schema_version": "master_skills_arsenal_graph_v1",
@@ -135,7 +135,7 @@
     "primary_taxonomy": "capability_domain",
     "source_coded_taxonomy_forbidden_as_primary": true,
     "node_count": 365,
-    "edge_count": 2748,
+    "edge_count": 2726,
     "deep_agentic_row_count": 78,
     "career_track_count": 3,
     "career_track_materialized_at": "2026-05-20T12:20:17Z",
@@ -485,13 +485,13 @@
       "contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "wave_id": "C03_CLUSTER_EMBEDDING_W1",
       "node_count": 365,
-      "hardened_node_count": 352,
-      "held_internal_only_node_count": 13,
+      "hardened_node_count": 346,
+      "held_internal_only_node_count": 19,
       "description_change_count": 0,
       "fact_missing_removed_count": 0,
-      "edge_count": 2300,
-      "graph_edges_sha256_before": "556d745183d0095b603099d1f3bdd5f299edadf91a50a25394b6a0b37fd3a43d",
-      "graph_edges_sha256_after": "556d745183d0095b603099d1f3bdd5f299edadf91a50a25394b6a0b37fd3a43d",
+      "edge_count": 2276,
+      "graph_edges_sha256_before": "65d6390cc4066fb44fc3186951e68b2570983477cb2e847a2b4bd043fbffaeef",
+      "graph_edges_sha256_after": "65d6390cc4066fb44fc3186951e68b2570983477cb2e847a2b4bd043fbffaeef",
       "skill_row_count": 246,
       "production_promotion_authorized": false
     },
@@ -499,36 +499,36 @@
     "edge_semantic_hardening": {
       "contract_version": "apps_rg.c03_graph_edge_semantic_contract.v1",
       "wave_id": "C03_CLUSTER_EMBEDDING_W2",
-      "edge_count": 2300,
-      "semantically_specified_edge_count": 2300,
-      "hardened_edge_count": 2300,
+      "edge_count": 2276,
+      "semantically_specified_edge_count": 2276,
+      "hardened_edge_count": 2276,
       "held_integrity_gap_edge_count": 0,
       "semantic_status_counts": {
-        "HARDENED": 2300
+        "HARDENED": 2276
       },
       "integrity_gap_count": 0,
       "integrity_gap_reason_counts": {},
       "basis_kind_counts": {
-        "evidence_reference": 533,
+        "evidence_reference": 515,
         "non_causal_bridge": 58,
         "operator_confirmation": 5,
-        "policy_predicate": 146,
-        "source_field_derivation": 1441,
+        "policy_predicate": 144,
+        "source_field_derivation": 1437,
         "taxonomy_rule": 117
       },
       "lifecycle_disposition_counts": {
-        "ACTIVE_POLICY_GATED": 1478,
-        "HELD_NON_ACTIVE_ENDPOINT": 391,
+        "ACTIVE_POLICY_GATED": 1425,
+        "HELD_NON_ACTIVE_ENDPOINT": 420,
         "INTERNAL_TRAVERSAL_ONLY": 431
       },
-      "source_graph_edges_sha256": "556d745183d0095b603099d1f3bdd5f299edadf91a50a25394b6a0b37fd3a43d",
-      "hardened_graph_edges_sha256": "e0052a799b152eb4b9bd8388d698acebbf4d4bca4e8369f35e45b99cff378b65",
-      "legacy_edge_payload_sha256_before": "556d745183d0095b603099d1f3bdd5f299edadf91a50a25394b6a0b37fd3a43d",
-      "legacy_edge_payload_sha256_after": "556d745183d0095b603099d1f3bdd5f299edadf91a50a25394b6a0b37fd3a43d",
-      "edge_identity_sha256_before": "c5074378340da0b67cf894c383e7e860979f493ac78490e81e8506dbd9511fb4",
-      "edge_identity_sha256_after": "c5074378340da0b67cf894c383e7e860979f493ac78490e81e8506dbd9511fb4",
-      "edge_topology_sha256_before": "4f08d92f0293f8fb1551ca85afa731cfc403bceabc8e673589cff2759706687f",
-      "edge_topology_sha256_after": "4f08d92f0293f8fb1551ca85afa731cfc403bceabc8e673589cff2759706687f",
+      "source_graph_edges_sha256": "65d6390cc4066fb44fc3186951e68b2570983477cb2e847a2b4bd043fbffaeef",
+      "hardened_graph_edges_sha256": "fa8227cc6da4809b2e8328ef7697cfd5b3ce73cae21c127e9767b4a53ed9ed99",
+      "legacy_edge_payload_sha256_before": "65d6390cc4066fb44fc3186951e68b2570983477cb2e847a2b4bd043fbffaeef",
+      "legacy_edge_payload_sha256_after": "65d6390cc4066fb44fc3186951e68b2570983477cb2e847a2b4bd043fbffaeef",
+      "edge_identity_sha256_before": "80f3f2457f6c9acd0512f61e7012f2e96492a1e05b81854c8696917ccfd91027",
+      "edge_identity_sha256_after": "80f3f2457f6c9acd0512f61e7012f2e96492a1e05b81854c8696917ccfd91027",
+      "edge_topology_sha256_before": "fac51ad1495b1e1f6a7eeec604f28a81dfd859de7b8bb233ff8cb02ec01141d3",
+      "edge_topology_sha256_after": "fac51ad1495b1e1f6a7eeec604f28a81dfd859de7b8bb233ff8cb02ec01141d3",
       "graph_nodes_sha256_before": "4adf2d98d82e3fa0dd98802b57517af18a6951ed9e42e2ad3ce854cc7a6a1efa",
       "graph_nodes_sha256_after": "4adf2d98d82e3fa0dd98802b57517af18a6951ed9e42e2ad3ce854cc7a6a1efa",
       "skill_rows_sha256_before": "a8b4048f9c063062fd50a2366aaa26eb7a3dc1e18e96b0b98a0858f0c75df35b",
@@ -538,26 +538,27 @@
     "authority_reconciliation": {
       "contract_version": "apps_rg.c03_graph_authority_reconciliation_contract.v1",
       "wave_id": "C03_CLUSTER_EMBEDDING_W3",
-      "source_edge_count": 2300,
-      "source_graph_edges_sha256": "e0052a799b152eb4b9bd8388d698acebbf4d4bca4e8369f35e45b99cff378b65",
+      "source_edge_count": 2276,
+      "source_graph_edges_sha256": "fa8227cc6da4809b2e8328ef7697cfd5b3ce73cae21c127e9767b4a53ed9ed99",
       "source_graph_nodes_sha256": "4adf2d98d82e3fa0dd98802b57517af18a6951ed9e42e2ad3ce854cc7a6a1efa",
       "source_skill_rows_sha256": "a8b4048f9c063062fd50a2366aaa26eb7a3dc1e18e96b0b98a0858f0c75df35b",
-      "source_w1_marker_sha256": "93bb163b2ee958958d1dc666f21d4deb319f1ce005add3b11e1428141fa23682",
-      "source_w2_marker_sha256": "b62f8e1d579f0eb6bf25771bed78458f9df772a9700be29c2d2e10b2fe046b21",
-      "current_edge_count": 2748,
-      "current_graph_edges_sha256": "9647fab1aba2d43f4b53629873e7ea13832e7b0b908e5780d553ce2fab1df981",
-      "current_graph_nodes_sha256": "2a31cef03d146bef94f5f290381f244ddc0da833539757be7ba9b015136bb5df",
-      "current_skill_rows_sha256": "7c00089b599226b2484b6becc0716fa0c3edc7ba4fa31e05bb4ab990aeaa80e2",
+      "source_w1_marker_sha256": "493d6029126f5ab15d2da7b5e761f4493b63b9f0c21e08da357ed7104ea156a8",
+      "source_w2_marker_sha256": "1b16e6d2fcd078036578f6b60e3e2e47cabe2a3706ccbc04407b9ff0b431599b",
+      "current_edge_count": 2726,
+      "current_graph_edges_sha256": "c64f7b67675f62e69c4cbc8ec7c73a051c7bb030545e2da0d40ea94eca971fce",
+      "current_graph_nodes_sha256": "fc4b1f1959b21b887db4f48c6ceb991d21dbd439aefdccce019fb1137036a779",
+      "current_skill_rows_sha256": "1f7662a0dac66eb6d144fac410b55949ea93a990d5aef4818a4d0fa1eef333cd",
       "retired_edge_count": 0,
       "retired_edge_reason_counts": {},
       "retired_edge_inventory_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
-      "added_edge_count": 448,
+      "added_edge_count": 450,
       "added_edge_type_counts": {
-        "skill_allowed_in_section": 327,
-        "skill_external_claim_eligible": 92,
-        "skill_projection_only_internal": 29
+        "projection_excludes_blocked_skill": 4,
+        "skill_allowed_in_section": 323,
+        "skill_external_claim_eligible": 88,
+        "skill_projection_only_internal": 35
       },
-      "added_edge_inventory_sha256": "8369488ef55a8e90ea1ff5f0fd2229a1cc0323055f3244632bf80790b3130210",
+      "added_edge_inventory_sha256": "d389b9b4ae8b8b6a4cc23b72dbd45b9f4a5f91cfb928e720faa1cf5b80f5a956",
       "changed_hop_row_count": 0,
       "changed_hop_row_ids_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
       "retired_orphan_node_count": 0,
@@ -567,11 +568,11 @@
       "safety_row_change_count": 0,
       "safety_row_ids_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
       "semantic_status_counts": {
-        "HARDENED": 2748
+        "HARDENED": 2726
       },
       "lifecycle_disposition_counts": {
-        "ACTIVE_POLICY_GATED": 1858,
-        "HELD_NON_ACTIVE_ENDPOINT": 411,
+        "ACTIVE_POLICY_GATED": 1797,
+        "HELD_NON_ACTIVE_ENDPOINT": 450,
         "INTERNAL_TRAVERSAL_ONLY": 479
       },
       "production_promotion_authorized": false
@@ -2893,7 +2894,7 @@
       "node_id": "skill_partner_partner_engineering",
       "node_type": "skill_row",
       "label": "Partner Engineering",
-      "description": "Partner engineering at Unify Consulting and IBM.",
+      "description": "Partner engineering at Unify Consulting.",
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE_CONFIRMED",
@@ -2911,7 +2912,7 @@
       "retrieval_ineligibility_reason": "LIFECYCLE_NOT_ACTIVE",
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "Partner engineering at Unify Consulting and IBM.",
+      "canonical_assertion_text": "Partner engineering at Unify Consulting.",
       "authority_refs": [
         "amit_ayer_base_resume_v1.json",
         "fact_partnerships_gtm_001",
@@ -4665,23 +4666,20 @@
       "node_id": "skill_p2_gtm_presales_delivery_handoff",
       "node_type": "skill_row",
       "label": "Presales to Delivery Handoff",
-      "description": "Converted bespoke client delivery into reusable IP deployed across enterprise lines of business.",
-      "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
-      "visibility_rule": "role_family_match",
-      "activation_status": "ACTIVE_CONFIRMED",
+      "description": "Held internal capability candidate for Presales to Delivery Handoff in epoch_partner_gtm_revenue_leadership; it cannot support an external claim until its pending-source policy is cleared.",
+      "support_level": "INTERNAL_ONLY",
+      "visibility_rule": "never_external",
+      "activation_status": "DRAFT",
       "evidence_risk": "low",
       "source_refs": [
-        "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
-        "fact_consulting_002"
+        "apps_rg/resume/base/amit_ayer_base_resume_v1.json"
       ],
-      "projection_behavior": "rank_and_project_facts",
-      "external_claim_policy": "external_resume_claim_requires_active_fact_or_confirmed_snippet",
-      "confidence_grade": "HIGH",
-      "confidence_grade_derived": "HIGH",
+      "projection_behavior": "non_retrieval_identity",
+      "external_claim_policy": "pending_source_internal_only",
+      "confidence_grade": "BLOCKED",
+      "confidence_grade_derived": "BLOCKED",
       "skill_id": "skill_p2_gtm_presales_delivery_handoff",
-      "fact_id_links": [
-        "fact_consulting_002"
-      ],
+      "fact_id_links": [],
       "pillar": "pillar_gtm_presales_motion",
       "subpillar": "presales_to_delivery_handoff",
       "career_stage": "cross_career",
@@ -4702,10 +4700,7 @@
         "Solution Accelerator"
       ],
       "forbidden_phrases": [],
-      "allowed_sections": [
-        "unify_narrative",
-        "unify_bullets"
-      ],
+      "allowed_sections": [],
       "human_confirmation_required": false,
       "career_epoch": "epoch_partner_gtm_revenue_leadership",
       "domain_id": "domain_gtm_presales_motion",
@@ -4730,21 +4725,20 @@
         "override_reason": "draft_skill_triage_brown_wave_20260527",
         "author_gate_scope": "brown_relevant_archive_only"
       },
-      "primary_fact_id": "fact_consulting_002",
       "draft_skill_promotion_applied_at": "2026-05-27T12:26:11Z",
-      "retrieval_eligible": true,
+      "retrieval_eligible": false,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "Converted bespoke client delivery into reusable IP deployed across enterprise lines of business.",
+      "canonical_assertion_text": "Held internal capability candidate for Presales to Delivery Handoff in epoch_partner_gtm_revenue_leadership; it cannot support an external claim until its pending-source policy is cleared.",
       "authority_refs": [
-        "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
-        "fact_consulting_002"
+        "apps_rg/resume/base/amit_ayer_base_resume_v1.json"
       ],
-      "semantic_hardening_status": "HARDENED",
+      "semantic_hardening_status": "HELD_INTERNAL_ONLY",
       "hardening_wave": "C03_CLUSTER_EMBEDDING_W1",
       "seniority_tier": "hands_on",
       "seniority_confirmed_by": "operator",
-      "seniority_confirmed_at": "2026-12-16T23:46:28Z"
+      "seniority_confirmed_at": "2026-12-16T23:46:28Z",
+      "retrieval_ineligibility_reason": "LIFECYCLE_NOT_ACTIVE"
     },
     {
       "node_id": "skill_p2_tech_reference_architecture",
@@ -5198,7 +5192,7 @@
       "node_id": "skill_sr_insurtech_cto_it_enablement",
       "node_type": "skill_row",
       "label": "Insurtech IT Enablement",
-      "description": "Founded and led a cloud-native engineering firm modernizing legacy insurance technology stacks for middle-market insurers.",
+      "description": "Co-founded and led a cloud-native engineering firm modernizing legacy insurance technology stacks for middle-market insurers.",
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE_CONFIRMED",
@@ -5214,7 +5208,7 @@
       "retrieval_eligible": true,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "Founded and led a cloud-native engineering firm modernizing legacy insurance technology stacks for middle-market insurers.",
+      "canonical_assertion_text": "Co-founded and led a cloud-native engineering firm modernizing legacy insurance technology stacks for middle-market insurers.",
       "authority_refs": [
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
         "exp_insurtech_001"
@@ -5359,14 +5353,14 @@
       "node_id": "skill_sr_regulated_financial_institutions_fluency",
       "node_type": "skill_row",
       "label": "Regulated Financial Institutions Fluency",
-      "description": "Regulatory IT transformations for top banks and insurers with Basel and CCAR compliance emphasis.",
+      "description": "Regulatory IT transformations for top banks and insurers with CCAR compliance emphasis.",
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE_CONFIRMED",
       "evidence_risk": "low",
       "source_refs": [
         "Amit Ayer Resume - Strategic Account Executive.txt",
-        "fact_governance_003",
+        "fact_data_analytics_001",
         "fact_sales_accounts_003"
       ],
       "projection_behavior": "rank_and_project_facts",
@@ -5375,8 +5369,8 @@
       "confidence_grade_derived": "HIGH",
       "skill_id": "skill_sr_regulated_financial_institutions_fluency",
       "fact_id_links": [
-        "fact_sales_accounts_003",
-        "fact_governance_003"
+        "fact_data_analytics_001",
+        "fact_sales_accounts_003"
       ],
       "pillar": "pillar_banking_platform_responsible_ai",
       "subpillar": "regulated_financial_institutions_fluency",
@@ -5385,7 +5379,7 @@
         "Amit Ayer Resume - Strategic Account Executive.txt"
       ],
       "source_snippets": [
-        "Regulatory IT transformations for top banks and insurers with Basel and CCAR compliance emphasis."
+        "Regulatory IT transformations for top banks and insurers with CCAR compliance emphasis."
       ],
       "user_confirmed": true,
       "role_family_weights": {
@@ -5395,7 +5389,6 @@
       },
       "allowed_phrases": [
         "financial institutions",
-        "Basel",
         "CCAR",
         "regulatory IT",
         "insurers",
@@ -5431,15 +5424,15 @@
         "override_reason": "draft_skill_triage_brown_wave_20260527",
         "author_gate_scope": "brown_relevant_archive_only"
       },
-      "primary_fact_id": "fact_sales_accounts_003",
+      "primary_fact_id": "fact_data_analytics_001",
       "draft_skill_promotion_applied_at": "2026-05-27T12:26:11Z",
       "retrieval_eligible": true,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "Regulatory IT transformations for top banks and insurers with Basel and CCAR compliance emphasis.",
+      "canonical_assertion_text": "Regulatory IT transformations for top banks and insurers with CCAR compliance emphasis.",
       "authority_refs": [
         "Amit Ayer Resume - Strategic Account Executive.txt",
-        "fact_governance_003",
+        "fact_data_analytics_001",
         "fact_sales_accounts_003"
       ],
       "semantic_hardening_status": "HARDENED",
@@ -6020,7 +6013,6 @@
       "source_refs": [
         "HITLRoute",
         "RiskPosture",
-        "fact_governance_003",
         "fact_slalom_003",
         "fact_slalom_010"
       ],
@@ -6034,7 +6026,6 @@
       "canonical_assertion_text": "Risk-weighted routing posture with HITL escalation on high-stakes paths.",
       "authority_refs": [
         "apps_rg/runtime/",
-        "fact_governance_003",
         "fact_slalom_003",
         "fact_slalom_010"
       ],
@@ -6375,7 +6366,11 @@
         "GraphRAG and dense/sparse retrieval design for evidence grounding."
       ],
       "fact_id_links": [
+        "fact_rag_insurance_001",
         "fact_engineering_platform_001",
+        "fact_slalom_005",
+        "fact_slalom_009",
+        "fact_slalom_011",
         "fact_engineering_platform_005"
       ],
       "user_confirmed": true,
@@ -6420,7 +6415,7 @@
         ],
         "override_reason": "archive_snippet_verified_by_operator"
       },
-      "primary_fact_id": "fact_engineering_platform_001",
+      "primary_fact_id": "fact_rag_insurance_001",
       "operator_archive_promotion_applied_at": "2026-05-27T12:29:57Z",
       "retrieval_eligible": true,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
@@ -6453,7 +6448,6 @@
       "source_refs": [
         "ACLFreshness",
         "MetadataFilter",
-        "fact_governance_003",
         "fact_slalom_009",
         "fact_slalom_011"
       ],
@@ -6467,7 +6461,6 @@
       "canonical_assertion_text": "Metadata, access-control, and freshness filtering before context assembly.",
       "authority_refs": [
         "apps_rg/runtime/",
-        "fact_governance_003",
         "fact_slalom_009",
         "fact_slalom_011"
       ],
@@ -6761,34 +6754,33 @@
       "node_id": "skill_instruction_data_boundary_design",
       "node_type": "skill_row",
       "label": "Instruction data boundary design",
-      "description": "Strict separation of instructions from data.",
-      "support_level": "DERIVED_SUPPORTED",
-      "visibility_rule": "role_family_match",
-      "activation_status": "ACTIVE",
+      "description": "Held internal capability candidate for Instruction data boundary design in epoch_agentic_ai_runtime_architecture; it cannot support an external claim until its pending-source policy is cleared.",
+      "support_level": "INTERNAL_ONLY",
+      "visibility_rule": "never_external",
+      "activation_status": "DRAFT",
       "evidence_risk": "low",
       "source_refs": [
         "AuthorityBlock",
-        "InstructionDataBoundary",
-        "fact_governance_003"
+        "InstructionDataBoundary"
       ],
-      "projection_behavior": "rank_and_project_facts",
-      "external_claim_policy": "derived_supported_with_fact",
-      "confidence_grade": "MEDIUM",
-      "confidence_grade_derived": "MEDIUM",
-      "retrieval_eligible": true,
+      "projection_behavior": "non_retrieval_identity",
+      "external_claim_policy": "pending_source_internal_only",
+      "confidence_grade": "BLOCKED",
+      "confidence_grade_derived": "BLOCKED",
+      "retrieval_eligible": false,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "Strict separation of instructions from data.",
+      "canonical_assertion_text": "Held internal capability candidate for Instruction data boundary design in epoch_agentic_ai_runtime_architecture; it cannot support an external claim until its pending-source policy is cleared.",
       "authority_refs": [
-        "apps_rg/runtime/dispatch/input_authority_prompt_block.py",
-        "fact_governance_003"
+        "apps_rg/runtime/dispatch/input_authority_prompt_block.py"
       ],
-      "semantic_hardening_status": "HARDENED",
+      "semantic_hardening_status": "HELD_INTERNAL_ONLY",
       "hardening_wave": "C03_CLUSTER_EMBEDDING_W1",
       "human_confirmation_required": false,
       "seniority_tier": "hands_on",
       "seniority_confirmed_by": "operator",
-      "seniority_confirmed_at": "2026-12-16T23:46:28Z"
+      "seniority_confirmed_at": "2026-12-16T23:46:28Z",
+      "retrieval_ineligibility_reason": "LIFECYCLE_NOT_ACTIVE"
     },
     {
       "node_id": "skill_authority_ordered_prompt_packaging",
@@ -6991,7 +6983,6 @@
       "source_refs": [
         "EgressControl",
         "ProviderGovernance",
-        "fact_governance_004",
         "fact_slalom_007",
         "fact_slalom_008"
       ],
@@ -7005,7 +6996,6 @@
       "canonical_assertion_text": "Control of outbound calls to external providers and of artifact writes.",
       "authority_refs": [
         "apps_rg/runtime/",
-        "fact_governance_004",
         "fact_slalom_007",
         "fact_slalom_008"
       ],
@@ -7065,7 +7055,6 @@
       "source_refs": [
         "L4Sovereignty",
         "UWGWriteLaw",
-        "fact_governance_003",
         "fact_slalom_009",
         "fact_slalom_011"
       ],
@@ -7079,7 +7068,6 @@
       "canonical_assertion_text": "Write governance in which components propose changes and a single gateway commits them, with no direct durable writes that bypass it.",
       "authority_refs": [
         "AGENTS.md",
-        "fact_governance_003",
         "fact_slalom_009",
         "fact_slalom_011"
       ],
@@ -7290,7 +7278,6 @@
       "source_refs": [
         "FailClosed",
         "UNKNOWNNotPass",
-        "fact_governance_003",
         "fact_slalom_003",
         "fact_slalom_010"
       ],
@@ -7304,7 +7291,6 @@
       "canonical_assertion_text": "Fail-closed gates that never treat an unknown result as a pass.",
       "authority_refs": [
         "AGENTS.md",
-        "fact_governance_003",
         "fact_slalom_003",
         "fact_slalom_010"
       ],
@@ -7365,7 +7351,6 @@
         "X1DJudge",
         "X2Gate",
         "X3Disposition",
-        "fact_governance_003",
         "fact_slalom_003",
         "fact_slalom_010"
       ],
@@ -7379,7 +7364,6 @@
       "canonical_assertion_text": "X1D judges assess; X2 enforces; X3 aggregates exactly one disposition.",
       "authority_refs": [
         "apps_rg/runtime/exit/executive_summary_x3.py",
-        "fact_governance_003",
         "fact_slalom_003",
         "fact_slalom_010"
       ],
@@ -7436,7 +7420,6 @@
       "source_refs": [
         "ExitDisposition",
         "X3Aggregate",
-        "fact_governance_003",
         "fact_slalom_003",
         "fact_slalom_010"
       ],
@@ -7450,7 +7433,6 @@
       "canonical_assertion_text": "Exit governance in which each run ends with a single authoritative outcome.",
       "authority_refs": [
         "apps_rg/runtime/exit/",
-        "fact_governance_003",
         "fact_slalom_003",
         "fact_slalom_010"
       ],
@@ -7539,7 +7521,6 @@
       "source_refs": [
         "ConstitutionalRules",
         "PolicyBoundRuntime",
-        "fact_governance_003",
         "fact_slalom_001",
         "fact_slalom_002",
         "fact_slalom_003",
@@ -7555,7 +7536,6 @@
       "canonical_assertion_text": "Runtime bound to core governance rules and app-specific configuration.",
       "authority_refs": [
         ".codex/rules/constitutional.mdc",
-        "fact_governance_003",
         "fact_slalom_001",
         "fact_slalom_002",
         "fact_slalom_003",
@@ -7605,34 +7585,33 @@
       "node_id": "skill_provider_and_egress_governance",
       "node_type": "skill_row",
       "label": "Provider and egress governance",
-      "description": "Governance of provider use and outbound calls across live and mock generation.",
-      "support_level": "DERIVED_SUPPORTED",
-      "visibility_rule": "role_family_match",
-      "activation_status": "ACTIVE",
+      "description": "Held internal capability candidate for Provider and egress governance in epoch_agentic_ai_runtime_architecture; it cannot support an external claim until its pending-source policy is cleared.",
+      "support_level": "INTERNAL_ONLY",
+      "visibility_rule": "never_external",
+      "activation_status": "DRAFT",
       "evidence_risk": "low",
       "source_refs": [
         "EgressPolicy",
-        "ProviderGovernance",
-        "fact_governance_004"
+        "ProviderGovernance"
       ],
-      "projection_behavior": "rank_and_project_facts",
-      "external_claim_policy": "derived_supported_with_fact",
-      "confidence_grade": "MEDIUM",
-      "confidence_grade_derived": "MEDIUM",
-      "retrieval_eligible": true,
+      "projection_behavior": "non_retrieval_identity",
+      "external_claim_policy": "pending_source_internal_only",
+      "confidence_grade": "BLOCKED",
+      "confidence_grade_derived": "BLOCKED",
+      "retrieval_eligible": false,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "Governance of provider use and outbound calls across live and mock generation.",
+      "canonical_assertion_text": "Held internal capability candidate for Provider and egress governance in epoch_agentic_ai_runtime_architecture; it cannot support an external claim until its pending-source policy is cleared.",
       "authority_refs": [
-        "apps_rg/runtime/",
-        "fact_governance_004"
+        "apps_rg/runtime/"
       ],
-      "semantic_hardening_status": "HARDENED",
+      "semantic_hardening_status": "HELD_INTERNAL_ONLY",
       "hardening_wave": "C03_CLUSTER_EMBEDDING_W1",
       "human_confirmation_required": false,
       "seniority_tier": "hands_on",
       "seniority_confirmed_by": "operator",
-      "seniority_confirmed_at": "2026-12-16T23:46:28Z"
+      "seniority_confirmed_at": "2026-12-16T23:46:28Z",
+      "retrieval_ineligibility_reason": "LIFECYCLE_NOT_ACTIVE"
     },
     {
       "node_id": "skill_human_review_reclearance_controls",
@@ -7683,7 +7662,6 @@
       "source_refs": [
         "ADGAudit",
         "GovernanceDrift",
-        "fact_governance_003",
         "fact_slalom_001",
         "fact_slalom_002",
         "fact_slalom_012"
@@ -7698,7 +7676,6 @@
       "canonical_assertion_text": "Governance drift detection through dependency-graph violations and CI gates.",
       "authority_refs": [
         "artifacts/adg/",
-        "fact_governance_003",
         "fact_slalom_001",
         "fact_slalom_002",
         "fact_slalom_012"
@@ -7907,7 +7884,6 @@
       "source_refs": [
         "NoBypassProof",
         "ProofContract",
-        "fact_governance_003",
         "fact_slalom_009",
         "fact_slalom_011"
       ],
@@ -7921,7 +7897,6 @@
       "canonical_assertion_text": "Held internal capability candidate for No bypass proof controls in epoch_agentic_ai_runtime_architecture; it cannot support an external claim until its pending-source policy is cleared.",
       "authority_refs": [
         ".codex/rules/002-pass-blocked-proof-contract.mdc",
-        "fact_governance_003",
         "fact_slalom_009",
         "fact_slalom_011"
       ],
@@ -7983,7 +7958,6 @@
       "source_refs": [
         "LearningFirewall",
         "PromotionGate",
-        "fact_governance_003",
         "fact_slalom_001",
         "fact_slalom_002",
         "fact_slalom_012"
@@ -7998,7 +7972,6 @@
       "canonical_assertion_text": "Learning controls whose promotion gates block changes that would weaken validation checks or judges.",
       "authority_refs": [
         ".codex/rules/evaluation-promotion-gate.mdc",
-        "fact_governance_003",
         "fact_slalom_001",
         "fact_slalom_002",
         "fact_slalom_012"
@@ -8059,7 +8032,6 @@
       "source_refs": [
         "ApprovalGated",
         "WaveLifecycle",
-        "fact_governance_003",
         "fact_slalom_003",
         "fact_slalom_010"
       ],
@@ -8073,7 +8045,6 @@
       "canonical_assertion_text": "Approval-gated workflows with lifecycle checkpoints and human confirmation.",
       "authority_refs": [
         ".codex/rules/wave-completion-discipline.mdc",
-        "fact_governance_003",
         "fact_slalom_003",
         "fact_slalom_010"
       ],
@@ -8133,7 +8104,6 @@
       "source_refs": [
         "AgentHumanHandoff",
         "EscalationDesign",
-        "fact_governance_003",
         "fact_slalom_003",
         "fact_slalom_010"
       ],
@@ -8147,7 +8117,6 @@
       "canonical_assertion_text": "Agent-to-human handoff design on confidence and policy triggers.",
       "authority_refs": [
         "apps_rg/runtime/",
-        "fact_governance_003",
         "fact_slalom_003",
         "fact_slalom_010"
       ],
@@ -8668,7 +8637,7 @@
       "node_id": "employment_exp_insurtech_001",
       "node_type": "employment",
       "label": "InsurTech Cloud Solutions — Co-Founder & VP of Engineering",
-      "description": "Founded and led a cloud-native engineering firm modernizing legacy insurance technology stacks for middle-market insurers, enabling faster delivery, stronger controls, and greater operating agility.",
+      "description": "Co-founded and led a cloud-native engineering firm modernizing legacy insurance technology stacks for middle-market insurers, enabling faster delivery, stronger controls, and greater operating agility.",
       "support_level": "DERIVED_SUPPORTED",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE",
@@ -8688,7 +8657,7 @@
       "end_year_present": false,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "Founded and led a cloud-native engineering firm modernizing legacy insurance technology stacks for middle-market insurers, enabling faster delivery, stronger controls, and greater operating agility.",
+      "canonical_assertion_text": "Co-founded and led a cloud-native engineering firm modernizing legacy insurance technology stacks for middle-market insurers, enabling faster delivery, stronger controls, and greater operating agility.",
       "authority_refs": [
         "exp_insurtech_001"
       ],
@@ -9024,77 +8993,75 @@
       "node_id": "skill_ibm_automated_release_pipelines",
       "node_type": "skill_row",
       "label": "Automated Release Pipelines",
-      "description": "Automated release pipelines at IBM.",
-      "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
-      "visibility_rule": "role_family_match",
+      "description": "Held internal capability candidate for Automated Release Pipelines in epoch_cloud_data_platform_engineering; it cannot support an external claim until its pending-source policy is cleared.",
+      "support_level": "INTERNAL_ONLY",
+      "visibility_rule": "never_external",
       "activation_status": "ACTIVE",
       "evidence_risk": "low",
       "source_refs": [
         "AI and Data Governance - Amit Ayer.docx",
         "Amit Ayer Resume - AI Financial Services.docx",
         "Chief AI Officer - Amit Ayer.docx",
-        "Head of Data & Analytics - Amit Ayer.docx",
-        "fact_engineering_platform_004"
+        "Head of Data & Analytics - Amit Ayer.docx"
       ],
-      "projection_behavior": "rank_and_project_facts",
-      "external_claim_policy": "external_resume_claim_requires_active_fact_or_confirmed_snippet",
-      "confidence_grade": "MEDIUM",
-      "confidence_grade_derived": "MEDIUM",
-      "retrieval_eligible": true,
+      "projection_behavior": "non_retrieval_identity",
+      "external_claim_policy": "pending_source_internal_only",
+      "confidence_grade": "BLOCKED",
+      "confidence_grade_derived": "BLOCKED",
+      "retrieval_eligible": false,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "Automated release pipelines at IBM.",
+      "canonical_assertion_text": "Held internal capability candidate for Automated Release Pipelines in epoch_cloud_data_platform_engineering; it cannot support an external claim until its pending-source policy is cleared.",
       "authority_refs": [
         "AI and Data Governance - Amit Ayer.docx",
         "Amit Ayer Resume - AI Financial Services.docx",
         "Chief AI Officer - Amit Ayer.docx",
-        "Head of Data & Analytics - Amit Ayer.docx",
-        "fact_engineering_platform_004"
+        "Head of Data & Analytics - Amit Ayer.docx"
       ],
-      "semantic_hardening_status": "HARDENED",
+      "semantic_hardening_status": "HELD_INTERNAL_ONLY",
       "hardening_wave": "C03_CLUSTER_EMBEDDING_W1",
       "human_confirmation_required": false,
       "seniority_tier": "hands_on",
       "seniority_confirmed_by": "operator",
-      "seniority_confirmed_at": "2026-12-16T23:46:28Z"
+      "seniority_confirmed_at": "2026-12-16T23:46:28Z",
+      "retrieval_ineligibility_reason": "NOT_EXTERNAL_CLAIM_ELIGIBLE"
     },
     {
       "node_id": "skill_ibm_devsecops_pipeline_security",
       "node_type": "skill_row",
       "label": "DevSecOps Pipeline Security",
-      "description": "DevSecOps pipeline security at IBM.",
-      "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
-      "visibility_rule": "role_family_match",
+      "description": "Held internal capability candidate for DevSecOps Pipeline Security in epoch_cloud_data_platform_engineering; it cannot support an external claim until its pending-source policy is cleared.",
+      "support_level": "INTERNAL_ONLY",
+      "visibility_rule": "never_external",
       "activation_status": "ACTIVE",
       "evidence_risk": "low",
       "source_refs": [
         "Amit Ayer Resume - AI Financial Services.docx",
         "Chief AI Officer - Amit Ayer.docx",
         "Chief Technology Officer - Amit Ayer.docx",
-        "Field CTO - Amit Ayer.docx",
-        "fact_engineering_platform_004"
+        "Field CTO - Amit Ayer.docx"
       ],
-      "projection_behavior": "rank_and_project_facts",
-      "external_claim_policy": "external_resume_claim_requires_active_fact_or_confirmed_snippet",
-      "confidence_grade": "MEDIUM",
-      "confidence_grade_derived": "MEDIUM",
-      "retrieval_eligible": true,
+      "projection_behavior": "non_retrieval_identity",
+      "external_claim_policy": "pending_source_internal_only",
+      "confidence_grade": "BLOCKED",
+      "confidence_grade_derived": "BLOCKED",
+      "retrieval_eligible": false,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "DevSecOps pipeline security at IBM.",
+      "canonical_assertion_text": "Held internal capability candidate for DevSecOps Pipeline Security in epoch_cloud_data_platform_engineering; it cannot support an external claim until its pending-source policy is cleared.",
       "authority_refs": [
         "Amit Ayer Resume - AI Financial Services.docx",
         "Chief AI Officer - Amit Ayer.docx",
         "Chief Technology Officer - Amit Ayer.docx",
-        "Field CTO - Amit Ayer.docx",
-        "fact_engineering_platform_004"
+        "Field CTO - Amit Ayer.docx"
       ],
-      "semantic_hardening_status": "HARDENED",
+      "semantic_hardening_status": "HELD_INTERNAL_ONLY",
       "hardening_wave": "C03_CLUSTER_EMBEDDING_W1",
       "human_confirmation_required": false,
       "seniority_tier": "hands_on",
       "seniority_confirmed_by": "operator",
-      "seniority_confirmed_at": "2026-12-16T23:46:28Z"
+      "seniority_confirmed_at": "2026-12-16T23:46:28Z",
+      "retrieval_ineligibility_reason": "NOT_EXTERNAL_CLAIM_ELIGIBLE"
     },
     {
       "node_id": "skill_ibm_metadata_audit_rbac",
@@ -9140,33 +9107,32 @@
       "node_id": "skill_ibm_watson_studio_analytics",
       "node_type": "skill_row",
       "label": "Watson Studio Analytics",
-      "description": "At IBM, used Watson Studio for fraud detection and money-laundering analytics, supporting regulatory compliance and operational security.",
-      "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
-      "visibility_rule": "role_family_match",
-      "activation_status": "ACTIVE",
+      "description": "Held internal capability candidate for Watson Studio Analytics in epoch_cloud_data_platform_engineering; it cannot support an external claim until its pending-source policy is cleared.",
+      "support_level": "INTERNAL_ONLY",
+      "visibility_rule": "never_external",
+      "activation_status": "DRAFT",
       "evidence_risk": "medium",
       "source_refs": [
-        "Head of Customer Success - Amit Ayer.docx",
-        "fact_engineering_platform_004"
+        "Head of Customer Success - Amit Ayer.docx"
       ],
-      "projection_behavior": "rank_and_project_facts",
-      "external_claim_policy": "external_resume_claim_requires_active_fact_or_confirmed_snippet",
-      "confidence_grade": "MEDIUM",
-      "confidence_grade_derived": "MEDIUM",
-      "retrieval_eligible": true,
+      "projection_behavior": "non_retrieval_identity",
+      "external_claim_policy": "pending_source_internal_only",
+      "confidence_grade": "BLOCKED",
+      "confidence_grade_derived": "BLOCKED",
+      "retrieval_eligible": false,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "At IBM, used Watson Studio for fraud detection and money-laundering analytics, supporting regulatory compliance and operational security.",
+      "canonical_assertion_text": "Held internal capability candidate for Watson Studio Analytics in epoch_cloud_data_platform_engineering; it cannot support an external claim until its pending-source policy is cleared.",
       "authority_refs": [
-        "Head of Customer Success - Amit Ayer.docx",
-        "fact_engineering_platform_004"
+        "Head of Customer Success - Amit Ayer.docx"
       ],
-      "semantic_hardening_status": "HARDENED",
+      "semantic_hardening_status": "HELD_INTERNAL_ONLY",
       "hardening_wave": "C03_CLUSTER_EMBEDDING_W1",
       "human_confirmation_required": false,
       "seniority_tier": "hands_on",
       "seniority_confirmed_by": "operator",
-      "seniority_confirmed_at": "2026-12-16T23:46:28Z"
+      "seniority_confirmed_at": "2026-12-16T23:46:28Z",
+      "retrieval_ineligibility_reason": "LIFECYCLE_NOT_ACTIVE"
     },
     {
       "node_id": "skill_quant_stochastic_modeling",
@@ -9573,7 +9539,6 @@
       "evidence_risk": "low",
       "source_refs": [
         "Head of Customer Success - Amit Ayer.docx",
-        "fact_quant_hpc_004",
         "fact_solutions_002"
       ],
       "projection_behavior": "rank_and_project_facts",
@@ -9584,7 +9549,6 @@
       "canonical_assertion_text": "Utilized Watson Studio for fraud detection and money laundering analytics, ensuring regulatory compliance and operational security",
       "authority_refs": [
         "Head of Customer Success - Amit Ayer.docx",
-        "fact_quant_hpc_004",
         "fact_solutions_002"
       ],
       "semantic_hardening_status": "HARDENED",
@@ -17159,29 +17123,6 @@
       "hardening_wave": "C03_CLUSTER_EMBEDDING_W2"
     },
     {
-      "edge_id": "edge_skill_section_skill_capital_regulatory_capital_ibm_bullets",
-      "edge_type": "skill_allowed_in_section",
-      "source_node_id": "skill_capital_regulatory_capital",
-      "target_node_id": "section_ibm_bullets",
-      "rationale": "Allowed in ibm_bullets",
-      "projection_behavior": "graph_traversal",
-      "external_claim_policy": "skill_projection_not_proof",
-      "validation_status": "validated",
-      "edge_semantic_contract_version": "apps_rg.c03_graph_edge_semantic_contract.v1",
-      "canonical_assertion_text": "Regulatory Capital is allowlisted for the ibm bullets section by its canonical skill row; section eligibility narrows projection but does not authorize a claim.",
-      "assertion_basis": "source_field_derivation",
-      "assertion_basis_refs": [
-        "baseline:graph_edges/edge_skill_section_skill_capital_regulatory_capital_ibm_bullets",
-        "contract:edge_types/skill_allowed_in_section",
-        "endpoint:section_ibm_bullets",
-        "ledger:graph_nodes/skill_capital_regulatory_capital",
-        "ledger:skill_rows/skill_capital_regulatory_capital/allowed_sections"
-      ],
-      "edge_semantic_status": "HARDENED",
-      "lifecycle_disposition": "ACTIVE_POLICY_GATED",
-      "hardening_wave": "C03_CLUSTER_EMBEDDING_W2"
-    },
-    {
       "edge_id": "edge_skill_section_skill_capital_regulatory_capital_executive_summary",
       "edge_type": "skill_allowed_in_section",
       "source_node_id": "skill_capital_regulatory_capital",
@@ -21060,7 +21001,7 @@
         "ledger:skill_rows/skill_p2_gtm_presales_delivery_handoff/domain_id"
       ],
       "edge_semantic_status": "HARDENED",
-      "lifecycle_disposition": "ACTIVE_POLICY_GATED",
+      "lifecycle_disposition": "HELD_NON_ACTIVE_ENDPOINT",
       "hardening_wave": "C03_CLUSTER_EMBEDDING_W2"
     },
     {
@@ -21084,52 +21025,6 @@
       ],
       "edge_semantic_status": "HARDENED",
       "lifecycle_disposition": "HELD_NON_ACTIVE_ENDPOINT",
-      "hardening_wave": "C03_CLUSTER_EMBEDDING_W2"
-    },
-    {
-      "edge_id": "edge_skill_section_skill_p2_gtm_presales_delivery_handoff_unify_narrative",
-      "edge_type": "skill_allowed_in_section",
-      "source_node_id": "skill_p2_gtm_presales_delivery_handoff",
-      "target_node_id": "section_unify_narrative",
-      "rationale": "Allowed in unify_narrative",
-      "projection_behavior": "graph_traversal",
-      "external_claim_policy": "skill_projection_not_proof",
-      "validation_status": "validated",
-      "edge_semantic_contract_version": "apps_rg.c03_graph_edge_semantic_contract.v1",
-      "canonical_assertion_text": "Presales to Delivery Handoff is allowlisted for the unify narrative section by its canonical skill row; section eligibility narrows projection but does not authorize a claim.",
-      "assertion_basis": "source_field_derivation",
-      "assertion_basis_refs": [
-        "baseline:graph_edges/edge_skill_section_skill_p2_gtm_presales_delivery_handoff_unify_narrative",
-        "contract:edge_types/skill_allowed_in_section",
-        "endpoint:section_unify_narrative",
-        "ledger:graph_nodes/skill_p2_gtm_presales_delivery_handoff",
-        "ledger:skill_rows/skill_p2_gtm_presales_delivery_handoff/allowed_sections"
-      ],
-      "edge_semantic_status": "HARDENED",
-      "lifecycle_disposition": "ACTIVE_POLICY_GATED",
-      "hardening_wave": "C03_CLUSTER_EMBEDDING_W2"
-    },
-    {
-      "edge_id": "edge_skill_section_skill_p2_gtm_presales_delivery_handoff_unify_bullets",
-      "edge_type": "skill_allowed_in_section",
-      "source_node_id": "skill_p2_gtm_presales_delivery_handoff",
-      "target_node_id": "section_unify_bullets",
-      "rationale": "Allowed in unify_bullets",
-      "projection_behavior": "graph_traversal",
-      "external_claim_policy": "skill_projection_not_proof",
-      "validation_status": "validated",
-      "edge_semantic_contract_version": "apps_rg.c03_graph_edge_semantic_contract.v1",
-      "canonical_assertion_text": "Presales to Delivery Handoff is allowlisted for the unify bullets section by its canonical skill row; section eligibility narrows projection but does not authorize a claim.",
-      "assertion_basis": "source_field_derivation",
-      "assertion_basis_refs": [
-        "baseline:graph_edges/edge_skill_section_skill_p2_gtm_presales_delivery_handoff_unify_bullets",
-        "contract:edge_types/skill_allowed_in_section",
-        "endpoint:section_unify_bullets",
-        "ledger:graph_nodes/skill_p2_gtm_presales_delivery_handoff",
-        "ledger:skill_rows/skill_p2_gtm_presales_delivery_handoff/allowed_sections"
-      ],
-      "edge_semantic_status": "HARDENED",
-      "lifecycle_disposition": "ACTIVE_POLICY_GATED",
       "hardening_wave": "C03_CLUSTER_EMBEDDING_W2"
     },
     {
@@ -22313,6 +22208,54 @@
       "hardening_wave": "C03_CLUSTER_EMBEDDING_W2"
     },
     {
+      "edge_id": "edge_skill_fact_skill_ibm_automated_release_pipelines_exp_ibm_001",
+      "edge_type": "skill_supported_by_fact",
+      "source_node_id": "skill_ibm_automated_release_pipelines",
+      "target_node_id": "exp_ibm_001",
+      "rationale": "Skill anchored to atomic proof fact",
+      "projection_behavior": "graph_traversal",
+      "external_claim_policy": "atomic_fact_default_external_proof",
+      "validation_status": "validated",
+      "edge_semantic_contract_version": "apps_rg.c03_graph_edge_semantic_contract.v1",
+      "canonical_assertion_text": "Automated Release Pipelines may be supported by exp ibm 001; external use is limited to the authorized content of that evidence record, not the skill label alone.",
+      "assertion_basis": "evidence_reference",
+      "assertion_basis_refs": [
+        "baseline:graph_edges/edge_skill_fact_skill_ibm_automated_release_pipelines_exp_ibm_001",
+        "contract:edge_types/skill_supported_by_fact",
+        "endpoint:exp_ibm_001",
+        "evidence:exp_ibm_001",
+        "ledger:graph_nodes/skill_ibm_automated_release_pipelines",
+        "ledger:skill_rows/skill_ibm_automated_release_pipelines/fact_id_links"
+      ],
+      "edge_semantic_status": "HARDENED",
+      "lifecycle_disposition": "HELD_NON_ACTIVE_ENDPOINT",
+      "hardening_wave": "C03_CLUSTER_EMBEDDING_W2"
+    },
+    {
+      "edge_id": "edge_skill_fact_skill_ibm_devsecops_pipeline_security_exp_ibm_001",
+      "edge_type": "skill_supported_by_fact",
+      "source_node_id": "skill_ibm_devsecops_pipeline_security",
+      "target_node_id": "exp_ibm_001",
+      "rationale": "Skill anchored to atomic proof fact",
+      "projection_behavior": "graph_traversal",
+      "external_claim_policy": "atomic_fact_default_external_proof",
+      "validation_status": "validated",
+      "edge_semantic_contract_version": "apps_rg.c03_graph_edge_semantic_contract.v1",
+      "canonical_assertion_text": "DevSecOps Pipeline Security may be supported by exp ibm 001; external use is limited to the authorized content of that evidence record, not the skill label alone.",
+      "assertion_basis": "evidence_reference",
+      "assertion_basis_refs": [
+        "baseline:graph_edges/edge_skill_fact_skill_ibm_devsecops_pipeline_security_exp_ibm_001",
+        "contract:edge_types/skill_supported_by_fact",
+        "endpoint:exp_ibm_001",
+        "evidence:exp_ibm_001",
+        "ledger:graph_nodes/skill_ibm_devsecops_pipeline_security",
+        "ledger:skill_rows/skill_ibm_devsecops_pipeline_security/fact_id_links"
+      ],
+      "edge_semantic_status": "HARDENED",
+      "lifecycle_disposition": "HELD_NON_ACTIVE_ENDPOINT",
+      "hardening_wave": "C03_CLUSTER_EMBEDDING_W2"
+    },
+    {
       "edge_id": "edge_skill_fact_skill_sr_insurtech_cto_it_enablement_exp_insurtech_001",
       "edge_type": "skill_supported_by_fact",
       "source_node_id": "skill_sr_insurtech_cto_it_enablement",
@@ -22838,29 +22781,6 @@
         "baseline:graph_edges/edge_skill_section_skill_sr_basel_ccar_lineage_regulatory_competencies",
         "contract:edge_types/skill_allowed_in_section",
         "endpoint:section_competencies",
-        "ledger:graph_nodes/skill_sr_basel_ccar_lineage_regulatory",
-        "ledger:skill_rows/skill_sr_basel_ccar_lineage_regulatory/allowed_sections"
-      ],
-      "edge_semantic_status": "HARDENED",
-      "lifecycle_disposition": "ACTIVE_POLICY_GATED",
-      "hardening_wave": "C03_CLUSTER_EMBEDDING_W2"
-    },
-    {
-      "edge_id": "edge_skill_section_skill_sr_basel_ccar_lineage_regulatory_unify_bullets",
-      "edge_type": "skill_allowed_in_section",
-      "source_node_id": "skill_sr_basel_ccar_lineage_regulatory",
-      "target_node_id": "section_unify_bullets",
-      "rationale": "Allowed in unify_bullets",
-      "projection_behavior": "graph_traversal",
-      "external_claim_policy": "skill_projection_not_proof",
-      "validation_status": "validated",
-      "edge_semantic_contract_version": "apps_rg.c03_graph_edge_semantic_contract.v1",
-      "canonical_assertion_text": "Basel CCAR Lineage Regulatory is allowlisted for the unify bullets section by its canonical skill row; section eligibility narrows projection but does not authorize a claim.",
-      "assertion_basis": "source_field_derivation",
-      "assertion_basis_refs": [
-        "baseline:graph_edges/edge_skill_section_skill_sr_basel_ccar_lineage_regulatory_unify_bullets",
-        "contract:edge_types/skill_allowed_in_section",
-        "endpoint:section_unify_bullets",
         "ledger:graph_nodes/skill_sr_basel_ccar_lineage_regulatory",
         "ledger:skill_rows/skill_sr_basel_ccar_lineage_regulatory/allowed_sections"
       ],
@@ -25619,30 +25539,6 @@
       "hardening_wave": "C03_CLUSTER_EMBEDDING_W2"
     },
     {
-      "edge_id": "edge_skill_fact_skill_risk_and_hitl_route_posture_fact_governance_003",
-      "edge_type": "skill_supported_by_fact",
-      "source_node_id": "skill_risk_and_hitl_route_posture",
-      "target_node_id": "fact_governance_003",
-      "rationale": "Skill anchored to atomic proof fact",
-      "projection_behavior": "graph_traversal",
-      "external_claim_policy": "atomic_fact_default_external_proof",
-      "validation_status": "validated",
-      "edge_semantic_contract_version": "apps_rg.c03_graph_edge_semantic_contract.v1",
-      "canonical_assertion_text": "Risk and HITL route posture may be supported by governance 003; external use is limited to the authorized content of that evidence record, not the skill label alone.",
-      "assertion_basis": "evidence_reference",
-      "assertion_basis_refs": [
-        "baseline:graph_edges/edge_skill_fact_skill_risk_and_hitl_route_posture_fact_governance_003",
-        "contract:edge_types/skill_supported_by_fact",
-        "endpoint:fact_governance_003",
-        "evidence:fact_governance_003",
-        "ledger:graph_nodes/skill_risk_and_hitl_route_posture",
-        "ledger:skill_rows/skill_risk_and_hitl_route_posture/fact_id_links"
-      ],
-      "edge_semantic_status": "HARDENED",
-      "lifecycle_disposition": "ACTIVE_POLICY_GATED",
-      "hardening_wave": "C03_CLUSTER_EMBEDDING_W2"
-    },
-    {
       "edge_id": "edge_external_eligible_skill_risk_and_hitl_route_posture",
       "edge_type": "skill_external_claim_eligible",
       "source_node_id": "skill_risk_and_hitl_route_posture",
@@ -27398,30 +27294,6 @@
       "hardening_wave": "C03_CLUSTER_EMBEDDING_W2"
     },
     {
-      "edge_id": "edge_skill_fact_skill_metadata_acl_freshness_filtering_fact_governance_003",
-      "edge_type": "skill_supported_by_fact",
-      "source_node_id": "skill_metadata_acl_freshness_filtering",
-      "target_node_id": "fact_governance_003",
-      "rationale": "Skill anchored to atomic proof fact",
-      "projection_behavior": "graph_traversal",
-      "external_claim_policy": "atomic_fact_default_external_proof",
-      "validation_status": "validated",
-      "edge_semantic_contract_version": "apps_rg.c03_graph_edge_semantic_contract.v1",
-      "canonical_assertion_text": "Metadata ACL freshness filtering may be supported by governance 003; external use is limited to the authorized content of that evidence record, not the skill label alone.",
-      "assertion_basis": "evidence_reference",
-      "assertion_basis_refs": [
-        "baseline:graph_edges/edge_skill_fact_skill_metadata_acl_freshness_filtering_fact_governance_003",
-        "contract:edge_types/skill_supported_by_fact",
-        "endpoint:fact_governance_003",
-        "evidence:fact_governance_003",
-        "ledger:graph_nodes/skill_metadata_acl_freshness_filtering",
-        "ledger:skill_rows/skill_metadata_acl_freshness_filtering/fact_id_links"
-      ],
-      "edge_semantic_status": "HARDENED",
-      "lifecycle_disposition": "ACTIVE_POLICY_GATED",
-      "hardening_wave": "C03_CLUSTER_EMBEDDING_W2"
-    },
-    {
       "edge_id": "edge_external_eligible_skill_metadata_acl_freshness_filtering",
       "edge_type": "skill_external_claim_eligible",
       "source_node_id": "skill_metadata_acl_freshness_filtering",
@@ -28342,7 +28214,7 @@
         "ledger:skill_rows/skill_instruction_data_boundary_design/domain_id"
       ],
       "edge_semantic_status": "HARDENED",
-      "lifecycle_disposition": "ACTIVE_POLICY_GATED",
+      "lifecycle_disposition": "HELD_NON_ACTIVE_ENDPOINT",
       "hardening_wave": "C03_CLUSTER_EMBEDDING_W2"
     },
     {
@@ -28388,7 +28260,7 @@
         "ledger:skill_rows/skill_instruction_data_boundary_design/source_concepts"
       ],
       "edge_semantic_status": "HARDENED",
-      "lifecycle_disposition": "ACTIVE_POLICY_GATED",
+      "lifecycle_disposition": "HELD_NON_ACTIVE_ENDPOINT",
       "hardening_wave": "C03_CLUSTER_EMBEDDING_W2"
     },
     {
@@ -28411,7 +28283,7 @@
         "ledger:skill_rows/skill_instruction_data_boundary_design/source_concepts"
       ],
       "edge_semantic_status": "HARDENED",
-      "lifecycle_disposition": "ACTIVE_POLICY_GATED",
+      "lifecycle_disposition": "HELD_NON_ACTIVE_ENDPOINT",
       "hardening_wave": "C03_CLUSTER_EMBEDDING_W2"
     },
     {
@@ -28434,54 +28306,7 @@
         "ledger:skill_rows/skill_instruction_data_boundary_design/repo_evidence_files"
       ],
       "edge_semantic_status": "HARDENED",
-      "lifecycle_disposition": "ACTIVE_POLICY_GATED",
-      "hardening_wave": "C03_CLUSTER_EMBEDDING_W2"
-    },
-    {
-      "edge_id": "edge_skill_fact_skill_instruction_data_boundary_design_fact_governance_003",
-      "edge_type": "skill_supported_by_fact",
-      "source_node_id": "skill_instruction_data_boundary_design",
-      "target_node_id": "fact_governance_003",
-      "rationale": "Skill anchored to atomic proof fact",
-      "projection_behavior": "graph_traversal",
-      "external_claim_policy": "atomic_fact_default_external_proof",
-      "validation_status": "validated",
-      "edge_semantic_contract_version": "apps_rg.c03_graph_edge_semantic_contract.v1",
-      "canonical_assertion_text": "Instruction data boundary design may be supported by governance 003; external use is limited to the authorized content of that evidence record, not the skill label alone.",
-      "assertion_basis": "evidence_reference",
-      "assertion_basis_refs": [
-        "baseline:graph_edges/edge_skill_fact_skill_instruction_data_boundary_design_fact_governance_003",
-        "contract:edge_types/skill_supported_by_fact",
-        "endpoint:fact_governance_003",
-        "evidence:fact_governance_003",
-        "ledger:graph_nodes/skill_instruction_data_boundary_design",
-        "ledger:skill_rows/skill_instruction_data_boundary_design/fact_id_links"
-      ],
-      "edge_semantic_status": "HARDENED",
-      "lifecycle_disposition": "ACTIVE_POLICY_GATED",
-      "hardening_wave": "C03_CLUSTER_EMBEDDING_W2"
-    },
-    {
-      "edge_id": "edge_external_eligible_skill_instruction_data_boundary_design",
-      "edge_type": "skill_external_claim_eligible",
-      "source_node_id": "skill_instruction_data_boundary_design",
-      "target_node_id": "policy_external_claim_policy",
-      "rationale": "Conditionally eligible when fact active",
-      "projection_behavior": "graph_traversal",
-      "external_claim_policy": "skill_projection_not_proof",
-      "validation_status": "validated",
-      "edge_semantic_contract_version": "apps_rg.c03_graph_edge_semantic_contract.v1",
-      "canonical_assertion_text": "Instruction data boundary design is conditionally eligible under policy_external_claim_policy only when its current external-claim policy and linked active evidence both permit projection.",
-      "assertion_basis": "policy_predicate",
-      "assertion_basis_refs": [
-        "baseline:graph_edges/edge_external_eligible_skill_instruction_data_boundary_design",
-        "contract:edge_types/skill_external_claim_eligible",
-        "ledger:graph_nodes/policy_external_claim_policy",
-        "ledger:graph_nodes/skill_instruction_data_boundary_design",
-        "ledger:skill_rows/skill_instruction_data_boundary_design/external_claim_policy"
-      ],
-      "edge_semantic_status": "HARDENED",
-      "lifecycle_disposition": "ACTIVE_POLICY_GATED",
+      "lifecycle_disposition": "HELD_NON_ACTIVE_ENDPOINT",
       "hardening_wave": "C03_CLUSTER_EMBEDDING_W2"
     },
     {
@@ -28504,7 +28329,7 @@
         "ledger:skill_rows/skill_instruction_data_boundary_design/allowed_sections"
       ],
       "edge_semantic_status": "HARDENED",
-      "lifecycle_disposition": "ACTIVE_POLICY_GATED",
+      "lifecycle_disposition": "HELD_NON_ACTIVE_ENDPOINT",
       "hardening_wave": "C03_CLUSTER_EMBEDDING_W2"
     },
     {
@@ -28527,7 +28352,7 @@
         "ledger:skill_rows/skill_instruction_data_boundary_design/allowed_sections"
       ],
       "edge_semantic_status": "HARDENED",
-      "lifecycle_disposition": "ACTIVE_POLICY_GATED",
+      "lifecycle_disposition": "HELD_NON_ACTIVE_ENDPOINT",
       "hardening_wave": "C03_CLUSTER_EMBEDDING_W2"
     },
     {
@@ -28550,7 +28375,7 @@
         "ledger:skill_rows/skill_instruction_data_boundary_design/allowed_sections"
       ],
       "edge_semantic_status": "HARDENED",
-      "lifecycle_disposition": "ACTIVE_POLICY_GATED",
+      "lifecycle_disposition": "HELD_NON_ACTIVE_ENDPOINT",
       "hardening_wave": "C03_CLUSTER_EMBEDDING_W2"
     },
     {
@@ -29732,30 +29557,6 @@
       "hardening_wave": "C03_CLUSTER_EMBEDDING_W2"
     },
     {
-      "edge_id": "edge_skill_fact_skill_external_egress_control_fact_governance_004",
-      "edge_type": "skill_supported_by_fact",
-      "source_node_id": "skill_external_egress_control",
-      "target_node_id": "fact_governance_004",
-      "rationale": "Skill anchored to atomic proof fact",
-      "projection_behavior": "graph_traversal",
-      "external_claim_policy": "atomic_fact_default_external_proof",
-      "validation_status": "validated",
-      "edge_semantic_contract_version": "apps_rg.c03_graph_edge_semantic_contract.v1",
-      "canonical_assertion_text": "External egress control may be supported by governance 004; external use is limited to the authorized content of that evidence record, not the skill label alone.",
-      "assertion_basis": "evidence_reference",
-      "assertion_basis_refs": [
-        "baseline:graph_edges/edge_skill_fact_skill_external_egress_control_fact_governance_004",
-        "contract:edge_types/skill_supported_by_fact",
-        "endpoint:fact_governance_004",
-        "evidence:fact_governance_004",
-        "ledger:graph_nodes/skill_external_egress_control",
-        "ledger:skill_rows/skill_external_egress_control/fact_id_links"
-      ],
-      "edge_semantic_status": "HARDENED",
-      "lifecycle_disposition": "ACTIVE_POLICY_GATED",
-      "hardening_wave": "C03_CLUSTER_EMBEDDING_W2"
-    },
-    {
       "edge_id": "edge_external_eligible_skill_external_egress_control",
       "edge_type": "skill_external_claim_eligible",
       "source_node_id": "skill_external_egress_control",
@@ -30165,30 +29966,6 @@
         "endpoint:repo_8c2730",
         "ledger:graph_nodes/skill_no_direct_write_runtime_design",
         "ledger:skill_rows/skill_no_direct_write_runtime_design/repo_evidence_files"
-      ],
-      "edge_semantic_status": "HARDENED",
-      "lifecycle_disposition": "ACTIVE_POLICY_GATED",
-      "hardening_wave": "C03_CLUSTER_EMBEDDING_W2"
-    },
-    {
-      "edge_id": "edge_skill_fact_skill_no_direct_write_runtime_design_fact_governance_003",
-      "edge_type": "skill_supported_by_fact",
-      "source_node_id": "skill_no_direct_write_runtime_design",
-      "target_node_id": "fact_governance_003",
-      "rationale": "Skill anchored to atomic proof fact",
-      "projection_behavior": "graph_traversal",
-      "external_claim_policy": "atomic_fact_default_external_proof",
-      "validation_status": "validated",
-      "edge_semantic_contract_version": "apps_rg.c03_graph_edge_semantic_contract.v1",
-      "canonical_assertion_text": "No direct write runtime design may be supported by governance 003; external use is limited to the authorized content of that evidence record, not the skill label alone.",
-      "assertion_basis": "evidence_reference",
-      "assertion_basis_refs": [
-        "baseline:graph_edges/edge_skill_fact_skill_no_direct_write_runtime_design_fact_governance_003",
-        "contract:edge_types/skill_supported_by_fact",
-        "endpoint:fact_governance_003",
-        "evidence:fact_governance_003",
-        "ledger:graph_nodes/skill_no_direct_write_runtime_design",
-        "ledger:skill_rows/skill_no_direct_write_runtime_design/fact_id_links"
       ],
       "edge_semantic_status": "HARDENED",
       "lifecycle_disposition": "ACTIVE_POLICY_GATED",
@@ -31049,30 +30826,6 @@
       "hardening_wave": "C03_CLUSTER_EMBEDDING_W2"
     },
     {
-      "edge_id": "edge_skill_fact_skill_fail_closed_gate_semantics_fact_governance_003",
-      "edge_type": "skill_supported_by_fact",
-      "source_node_id": "skill_fail_closed_gate_semantics",
-      "target_node_id": "fact_governance_003",
-      "rationale": "Skill anchored to atomic proof fact",
-      "projection_behavior": "graph_traversal",
-      "external_claim_policy": "atomic_fact_default_external_proof",
-      "validation_status": "validated",
-      "edge_semantic_contract_version": "apps_rg.c03_graph_edge_semantic_contract.v1",
-      "canonical_assertion_text": "Fail closed gate semantics may be supported by governance 003; external use is limited to the authorized content of that evidence record, not the skill label alone.",
-      "assertion_basis": "evidence_reference",
-      "assertion_basis_refs": [
-        "baseline:graph_edges/edge_skill_fact_skill_fail_closed_gate_semantics_fact_governance_003",
-        "contract:edge_types/skill_supported_by_fact",
-        "endpoint:fact_governance_003",
-        "evidence:fact_governance_003",
-        "ledger:graph_nodes/skill_fail_closed_gate_semantics",
-        "ledger:skill_rows/skill_fail_closed_gate_semantics/fact_id_links"
-      ],
-      "edge_semantic_status": "HARDENED",
-      "lifecycle_disposition": "ACTIVE_POLICY_GATED",
-      "hardening_wave": "C03_CLUSTER_EMBEDDING_W2"
-    },
-    {
       "edge_id": "edge_external_eligible_skill_fail_closed_gate_semantics",
       "edge_type": "skill_external_claim_eligible",
       "source_node_id": "skill_fail_closed_gate_semantics",
@@ -31511,30 +31264,6 @@
       "hardening_wave": "C03_CLUSTER_EMBEDDING_W2"
     },
     {
-      "edge_id": "edge_skill_fact_skill_x1_x2_x3_exit_control_fact_governance_003",
-      "edge_type": "skill_supported_by_fact",
-      "source_node_id": "skill_x1_x2_x3_exit_control",
-      "target_node_id": "fact_governance_003",
-      "rationale": "Skill anchored to atomic proof fact",
-      "projection_behavior": "graph_traversal",
-      "external_claim_policy": "atomic_fact_default_external_proof",
-      "validation_status": "validated",
-      "edge_semantic_contract_version": "apps_rg.c03_graph_edge_semantic_contract.v1",
-      "canonical_assertion_text": "X1 X2 X3 exit control may be supported by governance 003; external use is limited to the authorized content of that evidence record, not the skill label alone.",
-      "assertion_basis": "evidence_reference",
-      "assertion_basis_refs": [
-        "baseline:graph_edges/edge_skill_fact_skill_x1_x2_x3_exit_control_fact_governance_003",
-        "contract:edge_types/skill_supported_by_fact",
-        "endpoint:fact_governance_003",
-        "evidence:fact_governance_003",
-        "ledger:graph_nodes/skill_x1_x2_x3_exit_control",
-        "ledger:skill_rows/skill_x1_x2_x3_exit_control/fact_id_links"
-      ],
-      "edge_semantic_status": "HARDENED",
-      "lifecycle_disposition": "ACTIVE_POLICY_GATED",
-      "hardening_wave": "C03_CLUSTER_EMBEDDING_W2"
-    },
-    {
       "edge_id": "edge_external_eligible_skill_x1_x2_x3_exit_control",
       "edge_type": "skill_external_claim_eligible",
       "source_node_id": "skill_x1_x2_x3_exit_control",
@@ -31944,30 +31673,6 @@
         "endpoint:repo_95d2f9",
         "ledger:graph_nodes/skill_exit_disposition_governance",
         "ledger:skill_rows/skill_exit_disposition_governance/repo_evidence_files"
-      ],
-      "edge_semantic_status": "HARDENED",
-      "lifecycle_disposition": "ACTIVE_POLICY_GATED",
-      "hardening_wave": "C03_CLUSTER_EMBEDDING_W2"
-    },
-    {
-      "edge_id": "edge_skill_fact_skill_exit_disposition_governance_fact_governance_003",
-      "edge_type": "skill_supported_by_fact",
-      "source_node_id": "skill_exit_disposition_governance",
-      "target_node_id": "fact_governance_003",
-      "rationale": "Skill anchored to atomic proof fact",
-      "projection_behavior": "graph_traversal",
-      "external_claim_policy": "atomic_fact_default_external_proof",
-      "validation_status": "validated",
-      "edge_semantic_contract_version": "apps_rg.c03_graph_edge_semantic_contract.v1",
-      "canonical_assertion_text": "Exit disposition governance may be supported by governance 003; external use is limited to the authorized content of that evidence record, not the skill label alone.",
-      "assertion_basis": "evidence_reference",
-      "assertion_basis_refs": [
-        "baseline:graph_edges/edge_skill_fact_skill_exit_disposition_governance_fact_governance_003",
-        "contract:edge_types/skill_supported_by_fact",
-        "endpoint:fact_governance_003",
-        "evidence:fact_governance_003",
-        "ledger:graph_nodes/skill_exit_disposition_governance",
-        "ledger:skill_rows/skill_exit_disposition_governance/fact_id_links"
       ],
       "edge_semantic_status": "HARDENED",
       "lifecycle_disposition": "ACTIVE_POLICY_GATED",
@@ -32620,30 +32325,6 @@
       "hardening_wave": "C03_CLUSTER_EMBEDDING_W2"
     },
     {
-      "edge_id": "edge_skill_fact_skill_policy_bound_runtime_design_fact_governance_003",
-      "edge_type": "skill_supported_by_fact",
-      "source_node_id": "skill_policy_bound_runtime_design",
-      "target_node_id": "fact_governance_003",
-      "rationale": "Skill anchored to atomic proof fact",
-      "projection_behavior": "graph_traversal",
-      "external_claim_policy": "atomic_fact_default_external_proof",
-      "validation_status": "validated",
-      "edge_semantic_contract_version": "apps_rg.c03_graph_edge_semantic_contract.v1",
-      "canonical_assertion_text": "Policy bound runtime design may be supported by governance 003; external use is limited to the authorized content of that evidence record, not the skill label alone.",
-      "assertion_basis": "evidence_reference",
-      "assertion_basis_refs": [
-        "baseline:graph_edges/edge_skill_fact_skill_policy_bound_runtime_design_fact_governance_003",
-        "contract:edge_types/skill_supported_by_fact",
-        "endpoint:fact_governance_003",
-        "evidence:fact_governance_003",
-        "ledger:graph_nodes/skill_policy_bound_runtime_design",
-        "ledger:skill_rows/skill_policy_bound_runtime_design/fact_id_links"
-      ],
-      "edge_semantic_status": "HARDENED",
-      "lifecycle_disposition": "ACTIVE_POLICY_GATED",
-      "hardening_wave": "C03_CLUSTER_EMBEDDING_W2"
-    },
-    {
       "edge_id": "edge_external_eligible_skill_policy_bound_runtime_design",
       "edge_type": "skill_external_claim_eligible",
       "source_node_id": "skill_policy_bound_runtime_design",
@@ -32986,7 +32667,7 @@
         "ledger:skill_rows/skill_provider_and_egress_governance/domain_id"
       ],
       "edge_semantic_status": "HARDENED",
-      "lifecycle_disposition": "ACTIVE_POLICY_GATED",
+      "lifecycle_disposition": "HELD_NON_ACTIVE_ENDPOINT",
       "hardening_wave": "C03_CLUSTER_EMBEDDING_W2"
     },
     {
@@ -33032,7 +32713,7 @@
         "ledger:skill_rows/skill_provider_and_egress_governance/source_concepts"
       ],
       "edge_semantic_status": "HARDENED",
-      "lifecycle_disposition": "ACTIVE_POLICY_GATED",
+      "lifecycle_disposition": "HELD_NON_ACTIVE_ENDPOINT",
       "hardening_wave": "C03_CLUSTER_EMBEDDING_W2"
     },
     {
@@ -33055,54 +32736,7 @@
         "ledger:skill_rows/skill_provider_and_egress_governance/source_concepts"
       ],
       "edge_semantic_status": "HARDENED",
-      "lifecycle_disposition": "ACTIVE_POLICY_GATED",
-      "hardening_wave": "C03_CLUSTER_EMBEDDING_W2"
-    },
-    {
-      "edge_id": "edge_skill_fact_skill_provider_and_egress_governance_fact_governance_004",
-      "edge_type": "skill_supported_by_fact",
-      "source_node_id": "skill_provider_and_egress_governance",
-      "target_node_id": "fact_governance_004",
-      "rationale": "Skill anchored to atomic proof fact",
-      "projection_behavior": "graph_traversal",
-      "external_claim_policy": "atomic_fact_default_external_proof",
-      "validation_status": "validated",
-      "edge_semantic_contract_version": "apps_rg.c03_graph_edge_semantic_contract.v1",
-      "canonical_assertion_text": "Provider and egress governance may be supported by governance 004; external use is limited to the authorized content of that evidence record, not the skill label alone.",
-      "assertion_basis": "evidence_reference",
-      "assertion_basis_refs": [
-        "baseline:graph_edges/edge_skill_fact_skill_provider_and_egress_governance_fact_governance_004",
-        "contract:edge_types/skill_supported_by_fact",
-        "endpoint:fact_governance_004",
-        "evidence:fact_governance_004",
-        "ledger:graph_nodes/skill_provider_and_egress_governance",
-        "ledger:skill_rows/skill_provider_and_egress_governance/fact_id_links"
-      ],
-      "edge_semantic_status": "HARDENED",
-      "lifecycle_disposition": "ACTIVE_POLICY_GATED",
-      "hardening_wave": "C03_CLUSTER_EMBEDDING_W2"
-    },
-    {
-      "edge_id": "edge_external_eligible_skill_provider_and_egress_governance",
-      "edge_type": "skill_external_claim_eligible",
-      "source_node_id": "skill_provider_and_egress_governance",
-      "target_node_id": "policy_external_claim_policy",
-      "rationale": "Conditionally eligible when fact active",
-      "projection_behavior": "graph_traversal",
-      "external_claim_policy": "skill_projection_not_proof",
-      "validation_status": "validated",
-      "edge_semantic_contract_version": "apps_rg.c03_graph_edge_semantic_contract.v1",
-      "canonical_assertion_text": "Provider and egress governance is conditionally eligible under policy_external_claim_policy only when its current external-claim policy and linked active evidence both permit projection.",
-      "assertion_basis": "policy_predicate",
-      "assertion_basis_refs": [
-        "baseline:graph_edges/edge_external_eligible_skill_provider_and_egress_governance",
-        "contract:edge_types/skill_external_claim_eligible",
-        "ledger:graph_nodes/policy_external_claim_policy",
-        "ledger:graph_nodes/skill_provider_and_egress_governance",
-        "ledger:skill_rows/skill_provider_and_egress_governance/external_claim_policy"
-      ],
-      "edge_semantic_status": "HARDENED",
-      "lifecycle_disposition": "ACTIVE_POLICY_GATED",
+      "lifecycle_disposition": "HELD_NON_ACTIVE_ENDPOINT",
       "hardening_wave": "C03_CLUSTER_EMBEDDING_W2"
     },
     {
@@ -33125,7 +32759,7 @@
         "ledger:skill_rows/skill_provider_and_egress_governance/allowed_sections"
       ],
       "edge_semantic_status": "HARDENED",
-      "lifecycle_disposition": "ACTIVE_POLICY_GATED",
+      "lifecycle_disposition": "HELD_NON_ACTIVE_ENDPOINT",
       "hardening_wave": "C03_CLUSTER_EMBEDDING_W2"
     },
     {
@@ -33148,7 +32782,7 @@
         "ledger:skill_rows/skill_provider_and_egress_governance/allowed_sections"
       ],
       "edge_semantic_status": "HARDENED",
-      "lifecycle_disposition": "ACTIVE_POLICY_GATED",
+      "lifecycle_disposition": "HELD_NON_ACTIVE_ENDPOINT",
       "hardening_wave": "C03_CLUSTER_EMBEDDING_W2"
     },
     {
@@ -33171,7 +32805,7 @@
         "ledger:skill_rows/skill_provider_and_egress_governance/allowed_sections"
       ],
       "edge_semantic_status": "HARDENED",
-      "lifecycle_disposition": "ACTIVE_POLICY_GATED",
+      "lifecycle_disposition": "HELD_NON_ACTIVE_ENDPOINT",
       "hardening_wave": "C03_CLUSTER_EMBEDDING_W2"
     },
     {
@@ -33446,30 +33080,6 @@
         "endpoint:concept_ADGAudit",
         "ledger:graph_nodes/skill_static_governance_drift_detection",
         "ledger:skill_rows/skill_static_governance_drift_detection/source_concepts"
-      ],
-      "edge_semantic_status": "HARDENED",
-      "lifecycle_disposition": "ACTIVE_POLICY_GATED",
-      "hardening_wave": "C03_CLUSTER_EMBEDDING_W2"
-    },
-    {
-      "edge_id": "edge_skill_fact_skill_static_governance_drift_detection_fact_governance_003",
-      "edge_type": "skill_supported_by_fact",
-      "source_node_id": "skill_static_governance_drift_detection",
-      "target_node_id": "fact_governance_003",
-      "rationale": "Skill anchored to atomic proof fact",
-      "projection_behavior": "graph_traversal",
-      "external_claim_policy": "atomic_fact_default_external_proof",
-      "validation_status": "validated",
-      "edge_semantic_contract_version": "apps_rg.c03_graph_edge_semantic_contract.v1",
-      "canonical_assertion_text": "Static governance drift detection may be supported by governance 003; external use is limited to the authorized content of that evidence record, not the skill label alone.",
-      "assertion_basis": "evidence_reference",
-      "assertion_basis_refs": [
-        "baseline:graph_edges/edge_skill_fact_skill_static_governance_drift_detection_fact_governance_003",
-        "contract:edge_types/skill_supported_by_fact",
-        "endpoint:fact_governance_003",
-        "evidence:fact_governance_003",
-        "ledger:graph_nodes/skill_static_governance_drift_detection",
-        "ledger:skill_rows/skill_static_governance_drift_detection/fact_id_links"
       ],
       "edge_semantic_status": "HARDENED",
       "lifecycle_disposition": "ACTIVE_POLICY_GATED",
@@ -34353,30 +33963,6 @@
       "hardening_wave": "C03_CLUSTER_EMBEDDING_W2"
     },
     {
-      "edge_id": "edge_skill_fact_skill_no_bypass_proof_controls_fact_governance_003",
-      "edge_type": "skill_supported_by_fact",
-      "source_node_id": "skill_no_bypass_proof_controls",
-      "target_node_id": "fact_governance_003",
-      "rationale": "Skill anchored to atomic proof fact",
-      "projection_behavior": "graph_traversal",
-      "external_claim_policy": "atomic_fact_default_external_proof",
-      "validation_status": "validated",
-      "edge_semantic_contract_version": "apps_rg.c03_graph_edge_semantic_contract.v1",
-      "canonical_assertion_text": "No bypass proof controls may be supported by governance 003; external use is limited to the authorized content of that evidence record, not the skill label alone.",
-      "assertion_basis": "evidence_reference",
-      "assertion_basis_refs": [
-        "baseline:graph_edges/edge_skill_fact_skill_no_bypass_proof_controls_fact_governance_003",
-        "contract:edge_types/skill_supported_by_fact",
-        "endpoint:fact_governance_003",
-        "evidence:fact_governance_003",
-        "ledger:graph_nodes/skill_no_bypass_proof_controls",
-        "ledger:skill_rows/skill_no_bypass_proof_controls/fact_id_links"
-      ],
-      "edge_semantic_status": "HARDENED",
-      "lifecycle_disposition": "HELD_NON_ACTIVE_ENDPOINT",
-      "hardening_wave": "C03_CLUSTER_EMBEDDING_W2"
-    },
-    {
       "edge_id": "edge_skill_section_skill_no_bypass_proof_controls_executive_summary",
       "edge_type": "skill_allowed_in_section",
       "source_node_id": "skill_no_bypass_proof_controls",
@@ -34769,30 +34355,6 @@
       "hardening_wave": "C03_CLUSTER_EMBEDDING_W2"
     },
     {
-      "edge_id": "edge_skill_fact_skill_learning_firewall_controls_fact_governance_003",
-      "edge_type": "skill_supported_by_fact",
-      "source_node_id": "skill_learning_firewall_controls",
-      "target_node_id": "fact_governance_003",
-      "rationale": "Skill anchored to atomic proof fact",
-      "projection_behavior": "graph_traversal",
-      "external_claim_policy": "atomic_fact_default_external_proof",
-      "validation_status": "validated",
-      "edge_semantic_contract_version": "apps_rg.c03_graph_edge_semantic_contract.v1",
-      "canonical_assertion_text": "Learning firewall controls may be supported by governance 003; external use is limited to the authorized content of that evidence record, not the skill label alone.",
-      "assertion_basis": "evidence_reference",
-      "assertion_basis_refs": [
-        "baseline:graph_edges/edge_skill_fact_skill_learning_firewall_controls_fact_governance_003",
-        "contract:edge_types/skill_supported_by_fact",
-        "endpoint:fact_governance_003",
-        "evidence:fact_governance_003",
-        "ledger:graph_nodes/skill_learning_firewall_controls",
-        "ledger:skill_rows/skill_learning_firewall_controls/fact_id_links"
-      ],
-      "edge_semantic_status": "HARDENED",
-      "lifecycle_disposition": "ACTIVE_POLICY_GATED",
-      "hardening_wave": "C03_CLUSTER_EMBEDDING_W2"
-    },
-    {
       "edge_id": "edge_external_eligible_skill_learning_firewall_controls",
       "edge_type": "skill_external_claim_eligible",
       "source_node_id": "skill_learning_firewall_controls",
@@ -35179,30 +34741,6 @@
         "endpoint:concept_WaveLifecycle",
         "ledger:graph_nodes/skill_approval_gated_workflow_design",
         "ledger:skill_rows/skill_approval_gated_workflow_design/source_concepts"
-      ],
-      "edge_semantic_status": "HARDENED",
-      "lifecycle_disposition": "ACTIVE_POLICY_GATED",
-      "hardening_wave": "C03_CLUSTER_EMBEDDING_W2"
-    },
-    {
-      "edge_id": "edge_skill_fact_skill_approval_gated_workflow_design_fact_governance_003",
-      "edge_type": "skill_supported_by_fact",
-      "source_node_id": "skill_approval_gated_workflow_design",
-      "target_node_id": "fact_governance_003",
-      "rationale": "Skill anchored to atomic proof fact",
-      "projection_behavior": "graph_traversal",
-      "external_claim_policy": "atomic_fact_default_external_proof",
-      "validation_status": "validated",
-      "edge_semantic_contract_version": "apps_rg.c03_graph_edge_semantic_contract.v1",
-      "canonical_assertion_text": "Approval gated workflow design may be supported by governance 003; external use is limited to the authorized content of that evidence record, not the skill label alone.",
-      "assertion_basis": "evidence_reference",
-      "assertion_basis_refs": [
-        "baseline:graph_edges/edge_skill_fact_skill_approval_gated_workflow_design_fact_governance_003",
-        "contract:edge_types/skill_supported_by_fact",
-        "endpoint:fact_governance_003",
-        "evidence:fact_governance_003",
-        "ledger:graph_nodes/skill_approval_gated_workflow_design",
-        "ledger:skill_rows/skill_approval_gated_workflow_design/fact_id_links"
       ],
       "edge_semantic_status": "HARDENED",
       "lifecycle_disposition": "ACTIVE_POLICY_GATED",
@@ -35618,30 +35156,6 @@
         "endpoint:concept_EscalationDesign",
         "ledger:graph_nodes/skill_agent_to_human_handoff_design",
         "ledger:skill_rows/skill_agent_to_human_handoff_design/source_concepts"
-      ],
-      "edge_semantic_status": "HARDENED",
-      "lifecycle_disposition": "ACTIVE_POLICY_GATED",
-      "hardening_wave": "C03_CLUSTER_EMBEDDING_W2"
-    },
-    {
-      "edge_id": "edge_skill_fact_skill_agent_to_human_handoff_design_fact_governance_003",
-      "edge_type": "skill_supported_by_fact",
-      "source_node_id": "skill_agent_to_human_handoff_design",
-      "target_node_id": "fact_governance_003",
-      "rationale": "Skill anchored to atomic proof fact",
-      "projection_behavior": "graph_traversal",
-      "external_claim_policy": "atomic_fact_default_external_proof",
-      "validation_status": "validated",
-      "edge_semantic_contract_version": "apps_rg.c03_graph_edge_semantic_contract.v1",
-      "canonical_assertion_text": "Agent to human handoff design may be supported by governance 003; external use is limited to the authorized content of that evidence record, not the skill label alone.",
-      "assertion_basis": "evidence_reference",
-      "assertion_basis_refs": [
-        "baseline:graph_edges/edge_skill_fact_skill_agent_to_human_handoff_design_fact_governance_003",
-        "contract:edge_types/skill_supported_by_fact",
-        "endpoint:fact_governance_003",
-        "evidence:fact_governance_003",
-        "ledger:graph_nodes/skill_agent_to_human_handoff_design",
-        "ledger:skill_rows/skill_agent_to_human_handoff_design/fact_id_links"
       ],
       "edge_semantic_status": "HARDENED",
       "lifecycle_disposition": "ACTIVE_POLICY_GATED",
@@ -39286,9 +38800,9 @@
       "hardening_wave": "C03_CLUSTER_EMBEDDING_W2"
     },
     {
-      "edge_id": "edge_employment_hosts_fact_exp_ibm_001_fact_governance_003",
+      "edge_id": "edge_employment_hosts_fact_exp_early_career_001_fact_governance_003",
       "edge_type": "employment_hosts_fact",
-      "source_node_id": "employment_exp_ibm_001",
+      "source_node_id": "employment_exp_early_career_001",
       "target_node_id": "fact_governance_003",
       "rationale": "Employment hosts fact (proven via skill_supported_by_fact + source trace)",
       "projection_behavior": "graph_traversal",
@@ -39296,14 +38810,14 @@
       "validation_status": "validated",
       "proof_basis": "skill_supported_by_fact_and_source_trace",
       "edge_semantic_contract_version": "apps_rg.c03_graph_edge_semantic_contract.v1",
-      "canonical_assertion_text": "IBM — Partner hosts governance 003 within its employment evidence episode; the relationship preserves source scope and does not expand the evidence claim.",
+      "canonical_assertion_text": "Ernst & Young / Early Career Roles — Principal / Actuarial & Quantitative Consultant hosts governance 003 within its employment evidence episode; the relationship preserves source scope and does not expand the evidence claim.",
       "assertion_basis": "evidence_reference",
       "assertion_basis_refs": [
-        "baseline:graph_edges/edge_employment_hosts_fact_exp_ibm_001_fact_governance_003",
+        "baseline:graph_edges/edge_employment_hosts_fact_exp_early_career_001_fact_governance_003",
         "contract:edge_types/employment_hosts_fact",
         "endpoint:fact_governance_003",
         "evidence:fact_governance_003",
-        "ledger:graph_nodes/employment_exp_ibm_001"
+        "ledger:graph_nodes/employment_exp_early_career_001"
       ],
       "edge_semantic_status": "HARDENED",
       "lifecycle_disposition": "ACTIVE_POLICY_GATED",
@@ -39646,30 +39160,6 @@
       "hardening_wave": "C03_CLUSTER_EMBEDDING_W2"
     },
     {
-      "edge_id": "edge_skill_fact_skill_p2_gtm_presales_delivery_handoff_fact_consulting_002",
-      "edge_type": "skill_supported_by_fact",
-      "source_node_id": "skill_p2_gtm_presales_delivery_handoff",
-      "target_node_id": "fact_consulting_002",
-      "rationale": "Operator-confirmed archive promotion anchor",
-      "projection_behavior": "graph_traversal",
-      "external_claim_policy": "atomic_fact_default_external_proof",
-      "validation_status": "validated",
-      "edge_semantic_contract_version": "apps_rg.c03_graph_edge_semantic_contract.v1",
-      "canonical_assertion_text": "Presales to Delivery Handoff may be supported by consulting 002; external use is limited to the authorized content of that evidence record, not the skill label alone.",
-      "assertion_basis": "evidence_reference",
-      "assertion_basis_refs": [
-        "baseline:graph_edges/edge_skill_fact_skill_p2_gtm_presales_delivery_handoff_fact_consulting_002",
-        "contract:edge_types/skill_supported_by_fact",
-        "endpoint:fact_consulting_002",
-        "evidence:fact_consulting_002",
-        "ledger:graph_nodes/skill_p2_gtm_presales_delivery_handoff",
-        "ledger:skill_rows/skill_p2_gtm_presales_delivery_handoff/fact_id_links"
-      ],
-      "edge_semantic_status": "HARDENED",
-      "lifecycle_disposition": "ACTIVE_POLICY_GATED",
-      "hardening_wave": "C03_CLUSTER_EMBEDDING_W2"
-    },
-    {
       "edge_id": "edge_skill_fact_skill_p2_tech_demoable_accelerator_fact_engineering_platform_006",
       "edge_type": "skill_supported_by_fact",
       "source_node_id": "skill_p2_tech_demoable_accelerator",
@@ -39835,7 +39325,7 @@
         "ledger:skill_rows/skill_ibm_automated_release_pipelines/fact_id_links"
       ],
       "edge_semantic_status": "HARDENED",
-      "lifecycle_disposition": "ACTIVE_POLICY_GATED",
+      "lifecycle_disposition": "HELD_NON_ACTIVE_ENDPOINT",
       "hardening_wave": "C03_CLUSTER_EMBEDDING_W2"
     },
     {
@@ -39860,7 +39350,7 @@
         "ledger:skill_rows/skill_ibm_automated_release_pipelines/allowed_sections"
       ],
       "edge_semantic_status": "HARDENED",
-      "lifecycle_disposition": "ACTIVE_POLICY_GATED",
+      "lifecycle_disposition": "HELD_NON_ACTIVE_ENDPOINT",
       "hardening_wave": "C03_CLUSTER_EMBEDDING_W2"
     },
     {
@@ -39885,7 +39375,7 @@
         "ledger:skill_rows/skill_ibm_automated_release_pipelines/allowed_sections"
       ],
       "edge_semantic_status": "HARDENED",
-      "lifecycle_disposition": "ACTIVE_POLICY_GATED",
+      "lifecycle_disposition": "HELD_NON_ACTIVE_ENDPOINT",
       "hardening_wave": "C03_CLUSTER_EMBEDDING_W2"
     },
     {
@@ -39910,7 +39400,7 @@
         "ledger:skill_rows/skill_ibm_automated_release_pipelines/allowed_sections"
       ],
       "edge_semantic_status": "HARDENED",
-      "lifecycle_disposition": "ACTIVE_POLICY_GATED",
+      "lifecycle_disposition": "HELD_NON_ACTIVE_ENDPOINT",
       "hardening_wave": "C03_CLUSTER_EMBEDDING_W2"
     },
     {
@@ -39935,7 +39425,7 @@
         "ledger:skill_rows/skill_ibm_devsecops_pipeline_security/fact_id_links"
       ],
       "edge_semantic_status": "HARDENED",
-      "lifecycle_disposition": "ACTIVE_POLICY_GATED",
+      "lifecycle_disposition": "HELD_NON_ACTIVE_ENDPOINT",
       "hardening_wave": "C03_CLUSTER_EMBEDDING_W2"
     },
     {
@@ -39960,7 +39450,7 @@
         "ledger:skill_rows/skill_ibm_devsecops_pipeline_security/allowed_sections"
       ],
       "edge_semantic_status": "HARDENED",
-      "lifecycle_disposition": "ACTIVE_POLICY_GATED",
+      "lifecycle_disposition": "HELD_NON_ACTIVE_ENDPOINT",
       "hardening_wave": "C03_CLUSTER_EMBEDDING_W2"
     },
     {
@@ -39985,7 +39475,7 @@
         "ledger:skill_rows/skill_ibm_devsecops_pipeline_security/allowed_sections"
       ],
       "edge_semantic_status": "HARDENED",
-      "lifecycle_disposition": "ACTIVE_POLICY_GATED",
+      "lifecycle_disposition": "HELD_NON_ACTIVE_ENDPOINT",
       "hardening_wave": "C03_CLUSTER_EMBEDDING_W2"
     },
     {
@@ -40010,7 +39500,7 @@
         "ledger:skill_rows/skill_ibm_devsecops_pipeline_security/allowed_sections"
       ],
       "edge_semantic_status": "HARDENED",
-      "lifecycle_disposition": "ACTIVE_POLICY_GATED",
+      "lifecycle_disposition": "HELD_NON_ACTIVE_ENDPOINT",
       "hardening_wave": "C03_CLUSTER_EMBEDDING_W2"
     },
     {
@@ -40135,7 +39625,7 @@
         "ledger:skill_rows/skill_ibm_watson_studio_analytics/fact_id_links"
       ],
       "edge_semantic_status": "HARDENED",
-      "lifecycle_disposition": "ACTIVE_POLICY_GATED",
+      "lifecycle_disposition": "HELD_NON_ACTIVE_ENDPOINT",
       "hardening_wave": "C03_CLUSTER_EMBEDDING_W2"
     },
     {
@@ -40160,7 +39650,7 @@
         "ledger:skill_rows/skill_ibm_watson_studio_analytics/allowed_sections"
       ],
       "edge_semantic_status": "HARDENED",
-      "lifecycle_disposition": "ACTIVE_POLICY_GATED",
+      "lifecycle_disposition": "HELD_NON_ACTIVE_ENDPOINT",
       "hardening_wave": "C03_CLUSTER_EMBEDDING_W2"
     },
     {
@@ -40185,7 +39675,7 @@
         "ledger:skill_rows/skill_ibm_watson_studio_analytics/allowed_sections"
       ],
       "edge_semantic_status": "HARDENED",
-      "lifecycle_disposition": "ACTIVE_POLICY_GATED",
+      "lifecycle_disposition": "HELD_NON_ACTIVE_ENDPOINT",
       "hardening_wave": "C03_CLUSTER_EMBEDDING_W2"
     },
     {
@@ -53244,7 +52734,7 @@
         "ledger:skill_rows/skill_ibm_watson_studio_analytics/domain_id"
       ],
       "edge_semantic_status": "HARDENED",
-      "lifecycle_disposition": "ACTIVE_POLICY_GATED",
+      "lifecycle_disposition": "HELD_NON_ACTIVE_ENDPOINT",
       "hardening_wave": "C03_CLUSTER_EMBEDDING_W2"
     },
     {
@@ -53681,7 +53171,7 @@
         "ledger:skill_rows/skill_ibm_automated_release_pipelines/domain_id"
       ],
       "edge_semantic_status": "HARDENED",
-      "lifecycle_disposition": "ACTIVE_POLICY_GATED",
+      "lifecycle_disposition": "HELD_NON_ACTIVE_ENDPOINT",
       "hardening_wave": "C03_CLUSTER_EMBEDDING_W2"
     },
     {
@@ -53704,7 +53194,7 @@
         "ledger:skill_rows/skill_ibm_devsecops_pipeline_security/domain_id"
       ],
       "edge_semantic_status": "HARDENED",
-      "lifecycle_disposition": "ACTIVE_POLICY_GATED",
+      "lifecycle_disposition": "HELD_NON_ACTIVE_ENDPOINT",
       "hardening_wave": "C03_CLUSTER_EMBEDDING_W2"
     },
     {
@@ -57097,54 +56587,6 @@
       "hardening_wave": "C03_CLUSTER_EMBEDDING_W2"
     },
     {
-      "edge_id": "edge:authority_fact:skill_ibm_automated_release_pipelines->fact_engineering_platform_004",
-      "edge_type": "skill_supported_by_fact",
-      "source_node_id": "skill_ibm_automated_release_pipelines",
-      "target_node_id": "fact_engineering_platform_004",
-      "rationale": "Exact canonical skill-row fact binding",
-      "projection_behavior": "graph_traversal",
-      "external_claim_policy": "external_resume_claim_requires_active_fact_or_confirmed_snippet",
-      "validation_status": "validated",
-      "edge_semantic_contract_version": "apps_rg.c03_graph_edge_semantic_contract.v1",
-      "canonical_assertion_text": "Automated Release Pipelines may be supported by engineering platform 004; external use is limited to the authorized content of that evidence record, not the skill label alone.",
-      "assertion_basis": "evidence_reference",
-      "assertion_basis_refs": [
-        "baseline:graph_edges/edge:authority_fact:skill_ibm_automated_release_pipelines->fact_engineering_platform_004",
-        "contract:edge_types/skill_supported_by_fact",
-        "endpoint:fact_engineering_platform_004",
-        "evidence:fact_engineering_platform_004",
-        "ledger:graph_nodes/skill_ibm_automated_release_pipelines",
-        "ledger:skill_rows/skill_ibm_automated_release_pipelines/fact_id_links"
-      ],
-      "edge_semantic_status": "HARDENED",
-      "lifecycle_disposition": "ACTIVE_POLICY_GATED",
-      "hardening_wave": "C03_CLUSTER_EMBEDDING_W2"
-    },
-    {
-      "edge_id": "edge:authority_fact:skill_ibm_devsecops_pipeline_security->fact_engineering_platform_004",
-      "edge_type": "skill_supported_by_fact",
-      "source_node_id": "skill_ibm_devsecops_pipeline_security",
-      "target_node_id": "fact_engineering_platform_004",
-      "rationale": "Exact canonical skill-row fact binding",
-      "projection_behavior": "graph_traversal",
-      "external_claim_policy": "external_resume_claim_requires_active_fact_or_confirmed_snippet",
-      "validation_status": "validated",
-      "edge_semantic_contract_version": "apps_rg.c03_graph_edge_semantic_contract.v1",
-      "canonical_assertion_text": "DevSecOps Pipeline Security may be supported by engineering platform 004; external use is limited to the authorized content of that evidence record, not the skill label alone.",
-      "assertion_basis": "evidence_reference",
-      "assertion_basis_refs": [
-        "baseline:graph_edges/edge:authority_fact:skill_ibm_devsecops_pipeline_security->fact_engineering_platform_004",
-        "contract:edge_types/skill_supported_by_fact",
-        "endpoint:fact_engineering_platform_004",
-        "evidence:fact_engineering_platform_004",
-        "ledger:graph_nodes/skill_ibm_devsecops_pipeline_security",
-        "ledger:skill_rows/skill_ibm_devsecops_pipeline_security/fact_id_links"
-      ],
-      "edge_semantic_status": "HARDENED",
-      "lifecycle_disposition": "ACTIVE_POLICY_GATED",
-      "hardening_wave": "C03_CLUSTER_EMBEDDING_W2"
-    },
-    {
       "edge_id": "edge:authority_fact:skill_ibm_metadata_audit_rbac->fact_data_analytics_001",
       "edge_type": "skill_supported_by_fact",
       "source_node_id": "skill_ibm_metadata_audit_rbac",
@@ -57163,30 +56605,6 @@
         "evidence:fact_data_analytics_001",
         "ledger:graph_nodes/skill_ibm_metadata_audit_rbac",
         "ledger:skill_rows/skill_ibm_metadata_audit_rbac/fact_id_links"
-      ],
-      "edge_semantic_status": "HARDENED",
-      "lifecycle_disposition": "ACTIVE_POLICY_GATED",
-      "hardening_wave": "C03_CLUSTER_EMBEDDING_W2"
-    },
-    {
-      "edge_id": "edge:authority_fact:skill_ibm_watson_studio_analytics->fact_engineering_platform_004",
-      "edge_type": "skill_supported_by_fact",
-      "source_node_id": "skill_ibm_watson_studio_analytics",
-      "target_node_id": "fact_engineering_platform_004",
-      "rationale": "Exact canonical skill-row fact binding",
-      "projection_behavior": "graph_traversal",
-      "external_claim_policy": "external_resume_claim_requires_active_fact_or_confirmed_snippet",
-      "validation_status": "validated",
-      "edge_semantic_contract_version": "apps_rg.c03_graph_edge_semantic_contract.v1",
-      "canonical_assertion_text": "Watson Studio Analytics may be supported by engineering platform 004; external use is limited to the authorized content of that evidence record, not the skill label alone.",
-      "assertion_basis": "evidence_reference",
-      "assertion_basis_refs": [
-        "baseline:graph_edges/edge:authority_fact:skill_ibm_watson_studio_analytics->fact_engineering_platform_004",
-        "contract:edge_types/skill_supported_by_fact",
-        "endpoint:fact_engineering_platform_004",
-        "evidence:fact_engineering_platform_004",
-        "ledger:graph_nodes/skill_ibm_watson_studio_analytics",
-        "ledger:skill_rows/skill_ibm_watson_studio_analytics/fact_id_links"
       ],
       "edge_semantic_status": "HARDENED",
       "lifecycle_disposition": "ACTIVE_POLICY_GATED",
@@ -57766,30 +57184,6 @@
       ],
       "edge_semantic_status": "HARDENED",
       "lifecycle_disposition": "HELD_NON_ACTIVE_ENDPOINT",
-      "hardening_wave": "C03_CLUSTER_EMBEDDING_W2"
-    },
-    {
-      "edge_id": "edge:authority_fact:skill_watson_studio_fraud_aml->fact_quant_hpc_004",
-      "edge_type": "skill_supported_by_fact",
-      "source_node_id": "skill_watson_studio_fraud_aml",
-      "target_node_id": "fact_quant_hpc_004",
-      "rationale": "Exact canonical skill-row fact binding",
-      "projection_behavior": "graph_traversal",
-      "external_claim_policy": "external_resume_claim_requires_active_fact_or_confirmed_snippet",
-      "validation_status": "validated",
-      "edge_semantic_contract_version": "apps_rg.c03_graph_edge_semantic_contract.v1",
-      "canonical_assertion_text": "Fraud and AML Detection may be supported by quant hpc 004; external use is limited to the authorized content of that evidence record, not the skill label alone.",
-      "assertion_basis": "evidence_reference",
-      "assertion_basis_refs": [
-        "baseline:graph_edges/edge:authority_fact:skill_watson_studio_fraud_aml->fact_quant_hpc_004",
-        "contract:edge_types/skill_supported_by_fact",
-        "endpoint:fact_quant_hpc_004",
-        "evidence:fact_quant_hpc_004",
-        "ledger:graph_nodes/skill_watson_studio_fraud_aml",
-        "ledger:skill_rows/skill_watson_studio_fraud_aml/fact_id_links"
-      ],
-      "edge_semantic_status": "HARDENED",
-      "lifecycle_disposition": "ACTIVE_POLICY_GATED",
       "hardening_wave": "C03_CLUSTER_EMBEDDING_W2"
     },
     {
@@ -67494,22 +66888,22 @@
       "hardening_wave": "C03_CLUSTER_EMBEDDING_W2"
     },
     {
-      "edge_id": "edge:authority_fact:skill_sr_regulated_financial_institutions_fluency->fact_governance_003",
+      "edge_id": "edge:authority_fact:skill_sr_regulated_financial_institutions_fluency->fact_data_analytics_001",
       "edge_type": "skill_supported_by_fact",
       "source_node_id": "skill_sr_regulated_financial_institutions_fluency",
-      "target_node_id": "fact_governance_003",
+      "target_node_id": "fact_data_analytics_001",
       "rationale": "Exact canonical skill-row fact binding",
       "projection_behavior": "graph_traversal",
       "external_claim_policy": "external_resume_claim_requires_active_fact_or_confirmed_snippet",
       "validation_status": "validated",
       "edge_semantic_contract_version": "apps_rg.c03_graph_edge_semantic_contract.v1",
-      "canonical_assertion_text": "Regulated Financial Institutions Fluency may be supported by governance 003; external use is limited to the authorized content of that evidence record, not the skill label alone.",
+      "canonical_assertion_text": "Regulated Financial Institutions Fluency may be supported by data analytics 001; external use is limited to the authorized content of that evidence record, not the skill label alone.",
       "assertion_basis": "evidence_reference",
       "assertion_basis_refs": [
-        "baseline:graph_edges/edge:authority_fact:skill_sr_regulated_financial_institutions_fluency->fact_governance_003",
+        "baseline:graph_edges/edge:authority_fact:skill_sr_regulated_financial_institutions_fluency->fact_data_analytics_001",
         "contract:edge_types/skill_supported_by_fact",
-        "endpoint:fact_governance_003",
-        "evidence:fact_governance_003",
+        "endpoint:fact_data_analytics_001",
+        "evidence:fact_data_analytics_001",
         "ledger:graph_nodes/skill_sr_regulated_financial_institutions_fluency",
         "ledger:skill_rows/skill_sr_regulated_financial_institutions_fluency/fact_id_links"
       ],
@@ -72601,52 +71995,6 @@
       "lifecycle_disposition": "HELD_NON_ACTIVE_ENDPOINT"
     },
     {
-      "edge_id": "edge:w3:skill_external_claim_eligible:skill_ibm_automated_release_pipelines->policy_external_claim_policy",
-      "edge_type": "skill_external_claim_eligible",
-      "source_node_id": "skill_ibm_automated_release_pipelines",
-      "target_node_id": "policy_external_claim_policy",
-      "rationale": "Conditionally eligible when fact active",
-      "projection_behavior": "graph_traversal",
-      "external_claim_policy": "skill_projection_not_proof",
-      "validation_status": "validated",
-      "hardening_wave": "C03_CLUSTER_EMBEDDING_W3",
-      "edge_semantic_contract_version": "apps_rg.c03_graph_edge_semantic_contract.v1",
-      "canonical_assertion_text": "Automated Release Pipelines is conditionally eligible under policy_external_claim_policy only when its current external-claim policy and linked active evidence both permit projection.",
-      "assertion_basis": "policy_predicate",
-      "assertion_basis_refs": [
-        "authority_reconciliation:graph_edges/edge:w3:skill_external_claim_eligible:skill_ibm_automated_release_pipelines->policy_external_claim_policy",
-        "contract:edge_types/skill_external_claim_eligible",
-        "ledger:graph_nodes/policy_external_claim_policy",
-        "ledger:graph_nodes/skill_ibm_automated_release_pipelines",
-        "ledger:skill_rows/skill_ibm_automated_release_pipelines/external_claim_policy"
-      ],
-      "edge_semantic_status": "HARDENED",
-      "lifecycle_disposition": "ACTIVE_POLICY_GATED"
-    },
-    {
-      "edge_id": "edge:w3:skill_external_claim_eligible:skill_ibm_devsecops_pipeline_security->policy_external_claim_policy",
-      "edge_type": "skill_external_claim_eligible",
-      "source_node_id": "skill_ibm_devsecops_pipeline_security",
-      "target_node_id": "policy_external_claim_policy",
-      "rationale": "Conditionally eligible when fact active",
-      "projection_behavior": "graph_traversal",
-      "external_claim_policy": "skill_projection_not_proof",
-      "validation_status": "validated",
-      "hardening_wave": "C03_CLUSTER_EMBEDDING_W3",
-      "edge_semantic_contract_version": "apps_rg.c03_graph_edge_semantic_contract.v1",
-      "canonical_assertion_text": "DevSecOps Pipeline Security is conditionally eligible under policy_external_claim_policy only when its current external-claim policy and linked active evidence both permit projection.",
-      "assertion_basis": "policy_predicate",
-      "assertion_basis_refs": [
-        "authority_reconciliation:graph_edges/edge:w3:skill_external_claim_eligible:skill_ibm_devsecops_pipeline_security->policy_external_claim_policy",
-        "contract:edge_types/skill_external_claim_eligible",
-        "ledger:graph_nodes/policy_external_claim_policy",
-        "ledger:graph_nodes/skill_ibm_devsecops_pipeline_security",
-        "ledger:skill_rows/skill_ibm_devsecops_pipeline_security/external_claim_policy"
-      ],
-      "edge_semantic_status": "HARDENED",
-      "lifecycle_disposition": "ACTIVE_POLICY_GATED"
-    },
-    {
       "edge_id": "edge:w3:skill_external_claim_eligible:skill_ibm_metadata_audit_rbac->policy_external_claim_policy",
       "edge_type": "skill_external_claim_eligible",
       "source_node_id": "skill_ibm_metadata_audit_rbac",
@@ -72665,29 +72013,6 @@
         "ledger:graph_nodes/policy_external_claim_policy",
         "ledger:graph_nodes/skill_ibm_metadata_audit_rbac",
         "ledger:skill_rows/skill_ibm_metadata_audit_rbac/external_claim_policy"
-      ],
-      "edge_semantic_status": "HARDENED",
-      "lifecycle_disposition": "ACTIVE_POLICY_GATED"
-    },
-    {
-      "edge_id": "edge:w3:skill_external_claim_eligible:skill_ibm_watson_studio_analytics->policy_external_claim_policy",
-      "edge_type": "skill_external_claim_eligible",
-      "source_node_id": "skill_ibm_watson_studio_analytics",
-      "target_node_id": "policy_external_claim_policy",
-      "rationale": "Conditionally eligible when fact active",
-      "projection_behavior": "graph_traversal",
-      "external_claim_policy": "skill_projection_not_proof",
-      "validation_status": "validated",
-      "hardening_wave": "C03_CLUSTER_EMBEDDING_W3",
-      "edge_semantic_contract_version": "apps_rg.c03_graph_edge_semantic_contract.v1",
-      "canonical_assertion_text": "Watson Studio Analytics is conditionally eligible under policy_external_claim_policy only when its current external-claim policy and linked active evidence both permit projection.",
-      "assertion_basis": "policy_predicate",
-      "assertion_basis_refs": [
-        "authority_reconciliation:graph_edges/edge:w3:skill_external_claim_eligible:skill_ibm_watson_studio_analytics->policy_external_claim_policy",
-        "contract:edge_types/skill_external_claim_eligible",
-        "ledger:graph_nodes/policy_external_claim_policy",
-        "ledger:graph_nodes/skill_ibm_watson_studio_analytics",
-        "ledger:skill_rows/skill_ibm_watson_studio_analytics/external_claim_policy"
       ],
       "edge_semantic_status": "HARDENED",
       "lifecycle_disposition": "ACTIVE_POLICY_GATED"
@@ -74505,29 +73830,6 @@
         "ledger:graph_nodes/policy_external_claim_policy",
         "ledger:graph_nodes/skill_p2_gtm_commercial_validation_pilots",
         "ledger:skill_rows/skill_p2_gtm_commercial_validation_pilots/external_claim_policy"
-      ],
-      "edge_semantic_status": "HARDENED",
-      "lifecycle_disposition": "ACTIVE_POLICY_GATED"
-    },
-    {
-      "edge_id": "edge:w3:skill_external_claim_eligible:skill_p2_gtm_presales_delivery_handoff->policy_external_claim_policy",
-      "edge_type": "skill_external_claim_eligible",
-      "source_node_id": "skill_p2_gtm_presales_delivery_handoff",
-      "target_node_id": "policy_external_claim_policy",
-      "rationale": "Conditionally eligible when fact active",
-      "projection_behavior": "graph_traversal",
-      "external_claim_policy": "skill_projection_not_proof",
-      "validation_status": "validated",
-      "hardening_wave": "C03_CLUSTER_EMBEDDING_W3",
-      "edge_semantic_contract_version": "apps_rg.c03_graph_edge_semantic_contract.v1",
-      "canonical_assertion_text": "Presales to Delivery Handoff is conditionally eligible under policy_external_claim_policy only when its current external-claim policy and linked active evidence both permit projection.",
-      "assertion_basis": "policy_predicate",
-      "assertion_basis_refs": [
-        "authority_reconciliation:graph_edges/edge:w3:skill_external_claim_eligible:skill_p2_gtm_presales_delivery_handoff->policy_external_claim_policy",
-        "contract:edge_types/skill_external_claim_eligible",
-        "ledger:graph_nodes/policy_external_claim_policy",
-        "ledger:graph_nodes/skill_p2_gtm_presales_delivery_handoff",
-        "ledger:skill_rows/skill_p2_gtm_presales_delivery_handoff/external_claim_policy"
       ],
       "edge_semantic_status": "HARDENED",
       "lifecycle_disposition": "ACTIVE_POLICY_GATED"
@@ -76741,52 +76043,6 @@
       "lifecycle_disposition": "ACTIVE_POLICY_GATED"
     },
     {
-      "edge_id": "edge:w3:skill_allowed_in_section:skill_risk_greek_stress_testing->section_early_career_bullets",
-      "edge_type": "skill_allowed_in_section",
-      "source_node_id": "skill_risk_greek_stress_testing",
-      "target_node_id": "section_early_career_bullets",
-      "rationale": "Allowed in early_career_bullets",
-      "projection_behavior": "graph_traversal",
-      "external_claim_policy": "skill_projection_not_proof",
-      "validation_status": "validated",
-      "hardening_wave": "C03_CLUSTER_EMBEDDING_W3",
-      "edge_semantic_contract_version": "apps_rg.c03_graph_edge_semantic_contract.v1",
-      "canonical_assertion_text": "Greek Stress Testing is allowlisted for the early career bullets section by its canonical skill row; section eligibility narrows projection but does not authorize a claim.",
-      "assertion_basis": "source_field_derivation",
-      "assertion_basis_refs": [
-        "authority_reconciliation:graph_edges/edge:w3:skill_allowed_in_section:skill_risk_greek_stress_testing->section_early_career_bullets",
-        "contract:edge_types/skill_allowed_in_section",
-        "endpoint:section_early_career_bullets",
-        "ledger:graph_nodes/skill_risk_greek_stress_testing",
-        "ledger:skill_rows/skill_risk_greek_stress_testing/allowed_sections"
-      ],
-      "edge_semantic_status": "HARDENED",
-      "lifecycle_disposition": "ACTIVE_POLICY_GATED"
-    },
-    {
-      "edge_id": "edge:w3:skill_allowed_in_section:skill_risk_greek_stress_testing->section_early_career_narrative",
-      "edge_type": "skill_allowed_in_section",
-      "source_node_id": "skill_risk_greek_stress_testing",
-      "target_node_id": "section_early_career_narrative",
-      "rationale": "Allowed in early_career_narrative",
-      "projection_behavior": "graph_traversal",
-      "external_claim_policy": "skill_projection_not_proof",
-      "validation_status": "validated",
-      "hardening_wave": "C03_CLUSTER_EMBEDDING_W3",
-      "edge_semantic_contract_version": "apps_rg.c03_graph_edge_semantic_contract.v1",
-      "canonical_assertion_text": "Greek Stress Testing is allowlisted for the early career narrative section by its canonical skill row; section eligibility narrows projection but does not authorize a claim.",
-      "assertion_basis": "source_field_derivation",
-      "assertion_basis_refs": [
-        "authority_reconciliation:graph_edges/edge:w3:skill_allowed_in_section:skill_risk_greek_stress_testing->section_early_career_narrative",
-        "contract:edge_types/skill_allowed_in_section",
-        "endpoint:section_early_career_narrative",
-        "ledger:graph_nodes/skill_risk_greek_stress_testing",
-        "ledger:skill_rows/skill_risk_greek_stress_testing/allowed_sections"
-      ],
-      "edge_semantic_status": "HARDENED",
-      "lifecycle_disposition": "ACTIVE_POLICY_GATED"
-    },
-    {
       "edge_id": "edge:w3:skill_allowed_in_section:skill_risk_greek_stress_testing->section_executive_summary",
       "edge_type": "skill_allowed_in_section",
       "source_node_id": "skill_risk_greek_stress_testing",
@@ -76803,52 +76059,6 @@
         "authority_reconciliation:graph_edges/edge:w3:skill_allowed_in_section:skill_risk_greek_stress_testing->section_executive_summary",
         "contract:edge_types/skill_allowed_in_section",
         "endpoint:section_executive_summary",
-        "ledger:graph_nodes/skill_risk_greek_stress_testing",
-        "ledger:skill_rows/skill_risk_greek_stress_testing/allowed_sections"
-      ],
-      "edge_semantic_status": "HARDENED",
-      "lifecycle_disposition": "ACTIVE_POLICY_GATED"
-    },
-    {
-      "edge_id": "edge:w3:skill_allowed_in_section:skill_risk_greek_stress_testing->section_ey_bullets",
-      "edge_type": "skill_allowed_in_section",
-      "source_node_id": "skill_risk_greek_stress_testing",
-      "target_node_id": "section_ey_bullets",
-      "rationale": "Allowed in ey_bullets",
-      "projection_behavior": "graph_traversal",
-      "external_claim_policy": "skill_projection_not_proof",
-      "validation_status": "validated",
-      "hardening_wave": "C03_CLUSTER_EMBEDDING_W3",
-      "edge_semantic_contract_version": "apps_rg.c03_graph_edge_semantic_contract.v1",
-      "canonical_assertion_text": "Greek Stress Testing is allowlisted for the ey bullets section by its canonical skill row; section eligibility narrows projection but does not authorize a claim.",
-      "assertion_basis": "source_field_derivation",
-      "assertion_basis_refs": [
-        "authority_reconciliation:graph_edges/edge:w3:skill_allowed_in_section:skill_risk_greek_stress_testing->section_ey_bullets",
-        "contract:edge_types/skill_allowed_in_section",
-        "endpoint:section_ey_bullets",
-        "ledger:graph_nodes/skill_risk_greek_stress_testing",
-        "ledger:skill_rows/skill_risk_greek_stress_testing/allowed_sections"
-      ],
-      "edge_semantic_status": "HARDENED",
-      "lifecycle_disposition": "ACTIVE_POLICY_GATED"
-    },
-    {
-      "edge_id": "edge:w3:skill_allowed_in_section:skill_risk_greek_stress_testing->section_ey_narrative",
-      "edge_type": "skill_allowed_in_section",
-      "source_node_id": "skill_risk_greek_stress_testing",
-      "target_node_id": "section_ey_narrative",
-      "rationale": "Allowed in ey_narrative",
-      "projection_behavior": "graph_traversal",
-      "external_claim_policy": "skill_projection_not_proof",
-      "validation_status": "validated",
-      "hardening_wave": "C03_CLUSTER_EMBEDDING_W3",
-      "edge_semantic_contract_version": "apps_rg.c03_graph_edge_semantic_contract.v1",
-      "canonical_assertion_text": "Greek Stress Testing is allowlisted for the ey narrative section by its canonical skill row; section eligibility narrows projection but does not authorize a claim.",
-      "assertion_basis": "source_field_derivation",
-      "assertion_basis_refs": [
-        "authority_reconciliation:graph_edges/edge:w3:skill_allowed_in_section:skill_risk_greek_stress_testing->section_ey_narrative",
-        "contract:edge_types/skill_allowed_in_section",
-        "endpoint:section_ey_narrative",
         "ledger:graph_nodes/skill_risk_greek_stress_testing",
         "ledger:skill_rows/skill_risk_greek_stress_testing/allowed_sections"
       ],
@@ -77820,6 +77030,232 @@
       ],
       "edge_semantic_status": "HARDENED",
       "lifecycle_disposition": "ACTIVE_POLICY_GATED"
+    },
+    {
+      "edge_id": "edge:w3:skill_projection_only_internal:skill_p2_gtm_presales_delivery_handoff->policy_external_claim_policy",
+      "edge_type": "skill_projection_only_internal",
+      "source_node_id": "skill_p2_gtm_presales_delivery_handoff",
+      "target_node_id": "policy_external_claim_policy",
+      "rationale": "Internal ranking only",
+      "projection_behavior": "graph_traversal",
+      "external_claim_policy": "skill_projection_not_proof",
+      "validation_status": "validated",
+      "hardening_wave": "C03_CLUSTER_EMBEDDING_W3",
+      "edge_semantic_contract_version": "apps_rg.c03_graph_edge_semantic_contract.v1",
+      "canonical_assertion_text": "Presales to Delivery Handoff is restricted by policy_external_claim_policy to internal ranking and traversal; this edge cannot authorize external resume language.",
+      "assertion_basis": "policy_predicate",
+      "assertion_basis_refs": [
+        "authority_reconciliation:graph_edges/edge:w3:skill_projection_only_internal:skill_p2_gtm_presales_delivery_handoff->policy_external_claim_policy",
+        "contract:edge_types/skill_projection_only_internal",
+        "ledger:graph_nodes/policy_external_claim_policy",
+        "ledger:graph_nodes/skill_p2_gtm_presales_delivery_handoff",
+        "ledger:skill_rows/skill_p2_gtm_presales_delivery_handoff/external_claim_policy"
+      ],
+      "edge_semantic_status": "HARDENED",
+      "lifecycle_disposition": "HELD_NON_ACTIVE_ENDPOINT"
+    },
+    {
+      "edge_id": "edge:w3:skill_projection_only_internal:skill_instruction_data_boundary_design->policy_external_claim_policy",
+      "edge_type": "skill_projection_only_internal",
+      "source_node_id": "skill_instruction_data_boundary_design",
+      "target_node_id": "policy_external_claim_policy",
+      "rationale": "Internal ranking only",
+      "projection_behavior": "graph_traversal",
+      "external_claim_policy": "skill_projection_not_proof",
+      "validation_status": "validated",
+      "hardening_wave": "C03_CLUSTER_EMBEDDING_W3",
+      "edge_semantic_contract_version": "apps_rg.c03_graph_edge_semantic_contract.v1",
+      "canonical_assertion_text": "Instruction data boundary design is restricted by policy_external_claim_policy to internal ranking and traversal; this edge cannot authorize external resume language.",
+      "assertion_basis": "policy_predicate",
+      "assertion_basis_refs": [
+        "authority_reconciliation:graph_edges/edge:w3:skill_projection_only_internal:skill_instruction_data_boundary_design->policy_external_claim_policy",
+        "contract:edge_types/skill_projection_only_internal",
+        "ledger:graph_nodes/policy_external_claim_policy",
+        "ledger:graph_nodes/skill_instruction_data_boundary_design",
+        "ledger:skill_rows/skill_instruction_data_boundary_design/external_claim_policy"
+      ],
+      "edge_semantic_status": "HARDENED",
+      "lifecycle_disposition": "HELD_NON_ACTIVE_ENDPOINT"
+    },
+    {
+      "edge_id": "edge:w3:skill_projection_only_internal:skill_provider_and_egress_governance->policy_external_claim_policy",
+      "edge_type": "skill_projection_only_internal",
+      "source_node_id": "skill_provider_and_egress_governance",
+      "target_node_id": "policy_external_claim_policy",
+      "rationale": "Internal ranking only",
+      "projection_behavior": "graph_traversal",
+      "external_claim_policy": "skill_projection_not_proof",
+      "validation_status": "validated",
+      "hardening_wave": "C03_CLUSTER_EMBEDDING_W3",
+      "edge_semantic_contract_version": "apps_rg.c03_graph_edge_semantic_contract.v1",
+      "canonical_assertion_text": "Provider and egress governance is restricted by policy_external_claim_policy to internal ranking and traversal; this edge cannot authorize external resume language.",
+      "assertion_basis": "policy_predicate",
+      "assertion_basis_refs": [
+        "authority_reconciliation:graph_edges/edge:w3:skill_projection_only_internal:skill_provider_and_egress_governance->policy_external_claim_policy",
+        "contract:edge_types/skill_projection_only_internal",
+        "ledger:graph_nodes/policy_external_claim_policy",
+        "ledger:graph_nodes/skill_provider_and_egress_governance",
+        "ledger:skill_rows/skill_provider_and_egress_governance/external_claim_policy"
+      ],
+      "edge_semantic_status": "HARDENED",
+      "lifecycle_disposition": "HELD_NON_ACTIVE_ENDPOINT"
+    },
+    {
+      "edge_id": "edge:w3:skill_projection_only_internal:skill_ibm_automated_release_pipelines->policy_external_claim_policy",
+      "edge_type": "skill_projection_only_internal",
+      "source_node_id": "skill_ibm_automated_release_pipelines",
+      "target_node_id": "policy_external_claim_policy",
+      "rationale": "Internal ranking only",
+      "projection_behavior": "graph_traversal",
+      "external_claim_policy": "skill_projection_not_proof",
+      "validation_status": "validated",
+      "hardening_wave": "C03_CLUSTER_EMBEDDING_W3",
+      "edge_semantic_contract_version": "apps_rg.c03_graph_edge_semantic_contract.v1",
+      "canonical_assertion_text": "Automated Release Pipelines is restricted by policy_external_claim_policy to internal ranking and traversal; this edge cannot authorize external resume language.",
+      "assertion_basis": "policy_predicate",
+      "assertion_basis_refs": [
+        "authority_reconciliation:graph_edges/edge:w3:skill_projection_only_internal:skill_ibm_automated_release_pipelines->policy_external_claim_policy",
+        "contract:edge_types/skill_projection_only_internal",
+        "ledger:graph_nodes/policy_external_claim_policy",
+        "ledger:graph_nodes/skill_ibm_automated_release_pipelines",
+        "ledger:skill_rows/skill_ibm_automated_release_pipelines/external_claim_policy"
+      ],
+      "edge_semantic_status": "HARDENED",
+      "lifecycle_disposition": "HELD_NON_ACTIVE_ENDPOINT"
+    },
+    {
+      "edge_id": "edge:w3:skill_projection_only_internal:skill_ibm_devsecops_pipeline_security->policy_external_claim_policy",
+      "edge_type": "skill_projection_only_internal",
+      "source_node_id": "skill_ibm_devsecops_pipeline_security",
+      "target_node_id": "policy_external_claim_policy",
+      "rationale": "Internal ranking only",
+      "projection_behavior": "graph_traversal",
+      "external_claim_policy": "skill_projection_not_proof",
+      "validation_status": "validated",
+      "hardening_wave": "C03_CLUSTER_EMBEDDING_W3",
+      "edge_semantic_contract_version": "apps_rg.c03_graph_edge_semantic_contract.v1",
+      "canonical_assertion_text": "DevSecOps Pipeline Security is restricted by policy_external_claim_policy to internal ranking and traversal; this edge cannot authorize external resume language.",
+      "assertion_basis": "policy_predicate",
+      "assertion_basis_refs": [
+        "authority_reconciliation:graph_edges/edge:w3:skill_projection_only_internal:skill_ibm_devsecops_pipeline_security->policy_external_claim_policy",
+        "contract:edge_types/skill_projection_only_internal",
+        "ledger:graph_nodes/policy_external_claim_policy",
+        "ledger:graph_nodes/skill_ibm_devsecops_pipeline_security",
+        "ledger:skill_rows/skill_ibm_devsecops_pipeline_security/external_claim_policy"
+      ],
+      "edge_semantic_status": "HARDENED",
+      "lifecycle_disposition": "HELD_NON_ACTIVE_ENDPOINT"
+    },
+    {
+      "edge_id": "edge:w3:skill_projection_only_internal:skill_ibm_watson_studio_analytics->policy_external_claim_policy",
+      "edge_type": "skill_projection_only_internal",
+      "source_node_id": "skill_ibm_watson_studio_analytics",
+      "target_node_id": "policy_external_claim_policy",
+      "rationale": "Internal ranking only",
+      "projection_behavior": "graph_traversal",
+      "external_claim_policy": "skill_projection_not_proof",
+      "validation_status": "validated",
+      "hardening_wave": "C03_CLUSTER_EMBEDDING_W3",
+      "edge_semantic_contract_version": "apps_rg.c03_graph_edge_semantic_contract.v1",
+      "canonical_assertion_text": "Watson Studio Analytics is restricted by policy_external_claim_policy to internal ranking and traversal; this edge cannot authorize external resume language.",
+      "assertion_basis": "policy_predicate",
+      "assertion_basis_refs": [
+        "authority_reconciliation:graph_edges/edge:w3:skill_projection_only_internal:skill_ibm_watson_studio_analytics->policy_external_claim_policy",
+        "contract:edge_types/skill_projection_only_internal",
+        "ledger:graph_nodes/policy_external_claim_policy",
+        "ledger:graph_nodes/skill_ibm_watson_studio_analytics",
+        "ledger:skill_rows/skill_ibm_watson_studio_analytics/external_claim_policy"
+      ],
+      "edge_semantic_status": "HARDENED",
+      "lifecycle_disposition": "HELD_NON_ACTIVE_ENDPOINT"
+    },
+    {
+      "edge_id": "edge:w3:projection_excludes_blocked_skill:skill_p2_gtm_presales_delivery_handoff->policy_external_claim_policy",
+      "edge_type": "projection_excludes_blocked_skill",
+      "source_node_id": "skill_p2_gtm_presales_delivery_handoff",
+      "target_node_id": "policy_external_claim_policy",
+      "rationale": "Block external: pending_source_internal_only",
+      "projection_behavior": "graph_traversal",
+      "external_claim_policy": "pending_source_internal_only",
+      "validation_status": "validated",
+      "hardening_wave": "C03_CLUSTER_EMBEDDING_W3",
+      "edge_semantic_contract_version": "apps_rg.c03_graph_edge_semantic_contract.v1",
+      "canonical_assertion_text": "Presales to Delivery Handoff is excluded from external projection under policy_external_claim_policy while its evidence or lifecycle status remains blocked or pending.",
+      "assertion_basis": "policy_predicate",
+      "assertion_basis_refs": [
+        "authority_reconciliation:graph_edges/edge:w3:projection_excludes_blocked_skill:skill_p2_gtm_presales_delivery_handoff->policy_external_claim_policy",
+        "contract:edge_types/projection_excludes_blocked_skill",
+        "ledger:graph_nodes/policy_external_claim_policy",
+        "ledger:graph_nodes/skill_p2_gtm_presales_delivery_handoff"
+      ],
+      "edge_semantic_status": "HARDENED",
+      "lifecycle_disposition": "HELD_NON_ACTIVE_ENDPOINT"
+    },
+    {
+      "edge_id": "edge:w3:projection_excludes_blocked_skill:skill_ibm_watson_studio_analytics->policy_external_claim_policy",
+      "edge_type": "projection_excludes_blocked_skill",
+      "source_node_id": "skill_ibm_watson_studio_analytics",
+      "target_node_id": "policy_external_claim_policy",
+      "rationale": "Block external: pending_source_internal_only",
+      "projection_behavior": "graph_traversal",
+      "external_claim_policy": "pending_source_internal_only",
+      "validation_status": "validated",
+      "hardening_wave": "C03_CLUSTER_EMBEDDING_W3",
+      "edge_semantic_contract_version": "apps_rg.c03_graph_edge_semantic_contract.v1",
+      "canonical_assertion_text": "Watson Studio Analytics is excluded from external projection under policy_external_claim_policy while its evidence or lifecycle status remains blocked or pending.",
+      "assertion_basis": "policy_predicate",
+      "assertion_basis_refs": [
+        "authority_reconciliation:graph_edges/edge:w3:projection_excludes_blocked_skill:skill_ibm_watson_studio_analytics->policy_external_claim_policy",
+        "contract:edge_types/projection_excludes_blocked_skill",
+        "ledger:graph_nodes/policy_external_claim_policy",
+        "ledger:graph_nodes/skill_ibm_watson_studio_analytics"
+      ],
+      "edge_semantic_status": "HARDENED",
+      "lifecycle_disposition": "HELD_NON_ACTIVE_ENDPOINT"
+    },
+    {
+      "edge_id": "edge:w3:projection_excludes_blocked_skill:skill_provider_and_egress_governance->policy_external_claim_policy",
+      "edge_type": "projection_excludes_blocked_skill",
+      "source_node_id": "skill_provider_and_egress_governance",
+      "target_node_id": "policy_external_claim_policy",
+      "rationale": "Block external: pending_source_internal_only",
+      "projection_behavior": "graph_traversal",
+      "external_claim_policy": "pending_source_internal_only",
+      "validation_status": "validated",
+      "hardening_wave": "C03_CLUSTER_EMBEDDING_W3",
+      "edge_semantic_contract_version": "apps_rg.c03_graph_edge_semantic_contract.v1",
+      "canonical_assertion_text": "Provider and egress governance is excluded from external projection under policy_external_claim_policy while its evidence or lifecycle status remains blocked or pending.",
+      "assertion_basis": "policy_predicate",
+      "assertion_basis_refs": [
+        "authority_reconciliation:graph_edges/edge:w3:projection_excludes_blocked_skill:skill_provider_and_egress_governance->policy_external_claim_policy",
+        "contract:edge_types/projection_excludes_blocked_skill",
+        "ledger:graph_nodes/policy_external_claim_policy",
+        "ledger:graph_nodes/skill_provider_and_egress_governance"
+      ],
+      "edge_semantic_status": "HARDENED",
+      "lifecycle_disposition": "HELD_NON_ACTIVE_ENDPOINT"
+    },
+    {
+      "edge_id": "edge:w3:projection_excludes_blocked_skill:skill_instruction_data_boundary_design->policy_external_claim_policy",
+      "edge_type": "projection_excludes_blocked_skill",
+      "source_node_id": "skill_instruction_data_boundary_design",
+      "target_node_id": "policy_external_claim_policy",
+      "rationale": "Block external: pending_source_internal_only",
+      "projection_behavior": "graph_traversal",
+      "external_claim_policy": "pending_source_internal_only",
+      "validation_status": "validated",
+      "hardening_wave": "C03_CLUSTER_EMBEDDING_W3",
+      "edge_semantic_contract_version": "apps_rg.c03_graph_edge_semantic_contract.v1",
+      "canonical_assertion_text": "Instruction data boundary design is excluded from external projection under policy_external_claim_policy while its evidence or lifecycle status remains blocked or pending.",
+      "assertion_basis": "policy_predicate",
+      "assertion_basis_refs": [
+        "authority_reconciliation:graph_edges/edge:w3:projection_excludes_blocked_skill:skill_instruction_data_boundary_design->policy_external_claim_policy",
+        "contract:edge_types/projection_excludes_blocked_skill",
+        "ledger:graph_nodes/policy_external_claim_policy",
+        "ledger:graph_nodes/skill_instruction_data_boundary_design"
+      ],
+      "edge_semantic_status": "HARDENED",
+      "lifecycle_disposition": "HELD_NON_ACTIVE_ENDPOINT"
     }
   ],
   "external_claim_policies": {
@@ -78465,7 +77901,7 @@
         "Risk-weighted routing posture with HITL escalation on high-stakes paths."
       ],
       "fact_id_links": [
-        "fact_governance_003"
+        "fact_slalom_010"
       ],
       "user_confirmed": false,
       "support_level": "DERIVED_SUPPORTED",
@@ -78599,7 +78035,7 @@
         "Multi-agent orchestration with managed workflow joins and checkpoints."
       ],
       "fact_id_links": [
-        "fact_engineering_platform_001"
+        "fact_slalom_001"
       ],
       "user_confirmed": false,
       "support_level": "DERIVED_SUPPORTED",
@@ -78943,6 +78379,7 @@
         "GraphRAG and dense/sparse retrieval design for evidence grounding."
       ],
       "fact_id_links": [
+        "fact_rag_insurance_001",
         "fact_engineering_platform_001",
         "fact_engineering_platform_005"
       ],
@@ -79024,7 +78461,7 @@
         "Metadata ACL and freshness filtering before context assembly."
       ],
       "fact_id_links": [
-        "fact_governance_003"
+        "fact_slalom_009"
       ],
       "user_confirmed": false,
       "support_level": "DERIVED_SUPPORTED",
@@ -79238,7 +78675,7 @@
         "Contradiction and lineage handling across archive variants and ledger rows."
       ],
       "fact_id_links": [
-        "fact_governance_002"
+        "fact_slalom_009"
       ],
       "user_confirmed": false,
       "support_level": "DERIVED_SUPPORTED",
@@ -79382,11 +78819,9 @@
       "source_snippets": [
         "Strict instruction vs data boundaries; JD/briefing targeting-only."
       ],
-      "fact_id_links": [
-        "fact_governance_003"
-      ],
+      "fact_id_links": [],
       "user_confirmed": false,
-      "support_level": "DERIVED_SUPPORTED",
+      "support_level": "INTERNAL_ONLY",
       "role_family_weights": {
         "ENGINEERING_PLATFORM": 1.0,
         "AI_SOLUTIONS_ARCHITECTURE": 0.95,
@@ -79406,12 +78841,12 @@
         "competencies",
         "unify_bullets"
       ],
-      "visibility_rule": "role_family_match",
+      "visibility_rule": "never_external",
       "evidence_risk": "low",
-      "activation_status": "ACTIVE",
+      "activation_status": "DRAFT",
       "human_confirmation_required": false,
       "projection_behavior": "rank_and_project_facts",
-      "external_claim_policy": "derived_supported_with_fact",
+      "external_claim_policy": "pending_source_internal_only",
       "ats_keywords": [
         "instruction",
         "data",
@@ -79782,7 +79217,7 @@
         "External egress control for provider calls and artifact writes."
       ],
       "fact_id_links": [
-        "fact_governance_004"
+        "fact_slalom_008"
       ],
       "user_confirmed": false,
       "support_level": "DERIVED_SUPPORTED",
@@ -79848,7 +79283,7 @@
         "Side-effect-bounded actions; no direct UWG/L4 write path from L2/L3/tools."
       ],
       "fact_id_links": [
-        "fact_engineering_platform_001"
+        "fact_slalom_011"
       ],
       "user_confirmed": false,
       "support_level": "DERIVED_SUPPORTED",
@@ -79916,7 +79351,7 @@
         "UWG/L4 write sovereignty: L2 proposes; Exit clears; no bypass durable writes."
       ],
       "fact_id_links": [
-        "fact_governance_003"
+        "fact_slalom_009"
       ],
       "user_confirmed": false,
       "support_level": "DERIVED_SUPPORTED",
@@ -80202,7 +79637,7 @@
         "Fail-closed gate semantics: UNKNOWN is never PASS."
       ],
       "fact_id_links": [
-        "fact_governance_003"
+        "fact_slalom_003"
       ],
       "user_confirmed": false,
       "support_level": "DERIVED_SUPPORTED",
@@ -80340,7 +79775,7 @@
         "X1D judges assess; X2 enforces; X3 aggregates exactly one disposition."
       ],
       "fact_id_links": [
-        "fact_governance_003"
+        "fact_slalom_010"
       ],
       "user_confirmed": false,
       "support_level": "DERIVED_SUPPORTED",
@@ -80472,7 +79907,7 @@
         "Exit disposition governance with single authoritative X3 outcome."
       ],
       "fact_id_links": [
-        "fact_governance_003"
+        "fact_slalom_010"
       ],
       "user_confirmed": false,
       "support_level": "DERIVED_SUPPORTED",
@@ -80669,7 +80104,7 @@
         "Policy-bound runtime aligned with constitutional rules and apps overlays."
       ],
       "fact_id_links": [
-        "fact_governance_003"
+        "fact_slalom_003"
       ],
       "user_confirmed": false,
       "support_level": "DERIVED_SUPPORTED",
@@ -80802,11 +80237,9 @@
       "source_snippets": [
         "Provider and egress governance for live vs mock generation paths."
       ],
-      "fact_id_links": [
-        "fact_governance_004"
-      ],
+      "fact_id_links": [],
       "user_confirmed": false,
-      "support_level": "DERIVED_SUPPORTED",
+      "support_level": "INTERNAL_ONLY",
       "role_family_weights": {
         "ENGINEERING_PLATFORM": 1.0,
         "AI_SOLUTIONS_ARCHITECTURE": 0.95,
@@ -80826,12 +80259,12 @@
         "competencies",
         "unify_bullets"
       ],
-      "visibility_rule": "role_family_match",
+      "visibility_rule": "never_external",
       "evidence_risk": "low",
-      "activation_status": "ACTIVE",
+      "activation_status": "DRAFT",
       "human_confirmation_required": false,
       "projection_behavior": "rank_and_project_facts",
-      "external_claim_policy": "derived_supported_with_fact",
+      "external_claim_policy": "pending_source_internal_only",
       "ats_keywords": [
         "provider",
         "egress",
@@ -80939,7 +80372,7 @@
         "Static governance drift detection via ADG violations and CI gates."
       ],
       "fact_id_links": [
-        "fact_governance_003"
+        "fact_slalom_012"
       ],
       "user_confirmed": false,
       "support_level": "DERIVED_SUPPORTED",
@@ -81153,7 +80586,7 @@
         "Receipt and artifact chain design with provenance discipline."
       ],
       "fact_id_links": [
-        "fact_governance_001"
+        "fact_slalom_009"
       ],
       "user_confirmed": false,
       "support_level": "DERIVED_SUPPORTED",
@@ -81220,7 +80653,7 @@
         "No-bypass proof controls: markers and narratives are not proof."
       ],
       "fact_id_links": [
-        "fact_governance_003"
+        "fact_slalom_009"
       ],
       "user_confirmed": false,
       "support_level": "INTERNAL_ONLY",
@@ -81356,7 +80789,7 @@
         "Learning firewall: promotion gates block weakening X2/X3/judges."
       ],
       "fact_id_links": [
-        "fact_governance_003"
+        "fact_slalom_012"
       ],
       "user_confirmed": false,
       "support_level": "DERIVED_SUPPORTED",
@@ -81422,7 +80855,7 @@
         "HITL escalation via Author-Gate packets and ask_user_question discipline."
       ],
       "fact_id_links": [
-        "fact_governance_002"
+        "fact_slalom_010"
       ],
       "user_confirmed": false,
       "support_level": "DERIVED_SUPPORTED",
@@ -81488,7 +80921,7 @@
         "Approval-gated workflows with wave lifecycle markers and human confirmation."
       ],
       "fact_id_links": [
-        "fact_governance_003"
+        "fact_slalom_010"
       ],
       "user_confirmed": false,
       "support_level": "DERIVED_SUPPORTED",
@@ -81555,7 +80988,7 @@
         "Human review freeze/resume for MEDIUM facts before external use."
       ],
       "fact_id_links": [
-        "fact_governance_002"
+        "fact_slalom_010"
       ],
       "user_confirmed": false,
       "support_level": "DERIVED_SUPPORTED",
@@ -81622,7 +81055,7 @@
         "Agent-to-human handoff design on confidence and policy triggers."
       ],
       "fact_id_links": [
-        "fact_governance_003"
+        "fact_slalom_010"
       ],
       "user_confirmed": false,
       "support_level": "DERIVED_SUPPORTED",
@@ -81689,7 +81122,7 @@
         "Confidence-based escalation for NEEDS_VERIFICATION and MEDIUM rows."
       ],
       "fact_id_links": [
-        "fact_governance_002"
+        "fact_slalom_010"
       ],
       "user_confirmed": false,
       "support_level": "DERIVED_SUPPORTED",
@@ -83544,7 +82977,7 @@
         "early_career": false
       },
       "archive_snippets": [
-        "Founded and led a cloud-native engineering firm",
+        "Co-founded and led a cloud-native engineering firm",
         "cloud-native architectures"
       ],
       "evidence_sources": [
@@ -84835,11 +84268,7 @@
       ],
       "allowed_sections": [
         "competencies",
-        "early_career_bullets",
-        "early_career_narrative",
         "executive_summary",
-        "ey_bullets",
-        "ey_narrative",
         "headline",
         "ibm_bullets",
         "ibm_narrative"
@@ -85496,8 +84925,7 @@
         "executive_summary",
         "ey_bullets",
         "ey_narrative",
-        "headline",
-        "ibm_bullets"
+        "headline"
       ],
       "visibility_rule": "role_family_match",
       "evidence_risk": "low",
@@ -88770,9 +88198,7 @@
     },
     {
       "skill_id": "skill_p2_gtm_presales_delivery_handoff",
-      "fact_id_links": [
-        "fact_consulting_002"
-      ],
+      "fact_id_links": [],
       "pillar": "pillar_gtm_presales_motion",
       "subpillar": "presales_to_delivery_handoff",
       "career_stage": "cross_career",
@@ -88783,7 +88209,7 @@
         "converting bespoke client delivery into reusable IP deployed across enterprise lines of business"
       ],
       "user_confirmed": true,
-      "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
+      "support_level": "INTERNAL_ONLY",
       "role_family_weights": {
         "CONSULTING_DELIVERY_LEADERSHIP": 1.0,
         "PRODUCT_TECHNICAL_STRATEGY": 1.0
@@ -88794,16 +88220,13 @@
         "Solution Accelerator"
       ],
       "forbidden_phrases": [],
-      "allowed_sections": [
-        "unify_bullets",
-        "unify_narrative"
-      ],
-      "visibility_rule": "role_family_match",
+      "allowed_sections": [],
+      "visibility_rule": "never_external",
       "evidence_risk": "low",
-      "activation_status": "ACTIVE_CONFIRMED",
+      "activation_status": "DRAFT",
       "human_confirmation_required": false,
-      "external_claim_policy": "external_resume_claim_requires_active_fact_or_confirmed_snippet",
-      "projection_behavior": "rank_and_project_facts",
+      "external_claim_policy": "pending_source_internal_only",
+      "projection_behavior": "internal_rank_only",
       "career_epoch": "epoch_partner_gtm_revenue_leadership",
       "domain_id": "domain_gtm_presales_motion",
       "domain": "Phase 2 GTM / Pre-Sales",
@@ -88819,8 +88242,8 @@
       "narrative_synthesis_guidance": "Synthesize only from linked fact_id_links and approved bundles; skill_id is not proof.",
       "claim_verification_policy": "External resume claims allowed only when external_claim_policy permits and fact_id backs metrics.",
       "zero_hallucination_guardrail": "Do not claim presales_to_delivery_handoff beyond repo evidence and linked facts; fail closed if proof missing.",
-      "confidence_grade": "HIGH",
-      "confidence_grade_derived": "HIGH",
+      "confidence_grade": "BLOCKED",
+      "confidence_grade_derived": "BLOCKED",
       "human_confirmed_archive_promotion": {
         "human_confirmed_by": "Amit Ayer",
         "human_confirmed_at": "2026-05-27T12:26:11Z",
@@ -88830,23 +88253,20 @@
         "override_reason": "draft_skill_triage_brown_wave_20260527",
         "author_gate_scope": "brown_relevant_archive_only"
       },
-      "primary_fact_id": "fact_consulting_002",
       "draft_skill_promotion_applied_at": "2026-05-27T12:26:11Z",
       "graph_hop_path": [
         "track_data_tech_cloud_ml",
         "epoch_partner_gtm_revenue_leadership",
-        "skill_p2_gtm_presales_delivery_handoff",
-        "fact_consulting_002"
+        "skill_p2_gtm_presales_delivery_handoff"
       ],
-      "link_class_by_fact": {
-        "fact_consulting_002": "primary"
-      },
-      "source_ledger_ref": "fact_consulting_002",
+      "link_class_by_fact": {},
+      "source_ledger_ref": "",
       "career_track_id": "TRACK_DATA_TECH_CLOUD_ML",
-      "retrieval_eligible": true,
+      "retrieval_eligible": false,
       "seniority_tier": "hands_on",
       "seniority_confirmed_by": "operator",
-      "seniority_confirmed_at": "2026-12-16T23:46:28Z"
+      "seniority_confirmed_at": "2026-12-16T23:46:28Z",
+      "retrieval_ineligibility_reason": "LIFECYCLE_NOT_ACTIVE"
     },
     {
       "skill_id": "skill_p2_tech_reference_architecture",
@@ -89519,7 +88939,7 @@
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json"
       ],
       "source_snippets": [
-        "Founded and led a cloud-native engineering firm modernizing legacy insurance technology stacks for middle-market insurers."
+        "Co-founded and led a cloud-native engineering firm modernizing legacy insurance technology stacks for middle-market insurers."
       ],
       "user_confirmed": false,
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
@@ -89757,8 +89177,7 @@
         "executive_summary",
         "ey_bullets",
         "ey_narrative",
-        "headline",
-        "unify_bullets"
+        "headline"
       ],
       "visibility_rule": "role_family_match",
       "evidence_risk": "high",
@@ -89870,8 +89289,8 @@
     {
       "skill_id": "skill_sr_regulated_financial_institutions_fluency",
       "fact_id_links": [
-        "fact_sales_accounts_003",
-        "fact_governance_003"
+        "fact_data_analytics_001",
+        "fact_sales_accounts_003"
       ],
       "pillar": "pillar_banking_platform_responsible_ai",
       "subpillar": "regulated_financial_institutions_fluency",
@@ -89880,7 +89299,7 @@
         "Amit Ayer Resume - Strategic Account Executive.txt"
       ],
       "source_snippets": [
-        "Regulatory IT transformations for top banks and insurers with Basel and CCAR compliance emphasis."
+        "Regulatory IT transformations for top banks and insurers with CCAR compliance emphasis."
       ],
       "user_confirmed": true,
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
@@ -89891,7 +89310,6 @@
       },
       "allowed_phrases": [
         "financial institutions",
-        "Basel",
         "CCAR",
         "regulatory IT",
         "insurers",
@@ -89936,18 +89354,19 @@
         "override_reason": "draft_skill_triage_brown_wave_20260527",
         "author_gate_scope": "brown_relevant_archive_only"
       },
-      "primary_fact_id": "fact_sales_accounts_003",
+      "primary_fact_id": "fact_data_analytics_001",
       "draft_skill_promotion_applied_at": "2026-05-27T12:26:11Z",
       "graph_hop_path": [
         "track_actuarial_risk_derivatives",
         "epoch_enterprise_risk_governance",
         "skill_sr_regulated_financial_institutions_fluency",
-        "fact_sales_accounts_003"
+        "fact_data_analytics_001"
       ],
       "link_class_by_fact": {
-        "fact_sales_accounts_003": "primary"
+        "fact_data_analytics_001": "primary",
+        "fact_sales_accounts_003": "supporting"
       },
-      "source_ledger_ref": "fact_sales_accounts_003",
+      "source_ledger_ref": "fact_data_analytics_001",
       "career_track_id": "TRACK_ACTUARIAL_RISK_DERIVATIVES",
       "retrieval_eligible": true,
       "seniority_tier": "executive",
@@ -90962,7 +90381,6 @@
         "Risk-weighted routing posture with HITL escalation on high-stakes paths."
       ],
       "fact_id_links": [
-        "fact_governance_003",
         "fact_slalom_010",
         "fact_slalom_003"
       ],
@@ -91013,12 +90431,12 @@
         "track_genai_agentic",
         "epoch_agentic_ai_runtime_architecture",
         "skill_risk_and_hitl_route_posture",
-        "fact_governance_003"
+        "fact_slalom_010"
       ],
       "link_class_by_fact": {
-        "fact_governance_003": "primary"
+        "fact_slalom_010": "primary"
       },
-      "source_ledger_ref": "fact_governance_003",
+      "source_ledger_ref": "fact_slalom_010",
       "retrieval_eligible": true,
       "seniority_tier": "hands_on",
       "seniority_confirmed_by": "operator",
@@ -91126,9 +90544,9 @@
         "Multi-agent orchestration with managed workflow joins and checkpoints."
       ],
       "fact_id_links": [
+        "fact_slalom_001",
         "fact_engineering_platform_001",
         "fact_slalom_012",
-        "fact_slalom_001",
         "fact_slalom_002"
       ],
       "user_confirmed": false,
@@ -91178,12 +90596,13 @@
         "track_genai_agentic",
         "epoch_agentic_ai_runtime_architecture",
         "skill_managed_workflow_orchestration",
-        "fact_engineering_platform_001"
+        "fact_slalom_001"
       ],
       "link_class_by_fact": {
-        "fact_engineering_platform_001": "primary"
+        "fact_slalom_001": "primary",
+        "fact_engineering_platform_001": "supporting"
       },
-      "source_ledger_ref": "fact_engineering_platform_001",
+      "source_ledger_ref": "fact_slalom_001",
       "retrieval_eligible": true,
       "seniority_tier": "hands_on",
       "seniority_confirmed_by": "operator",
@@ -91559,8 +90978,8 @@
         "GraphRAG and dense/sparse retrieval design for evidence grounding."
       ],
       "fact_id_links": [
-        "fact_engineering_platform_001",
         "fact_rag_insurance_001",
+        "fact_engineering_platform_001",
         "fact_slalom_005",
         "fact_slalom_009",
         "fact_slalom_011",
@@ -91625,18 +91044,19 @@
         ],
         "override_reason": "archive_snippet_verified_by_operator"
       },
-      "primary_fact_id": "fact_engineering_platform_001",
+      "primary_fact_id": "fact_rag_insurance_001",
       "operator_archive_promotion_applied_at": "2026-05-27T12:29:57Z",
       "graph_hop_path": [
         "track_genai_agentic",
         "epoch_agentic_ai_runtime_architecture",
         "skill_dense_sparse_exact_retrieval_design",
-        "fact_engineering_platform_001"
+        "fact_rag_insurance_001"
       ],
       "link_class_by_fact": {
-        "fact_engineering_platform_001": "primary"
+        "fact_rag_insurance_001": "primary",
+        "fact_engineering_platform_001": "supporting"
       },
-      "source_ledger_ref": "fact_engineering_platform_001",
+      "source_ledger_ref": "fact_rag_insurance_001",
       "retrieval_eligible": true,
       "seniority_tier": "hands_on",
       "seniority_confirmed_by": "operator",
@@ -91664,7 +91084,6 @@
         "Metadata ACL and freshness filtering before context assembly."
       ],
       "fact_id_links": [
-        "fact_governance_003",
         "fact_slalom_009",
         "fact_slalom_011"
       ],
@@ -91714,12 +91133,12 @@
         "track_genai_agentic",
         "epoch_agentic_ai_runtime_architecture",
         "skill_metadata_acl_freshness_filtering",
-        "fact_governance_003"
+        "fact_slalom_009"
       ],
       "link_class_by_fact": {
-        "fact_governance_003": "primary"
+        "fact_slalom_009": "primary"
       },
-      "source_ledger_ref": "fact_governance_003",
+      "source_ledger_ref": "fact_slalom_009",
       "retrieval_eligible": true,
       "seniority_tier": "hands_on",
       "seniority_confirmed_by": "operator",
@@ -91927,8 +91346,8 @@
         "Contradiction and lineage handling across archive variants and ledger rows."
       ],
       "fact_id_links": [
-        "fact_governance_002",
         "fact_slalom_009",
+        "fact_governance_002",
         "fact_slalom_011"
       ],
       "user_confirmed": false,
@@ -91977,12 +91396,13 @@
         "track_genai_agentic",
         "epoch_agentic_ai_runtime_architecture",
         "skill_contradiction_and_lineage_handling",
-        "fact_governance_002"
+        "fact_slalom_009"
       ],
       "link_class_by_fact": {
-        "fact_governance_002": "primary"
+        "fact_slalom_009": "primary",
+        "fact_governance_002": "supporting"
       },
-      "source_ledger_ref": "fact_governance_002",
+      "source_ledger_ref": "fact_slalom_009",
       "retrieval_eligible": true,
       "seniority_tier": "hands_on",
       "seniority_confirmed_by": "operator",
@@ -92103,11 +91523,9 @@
       "source_snippets": [
         "Strict instruction vs data boundaries; JD/briefing targeting-only."
       ],
-      "fact_id_links": [
-        "fact_governance_003"
-      ],
+      "fact_id_links": [],
       "user_confirmed": false,
-      "support_level": "DERIVED_SUPPORTED",
+      "support_level": "INTERNAL_ONLY",
       "role_family_weights": {
         "ENGINEERING_PLATFORM": 1.0,
         "AI_SOLUTIONS_ARCHITECTURE": 0.95,
@@ -92127,12 +91545,12 @@
         "executive_summary",
         "unify_bullets"
       ],
-      "visibility_rule": "role_family_match",
+      "visibility_rule": "never_external",
       "evidence_risk": "low",
-      "activation_status": "ACTIVE",
+      "activation_status": "DRAFT",
       "human_confirmation_required": false,
-      "projection_behavior": "rank_and_project_facts",
-      "external_claim_policy": "derived_supported_with_fact",
+      "projection_behavior": "internal_rank_only",
+      "external_claim_policy": "pending_source_internal_only",
       "ats_keywords": [
         "instruction",
         "data",
@@ -92145,22 +91563,20 @@
       "claim_verification_policy": "External resume claims allowed only when external_claim_policy permits and fact_id backs metrics.",
       "zero_hallucination_guardrail": "Do not claim Instruction data boundary design beyond repo evidence and linked facts; fail closed if proof missing.",
       "career_track_id": "TRACK_GENAI_AGENTIC",
-      "confidence_grade": "MEDIUM",
-      "confidence_grade_derived": "MEDIUM",
+      "confidence_grade": "BLOCKED",
+      "confidence_grade_derived": "BLOCKED",
       "graph_hop_path": [
         "track_genai_agentic",
         "epoch_agentic_ai_runtime_architecture",
-        "skill_instruction_data_boundary_design",
-        "fact_governance_003"
+        "skill_instruction_data_boundary_design"
       ],
-      "link_class_by_fact": {
-        "fact_governance_003": "primary"
-      },
-      "source_ledger_ref": "fact_governance_003",
-      "retrieval_eligible": true,
+      "link_class_by_fact": {},
+      "source_ledger_ref": "",
+      "retrieval_eligible": false,
       "seniority_tier": "hands_on",
       "seniority_confirmed_by": "operator",
-      "seniority_confirmed_at": "2026-12-16T23:46:28Z"
+      "seniority_confirmed_at": "2026-12-16T23:46:28Z",
+      "retrieval_ineligibility_reason": "LIFECYCLE_NOT_ACTIVE"
     },
     {
       "skill_id": "skill_authority_ordered_prompt_packaging",
@@ -92604,9 +92020,8 @@
         "External egress control for provider calls and artifact writes."
       ],
       "fact_id_links": [
-        "fact_governance_004",
-        "fact_slalom_007",
-        "fact_slalom_008"
+        "fact_slalom_008",
+        "fact_slalom_007"
       ],
       "user_confirmed": false,
       "support_level": "DERIVED_SUPPORTED",
@@ -92654,12 +92069,12 @@
         "track_genai_agentic",
         "epoch_agentic_ai_runtime_architecture",
         "skill_external_egress_control",
-        "fact_governance_004"
+        "fact_slalom_008"
       ],
       "link_class_by_fact": {
-        "fact_governance_004": "primary"
+        "fact_slalom_008": "primary"
       },
-      "source_ledger_ref": "fact_governance_004",
+      "source_ledger_ref": "fact_slalom_008",
       "retrieval_eligible": true,
       "seniority_tier": "hands_on",
       "seniority_confirmed_by": "operator",
@@ -92687,9 +92102,9 @@
         "Side-effect-bounded actions; no direct UWG/L4 write path from L2/L3/tools."
       ],
       "fact_id_links": [
+        "fact_slalom_011",
         "fact_engineering_platform_001",
-        "fact_slalom_009",
-        "fact_slalom_011"
+        "fact_slalom_009"
       ],
       "user_confirmed": false,
       "support_level": "DERIVED_SUPPORTED",
@@ -92739,12 +92154,13 @@
         "track_genai_agentic",
         "epoch_agentic_ai_runtime_architecture",
         "skill_side_effect_bounded_action_design",
-        "fact_engineering_platform_001"
+        "fact_slalom_011"
       ],
       "link_class_by_fact": {
-        "fact_engineering_platform_001": "primary"
+        "fact_slalom_011": "primary",
+        "fact_engineering_platform_001": "supporting"
       },
-      "source_ledger_ref": "fact_engineering_platform_001",
+      "source_ledger_ref": "fact_slalom_011",
       "retrieval_eligible": true,
       "seniority_tier": "hands_on",
       "seniority_confirmed_by": "operator",
@@ -92772,7 +92188,6 @@
         "UWG/L4 write sovereignty: L2 proposes; Exit clears; no bypass durable writes."
       ],
       "fact_id_links": [
-        "fact_governance_003",
         "fact_slalom_009",
         "fact_slalom_011"
       ],
@@ -92823,12 +92238,12 @@
         "track_genai_agentic",
         "epoch_agentic_ai_runtime_architecture",
         "skill_no_direct_write_runtime_design",
-        "fact_governance_003"
+        "fact_slalom_009"
       ],
       "link_class_by_fact": {
-        "fact_governance_003": "primary"
+        "fact_slalom_009": "primary"
       },
-      "source_ledger_ref": "fact_governance_003",
+      "source_ledger_ref": "fact_slalom_009",
       "retrieval_eligible": true,
       "seniority_tier": "hands_on",
       "seniority_confirmed_by": "operator",
@@ -93129,7 +92544,6 @@
         "Fail-closed gate semantics: UNKNOWN is never PASS."
       ],
       "fact_id_links": [
-        "fact_governance_003",
         "fact_slalom_003",
         "fact_slalom_010"
       ],
@@ -93180,12 +92594,12 @@
         "track_genai_agentic",
         "epoch_agentic_ai_runtime_architecture",
         "skill_fail_closed_gate_semantics",
-        "fact_governance_003"
+        "fact_slalom_003"
       ],
       "link_class_by_fact": {
-        "fact_governance_003": "primary"
+        "fact_slalom_003": "primary"
       },
-      "source_ledger_ref": "fact_governance_003",
+      "source_ledger_ref": "fact_slalom_003",
       "retrieval_eligible": true,
       "seniority_tier": "hands_on",
       "seniority_confirmed_by": "operator",
@@ -93298,7 +92712,6 @@
         "X1D judges assess; X2 enforces; X3 aggregates exactly one disposition."
       ],
       "fact_id_links": [
-        "fact_governance_003",
         "fact_slalom_010",
         "fact_slalom_003"
       ],
@@ -93347,12 +92760,12 @@
         "track_genai_agentic",
         "epoch_agentic_ai_runtime_architecture",
         "skill_x1_x2_x3_exit_control",
-        "fact_governance_003"
+        "fact_slalom_010"
       ],
       "link_class_by_fact": {
-        "fact_governance_003": "primary"
+        "fact_slalom_010": "primary"
       },
-      "source_ledger_ref": "fact_governance_003",
+      "source_ledger_ref": "fact_slalom_010",
       "retrieval_eligible": true,
       "operator_hold_mode": "INTERNAL_ONLY"
     },
@@ -93462,7 +92875,6 @@
         "Exit disposition governance with single authoritative X3 outcome."
       ],
       "fact_id_links": [
-        "fact_governance_003",
         "fact_slalom_010",
         "fact_slalom_003"
       ],
@@ -93512,12 +92924,12 @@
         "track_genai_agentic",
         "epoch_agentic_ai_runtime_architecture",
         "skill_exit_disposition_governance",
-        "fact_governance_003"
+        "fact_slalom_010"
       ],
       "link_class_by_fact": {
-        "fact_governance_003": "primary"
+        "fact_slalom_010": "primary"
       },
-      "source_ledger_ref": "fact_governance_003",
+      "source_ledger_ref": "fact_slalom_010",
       "retrieval_eligible": true,
       "seniority_tier": "hands_on",
       "seniority_confirmed_by": "operator",
@@ -93703,7 +93115,6 @@
         "Policy-bound runtime aligned with constitutional rules and apps overlays."
       ],
       "fact_id_links": [
-        "fact_governance_003",
         "fact_slalom_003",
         "fact_slalom_012",
         "fact_slalom_001",
@@ -93756,12 +93167,12 @@
         "track_genai_agentic",
         "epoch_agentic_ai_runtime_architecture",
         "skill_policy_bound_runtime_design",
-        "fact_governance_003"
+        "fact_slalom_003"
       ],
       "link_class_by_fact": {
-        "fact_governance_003": "primary"
+        "fact_slalom_003": "primary"
       },
-      "source_ledger_ref": "fact_governance_003",
+      "source_ledger_ref": "fact_slalom_003",
       "retrieval_eligible": true,
       "seniority_tier": "hands_on",
       "seniority_confirmed_by": "operator",
@@ -93868,11 +93279,9 @@
       "source_snippets": [
         "Provider and egress governance for live vs mock generation paths."
       ],
-      "fact_id_links": [
-        "fact_governance_004"
-      ],
+      "fact_id_links": [],
       "user_confirmed": false,
-      "support_level": "DERIVED_SUPPORTED",
+      "support_level": "INTERNAL_ONLY",
       "role_family_weights": {
         "ENGINEERING_PLATFORM": 1.0,
         "AI_SOLUTIONS_ARCHITECTURE": 0.95,
@@ -93892,12 +93301,12 @@
         "executive_summary",
         "unify_bullets"
       ],
-      "visibility_rule": "role_family_match",
+      "visibility_rule": "never_external",
       "evidence_risk": "low",
-      "activation_status": "ACTIVE",
+      "activation_status": "DRAFT",
       "human_confirmation_required": false,
-      "projection_behavior": "rank_and_project_facts",
-      "external_claim_policy": "derived_supported_with_fact",
+      "projection_behavior": "internal_rank_only",
+      "external_claim_policy": "pending_source_internal_only",
       "ats_keywords": [
         "provider",
         "egress",
@@ -93909,22 +93318,20 @@
       "claim_verification_policy": "External resume claims allowed only when external_claim_policy permits and fact_id backs metrics.",
       "zero_hallucination_guardrail": "Do not claim Provider and egress governance beyond repo evidence and linked facts; fail closed if proof missing.",
       "career_track_id": "TRACK_GENAI_AGENTIC",
-      "confidence_grade": "MEDIUM",
-      "confidence_grade_derived": "MEDIUM",
+      "confidence_grade": "BLOCKED",
+      "confidence_grade_derived": "BLOCKED",
       "graph_hop_path": [
         "track_genai_agentic",
         "epoch_agentic_ai_runtime_architecture",
-        "skill_provider_and_egress_governance",
-        "fact_governance_004"
+        "skill_provider_and_egress_governance"
       ],
-      "link_class_by_fact": {
-        "fact_governance_004": "primary"
-      },
-      "source_ledger_ref": "fact_governance_004",
-      "retrieval_eligible": true,
+      "link_class_by_fact": {},
+      "source_ledger_ref": "",
+      "retrieval_eligible": false,
       "seniority_tier": "hands_on",
       "seniority_confirmed_by": "operator",
-      "seniority_confirmed_at": "2026-12-16T23:46:28Z"
+      "seniority_confirmed_at": "2026-12-16T23:46:28Z",
+      "retrieval_ineligibility_reason": "LIFECYCLE_NOT_ACTIVE"
     },
     {
       "skill_id": "skill_human_review_reclearance_controls",
@@ -94032,7 +93439,6 @@
         "Static governance drift detection via ADG violations and CI gates."
       ],
       "fact_id_links": [
-        "fact_governance_003",
         "fact_slalom_012",
         "fact_slalom_001",
         "fact_slalom_002"
@@ -94084,12 +93490,12 @@
         "track_genai_agentic",
         "epoch_agentic_ai_runtime_architecture",
         "skill_static_governance_drift_detection",
-        "fact_governance_003"
+        "fact_slalom_012"
       ],
       "link_class_by_fact": {
-        "fact_governance_003": "primary"
+        "fact_slalom_012": "primary"
       },
-      "source_ledger_ref": "fact_governance_003",
+      "source_ledger_ref": "fact_slalom_012",
       "retrieval_eligible": true,
       "seniority_tier": "hands_on",
       "seniority_confirmed_by": "operator",
@@ -94302,8 +93708,8 @@
         "Receipt and artifact chain design with provenance discipline."
       ],
       "fact_id_links": [
-        "fact_governance_001",
         "fact_slalom_009",
+        "fact_governance_001",
         "fact_slalom_011"
       ],
       "user_confirmed": false,
@@ -94353,12 +93759,13 @@
         "track_genai_agentic",
         "epoch_agentic_ai_runtime_architecture",
         "skill_receipt_and_artifact_chain_design",
-        "fact_governance_001"
+        "fact_slalom_009"
       ],
       "link_class_by_fact": {
-        "fact_governance_001": "primary"
+        "fact_slalom_009": "primary",
+        "fact_governance_001": "supporting"
       },
-      "source_ledger_ref": "fact_governance_001",
+      "source_ledger_ref": "fact_slalom_009",
       "retrieval_eligible": true,
       "seniority_tier": "hands_on",
       "seniority_confirmed_by": "operator",
@@ -94386,7 +93793,6 @@
         "No-bypass proof controls: markers and narratives are not proof."
       ],
       "fact_id_links": [
-        "fact_governance_003",
         "fact_slalom_009",
         "fact_slalom_011"
       ],
@@ -94436,12 +93842,12 @@
         "track_genai_agentic",
         "epoch_agentic_ai_runtime_architecture",
         "skill_no_bypass_proof_controls",
-        "fact_governance_003"
+        "fact_slalom_009"
       ],
       "link_class_by_fact": {
-        "fact_governance_003": "primary"
+        "fact_slalom_009": "primary"
       },
-      "source_ledger_ref": "fact_governance_003",
+      "source_ledger_ref": "fact_slalom_009",
       "retrieval_eligible": false,
       "operator_hygiene_decision": "INTERNAL_ONLY",
       "operator_hold_mode": "INTERNAL_ONLY",
@@ -94554,7 +93960,6 @@
         "Learning firewall: promotion gates block weakening X2/X3/judges."
       ],
       "fact_id_links": [
-        "fact_governance_003",
         "fact_slalom_012",
         "fact_slalom_001",
         "fact_slalom_002"
@@ -94605,12 +94010,12 @@
         "track_genai_agentic",
         "epoch_agentic_ai_runtime_architecture",
         "skill_learning_firewall_controls",
-        "fact_governance_003"
+        "fact_slalom_012"
       ],
       "link_class_by_fact": {
-        "fact_governance_003": "primary"
+        "fact_slalom_012": "primary"
       },
-      "source_ledger_ref": "fact_governance_003",
+      "source_ledger_ref": "fact_slalom_012",
       "retrieval_eligible": true,
       "seniority_tier": "hands_on",
       "seniority_confirmed_by": "operator",
@@ -94638,8 +94043,8 @@
         "HITL escalation via Author-Gate packets and ask_user_question discipline."
       ],
       "fact_id_links": [
-        "fact_governance_002",
         "fact_slalom_010",
+        "fact_governance_002",
         "fact_slalom_003"
       ],
       "user_confirmed": false,
@@ -94689,12 +94094,13 @@
         "track_genai_agentic",
         "epoch_agentic_ai_runtime_architecture",
         "skill_hitl_escalation_architecture",
-        "fact_governance_002"
+        "fact_slalom_010"
       ],
       "link_class_by_fact": {
-        "fact_governance_002": "primary"
+        "fact_slalom_010": "primary",
+        "fact_governance_002": "supporting"
       },
-      "source_ledger_ref": "fact_governance_002",
+      "source_ledger_ref": "fact_slalom_010",
       "retrieval_eligible": true,
       "seniority_tier": "hands_on",
       "seniority_confirmed_by": "operator",
@@ -94722,7 +94128,6 @@
         "Approval-gated workflows with wave lifecycle markers and human confirmation."
       ],
       "fact_id_links": [
-        "fact_governance_003",
         "fact_slalom_010",
         "fact_slalom_003"
       ],
@@ -94773,12 +94178,12 @@
         "track_genai_agentic",
         "epoch_agentic_ai_runtime_architecture",
         "skill_approval_gated_workflow_design",
-        "fact_governance_003"
+        "fact_slalom_010"
       ],
       "link_class_by_fact": {
-        "fact_governance_003": "primary"
+        "fact_slalom_010": "primary"
       },
-      "source_ledger_ref": "fact_governance_003",
+      "source_ledger_ref": "fact_slalom_010",
       "retrieval_eligible": true,
       "seniority_tier": "hands_on",
       "seniority_confirmed_by": "operator",
@@ -94806,8 +94211,8 @@
         "Human review freeze/resume for MEDIUM facts before external use."
       ],
       "fact_id_links": [
-        "fact_governance_002",
         "fact_slalom_010",
+        "fact_governance_002",
         "fact_slalom_003"
       ],
       "user_confirmed": false,
@@ -94857,12 +94262,13 @@
         "track_genai_agentic",
         "epoch_agentic_ai_runtime_architecture",
         "skill_human_review_freeze_and_resume",
-        "fact_governance_002"
+        "fact_slalom_010"
       ],
       "link_class_by_fact": {
-        "fact_governance_002": "primary"
+        "fact_slalom_010": "primary",
+        "fact_governance_002": "supporting"
       },
-      "source_ledger_ref": "fact_governance_002",
+      "source_ledger_ref": "fact_slalom_010",
       "retrieval_eligible": true,
       "seniority_tier": "hands_on",
       "seniority_confirmed_by": "operator",
@@ -94890,7 +94296,6 @@
         "Agent-to-human handoff design on confidence and policy triggers."
       ],
       "fact_id_links": [
-        "fact_governance_003",
         "fact_slalom_010",
         "fact_slalom_003"
       ],
@@ -94941,12 +94346,12 @@
         "track_genai_agentic",
         "epoch_agentic_ai_runtime_architecture",
         "skill_agent_to_human_handoff_design",
-        "fact_governance_003"
+        "fact_slalom_010"
       ],
       "link_class_by_fact": {
-        "fact_governance_003": "primary"
+        "fact_slalom_010": "primary"
       },
-      "source_ledger_ref": "fact_governance_003",
+      "source_ledger_ref": "fact_slalom_010",
       "retrieval_eligible": true,
       "seniority_tier": "hands_on",
       "seniority_confirmed_by": "operator",
@@ -94974,8 +94379,8 @@
         "Confidence-based escalation for NEEDS_VERIFICATION and MEDIUM rows."
       ],
       "fact_id_links": [
-        "fact_governance_002",
         "fact_slalom_010",
+        "fact_governance_002",
         "fact_slalom_003"
       ],
       "user_confirmed": false,
@@ -95025,12 +94430,13 @@
         "track_genai_agentic",
         "epoch_agentic_ai_runtime_architecture",
         "skill_confidence_based_escalation",
-        "fact_governance_002"
+        "fact_slalom_010"
       ],
       "link_class_by_fact": {
-        "fact_governance_002": "primary"
+        "fact_slalom_010": "primary",
+        "fact_governance_002": "supporting"
       },
-      "source_ledger_ref": "fact_governance_002",
+      "source_ledger_ref": "fact_slalom_010",
       "retrieval_eligible": true,
       "seniority_tier": "hands_on",
       "seniority_confirmed_by": "operator",
@@ -96092,7 +95498,6 @@
     {
       "skill_id": "skill_watson_studio_fraud_aml",
       "fact_id_links": [
-        "fact_quant_hpc_004",
         "fact_solutions_002"
       ],
       "pillar": "pillar_banking_platform_responsible_ai",
@@ -96165,13 +95570,12 @@
       "graph_hop_path": [
         "epoch_ibm_client_partner_consulting",
         "skill_watson_studio_fraud_aml",
-        "fact_quant_hpc_004"
+        "fact_solutions_002"
       ],
       "link_class_by_fact": {
-        "fact_quant_hpc_004": "primary",
-        "fact_solutions_002": "supporting"
+        "fact_solutions_002": "primary"
       },
-      "source_ledger_ref": "fact_quant_hpc_004",
+      "source_ledger_ref": "fact_solutions_002",
       "retrieval_eligible": true,
       "human_confirmed_fact_links": [
         {
@@ -96453,7 +95857,7 @@
     {
       "skill_id": "skill_ibm_automated_release_pipelines",
       "fact_id_links": [
-        "fact_engineering_platform_004"
+        "exp_ibm_001"
       ],
       "pillar": "pillar_interoperability_integration_ecosystem",
       "subpillar": "automated_release_pipelines",
@@ -96476,7 +95880,7 @@
         "sig_comp_002"
       ],
       "user_confirmed": false,
-      "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
+      "support_level": "INTERNAL_ONLY",
       "role_family_weights": {
         "ENGINEERING_PLATFORM": 1.0,
         "AI_GOVERNANCE_RISK": 0.8,
@@ -96498,12 +95902,12 @@
         "ibm_bullets",
         "ibm_narrative"
       ],
-      "visibility_rule": "role_family_match",
+      "visibility_rule": "never_external",
       "evidence_risk": "low",
       "activation_status": "ACTIVE",
       "human_confirmation_required": false,
-      "external_claim_policy": "external_resume_claim_requires_active_fact_or_confirmed_snippet",
-      "projection_behavior": "rank_and_project_facts",
+      "external_claim_policy": "pending_source_internal_only",
+      "projection_behavior": "internal_rank_only",
       "career_epoch": "epoch_cloud_data_platform_engineering",
       "career_track_id": "TRACK_DATA_TECH_CLOUD_ML",
       "domain_id": "domain_interoperability_integration_ecosystem",
@@ -96529,27 +95933,30 @@
       "narrative_synthesis_guidance": "Synthesize from IBM-employer archive snippets and approved bundles; skill_id is not proof. No archive prose recitation.",
       "claim_verification_policy": "External resume claims allowed only when external_claim_policy permits and fact_id backs metrics.",
       "zero_hallucination_guardrail": "Do not claim automated_release_pipelines beyond repo evidence and linked facts; fail closed if proof missing.",
-      "confidence_grade": "MEDIUM",
-      "confidence_grade_derived": "HIGH",
+      "confidence_grade": "BLOCKED",
+      "confidence_grade_derived": "BLOCKED",
       "graph_hop_path": [
         "track_data_tech_cloud_ml",
         "epoch_cloud_data_platform_engineering",
         "skill_ibm_automated_release_pipelines",
-        "fact_engineering_platform_004"
+        "exp_ibm_001"
       ],
       "link_class_by_fact": {
-        "fact_engineering_platform_004": "primary"
+        "exp_ibm_001": "primary"
       },
-      "source_ledger_ref": "fact_engineering_platform_004",
-      "retrieval_eligible": true,
+      "source_ledger_ref": "",
+      "retrieval_eligible": false,
       "seniority_tier": "hands_on",
       "seniority_confirmed_by": "operator",
-      "seniority_confirmed_at": "2026-12-16T23:46:28Z"
+      "seniority_confirmed_at": "2026-12-16T23:46:28Z",
+      "operator_hold_mode": "INTERNAL_ONLY",
+      "hold_reason": "No fact in the career ledger states this work at IBM. exp_ibm_001 only names the job. Held on 12/23/2026 until the operator supplies or confirms a fact.",
+      "retrieval_ineligibility_reason": "NOT_EXTERNAL_CLAIM_ELIGIBLE"
     },
     {
       "skill_id": "skill_ibm_devsecops_pipeline_security",
       "fact_id_links": [
-        "fact_engineering_platform_004"
+        "exp_ibm_001"
       ],
       "pillar": "pillar_interoperability_integration_ecosystem",
       "subpillar": "devsecops_pipeline_security",
@@ -96572,7 +95979,7 @@
         "sig_comp_002"
       ],
       "user_confirmed": false,
-      "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
+      "support_level": "INTERNAL_ONLY",
       "role_family_weights": {
         "ENGINEERING_PLATFORM": 1.0,
         "AI_GOVERNANCE_RISK": 0.9,
@@ -96596,12 +96003,12 @@
         "ibm_bullets",
         "ibm_narrative"
       ],
-      "visibility_rule": "role_family_match",
+      "visibility_rule": "never_external",
       "evidence_risk": "low",
       "activation_status": "ACTIVE",
       "human_confirmation_required": false,
-      "external_claim_policy": "external_resume_claim_requires_active_fact_or_confirmed_snippet",
-      "projection_behavior": "rank_and_project_facts",
+      "external_claim_policy": "pending_source_internal_only",
+      "projection_behavior": "internal_rank_only",
       "career_epoch": "epoch_cloud_data_platform_engineering",
       "career_track_id": "TRACK_DATA_TECH_CLOUD_ML",
       "domain_id": "domain_interoperability_integration_ecosystem",
@@ -96627,22 +96034,25 @@
       "narrative_synthesis_guidance": "Synthesize from IBM-employer archive snippets; do not use overloaded 40%/35%/15% metrics unanchored.",
       "claim_verification_policy": "External resume claims allowed only when external_claim_policy permits and fact_id backs metrics.",
       "zero_hallucination_guardrail": "Do not claim DevSecOps beyond repo evidence and linked facts; fail closed if proof missing.",
-      "confidence_grade": "MEDIUM",
-      "confidence_grade_derived": "HIGH",
+      "confidence_grade": "BLOCKED",
+      "confidence_grade_derived": "BLOCKED",
       "graph_hop_path": [
         "track_data_tech_cloud_ml",
         "epoch_cloud_data_platform_engineering",
         "skill_ibm_devsecops_pipeline_security",
-        "fact_engineering_platform_004"
+        "exp_ibm_001"
       ],
       "link_class_by_fact": {
-        "fact_engineering_platform_004": "primary"
+        "exp_ibm_001": "primary"
       },
-      "source_ledger_ref": "fact_engineering_platform_004",
-      "retrieval_eligible": true,
+      "source_ledger_ref": "",
+      "retrieval_eligible": false,
       "seniority_tier": "hands_on",
       "seniority_confirmed_by": "operator",
-      "seniority_confirmed_at": "2026-12-16T23:46:28Z"
+      "seniority_confirmed_at": "2026-12-16T23:46:28Z",
+      "operator_hold_mode": "INTERNAL_ONLY",
+      "hold_reason": "No fact in the career ledger states this work at IBM. exp_ibm_001 only names the job. Held on 12/23/2026 until the operator supplies or confirms a fact.",
+      "retrieval_ineligibility_reason": "NOT_EXTERNAL_CLAIM_ELIGIBLE"
     },
     {
       "skill_id": "skill_ibm_metadata_audit_rbac",
@@ -96746,9 +96156,7 @@
     },
     {
       "skill_id": "skill_ibm_watson_studio_analytics",
-      "fact_id_links": [
-        "fact_engineering_platform_004"
-      ],
+      "fact_id_links": [],
       "pillar": "pillar_banking_platform_responsible_ai",
       "subpillar": "watson_studio_analytics",
       "career_stage": "senior",
@@ -96765,7 +96173,7 @@
         "sig_ibm_010"
       ],
       "user_confirmed": true,
-      "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
+      "support_level": "INTERNAL_ONLY",
       "role_family_weights": {
         "BANKING_PLATFORM_AI": 1.0,
         "AI_GOVERNANCE_RISK": 0.8
@@ -96782,12 +96190,12 @@
         "ibm_bullets",
         "ibm_narrative"
       ],
-      "visibility_rule": "role_family_match",
+      "visibility_rule": "never_external",
       "evidence_risk": "medium",
-      "activation_status": "ACTIVE",
+      "activation_status": "DRAFT",
       "human_confirmation_required": false,
-      "external_claim_policy": "external_resume_claim_requires_active_fact_or_confirmed_snippet",
-      "projection_behavior": "rank_and_project_facts",
+      "external_claim_policy": "pending_source_internal_only",
+      "projection_behavior": "internal_rank_only",
       "career_epoch": "epoch_cloud_data_platform_engineering",
       "career_track_id": "TRACK_DATA_TECH_CLOUD_ML",
       "domain_id": "domain_banking_platform_responsible_ai",
@@ -96812,22 +96220,20 @@
       "narrative_synthesis_guidance": "Synthesize from single source (Head of Customer Success); verify before use.",
       "claim_verification_policy": "External resume claims allowed only when external_claim_policy permits and fact_id backs metrics.",
       "zero_hallucination_guardrail": "Do not claim Watson Studio beyond single archive source; medium confidence — fail closed if second source missing.",
-      "confidence_grade": "MEDIUM",
-      "confidence_grade_derived": "MEDIUM",
+      "confidence_grade": "BLOCKED",
+      "confidence_grade_derived": "BLOCKED",
       "graph_hop_path": [
         "track_data_tech_cloud_ml",
         "epoch_cloud_data_platform_engineering",
-        "skill_ibm_watson_studio_analytics",
-        "fact_engineering_platform_004"
+        "skill_ibm_watson_studio_analytics"
       ],
-      "link_class_by_fact": {
-        "fact_engineering_platform_004": "primary"
-      },
-      "source_ledger_ref": "fact_engineering_platform_004",
-      "retrieval_eligible": true,
+      "link_class_by_fact": {},
+      "source_ledger_ref": "",
+      "retrieval_eligible": false,
       "seniority_tier": "hands_on",
       "seniority_confirmed_by": "operator",
-      "seniority_confirmed_at": "2026-12-16T23:46:28Z"
+      "seniority_confirmed_at": "2026-12-16T23:46:28Z",
+      "retrieval_ineligibility_reason": "LIFECYCLE_NOT_ACTIVE"
     },
     {
       "skill_id": "skill_quant_stochastic_modeling",
@@ -104128,7 +103534,7 @@
       "skill": "regulatory_capital",
       "domain": "capital",
       "career_stage": "mid_career",
-      "employer_source": "Ernst & Young / IBM",
+      "employer_source": "Ernst & Young",
       "source_resume_file": "Strategic Finance - Amit Ayer.docx",
       "source_evidence": "Basel/CCAR compliance programs, streamlining capital reporting",
       "support_status": "DIRECT_FROM_RESUME_ARCHIVE",
@@ -104142,7 +103548,6 @@
         "AI_GOVERNANCE_RISK"
       ],
       "where_to_use_in_resume": [
-        "ibm_bullets",
         "executive_summary"
       ],
       "risk_of_overclaim": "low",
@@ -105063,7 +104468,7 @@
       "description": "Handoff from pursuit to reusable delivery / platform IP",
       "source_resume_file": "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
       "source_evidence": "converting bespoke client delivery into reusable IP deployed across enterprise lines of business",
-      "support_status": "DIRECT_FROM_RESUME_ARCHIVE",
+      "support_status": "INTERNAL_ONLY",
       "allowed_phrases": [
         "reusable IP",
         "bespoke client delivery",
@@ -105073,10 +104478,7 @@
         "CONSULTING_DELIVERY_LEADERSHIP",
         "PRODUCT_TECHNICAL_STRATEGY"
       ],
-      "where_to_use": [
-        "unify_narrative",
-        "unify_bullets"
-      ],
+      "where_to_use": [],
       "risk_notes": "Base resume exp_unify_001 narrative; not a named pre-sales title.",
       "linked_fact_id": null,
       "skill_id": "skill_p2_gtm_presales_delivery_handoff",
@@ -105348,7 +104750,7 @@
       "target_pillar": "pillar_insurer_it_strategy_ai_enablement",
       "career_epoch": "epoch_cloud_data_platform_engineering",
       "source_resume_file": "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
-      "source_evidence": "Founded and led a cloud-native engineering firm modernizing legacy insurance technology stacks for middle-market insurers.",
+      "source_evidence": "Co-founded and led a cloud-native engineering firm modernizing legacy insurance technology stacks for middle-market insurers.",
       "support_status": "DIRECT_FROM_RESUME_ARCHIVE",
       "allowed_phrases": [
         "cloud-native engineering",
@@ -105449,8 +104851,7 @@
       ],
       "where_to_use": [
         "executive_summary",
-        "competencies",
-        "unify_bullets"
+        "competencies"
       ],
       "risk_notes": "fact_governance_003 HIGH candidate — human_confirm per ledger policy.",
       "linked_fact_id": "fact_governance_003",
@@ -105492,11 +104893,10 @@
       "target_pillar": "pillar_banking_platform_responsible_ai",
       "career_epoch": "epoch_enterprise_risk_governance",
       "source_resume_file": "Amit Ayer Resume - Strategic Account Executive.txt",
-      "source_evidence": "Regulatory IT transformations for top banks and insurers with Basel and CCAR compliance emphasis.",
+      "source_evidence": "Regulatory IT transformations for top banks and insurers with CCAR compliance emphasis.",
       "support_status": "DIRECT_FROM_RESUME_ARCHIVE",
       "allowed_phrases": [
         "financial institutions",
-        "Basel",
         "CCAR",
         "regulatory IT"
       ],

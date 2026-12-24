@@ -834,7 +834,7 @@
       "metric_values": [
         "40% reporting error reduction"
       ],
-      "company": "Ernst & Young / IBM",
+      "company": "Ernst & Young",
       "source_resume_variants": [
         "AI and Data Governance - Amit Ayer.txt",
         "Amit Ayer Resume - AI Financial Services.txt",
@@ -1255,10 +1255,9 @@
       "capability_tags": [
         "aws_ml",
         "aws_solutions_architect",
-        "databricks",
         "fsa"
       ],
-      "claim_text": "Holds AWS Certified Machine Learning Engineer - Associate, AWS Certified Solutions Architect - Professional, Databricks Lakehouse Fundamentals, and Fellow of the Society of Actuaries credentials.",
+      "claim_text": "Holds AWS Certified Machine Learning Engineer - Associate, AWS Certified Solutions Architect - Professional, and Fellow of the Society of Actuaries credentials.",
       "metric_values": [],
       "company": "Credentials",
       "source_resume_variants": [
@@ -2893,28 +2892,16 @@
       "capability_id": "cap_databricks",
       "capability_name": "Databricks",
       "domain_families": [
-        "ENGINEERING_PLATFORM",
-        "EXECUTIVE_LEADERSHIP"
+        "ENGINEERING_PLATFORM"
       ],
       "supporting_candidate_fact_ids": [
-        "fact_engineering_platform_005",
-        "fact_certs_001"
+        "fact_engineering_platform_005"
       ],
       "strongest_metrics": [],
       "role_families_supported": [
-        "AI_GOVERNANCE_RISK",
         "AI_SOLUTIONS_ARCHITECTURE",
-        "CONSULTING_DELIVERY_LEADERSHIP",
-        "CUSTOMER_SUCCESS",
         "DATA_ANALYTICS_LEADERSHIP",
-        "ENGINEERING_PLATFORM",
-        "EXECUTIVE_LEADERSHIP",
-        "PARTNERSHIPS_GTM",
-        "PRODUCT_TECHNICAL_STRATEGY",
-        "QUANT_TRADING_HPC",
-        "REVENUE_OPERATIONS",
-        "SALES_STRATEGIC_ACCOUNTS",
-        "STRATEGIC_FINANCE"
+        "ENGINEERING_PLATFORM"
       ],
       "confidence": "HIGH"
     },

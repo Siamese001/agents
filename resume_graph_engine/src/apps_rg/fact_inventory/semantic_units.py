@@ -16,6 +16,12 @@ import struct
 from collections.abc import Sequence
 from typing import Any
 
+from apps_rg.fact_inventory.skills_graph.topology_normalization import (
+    BACKING_FACT_RULE_ID,
+    EMPLOYMENT_DATES_AND_TITLES,
+    fact_employments,
+)
+
 ALLOWED_UNIT_TYPES = frozenset(
     {
         "skill_evidence_cluster",
@@ -103,15 +109,80 @@ def _capabilities(rows: Sequence[tuple[str, str | None]]) -> list[str]:
     return [_capability_name(label, descriptions[label]) for label in sorted(descriptions)[:6]]
 
 
-def _career_evidence(rows: Sequence[tuple[str, str | None, str | None]]) -> list[str]:
-    """Return evidence wording from ``(node_type, label, description)`` rows that can prove career work."""
-    return [
-        text
-        for node_type, label, desc in rows
-        if node_type not in _NON_CAREER_EVIDENCE_TYPES
-        and (text := desc or label or "")
-        and not text.startswith(_LOCKED_BULLET_POINTER)
-    ]
+@dataclasses.dataclass(frozen=True)
+class _Proof:
+    """One piece of evidence and the jobs its own record names; no jobs when it names none, such as "Multiple"."""
+
+    node_id: str
+    text: str
+    jobs: tuple[str, ...]
+
+
+def _job_ids_by_employer() -> dict[str, str]:
+    return {str(meta["employer"]): job for job, meta in EMPLOYMENT_DATES_AND_TITLES.items() if meta.get("employer")}
+
+
+def _career_evidence(rows: Sequence[tuple[str, str, str | None, str | None, str | None]]) -> list[_Proof]:
+    """Return the ``(node_id, node_type, label, description, employer)`` rows that can prove career work, in order."""
+    job_ids = _job_ids_by_employer()
+    proofs = []
+    for node_id, node_type, label, desc, employer in rows:
+        text = desc or label or ""
+        if node_type in _NON_CAREER_EVIDENCE_TYPES or not text or text.startswith(_LOCKED_BULLET_POINTER):
+            continue
+        if node_type == "fact":
+            jobs = fact_employments(node_id)
+        else:
+            job = node_id if node_id in job_ids.values() else job_ids.get(employer or "", "")
+            jobs = (job,) if job else ()
+        proofs.append(_Proof(node_id, text, jobs))
+    return proofs
+
+
+def _shown_proof(job: str, proofs: Sequence[_Proof], backing: frozenset[str] = frozenset()) -> list[str]:
+    """Return the proof a passage under ``job`` may show, most relevant first.
+
+    Proof that names only other jobs is never shown. Proof that names this job alone beats proof shared with other
+    jobs, which beats proof that names no job; weaker proof appears only when nothing stronger exists. Facts behind
+    the results the passage states come first.
+    """
+    if not job:
+        return [p.text for p in proofs]
+
+    def best(candidates: Sequence[_Proof]) -> tuple[int, list[_Proof]]:
+        ranked = [(0 if p.jobs == (job,) else 1 if p.jobs else 2, p) for p in candidates if not p.jobs or job in p.jobs]
+        top = min((rank for rank, _ in ranked), default=3)
+        return top, [p for rank, p in ranked if rank == top]
+
+    _, behind_results = best([p for p in proofs if p.node_id in backing])
+    rank, others = best([p for p in proofs if p.node_id not in backing])
+    if behind_results and rank == 2:
+        others = []
+    return [p.text for p in (*behind_results, *others)]
+
+
+def _backing_facts(cursor: sqlite3.Cursor, metric_ids: Sequence[str]) -> frozenset[str]:
+    """Return the facts that the given metrics' own records name as their source."""
+    if not metric_ids:
+        return frozenset()
+    marks = ",".join("?" for _ in metric_ids)
+    cursor.execute(
+        f"SELECT source_node_id FROM graph_edges WHERE derivation_rule_id = ? AND target_node_id IN ({marks})",
+        (BACKING_FACT_RULE_ID, *metric_ids),
+    )
+    return frozenset(row[0] for row in cursor.fetchall())
+
+
+def _outcomes_of_job(
+    cursor: sqlite3.Cursor, job: str, metrics: Sequence[tuple[str, str | None, str | None]]
+) -> list[tuple[str, str]]:
+    """Return up to three ``(metric_id, wording)`` results that the graph binds to ``job``."""
+    bound = dict(
+        cursor.execute(
+            "SELECT source_node_id, target_node_id FROM graph_edges WHERE edge_type = 'metric_outcome_bound_to_employer'"
+        ).fetchall()
+    )
+    return [(m_id, text) for m_id, label, desc in metrics if bound.get(m_id) == job and (text := label or desc)][:3]
 
 
 def _career_phase_claim(label: str, pillars: Sequence[str]) -> str:
@@ -139,7 +210,7 @@ def render_semantic_unit_text_v2(
     domain: str = "",
     confidence_tier: str = "HIGH",
 ) -> str:
-    """Render deterministic Template v2 composed text for semantic units."""
+    """Render deterministic Template v2 text for semantic units. Outcomes and evidence keep the caller's order."""
     if unit_type not in ALLOWED_UNIT_TYPES:
         raise ValueError(f"Unallowed unit_type: {unit_type}")
 
@@ -160,7 +231,7 @@ def render_semantic_unit_text_v2(
         lines.append(f"[Capabilities] {'; '.join(sorted(set(clean_caps))[:6])}")
     clean_ev = [e.strip() for e in evidence if e.strip() and e.strip() != primary_claim.strip()]
     if clean_ev:
-        lines.append(f"[Evidence] {'; '.join(sorted(set(clean_ev))[:3])}")
+        lines.append(f"[Evidence] {'; '.join(list(dict.fromkeys(clean_ev))[:3])}")
     if domain.strip():
         lines.append(f"[Domain] {domain.strip()}")
     lines.append(f"[Confidence] {confidence_tier.strip() or 'HIGH'}")
@@ -213,11 +284,12 @@ def build_skill_evidence_clusters(
         skill_id, label, desc, conf_tier, conf_score, epoch, employer, s_date, e_date = s_row
         cursor.execute(
             """
-            SELECT e.edge_id, n.node_id, n.label, n.description, e.confidence_score, n.node_type
+            SELECT e.edge_id, n.node_id, n.label, n.description, e.confidence_score, n.node_type, n.employer
             FROM graph_edges e JOIN graph_nodes n ON n.node_id = e.target_node_id
+            LEFT JOIN skill_fact_links l ON l.skill_id = e.source_node_id AND l.fact_id = e.target_node_id
             WHERE e.source_node_id = ?
               AND e.assertion_type = 'EVIDENTIAL_SUPPORT' AND e.confidence_tier IN ('HIGH', 'MEDIUM')
-            ORDER BY e.edge_id
+            ORDER BY l.rowid IS NULL, l.rowid, e.edge_id  -- the ledger lists a skill's main proof first
             """,
             (skill_id,),
         )
@@ -260,21 +332,11 @@ def build_skill_evidence_clusters(
         for edge_id, m_id, _, _, _ in metric_edges:
             members.append(SemanticUnitMember(unit_id, "node", m_id, "outcome"))
             members.append(SemanticUnitMember(unit_id, "edge", edge_id, "outcome"))
-        if employer:
-            from apps_rg.fact_inventory.skills_graph.topology_normalization import (
-                EMPLOYMENT_DATES_AND_TITLES,
-            )
-
-            emp_node_id = next(
-                (
-                    k
-                    for k, v in EMPLOYMENT_DATES_AND_TITLES.items()
-                    if v.get("employer") == employer or k == employer
-                ),
-                "",
-            )
-            if emp_node_id:
-                members.append(SemanticUnitMember(unit_id, "node", emp_node_id, "context"))
+        proofs = _career_evidence([(f[1], f[5], f[2], f[3], f[6]) for f in fact_edges])
+        job = _job_ids_by_employer().get(employer or "", "")
+        if job:
+            members.append(SemanticUnitMember(unit_id, "node", job, "context"))
+        outcomes = _outcomes_of_job(cursor, job, [m[1:4] for m in metric_edges])
         if epoch and epoch.startswith("epoch_"):
             members.append(SemanticUnitMember(unit_id, "node", epoch, "context"))
 
@@ -283,9 +345,9 @@ def build_skill_evidence_clusters(
             employer_label=employer or "Executive Practice",
             date_range=_date_range(s_date, e_date),
             primary_claim=plain_claim(desc or label),
-            outcomes=[m[2] or m[3] for m in metric_edges],
+            outcomes=[text for _, text in outcomes],
             capabilities=_capabilities([(label, desc)]),
-            evidence=_career_evidence([(f[5], f[2], f[3]) for f in fact_edges]),
+            evidence=_shown_proof(job, proofs, _backing_facts(cursor, [m_id for m_id, _ in outcomes])),
             domain=domain_str,
             confidence_tier=conf_tier or "HIGH",
         )
@@ -343,9 +405,10 @@ def build_engagement_episodes(
 
         cursor.execute(
             """
-            SELECT e.edge_id, f.node_id, f.label, f.description, f.node_type FROM graph_edges e
+            SELECT e.edge_id, f.node_id, f.label, f.description, f.node_type, f.employer FROM graph_edges e
             JOIN graph_nodes f ON f.node_id = e.target_node_id
             WHERE e.source_node_id = ? AND e.edge_type = 'engagement_evidenced_by_fact'
+            ORDER BY e.edge_id
             """,
             (eng_id,),
         )
@@ -358,6 +421,7 @@ def build_engagement_episodes(
             WHERE e.target_node_id = ? AND e.edge_type = 'metric_outcome_anchors_bundle'
               AND COALESCE(m.external_eligible, 0) = 1
               AND COALESCE(m.activation_status, '') NOT IN ('QUARANTINED_UNVERIFIED_SYNTHETIC', 'BLOCKED', 'RETIRED', 'DRAFT')
+            ORDER BY e.edge_id
             """,
             (eng_id,),
         )
@@ -399,14 +463,20 @@ def build_engagement_episodes(
         if not any(m.role == "evidence" for m in members):
             members.append(SemanticUnitMember(unit_id, "evidence", f"ev_{eng_id}", "evidence"))
 
+        job = emp_rows[0][1] if emp_rows else ""
+        outcomes = _outcomes_of_job(cursor, job, [m[1:4] for m in metrics])
         text = render_semantic_unit_text_v2(
             unit_type="engagement_episode",
             employer_label=employer or (emp_rows[0][2] if emp_rows else ""),
             date_range=_date_range(s_date, e_date),
             primary_claim=plain_claim(desc or label),
-            outcomes=[m[2] or m[3] for m in metrics],
+            outcomes=[text for _, text in outcomes],
             capabilities=_capabilities([s[2:4] for s in skills]),
-            evidence=_career_evidence([(f[4], f[2], f[3]) for f in facts]),
+            evidence=_shown_proof(
+                job,
+                _career_evidence([(f[1], f[4], f[2], f[3], f[5]) for f in facts]),
+                _backing_facts(cursor, [m_id for m_id, _ in outcomes]),
+            ),
             domain="Executive Delivery",
             confidence_tier=conf_tier or "HIGH",
         )
@@ -465,9 +535,10 @@ def build_metric_outcome_stories(
 
         cursor.execute(
             """
-            SELECT e.edge_id, f.node_id, f.label, f.description, f.node_type FROM graph_edges e
+            SELECT e.edge_id, f.node_id, f.label, f.description, f.node_type, f.employer FROM graph_edges e
             JOIN graph_nodes f ON f.node_id = e.source_node_id
             WHERE e.target_node_id = ? AND e.edge_type = 'fact_has_metric_outcome'
+            ORDER BY e.edge_id
             """,
             (m_id,),
         )
@@ -512,7 +583,11 @@ def build_metric_outcome_stories(
             primary_claim=plain_claim(desc or label),
             outcomes=[label],
             capabilities=_capabilities([s[2:4] for s in skills]),
-            evidence=_career_evidence([(f[4], f[2], f[3]) for f in facts]),
+            evidence=_shown_proof(
+                emp_rows[0][1] if emp_rows else "",
+                _career_evidence([(f[1], f[4], f[2], f[3], f[5]) for f in facts]),
+                _backing_facts(cursor, [m_id]),
+            ),
             confidence_tier=conf_tier or "HIGH",
         )
         sec_rows = conn.execute(

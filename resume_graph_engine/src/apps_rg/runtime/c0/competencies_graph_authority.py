@@ -24,7 +24,7 @@ _ROLE_AXIS_SIGNALS: Mapping[str, tuple[str, ...]] = {
 _ACRONYM_LEAD_TOKENS: frozenset[str] = frozenset({
     "AWS", "AWS-based", "AI", "IAM", "KMS", "SOC2", "PII", "BCBS239", "BI", "GTM",
     "DevSecOps", "GraphRAG", "SDLC", "FSA", "CloudTrail", "Databricks", "Guidewire",
-    "IBM-AWS", "IBM", "LLMOps", "M&A", "P&C", "Solvency", "AG43", "ERM",
+    "IBM-AWS", "IBM", "LLMOps", "M&A", "P&C", "Solvency", "Basel", "AG43", "ERM",
 })
 
 

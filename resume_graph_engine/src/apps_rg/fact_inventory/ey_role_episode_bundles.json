@@ -43,7 +43,7 @@
       "claim_text": "Led regulatory analytics modernization for global banks by linking predictive risk analytics, audit controls, and lineage-backed regulatory workflows.",
       "claim_action": "Led regulatory analytics modernization for global banks by linking predictive risk analytics, audit controls, and lineage-backed regulatory workflows.",
       "claim_scope": "Dodd-Frank era regulatory analytics and audit modernization for global banking clients, focused on predictive risk, lineage, controls, and regulator-facing traceability.",
-      "claim_outcome": "Use only role_episode_bundle_id-bound graph evidence; metric_outcome_nodes are the approved metric surface.",
+      "claim_outcome": "Implemented Basel III / CCAR data lineage, cataloging, and automated validation frameworks that cut regulatory reporting errors by 40%.",
       "support_level": "verified_base_resume",
       "executive_scope_signals": [
         "Led regulatory analytics modernization for global banking clients",
@@ -65,6 +65,7 @@
       "linked_source_fact_ids": [
         "exp_early_career_001",
         "fact_bcbs239_001",
+        "fact_governance_003",
         "fact_governance_004",
         "fact_three_lines_001"
       ],
@@ -95,6 +96,7 @@
       "provenance_source_refs": [
         "exp_early_career_001",
         "fact_bcbs239_001",
+        "fact_governance_003",
         "fact_governance_004",
         "fact_three_lines_001"
       ]
@@ -127,7 +129,6 @@
         "skill_derivatives_exotic_options",
         "skill_derivatives_structured_derivatives",
         "skill_greeks_hedging_multi_greek_hedging",
-        "skill_risk_greek_stress_testing",
         "skill_capital_capital_modeling",
         "skill_capital_regulatory_capital",
         "skill_capital_reserving",
@@ -345,6 +346,8 @@
       ],
       "linked_source_fact_ids": [
         "exp_early_career_001",
+        "fact_bcbs239_001",
+        "fact_three_lines_001",
         "fact_consulting_001",
         "fact_consulting_002"
       ],
@@ -372,6 +375,8 @@
       "notes": "Graph-native metric outcome IDs are approved by presence; held numeric claims remain non-claimable. Typed edges are excluded by policy.",
       "provenance_source_refs": [
         "exp_early_career_001",
+        "fact_bcbs239_001",
+        "fact_three_lines_001",
         "fact_consulting_001",
         "fact_consulting_002"
       ]
@@ -404,12 +409,10 @@
       "proof_shape": "Source artifact showing pre/post workflow inventory, control automation scope, and remediation ownership.",
       "provenance_source_refs": [
         "exp_early_career_001",
-        "fact_bcbs239_001",
-        "fact_solvency_001"
+        "fact_bcbs239_001"
       ],
       "linked_skill_ids": [
         "skill_external_egress_control",
-        "skill_provider_and_egress_governance",
         "skill_risk_data_aggregation_bcbs239",
         "skill_risk_three_lines_of_defense",
         "skill_sr_enterprise_portfolio_data_governance"
@@ -441,13 +444,11 @@
       "proof_shape": "Risk-data domain catalog, lineage artifact, or BCBS 239 program plan naming domains and controls.",
       "provenance_source_refs": [
         "exp_early_career_001",
-        "fact_bcbs239_001",
-        "fact_solvency_001"
+        "fact_bcbs239_001"
       ],
       "linked_skill_ids": [
         "skill_finra_sec_regulatory_compliance",
         "skill_p2_gtm_commercial_validation_pilots",
-        "skill_p2_gtm_presales_delivery_handoff",
         "skill_svp_it_strategy_innovation"
       ]
     },
@@ -476,9 +477,7 @@
       ],
       "proof_shape": "Assumption inventory, model governance artifact, or stress testing pack naming reconciled assumption sets.",
       "provenance_source_refs": [
-        "exp_early_career_001",
-        "fact_bcbs239_001",
-        "fact_solvency_001"
+        "exp_early_career_001"
       ],
       "linked_skill_ids": [
         "skill_credit_adjudication_default_risk",
@@ -510,9 +509,7 @@
       ],
       "proof_shape": "Stress testing scenario inventory or governance pack showing scenario purpose, assumptions, and traceability controls.",
       "provenance_source_refs": [
-        "exp_early_career_001",
-        "fact_bcbs239_001",
-        "fact_solvency_001"
+        "exp_early_career_001"
       ],
       "linked_skill_ids": [
         "skill_credit_adjudication_default_risk",
@@ -546,8 +543,7 @@
       "proof_shape": "Integration analysis, data dictionary, conversion map, or BI handoff artifact naming source/target systems and data ownership.",
       "provenance_source_refs": [
         "exp_early_career_001",
-        "fact_bcbs239_001",
-        "fact_solvency_001"
+        "fact_ey_guidewire_001"
       ]
     },
     "metric_ey_core_workflow_maps_count": {
@@ -577,8 +573,7 @@
       "proof_shape": "Core modernization workflow inventory, implementation plan, or requirements traceability artifact naming policy, claims, billing, rating, or underwriting workflows.",
       "provenance_source_refs": [
         "exp_early_career_001",
-        "fact_bcbs239_001",
-        "fact_solvency_001"
+        "fact_ey_guidewire_001"
       ]
     },
     "metric_ey_derivative_model_family_count": {
@@ -606,9 +601,7 @@
       ],
       "proof_shape": "Model inventory or engagement artifact naming derivative product families, pricing assumptions, and review/design role.",
       "provenance_source_refs": [
-        "exp_early_career_001",
-        "fact_bcbs239_001",
-        "fact_solvency_001"
+        "exp_early_career_001"
       ]
     },
     "metric_ey_greek_cross_greek_scenario_count": {
@@ -637,9 +630,7 @@
       ],
       "proof_shape": "Scenario library, hedge design pack, or model output inventory with Greek/cross-Greek stress definitions.",
       "provenance_source_refs": [
-        "exp_early_career_001",
-        "fact_bcbs239_001",
-        "fact_solvency_001"
+        "exp_early_career_001"
       ]
     },
     "metric_ey_model_risk_findings_remediated_count": {
@@ -668,9 +659,7 @@
       ],
       "proof_shape": "Finding log or remediation evidence tying model-risk issues to validation/control fixes and closure status.",
       "provenance_source_refs": [
-        "exp_early_career_001",
-        "fact_bcbs239_001",
-        "fact_solvency_001"
+        "exp_early_career_001"
       ],
       "linked_skill_ids": [
         "skill_credit_adjudication_default_risk",
@@ -702,9 +691,7 @@
       ],
       "proof_shape": "Model validation inventory, challenger-model register, or remediation tracker with model family and review outcome.",
       "provenance_source_refs": [
-        "exp_early_career_001",
-        "fact_bcbs239_001",
-        "fact_solvency_001"
+        "exp_early_career_001"
       ],
       "linked_skill_ids": [
         "skill_credit_adjudication_default_risk",
@@ -738,8 +725,7 @@
       "proof_shape": "Policy administration configuration, requirements, or interface artifact showing product/rate/rule setup and handoffs to adjacent systems.",
       "provenance_source_refs": [
         "exp_early_career_001",
-        "fact_bcbs239_001",
-        "fact_solvency_001"
+        "fact_ey_guidewire_001"
       ]
     },
     "metric_ey_predictive_risk_use_cases_count": {
@@ -767,13 +753,10 @@
       ],
       "proof_shape": "Source artifact listing predictive analytics use cases, business process owners, and production or pilot status.",
       "provenance_source_refs": [
-        "exp_early_career_001",
-        "fact_bcbs239_001",
-        "fact_solvency_001"
+        "exp_early_career_001"
       ],
       "linked_skill_ids": [
         "skill_external_egress_control",
-        "skill_provider_and_egress_governance",
         "skill_risk_data_aggregation_bcbs239",
         "skill_risk_three_lines_of_defense",
         "skill_sr_enterprise_portfolio_data_governance"
@@ -805,7 +788,6 @@
       "proof_shape": "Model inventory, validation tracker, or capital governance artifact with model component list and review role.",
       "provenance_source_refs": [
         "exp_early_career_001",
-        "fact_bcbs239_001",
         "fact_solvency_001"
       ],
       "linked_skill_ids": [
@@ -840,12 +822,10 @@
       "proof_shape": "Source artifact naming the regulatory analytics domains, lineage/control ownership scope, and Ernst & Young delivery role.",
       "provenance_source_refs": [
         "exp_early_career_001",
-        "fact_bcbs239_001",
-        "fact_solvency_001"
+        "fact_bcbs239_001"
       ],
       "linked_skill_ids": [
         "skill_external_egress_control",
-        "skill_provider_and_egress_governance",
         "skill_risk_data_aggregation_bcbs239",
         "skill_risk_three_lines_of_defense",
         "skill_sr_enterprise_portfolio_data_governance"
@@ -877,13 +857,11 @@
       "proof_shape": "Risk metric catalog, reporting governance pack, or metadata standard with metric ownership and definition.",
       "provenance_source_refs": [
         "exp_early_career_001",
-        "fact_bcbs239_001",
-        "fact_solvency_001"
+        "fact_bcbs239_001"
       ],
       "linked_skill_ids": [
         "skill_finra_sec_regulatory_compliance",
         "skill_p2_gtm_commercial_validation_pilots",
-        "skill_p2_gtm_presales_delivery_handoff",
         "skill_svp_it_strategy_innovation"
       ]
     },
@@ -913,13 +891,11 @@
       "proof_shape": "Operating model artifact, RACI, control inventory, or governance pack naming line-of-defense responsibilities.",
       "provenance_source_refs": [
         "exp_early_career_001",
-        "fact_bcbs239_001",
-        "fact_solvency_001"
+        "fact_three_lines_001"
       ],
       "linked_skill_ids": [
         "skill_finra_sec_regulatory_compliance",
         "skill_p2_gtm_commercial_validation_pilots",
-        "skill_p2_gtm_presales_delivery_handoff",
         "skill_svp_it_strategy_innovation"
       ]
     },
@@ -949,9 +925,7 @@
       ],
       "proof_shape": "Hedging practice artifact, client engagement summary, or model pack naming VA/insurance liability hedge scope.",
       "provenance_source_refs": [
-        "exp_early_career_001",
-        "fact_bcbs239_001",
-        "fact_solvency_001"
+        "exp_early_career_001"
       ]
     },
     "metric_ey_validation_control_package_count": {
@@ -980,9 +954,7 @@
       ],
       "proof_shape": "Validation package inventory, control evidence log, or regulator/audit remediation tracker.",
       "provenance_source_refs": [
-        "exp_early_career_001",
-        "fact_bcbs239_001",
-        "fact_solvency_001"
+        "exp_early_career_001"
       ],
       "linked_skill_ids": [
         "skill_credit_adjudication_default_risk",
@@ -1016,8 +988,7 @@
       "proof_shape": "Data dictionary, conversion rule catalog, source-target mapping, or reconciliation-control artifact for policy, claims, billing, or customer data.",
       "provenance_source_refs": [
         "exp_early_career_001",
-        "fact_bcbs239_001",
-        "fact_solvency_001"
+        "fact_ey_guidewire_001"
       ]
     }
   },

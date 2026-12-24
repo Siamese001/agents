@@ -55,7 +55,6 @@ BROWN_WAVE_PROMOTIONS: dict[str, list[str]] = {
     "skill_commercial_board_level_stakeholder_alignment": ["fact_exec_001"],
     "skill_commercial_gtm_investment_pipeline": ["fact_revenue_ops_001"],
     "skill_p2_gtm_commercial_validation_pilots": ["fact_consulting_001"],
-    "skill_p2_gtm_presales_delivery_handoff": ["fact_consulting_002"],
     "skill_p2_tech_demoable_accelerator": ["fact_engineering_platform_006"],
     "skill_p2_tech_adoption_derisking": ["fact_solutions_001"],
     "skill_p2_tech_ibm_cloud_portfolio_anchor": ["fact_solutions_002"],

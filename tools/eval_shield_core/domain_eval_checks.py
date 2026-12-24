@@ -149,7 +149,7 @@ def check_resume_graph_engine_domain(repo_root: Path, *, inject_fault: bool = Fa
 
     banking_ibm_companion = (
         "- bul_ibm_001: Architected enterprise NLP and ML decision-support pipelines translating unstructured regulatory and risk signals with data lineage across banking institutions.\n"
-        "- bul_ibm_002: Directed enterprise decision-support data models and executive BI views connecting cloud modernization programs to operating decisions across a $1B regulated financial portfolio.\n"
+        "- bul_ibm_002: Directed enterprise decision-support data models and executive BI views connecting cloud modernization programs to operating decisions.\n"
         "- bul_ibm_005: Engineered DevSecOps release resilience and automated security guardrails for regulated financial institutions across banking pipelines.\n"
     )
     raw_echo_candidate = {

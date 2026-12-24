@@ -169,8 +169,10 @@ def test_bootstrap_embedding_env_under_boundary_enforcement(
     # An enforced run starts with the launcher's paths already set to this checkout.
     for name in ("AGENTIC_REPO_ROOT", "APPS_RG_REPO_ROOT", "CHROMA_PERSIST_DIR", "APPS_RG_EMBEDDING_MODEL_PATH"):
         monkeypatch.delenv(name, raising=False)
-    configure_apps_rg_runtime_boundary(repo_root=repo)
+    # Set before the boundary call: that call writes the same variable itself, and monkeypatch would otherwise
+    # record the written "1" as the value to put back, which left enforcement on for every later test.
     monkeypatch.setenv("APPS_RG_RUNTIME_BOUNDARY_ENFORCED", "1")
+    configure_apps_rg_runtime_boundary(repo_root=repo)
     monkeypatch.setenv("EMBEDDING_ENABLED", "0")
 
     applied = bootstrap_apps_rg_embedding_env(repo_root=repo)

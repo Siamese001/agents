@@ -110,9 +110,12 @@ def test_truist_fde_c0_allocation_states_every_approved_figure_its_bullets_can()
 
     # Work with one approved figure keeps it; work with several, or none needed, states another.
     figures = {str(r["root_id"]): str(r.get("metric_text") or "") for r in bullets}
-    assert "20%" in figures["reb_ibm_nlp_ml_decision_support"]
-    assert "$22M" in figures["reb_unify_platform_commercialization_leadership"]
-    assert sum(_numbered(r) for r in by_section["ibm_bullets"]) == 4
+    # The 20% drop in false positives is stated by a fact that names other jobs, never IBM, so it is
+    # held and IBM tells three figures. The $1B consolidation is Ernst & Young's alone.
+    ibm_figures = " ".join(str(r.get("metric_text") or "") for r in by_section["ibm_bullets"])
+    assert "false positives" not in ibm_figures and "$1B" not in ibm_figures
+    assert "20% gross margin" in figures["reb_unify_platform_commercialization_leadership"]
+    assert sum(_numbered(r) for r in by_section["ibm_bullets"]) == 3
 
     # Every bullet's work states a result, except a slot the plan records as kept for a role need.
     resultless = sorted(str(r["claim_unit_id"]) for r in bullets if not row_states_result(r))

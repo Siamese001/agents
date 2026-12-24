@@ -25,6 +25,7 @@ from .constants import (
 )
 from .classification import _is_skill_id
 from .graph_builder import _resolve_projection_pillar_hints, confirmed_skill_seniority
+from .topology_normalization import canonical_career_track_id
 
 def run_materializer_indexing(ctx: dict[str, Any]) -> None:
     """Compute metric outcomes, clusters, section features, and graph summary."""
@@ -94,22 +95,7 @@ def run_materializer_indexing(ctx: dict[str, Any]) -> None:
         domain_id = str(row.get("domain_id") or row.get("domain") or "").strip()
         subpillar = str(row.get("subpillar") or "").strip()
         family = pillar or domain_id or subpillar or "unclassified"
-        raw_track = str(row.get("career_track_id") or "").strip()
-        track_mapping = {
-            "TRACK_ACTUARIAL_RISK_DERIVATIVES": "track_actuarial_risk_derivatives",
-            "TRACK_DATA_TECH_CLOUD_ML": "track_data_tech_cloud_ml",
-            "TRACK_GENAI_AGENTIC": "track_genai_agentic",
-            "TRACK_ENTERPRISE_GTM_SALES": "track_data_tech_cloud_ml",
-            "TRACK_REVENUE_OPERATIONS": "track_data_tech_cloud_ml",
-            "TRACK_ENGINEERING_PLATFORM": "track_data_tech_cloud_ml",
-            "TRACK_STRATEGIC_FINANCE": "track_data_tech_cloud_ml",
-            "TRACK_PARTNERSHIPS_GTM": "track_data_tech_cloud_ml",
-            "TRACK_BANKING_PLATFORM_AI": "track_data_tech_cloud_ml",
-            "TRACK_CUSTOMER_SUCCESS": "track_data_tech_cloud_ml",
-        }
-        canonical_track_id = track_mapping.get(
-            raw_track, raw_track.lower() if raw_track.startswith("track_") else "track_data_tech_cloud_ml"
-        )
+        canonical_track_id = canonical_career_track_id(row.get("career_track_id") or "")
         epoch, ordinal = canonical_career_epoch_and_ordinal(sid, row.get("career_epoch"))
         sk_epochs = epochs_by_skill.get(sid) or []
         sk_emps = emps_by_skill.get(sid) or []

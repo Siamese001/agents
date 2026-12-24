@@ -9,6 +9,7 @@ from apps_rg.repository_layout import repository_root
 from infrastructure.config.base_resume_reader import BaseResumeError, load_base_resume
 from .topology_normalization import (
     CANONICAL_EMPLOYMENT_EPOCHS,
+    EMPLOYMENT_CAREER_TRACKS,
     FACT_TO_EMPLOYMENT_MAP,
 )
 
@@ -166,14 +167,7 @@ def build_employment_hierarchy_edges(
         )
 
     # 3. Attach unattached employments to track
-    emp_track_map = {
-        "employment_exp_early_career_001": "track_actuarial_risk_derivatives",
-        "employment_exp_insurtech_001": "track_data_tech_cloud_ml",
-        "employment_exp_ibm_001": "track_data_tech_cloud_ml",
-        "employment_exp_unify_001": "track_genai_agentic",
-        "employment_exp_slalom_001": "track_genai_agentic",
-    }
-    for emp_id, trk in emp_track_map.items():
+    for emp_id, trk in EMPLOYMENT_CAREER_TRACKS.items():
         eid = f"edge_employment_in_career_track__{emp_id}__{trk}"
         edges.append(
             {
@@ -373,14 +367,14 @@ def build_pillar_containment_edges(
     return edges
 
 
-def _locked_bullet_description(bullet_id: str, clean: str) -> str:
-    """Quote the base resume bullet; a held or unknown id keeps the internal pointer that no passage prints."""
+def _locked_bullet_quote(bullet_id: str, clean: str) -> tuple[str, str]:
+    """Return ``(employer, text)`` for a base resume bullet; a held or unknown id keeps a pointer no passage prints."""
     resume = load_base_resume()
     try:
         job, bullet = resume.find_bullet(bullet_id)
     except BaseResumeError:  # HeldFigureError included: a held figure must not reach a passage
-        return f"Locked resume achievement bullet evidence: {clean}."
-    return f"[{job.employer}] {bullet.statement}"
+        return "", f"Locked resume achievement bullet evidence: {clean}."
+    return job.employer, f"[{job.employer}] {bullet.statement}"
 
 
 def populate_stub_descriptions(
@@ -464,7 +458,8 @@ def populate_stub_descriptions(
                     node["label"] = clean
             elif ntype == "locked_bullet":
                 clean = nid.removeprefix("bul_").replace("_", " ").title()
-                node["description"] = _locked_bullet_description(nid, clean)
+                employer, node["description"] = _locked_bullet_quote(nid, clean)
+                node["employer"] = node.get("employer") or employer
                 if not label or label == nid:
                     node["label"] = clean
             elif ntype in ("policy", "policy_rule"):
