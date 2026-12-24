@@ -145,6 +145,14 @@ def test_a_meaning_stands_once_after_the_first_fact_that_uses_the_term() -> None
     assert body.count("data processing agreement") == 1
 
 
+def test_a_meaning_given_in_the_singular_is_printed_beside_a_fact_that_uses_the_plural() -> None:
+    """A live brief printed "agent control planes" bare: the writer had explained "agent control plane"."""
+    glosses = _answer()["glosses"] + [{"term": "rollout service", "meaning": "help with setting a tool up"}]
+    brief = compose_brief(_answer(glosses=glosses), _inputs())
+    assert brief.problems == ()
+    assert "custom development. [2] (rollout service: help with setting a tool up)" in _joined(brief.text)
+
+
 def test_a_meaning_for_a_term_no_printed_fact_uses_is_not_printed() -> None:
     glosses = _answer()["glosses"] + [{"term": "SLA", "meaning": "service level agreement"}]
     brief = compose_brief(_answer(glosses=glosses), _inputs())

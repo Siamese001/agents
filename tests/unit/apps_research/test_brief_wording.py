@@ -14,6 +14,7 @@ from apps_research.engines.company_brief.brief_wording import (
     gloss_problems,
     metadata_problems,
     unexplained_acronyms,
+    uses_term,
     word_root,
 )
 
@@ -195,3 +196,22 @@ def test_metadata_found_in_the_jd_passes() -> None:
 )
 def test_metadata_the_jd_does_not_state_is_refused(values: dict[str, str]) -> None:
     assert len(_metadata(**values)) == 1
+
+
+@pytest.mark.parametrize(
+    ("term", "fact", "used"),
+    [
+        ("agent control plane", "Larkfield compares Harbor Desk with Tidewell as agent control planes.", True),
+        ("agent control planes", "Harbor Desk is an agent control plane.", True),
+        ("audit registry", "Harbor Desk keeps audit registries.", True),
+        ("audit registries", "Harbor Desk keeps an audit registry.", True),
+        ("API", "Harbor Desk connects through open APIs.", True),
+        ("Teams", "Harbor Desk gives small firms a team on demand.", False),
+        ("Slack", "Port slacks off in winter.", False),
+        ("business process", "Harbor Desk runs a business proces.", False),
+        ("control plane", "Harbor Desk controls planes.", False),
+        ("berth plan", "Harbor Desk is a berth planner.", False),
+    ],
+)
+def test_a_term_is_used_in_either_grammatical_number_and_a_name_only_as_written(term: str, fact: str, used: bool) -> None:
+    assert uses_term(fact, term) is used
