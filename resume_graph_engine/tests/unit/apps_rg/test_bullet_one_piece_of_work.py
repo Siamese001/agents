@@ -198,6 +198,13 @@ APPROVED_STRESS_TEST_SENTENCE = (
 )
 
 
+@pytest.mark.parametrize("term", ["non-cloud", "ML-free", "API-less"])
+def test_a_technology_said_to_be_absent_is_not_a_named_one(term: str) -> None:
+    text = "Rebuilt the {} intake process with branch managers, cutting handoffs for the claims group."
+    assert not check_bullet_technical_specificity_floor("B1", text.format(term)).passed
+    assert check_bullet_technical_specificity_floor("B1", text.format("cloud")).passed
+
+
 @pytest.mark.parametrize("check", [check_experience_bullet_evidence_density, check_bullet_technical_specificity_floor])
 def test_hpc_spelled_out_is_the_technology_the_checks_already_accept(check: Any) -> None:
     assert check("b", APPROVED_STRESS_TEST_SENTENCE).passed

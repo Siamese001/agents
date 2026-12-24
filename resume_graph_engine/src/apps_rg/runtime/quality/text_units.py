@@ -11,14 +11,35 @@ ENGLISH_GRAMMAR_STOPWORDS: Final[frozenset[str]] = COMMON_LEXICAL_STOPWORDS
 
 _WORD_TOKEN_RE: Final[re.Pattern[str]] = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 
-# A before-and-after pair of times is one figure, whichever time comes first and whatever qualifies the second
-# ("12 hours to under 45 minutes", "to <45 minutes from 12 hours"): two times count as a pair only when a "to" or a
-# "from" in the same clause ties one to the other, so two durations that merely share a sentence are no figure.
-_TIME: Final[str] = r"\d+[\s-]*(?:months?|weeks?|days?|hours?|minutes?|seconds?)\b"
-_QUALIFIER: Final[str] = r"(?:[^\d\s,;:.]+\s*){0,2}?"
+# Whole numbers written as words, two to ninety. "one" is left out: it is mostly an article.
+NUMBER_WORDS: Final[dict[str, int]] = {
+    word: value
+    for value, word in enumerate(
+        "two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen "
+        "eighteen nineteen".split(),
+        start=2,
+    )
+} | {word: 10 * tens for tens, word in enumerate("twenty thirty forty fifty sixty seventy eighty ninety".split(), start=2)}
+NUMBER_WORD: Final[str] = "|".join(sorted(NUMBER_WORDS, key=len, reverse=True))
+
+# A before-and-after pair of times is one figure, whichever time comes first and in digits or words ("12 hours to
+# under 45 minutes", "to <45 minutes from 12 hours", "six months to three weeks"). The text must state the change: the
+# second time stands right behind its "to" or "from", or behind a word that only bounds it. "2 weeks to give clients 5
+# days" says what the weeks were for, so it is no pair.
+_TIME_NUMBER: Final[str] = rf"(?:\d+|(?:{NUMBER_WORD}|one)(?:[ -](?:{NUMBER_WORD}|one))?)"
+_TIME_UNIT: Final[str] = r"(?:months?|weeks?|days?|hours?|minutes?|seconds?)\b"
+_TIME: Final[str] = rf"\b{_TIME_NUMBER}[\s-]*{_TIME_UNIT}"
+_BOUND: Final[str] = (
+    r"(?:[<~\u2264]\s*|(?:under|below|about|around|roughly|nearly|almost|just|only|over|(?:less|fewer|more)\s+than|at\s+most)\s+){0,2}"
+)
 _FEW_WORDS: Final[str] = r"(?:\s+[^\d\s,;:.]+){0,3}?"
-_TIME_PAIR: Final[str] = rf"\b{_TIME}{_FEW_WORDS}\s+to\s+{_QUALIFIER}{_TIME}|\b{_TIME}{_FEW_WORDS}\s+from\s+{_QUALIFIER}{_TIME}"
-_TIME_PART_RE: Final[re.Pattern[str]] = re.compile(r"(\d+)[\s-]*([a-z]+)")
+_TIME_PAIR: Final[str] = rf"{_TIME}{_FEW_WORDS}\s+(?:to|from)\s+{_BOUND}{_TIME}"
+_TIME_PART_RE: Final[re.Pattern[str]] = re.compile(rf"\b({_TIME_NUMBER})[\s-]*({_TIME_UNIT})")
+
+
+def _whole_number(text: str) -> int:
+    return int(text) if text.isdigit() else sum({"one": 1, **NUMBER_WORDS}[word] for word in re.split(r"[ -]", text))
+
 
 # Matches numeric KPI figures with units ($10M, $10 million, 99.9%, 20 percent, 3x, 6 months to 3 weeks)
 # so code numbers (like BCBS 239 or SOC 2) are captured as code bigrams rather than bare numbers.
@@ -67,7 +88,7 @@ def normalize_number_unit(raw: str) -> str:
     if len(times := _TIME_PART_RE.findall(s)) == 2:
         if re.search(r"\sfrom\s", s):
             times.reverse()
-        return " to ".join(f"{n} {unit.rstrip('s')}{'' if n == '1' else 's'}" for n, unit in times)
+        return " to ".join(f"{_whole_number(n)} {unit.rstrip('s')}{'' if _whole_number(n) == 1 else 's'}" for n, unit in times)
     s = re.sub(r"^usd\s*", "$", s)
     s = re.sub(r"\s+", "", s)
     s = (

@@ -44,6 +44,8 @@ from apps_rg.runtime.quality.rare_term_lexicon import RareTermLexicon, extract_z
 from apps_rg.runtime.quality.text_units import (
     _NUMBER_UNIT_RE,
     ENGLISH_GRAMMAR_STOPWORDS,
+    NUMBER_WORD,
+    NUMBER_WORDS,
     content_stem,
     extract_number_unit_contexts,
     normalize_number_unit,
@@ -618,18 +620,9 @@ def _group_name_stem(word: str) -> str:
     return stem[:-3] if stem.endswith("ing") and len(stem) > 6 else stem
 
 
-_NUMBER_WORDS: dict[str, int] = {
-    word: value
-    for value, word in enumerate(
-        "two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen "
-        "eighteen nineteen".split(),
-        start=2,
-    )
-} | {word: 10 * tens for tens, word in enumerate("twenty thirty forty fifty sixty seventy eighty ninety".split(), start=2)}
-_NUMBER_WORD = "|".join(sorted(_NUMBER_WORDS, key=len, reverse=True))
 # A plain whole number, in digits or words. Money, a percent, a decimal and "24/7" are none; "one" is an article.
 _PLAIN_NUMBER_RE = re.compile(
-    rf"(?<![\w$.,/])(?:(?P<digits>\d{{1,6}})(?P<plus>\+?)|(?P<words>(?:{_NUMBER_WORD})(?:[ -](?:{_NUMBER_WORD}))?))"
+    rf"(?<![\w$.,/])(?:(?P<digits>\d{{1,6}})(?P<plus>\+?)|(?P<words>(?:{NUMBER_WORD})(?:[ -](?:{NUMBER_WORD}))?))"
     r"(?![\w%/]|[.,]\d|\s*(?:%|percent\b))",
     re.IGNORECASE,
 )
@@ -638,6 +631,13 @@ _RANGE_JOIN_RE = re.compile(r"\s*(?:to|or|and|-|–)\s*\Z", re.IGNORECASE)
 _PEOPLE_WORDS: frozenset[str] = frozenset({_singular(head) for head in ROLE_SCOPE_PEOPLE_HEADS}) | {
     "people", "person", "staff", "headcount", "workforce", "strong",
 }
+
+
+def is_people_word(word: str) -> bool:
+    """Whether ``word`` names the people of a head count ("people", "engineers", "staff")."""
+    return _singular(word.lower()) in _PEOPLE_WORDS
+
+
 _DURATION_WORDS: frozenset[str] = frozenset({_singular(head) for head in DETAIL_COUNT_DURATION_HEADS})
 
 
@@ -670,7 +670,7 @@ def _is_people_count(before: str, value: int, after: str) -> bool:
 def _number_value(match: re.Match[str]) -> int:
     """The whole number ``_PLAIN_NUMBER_RE`` matched, in digits or words."""
     if words := match.group("words"):
-        return sum(_NUMBER_WORDS[word] for word in re.split(r"[ -]", words.lower()))
+        return sum(NUMBER_WORDS[word] for word in re.split(r"[ -]", words.lower()))
     return int(match.group("digits"))
 
 
@@ -920,6 +920,7 @@ __all__ = [
     "ruled_team_relation_upgrades",
     "scope_statement_figures",
     "head_counts",
+    "is_people_word",
     "shared_growth_parts",
     "shared_growth_problems",
     "shared_word_runs",

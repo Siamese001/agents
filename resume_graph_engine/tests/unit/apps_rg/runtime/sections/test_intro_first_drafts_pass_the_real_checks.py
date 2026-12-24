@@ -86,10 +86,29 @@ REVIEWS = ("reviews", "Automated compliance reviews for banks")
             "Automated compliance reviews that grew the engineering team from 8 to 28.",
             [SCALED, ("reviews", "Automated compliance reviews for 8 banks")],
         ),
+        # The statement holds the figure and the work, and its figure counts something else.
+        (
+            "Automated compliance reviews that grew client revenue by 40%.",
+            [("reviews", "Automated compliance reviews for banks, cutting review time by 40%"), ("clients", "Grew client revenue for insurers")],
+        ),
     ],
 )
 def test_a_figure_of_one_statement_is_never_tied_to_the_work_of_another(sentence: str, statements: list[tuple[str, str]]) -> None:
     assert narrative_work_binding_violations(sentence, statements)
+
+
+@pytest.mark.parametrize("counted", [
+    "regulated banking clients", "regulated banking deployments", "strategic commercial accounts", "enterprise lines of business",
+])
+def test_the_real_draft_with_its_growth_given_to_something_else_is_refused(counted: str, tmp_path: Path) -> None:
+    def _give_growth_to(doc: object) -> None:
+        text = json.dumps(doc)
+        assert "grew from 8 to 28 people" in text
+        doc.clear()  # type: ignore[attr-defined]
+        doc.update(json.loads(text.replace("grew from 8 to 28 people", f"grew {counted} from 8 to 28")))  # type: ignore[attr-defined]
+
+    lane = _edited("unify_narrative", tmp_path, "parsed_output.json", _give_growth_to)
+    assert "x2_narrative_work_bound_to_its_statement" in _failed("unify_narrative", lane, tmp_path / "scratch")
 
 
 def test_one_statements_work_and_figures_told_in_other_words_are_one_work() -> None:

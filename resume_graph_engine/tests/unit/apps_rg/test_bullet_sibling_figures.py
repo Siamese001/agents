@@ -169,6 +169,16 @@ def test_the_approved_times_are_the_results_figure_however_a_bullet_words_them()
         assert bullet_result_figures(wording) == ("12 hours to 45 minutes",)
 
 
+def test_times_written_as_words_are_the_same_figure() -> None:
+    for wording in ("Cut release cycles from six months to three weeks.", "Cut 6-month release cycles to just 3 weeks."):
+        assert bullet_result_figures(wording) == ("6 months to 3 weeks",)
+
+
+def test_two_times_with_no_change_between_them_are_no_figure() -> None:
+    for wording in ("Worked 2 weeks to give clients 5 days of notice.", "Ran 12-hour drills to test 45 minute failover."):
+        assert bullet_result_figures(wording) == ()
+
+
 def test_one_time_saving_told_in_two_bullets_is_caught() -> None:
     repeated = _repeated_figures(
         "Moved actuarial reporting to a shared warehouse, which cut batch runs from 12 hours to under 45 minutes.",

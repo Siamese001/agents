@@ -129,8 +129,9 @@ def _score_bullet_seniority(bullet_text: str) -> tuple[int, list[str]]:
 # Consulting-speak substitution patterns that replace specific technical mechanisms
 GENERIC_CONSULTING_SUBSTITUTIONS: frozenset[str] = BULLET_CONSULTING_PHRASES
 
+# A term said to be absent ("non-cloud", "ML-free", "API-less") names no technology.
 _TECH_TOKEN_PATTERN = re.compile(
-    r"\b(?:"
+    r"\b(?<!\bnon-)(?:"
     r"aws|azure|gcp|databricks|kafka|kubernetes|docker|terraform|"
     # "hpc" and its spelled-out form are one term: writers are told to avoid unexplained acronyms.
     r"python|scala|spark|sql|api|rest|graphql|hpc|high[- ]performance[- ]computing|microservices|"
@@ -147,7 +148,7 @@ _TECH_TOKEN_PATTERN = re.compile(
     r"usage.based\s+subscription\s+forecasting|subscription\s+forecasting|"
     r"value[- ]realization|expansion\s+readiness|adoption\s+progress|"
     r"kubernetes|etl|data.lake|lakehouse|warehouse"
-    r")\b",
+    r")\b(?!-(?:free|less)\b)",
     re.IGNORECASE,
 )
 

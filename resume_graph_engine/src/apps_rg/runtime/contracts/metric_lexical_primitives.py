@@ -137,9 +137,9 @@ _HELD_NUMBER_WORDS: Final[dict[str, str]] = {
     "50": "fifty",
 }
 _HELD_PERCENT_UNIT = r"(?:%|percent\b|per\s+cent\b)"
-# "30-40%", "30 to 40 percent": the unit is written once, after the second end, and belongs to both.
-_PERCENT_RANGE_END = rf"(?:\d+(?:\.\d+)?|{'|'.join(_HELD_NUMBER_WORDS.values())})"
-_PERCENT_RANGE_JOIN = r"\s*(?:-|\u2013|\u2014|\bto\b)\s*"
+# "30-40%", "$10-15M": the unit is written once, after the second end, and belongs to both.
+_RANGE_END = rf"(?:\d+(?:\.\d+)?|{'|'.join(_HELD_NUMBER_WORDS.values())})"
+_RANGE_JOIN = r"\s*(?:-|\u2013|\u2014|\bto\b)\s*"
 _HELD_MILLION_UNIT = r"(?:mm|mn|mil|million|m)\b"
 _HELD_CURRENCY_PREFIX = r"(?:US\s*\$|\$|\bUSD\s*)"
 _HELD_CURRENCY_SUFFIX = r"(?:dollars|usd)\b"
@@ -157,8 +157,8 @@ def _held_figure_pattern(figure: str) -> re.Pattern[str]:
         end = rf"(?:{digits}|{word})" if word else digits
         # A whole number only: "150%" and "0.50%" are not "50%".
         alternatives = [
-            rf"(?<![\w.$]){end}{_PERCENT_RANGE_JOIN}{_PERCENT_RANGE_END}{unit}",
-            rf"(?<![\w.$]){_PERCENT_RANGE_END}{_PERCENT_RANGE_JOIN}{end}{unit}",
+            rf"(?<![\w.$]){end}{_RANGE_JOIN}{_RANGE_END}{unit}",
+            rf"(?<![\w.$]){_RANGE_END}{_RANGE_JOIN}{end}{unit}",
             rf"(?<![\d.]){digits}\s*-?\s*{_HELD_PERCENT_UNIT}",
             # "30 pct" / "30pct" as prose, never inside an identifier such as skill_nps_25pct
             rf"(?<![\w.]){digits}\s*-?\s*pct\b",
@@ -168,7 +168,19 @@ def _held_figure_pattern(figure: str) -> re.Pattern[str]:
         return re.compile("|".join(alternatives), re.IGNORECASE)
     # Held dollar figures are whole millions ("$15M").
     full = re.escape(f"{int(number) * 1_000_000:,}")
+    end = rf"(?:{digits}|{word})" if word else digits
+    signed, unit = rf"(?:{_HELD_CURRENCY_PREFIX}\s*)", rf"(?:\s*-?\s*{_HELD_MILLION_UNIT})"
     alternatives = [
+        # A range with this figure at either end is one figure: $10-15M, $15M to $20M, $10 to 15 million
+        *(
+            rf"(?<![\w.,$]){signed}{first}{unit}?{_RANGE_JOIN}{signed}?{second}{unit}"
+            for first, second in ((end, _RANGE_END), (_RANGE_END, end))
+        ),
+        # 10 to 15 million
+        *(
+            rf"(?<![\w.,$]){first}(?:\s*million)?{_RANGE_JOIN}{second}\s*-?\s*(?:mm|mn|million)\b"
+            for first, second in ((end, _RANGE_END), (_RANGE_END, end))
+        ),
         # $15M, $15MM, $15 mn, $15-million, USD 15M, US$15 million
         rf"{_HELD_CURRENCY_PREFIX}\s*{digits}\s*-?\s*{_HELD_MILLION_UNIT}",
         # $15,000,000 / 15,000,000 dollars (never $15,000,000,000)
