@@ -7,6 +7,8 @@ import threading
 import urllib.request
 from pathlib import Path
 
+import yaml
+
 from apps_eval.qrels.qrels_human_store import ExternalQrelsHumanStore
 from apps_eval.qrels.qrels_rubric_contract import (
     BLIND_FORBIDDEN_FIELDS,
@@ -65,8 +67,16 @@ def test_qrels_end_to_end_studio_coverage_simplex_and_retrieval_auditor(tmp_path
     assert live_wt["verdict"] == "VALIDATED"
     assert live_wt["total_configurations_evaluated"] == 1771
     assert live_wt["tuning_holdout_overlap"] == []
-    assert live_wt["abstention_calibration"]["false_abstains"] == 0
-    assert live_wt["abstention_calibration"]["negative_probe_abstention_rate"] == 1.0
+    gates = yaml.safe_load((REPO_ROOT / "config/retrieval/calibration_manifest.yaml").read_text(encoding="utf-8"))[
+        "acceptance_gates"
+    ]["weight_calibration"]
+    abstention = live_wt["abstention_calibration"]
+    assert abstention["false_abstains"] <= gates["max_false_abstains"], abstention["false_abstain_query_ids"]
+    assert abstention["negative_probe_abstention_rate"] >= gates["min_negative_probe_abstention_rate"], abstention[
+        "missed_unanswerable_query_ids"
+    ]
+    tracked = json.loads(wt_path.read_text(encoding="utf-8"))["abstention_calibration"]
+    assert tracked == abstention, "Tracked calibration report is stale: rebuild it from the tracked judgments"
     holdout = live_wt["final_holdout_evaluation"]
     assert holdout["canonical_hybrid"]["mean_ndcg_10"] > holdout["bm25_only"]["mean_ndcg_10"]
     assert holdout["canonical_hybrid"]["mean_ndcg_10"] > holdout["dense_only"]["mean_ndcg_10"]

@@ -1,6 +1,6 @@
 {
   "calibration_contract": "urn:agents:qrels:weight-calibration:2.0.0",
-  "calibrated_at": "2026-12-24T03:53:35Z",
+  "calibrated_at": "2026-12-24T04:35:46Z",
   "corpus_digest": "cf00e5e0ec2884205dd65b4a69808805598db55cdb0b916a154c39568917bfbe",
   "rrf_k": 60,
   "partition_strategy": "dev_plus_calibration_strict",
@@ -406,12 +406,16 @@
     }
   },
   "abstention_calibration": {
-    "tau_abstain": 0.00347,
+    "tau_abstain": 0.003418,
     "eval_answerable_count": 256,
     "eval_unanswerable_count": 29,
-    "false_abstains": 1,
-    "true_negative_abstains": 29,
-    "negative_probe_abstention_rate": 1.0
+    "false_abstains": 0,
+    "false_abstain_query_ids": [],
+    "true_negative_abstains": 28,
+    "negative_probe_abstention_rate": 0.9655,
+    "missed_unanswerable_query_ids": [
+      "q_neg_01"
+    ]
   },
-  "elapsed_seconds": 2.952
+  "elapsed_seconds": 4.646
 }

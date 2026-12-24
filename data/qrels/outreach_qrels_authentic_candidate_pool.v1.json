@@ -1,15 +1,15 @@
 {
   "schema_version": "2.0.0",
   "surface": "outreach_engine",
-  "generated_at_utc": "2026-12-24T03:53:40Z",
+  "generated_at_utc": "2026-12-24T04:35:56Z",
   "corpus_digest": "cf00e5e0ec2884205dd65b4a69808805598db55cdb0b916a154c39568917bfbe",
   "presentation_seed": 42,
   "total_queries": 73,
   "total_candidates": 2434,
   "live_latency_measurement": {
-    "bge_m3_batch_encode_total_ms": 33691.373,
-    "stage1_p50_ms": 42.605,
-    "stage1_p95_ms": 83.04
+    "bge_m3_batch_encode_total_ms": 23601.665,
+    "stage1_p50_ms": 46.001,
+    "stage1_p95_ms": 89.373
   },
   "pre_grading_dominance_audit": {
     "answerable_queries_checked": 66,

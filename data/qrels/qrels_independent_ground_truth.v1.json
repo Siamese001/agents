@@ -5,7 +5,7 @@
   "kappa_calibration_receipt": {
     "calibration_protocol": "INV-QRELS-BLIND-ATOMIC-CORE-GRADING",
     "collection_status": "IN_PROGRESS_HUMAN_LABELING",
-    "calibrated_at": "2026-12-24T03:52:01Z",
+    "calibrated_at": "2026-12-24T04:33:20Z",
     "external_api_cost_usd": 0.0,
     "grader_source_sha256": "ab5de273450abda882a5236a795c35bdb7b95d8a577e32afcb80b5e8915e6036",
     "target_human_passage_labels": 200,
