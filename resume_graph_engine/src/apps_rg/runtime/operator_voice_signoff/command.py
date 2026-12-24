@@ -105,6 +105,11 @@ def _result_digest(result: Mapping[str, Any]) -> str:
     return sha256_utf8(canonical_json_sorted({key: value for key, value in result.items() if key != "result_sha256"}))
 
 
+def _check_record(result: Mapping[str, Any]) -> None:
+    if result.get("schema") != RESULT_SCHEMA or result.get("result_sha256") != _result_digest(result):
+        raise SignoffRefused("VOID: the sign-off record was changed after it was written")
+
+
 def _release(run_dir: Path, attempt: Path) -> dict[str, str]:
     """The resume files, made the way every run makes them, and copied to the top of the attempt."""
     contract = emit_final_resume_product_outputs(run_dir, repo_root=attempt, required=True)
@@ -119,19 +124,50 @@ def _bound_files(attempt: Path, names: Sequence[str]) -> dict[str, str]:
     return {name: hashlib.sha256((attempt / name).read_bytes()).hexdigest() for name in names}
 
 
-def _second_review(
-    case: SignoffCase, decisions: Sequence[Decision], attempt: Path, max_calls: int, result: dict[str, Any]
-) -> tuple[str, Path]:
+def _reviewed_already(case: SignoffCase, decisions: Sequence[Decision], this_attempt: Path) -> Path | None:
+    """The run folder of an earlier attempt whose judges already answered on exactly this text, if any.
+
+    Deciding one more line as printed changes no text, so the judges are not asked again: a second
+    answer on the same words would be a retry for a better score.
+    """
+    edits = sorted((d.original_text, d.approved_text) for d in decisions if d.edits)
+    for attempt in _attempts(case.run_dir):
+        if attempt == this_attempt:
+            continue
+        result = read_object(attempt / RESULT_FILE)
+        same = sorted((d["original_text"], d["approved_text"]) for d in result["decisions"] if d["original_text"] != d["approved_text"])
+        if result.get("status") != STOPPED_NEW_VOICE_LINE or same != edits:
+            continue
+        _check_record(result)
+        if _bound_files(attempt, list(result["bound_files"])) != result["bound_files"]:
+            raise SignoffRefused(f"the earlier review of this text was changed after it was written: {attempt}")
+        return attempt / Path(str(result["assembly_folder"])).parents[1]
+    return None
+
+
+def _text_to_judge(case: SignoffCase, decisions: Sequence[Decision], attempt: Path, max_calls: int, result: dict[str, Any]) -> Path:
+    """The run folder in this attempt that holds the decided text and both judges' review of it."""
+    reviewed = _reviewed_already(case, decisions, attempt) if any(d.edits for d in decisions) else case.run_dir
+    if reviewed is not None:
+        run = attempt / "revised" / case.run_dir.name
+        shutil.copytree(reviewed / ASSEMBLY_REL, run / ASSEMBLY_REL)
+        result["review_reused_from"] = str(reviewed)
+        return run
     revision = revisions.build_revision(case, decisions, attempt)
     result["checks_on_the_new_text"] = revision.checks
-    assembly = revision.paths.output_dir
     try:
         revisions.review_again(revision, result["judge_calls"], max_calls=max_calls)
     finally:
-        result["both_judges_answered"] = revisions.both_judges_answered(assembly)
+        result["both_judges_answered"] = revisions.both_judges_answered(revision.paths.output_dir)
+    return revision.run_dir
+
+
+def _outcome(assembly: Path, decisions: Sequence[Decision], result: dict[str, Any]) -> str:
+    """What the judges' review of this text, beside the user's decisions, allows."""
     review, readings = read_review(assembly)
-    check_resume_hash(read_object(assembly / "final_resume.json"), str(review.get("final_resume_hash") or ""), "the second review")
     result["final_review"] = [r.to_dict() for r in readings]
+    final_resume = read_object(assembly / "final_resume.json")
+    check_resume_hash(final_resume, str(review.get("final_resume_hash") or ""), "the review")
     if other_failed_checks(readings):
         status = STOPPED_OTHER_CHECK
     elif review.get("full_resume_coherence_pass") is True and not any(r.failed_checks for r in readings):
@@ -140,11 +176,11 @@ def _second_review(
     else:
         check_assembly(assembly, review_gate_failed=True)
         decided = {d.approved_text for d in decisions}
-        flagged = voice_lines(readings, printed_lines(revision.final_resume))
+        flagged = voice_lines(readings, printed_lines(final_resume))
         result["voice_lines_not_decided"] = [line for line in flagged if line not in decided]
         status = STOPPED_NEW_VOICE_LINE if result["voice_lines_not_decided"] else CLEARED_BY_USER
     result["plain_status"] = _plain_status(status, readings, decisions)
-    return status, revision.run_dir
+    return status
 
 
 def apply_signoff(run_dir: Path, decisions_path: Path, *, max_judge_calls: int = DEFAULT_MAX_JUDGE_CALLS) -> dict[str, Any]:
@@ -180,18 +216,12 @@ def apply_signoff(run_dir: Path, decisions_path: Path, *, max_judge_calls: int =
         "voice_lines_not_decided": [],
         "judge_calls": [],
         "both_judges_answered": False,
+        "review_reused_from": "",
         "limits": list(_LIMITS),
     }
     try:
-        if any(d.edits for d in decisions):
-            status, released_run = _second_review(case, decisions, attempt, max_judge_calls, result)
-        else:
-            # The text is unchanged, so the first review is the review of exactly this text.
-            released_run = attempt / "revised" / case.run_dir.name
-            shutil.copytree(case.run_dir / ASSEMBLY_REL, released_run / ASSEMBLY_REL)
-            status = CLEARED_BY_USER
-            result["final_review"] = result["first_review"]
-            result["plain_status"] = _plain_status(status, case.readings, decisions)
+        released_run = _text_to_judge(case, decisions, attempt, max_judge_calls, result)
+        status = _outcome(released_run / ASSEMBLY_REL, decisions, result)
         if moved := {kind: names for kind, names in stamp_delta(before, source_tree_stamp(case.run_dir)).items() if names}:
             raise SignoffRefused(f"the saved run changed while it was being signed off: {moved}")
         assembly = (released_run / ASSEMBLY_REL).relative_to(attempt)
@@ -224,8 +254,7 @@ def verify_signoff(attempt_dir: Path) -> dict[str, Any]:
     """Re-check a released result against its files. Raises ``SignoffRefused`` when the approval is void."""
     attempt = Path(attempt_dir).expanduser().resolve()
     result = read_object(attempt / RESULT_FILE)
-    if result.get("schema") != RESULT_SCHEMA or result.get("result_sha256") != _result_digest(result):
-        raise SignoffRefused("VOID: the sign-off record was changed after it was written")
+    _check_record(result)
     if result.get("status") not in RELEASED_STATUSES or result.get("released") is not True:
         raise SignoffRefused(f"nothing was released: {result.get('plain_status')}")
     if (result.get("judge_pass") is True) != (result["status"] == JUDGES_PASSED_EDIT):

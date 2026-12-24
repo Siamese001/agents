@@ -269,7 +269,7 @@ def test_a_second_review_with_any_other_no_releases_nothing(tmp_path: Path, monk
 
 def test_voice_no_on_another_line_stops_and_the_user_can_then_decide_it(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     run = build_run(tmp_path)
-    _second_review_says(monkeypatch, {VOICE: OTHER_LINE}, {VOICE: OTHER_LINE})
+    _second_review_says(monkeypatch, {VOICE: OTHER_LINE})  # one answer only: asking twice would fail
     stopped = _apply(tmp_path, run, {FLAGGED: NEW})
     assert (stopped["status"], stopped["released"]) == (command.STOPPED_NEW_VOICE_LINE, False)
     assert stopped["voice_lines_not_decided"] == [OTHER_LINE]
@@ -279,6 +279,26 @@ def test_voice_no_on_another_line_stops_and_the_user_can_then_decide_it(tmp_path
         _apply(tmp_path, run, {FLAGGED: NEW})
     cleared = _apply(tmp_path, run, {FLAGGED: NEW, OTHER_LINE: OTHER_LINE})
     assert cleared["status"] == command.CLEARED_BY_USER and cleared["attempt_folder"].endswith("attempt_2")
+    assert cleared["judge_calls"] == [] and "attempt_1" in cleared["review_reused_from"]
+    assert cleared["final_review"] == stopped["final_review"]
+    command.verify_signoff(Path(cleared["attempt_folder"]))
+
+
+def test_editing_the_second_line_is_new_text_and_is_reviewed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    run = build_run(tmp_path)
+    _second_review_says(monkeypatch, {VOICE: OTHER_LINE}, {})
+    _apply(tmp_path, run, {FLAGGED: NEW})
+    passed = _apply(tmp_path, run, {FLAGGED: NEW, OTHER_LINE: "Cut the monthly close from nine days to four."})
+    assert (passed["status"], len(passed["judge_calls"]), passed["review_reused_from"]) == (command.JUDGES_PASSED_EDIT, 2, "")
+
+
+def test_an_earlier_review_changed_on_disk_is_not_reused(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    run = build_run(tmp_path)
+    _second_review_says(monkeypatch, {VOICE: OTHER_LINE})
+    stopped = _apply(tmp_path, run, {FLAGGED: NEW})
+    edit(Path(stopped["attempt_folder"]) / stopped["assembly_folder"] / "full_resume_llm_coherence_review.json", target_role="Another")
+    result = _apply(tmp_path, run, {FLAGGED: NEW, OTHER_LINE: OTHER_LINE})
+    assert (result["status"], result["released"]) == (command.REFUSED, False)
 
 
 def test_an_ordinary_run_still_blocks_whether_or_not_a_decision_exists(tmp_path: Path) -> None:
