@@ -1,23 +1,23 @@
 {
   "schema_version": "2.0.0",
   "project_id": "agents-resume",
-  "corpus_digest": "cf00e5e0ec2884205dd65b4a69808805598db55cdb0b916a154c39568917bfbe",
+  "corpus_digest": "e8ba03bef6c87c7064bc64f656a35eb31b3e909ff95b7f9a55d6290b550e2b62",
   "target_human_queries": 50,
   "target_human_passage_labels": 200,
   "total_human_queries": 0,
-  "total_human_passage_labels": 98,
+  "total_human_passage_labels": 85,
   "on_page_human_passage_labels": 8,
-  "retained_off_page_passage_labels": 90,
+  "retained_off_page_passage_labels": 77,
   "remaining_queries_to_collect": 50,
-  "remaining_passage_labels_to_collect": 102,
+  "remaining_passage_labels_to_collect": 115,
   "remaining_on_page_passage_labels_to_collect": 192,
   "migration_stats": {
-    "migrated_passages": 98,
+    "migrated_passages": 85,
     "reused_on_page": 8,
-    "retained_off_page": 90,
+    "retained_off_page": 77,
     "needs_tag_passages": 0,
     "completed_queries": 0,
-    "available_prior_fingerprints": 98,
+    "available_prior_fingerprints": 85,
     "retained_off_surface": 0
   },
   "human_graded_queries": [
@@ -461,20 +461,20 @@
       "target_record_id": "career_epoch_summary:ed2a54a37fb9ca8c",
       "ground_truth_summary": "[Claim] The Actuarial & Financial Engineering phase of the career covered Actuarial Foundation, Capital Modeling / Reserving / Pricing, Derivatives / Structured Derivatives, Greeks / Hedging, Insurance Carrier Technology Transformation, Insurance Systems Resilience, and Risk Management. | [Outcomes] FSA Charter + Columbia M.S. Biostatistics (with Distinction); Fellow of the Society of Actuaries (FSA) charter across life, annuity, and health pricing and reserving; Stochastic capital modeling and HPC valuation frameworks for scenario testing and capital adequacy",
       "record_grades": {
-        "engagement_episode:5c1556ded5f926ed": 2,
-        "skill_evidence_cluster:793fa118008153d9": 2
+        "skill_evidence_cluster:793fa118008153d9": 2,
+        "engagement_episode:5c1556ded5f926ed": 2
       },
       "passage_texts": {
-        "engagement_episode:5c1556ded5f926ed": "[Claim] Built stochastic capital models and high-performance compute (HPC) valuation frameworks for scenario testing, economic capital adequacy, and model-risk governance discipline applied across enterprise AI platforms. | [Outcomes] Stochastic capital modeling and HPC valuation frameworks for scenario testing and capital adequacy | [Evidence] [Early Career - Actuarial] Built stochastic models and applied rigorous actuarial methods to refine capital models and drive more precise enterprise risk assessment.; [Early Career - Actuarial] Supported HPC-based valuation frameworks for scenario testing and capital adequacy, bridging high-performance computing with actuarial risk fundamentals.; [Early Career] Built an FSA-grade quantitative foundation - derivatives pricing, capital modeling, and portfolio stress analytics - across early-career actuarial roles.",
-        "skill_evidence_cluster:793fa118008153d9": "[Claim] Manages theta and time-decay hedging in derivatives portfolios, resting on an FSA-grade base in derivatives pricing, capital modeling, and stress analytics. | [Outcomes] Exotic options pricing and multi-Greek hedging (Delta, Gamma, Vega, Theta, Rho, Convexity) for institutional balance-sheet risk | [Evidence] [Early Career] Built an FSA-grade quantitative foundation - derivatives pricing, capital modeling, and portfolio stress analytics - across early-career actuarial roles."
+        "skill_evidence_cluster:793fa118008153d9": "[Claim] Manages theta and time-decay hedging in derivatives portfolios, resting on an FSA-grade base in derivatives pricing, capital modeling, and stress analytics. | [Outcomes] Exotic options pricing and multi-Greek hedging (Delta, Gamma, Vega, Theta, Rho, Convexity) for institutional balance-sheet risk | [Evidence] [Early Career] Built an FSA-grade quantitative foundation - derivatives pricing, capital modeling, and portfolio stress analytics - across early-career actuarial roles.",
+        "engagement_episode:5c1556ded5f926ed": "[Claim] Built stochastic capital models and high-performance compute (HPC) valuation frameworks for scenario testing, economic capital adequacy, and model-risk governance discipline applied across enterprise AI platforms. | [Outcomes] Stochastic capital modeling and HPC valuation frameworks for scenario testing and capital adequacy | [Evidence] [Early Career - Actuarial] Built stochastic models and applied rigorous actuarial methods to refine capital models and drive more precise enterprise risk assessment.; [Early Career - Actuarial] Supported HPC-based valuation frameworks for scenario testing and capital adequacy, bridging high-performance computing with actuarial risk fundamentals.; [Early Career] Built an FSA-grade quantitative foundation - derivatives pricing, capital modeling, and portfolio stress analytics - across early-career actuarial roles."
       },
       "failure_tags": {
-        "engagement_episode:5c1556ded5f926ed": "Missing Proof",
-        "skill_evidence_cluster:793fa118008153d9": "Missing Proof+Missing Scope"
+        "skill_evidence_cluster:793fa118008153d9": "Missing Proof+Missing Scope",
+        "engagement_episode:5c1556ded5f926ed": "Missing Proof"
       },
       "canonical_failure_tags": {
-        "engagement_episode:5c1556ded5f926ed": "MISSING_PROOF",
-        "skill_evidence_cluster:793fa118008153d9": "MISSING_PROOF+MISSING_SCOPE"
+        "skill_evidence_cluster:793fa118008153d9": "MISSING_PROOF+MISSING_SCOPE",
+        "engagement_episode:5c1556ded5f926ed": "MISSING_PROOF"
       }
     },
     {
@@ -522,133 +522,22 @@
       "split_role": "grader_calibration_70pct",
       "query_text": "Escalate AI decisions to human reviewers when model confidence is low or ambiguous",
       "target_record_id": "metric_outcome_story:b80bbd6f65fa7cc6",
-      "ground_truth_summary": "[Claim] Graph evidence supports human-in-the-loop (HITL) ambiguity gating with a 20% confidence margin and 65% floor. | [Outcomes] human-in-the-loop (HITL) ambiguity gating with a 20% confidence margin and 65% floor | [Evidence] [Slalom] Built a 7-wave (W1-W7) Strategic Decision Intelligence Engine orchestrating 18 specialized reasoning roles across 6 cognitive modalities, paired with a Dialectical Judge and Bayesian Dirichlet-Laplace conjugate-prior Human-in-the-Loop (HITL) ambiguity gate enforcing a 20% calibrated confidence margin and 65% floor.",
+      "ground_truth_summary": "[Claim] Human-in-the-loop (HITL) ambiguity gating with a 20% confidence margin and 65% floor. | [Outcomes] human-in-the-loop (HITL) ambiguity gating with a 20% confidence margin and 65% floor | [Evidence] [Slalom] Built a 7-wave (W1-W7) Strategic Decision Intelligence Engine orchestrating 18 specialized reasoning roles across 6 cognitive modalities, paired with a Dialectical Judge and Bayesian Dirichlet-Laplace conjugate-prior Human-in-the-Loop (HITL) ambiguity gate enforcing a 20% calibrated confidence margin and 65% floor.",
       "record_grades": {
-        "skill_evidence_cluster:f0b5798c08b7c453": 2,
-        "career_epoch_summary:6be7b2ba392b7376": 0,
-        "metric_outcome_story:b80bbd6f65fa7cc6": 3,
-        "skill_evidence_cluster:8fc13b23d33da6f5": 1
+        "skill_evidence_cluster:8fc13b23d33da6f5": 1,
+        "skill_evidence_cluster:f0b5798c08b7c453": 2
       },
       "passage_texts": {
-        "skill_evidence_cluster:f0b5798c08b7c453": "[Claim] Human review freeze/resume for MEDIUM facts before external use. | [Outcomes] human-in-the-loop (HITL) ambiguity gating with a 20% confidence margin and 65% floor; multi-stage decision evaluation workflows across specialized reasoning roles; independent multi-model evaluation adjudication with closed-loop rubric calibration | [Evidence] Domain architecture concept: Resumeafterconfirm; Domain architecture concept: Reviewfreeze; Production implementation evidence: Resume Graph Fact Inventory (apps_rg/fact_inventory/)",
-        "career_epoch_summary:6be7b2ba392b7376": "[Claim] Organizes the AI Platform Commercialization career phase around Executive Leadership / Operating Model, Revenue Ownership / Commercialization; the epoch scopes chronology and does not independently prove a claim. | [Outcomes] automated multi-stage SDLC readiness gates and governed MCP tool integration workflows; modular multi-layer agentic platform architecture enforcing strict boundaries between layers; closed-loop system learning calibration across the agentic platform",
-        "metric_outcome_story:b80bbd6f65fa7cc6": "[Claim] Graph evidence supports human-in-the-loop (HITL) ambiguity gating with a 20% confidence margin and 65% floor. | [Outcomes] human-in-the-loop (HITL) ambiguity gating with a 20% confidence margin and 65% floor | [Evidence] [Slalom] Built a 7-wave (W1-W7) Strategic Decision Intelligence Engine orchestrating 18 specialized reasoning roles across 6 cognitive modalities, paired with a Dialectical Judge and Bayesian Dirichlet-Laplace conjugate-prior Human-in-the-Loop (HITL) ambiguity gate enforcing a 20% calibrated confidence margin and 65% floor.",
-        "skill_evidence_cluster:8fc13b23d33da6f5": "[Claim] AI-driven credit adjudication project that cut default exposure by 15% through dynamic risk profiling and improved underwriting accuracy | [Outcomes] capital and liquidity assumption sets reconciled across finance, risk, and model validation; CCAR-era capital, liquidity, and balance-sheet stress scenario libraries structured with traceable assumptions; model-risk and audit findings remediated through validation evidence and control redesign | [Evidence] [Ernst & Young] Led an AI-driven credit-adjudication and default-risk program for a banking client, reducing default exposure by 15% through dynamic risk profiling and improved underwriting accuracy."
+        "skill_evidence_cluster:8fc13b23d33da6f5": "[Claim] AI-driven credit adjudication project that cut default exposure by 15% through dynamic risk profiling and improved underwriting accuracy | [Outcomes] capital and liquidity assumption sets reconciled across finance, risk, and model validation; CCAR-era capital, liquidity, and balance-sheet stress scenario libraries structured with traceable assumptions; model-risk and audit findings remediated through validation evidence and control redesign | [Evidence] [Ernst & Young] Led an AI-driven credit-adjudication and default-risk program for a banking client, reducing default exposure by 15% through dynamic risk profiling and improved underwriting accuracy.",
+        "skill_evidence_cluster:f0b5798c08b7c453": "[Claim] Human review freeze/resume for MEDIUM facts before external use. | [Outcomes] human-in-the-loop (HITL) ambiguity gating with a 20% confidence margin and 65% floor; multi-stage decision evaluation workflows across specialized reasoning roles; independent multi-model evaluation adjudication with closed-loop rubric calibration | [Evidence] Domain architecture concept: Resumeafterconfirm; Domain architecture concept: Reviewfreeze; Production implementation evidence: Resume Graph Fact Inventory (apps_rg/fact_inventory/)"
       },
       "failure_tags": {
-        "skill_evidence_cluster:f0b5798c08b7c453": "Missing Proof+Unclear Ownership",
-        "career_epoch_summary:6be7b2ba392b7376": "Different Work",
-        "skill_evidence_cluster:8fc13b23d33da6f5": "Older or Indirect+Adjacent Work"
+        "skill_evidence_cluster:8fc13b23d33da6f5": "Older or Indirect+Adjacent Work",
+        "skill_evidence_cluster:f0b5798c08b7c453": "Missing Proof+Unclear Ownership"
       },
       "canonical_failure_tags": {
-        "skill_evidence_cluster:f0b5798c08b7c453": "MISSING_PROOF+IMPRECISE_BOUNDARY",
-        "career_epoch_summary:6be7b2ba392b7376": "WRONG_ENTITY_OR_SCOPE",
-        "skill_evidence_cluster:8fc13b23d33da6f5": "ERA_OR_ROLE_TRANSFER+ADJACENT_SUBTOPIC"
-      }
-    },
-    {
-      "query_id": "q_rg_t25",
-      "topic_id": "topic_rg_t25_unify_nps_anomaly_customer_health",
-      "partition": "calibration",
-      "surface": "resume_graph_engine",
-      "answerable": true,
-      "split_role": "grader_calibration_70pct",
-      "query_text": "Combine anomaly detection with customer NPS feedback to build trust and raise platform usage",
-      "target_record_id": "skill_evidence_cluster:9643eab665ae8935",
-      "ground_truth_summary": "[Claim] integrated anomaly detection with a structured NPS feedback process that reinforced trust and maximized platform utilization | [Outcomes] CFO-aligned enterprise adoption motions tied to reusable AI platform commercialization; $5M ACV from CFO-aligned enterprise AI workflow adoption; 93% annual renewal rate via consumption-based SaaS licensing | [Evidence] [Multiple] Translated complex AI, data, and cloud architecture into executive value propositions and measurable ROI for senior stakeholders.; [Unify Consulting] Drove $5M in annual contract value by aligning generative AI workflows with CFO priorities and facilitating enterprise-wide adoption of data-driven decision-making.",
-      "record_grades": {
-        "skill_evidence_cluster:3feb9a9a44585398": 0,
-        "metric_outcome_story:04a1fe461902f87a": 1,
-        "skill_evidence_cluster:9643eab665ae8935": 2,
-        "skill_evidence_cluster:1ff9124e0e4cf59c": 0
-      },
-      "passage_texts": {
-        "skill_evidence_cluster:3feb9a9a44585398": "[Claim] Reusable agentic platform patterns for regulated enterprise workflows and auditability. | [Outcomes] client adoption timeframes compressed from months to weeks with reusable agentic IP accelerators; joint partner co-sell initiatives and alliance solutions with Google Cloud, AWS, and Databricks; reusable client accelerators across AWS, Microsoft Azure, and Databricks ecosystems driving scalable high-margin delivery motions | [Evidence] Domain architecture concept: Enterpriseadoption; Domain architecture concept: Platformreuse; [Slalom] Championed joint partner co-sell initiatives and alliance solutions with Google Cloud, AWS, and Databricks, curating reusable agentic IP accelerators that compressed client adoption timeframes from months to weeks.",
-        "metric_outcome_story:04a1fe461902f87a": "[Claim] Drove enterprise AI adoption by aligning generative-AI workflows with CFO priorities, unlocking $5M in annual contract value. | [Outcomes] $5M ACV from CFO-aligned enterprise AI workflow adoption | [Evidence] Positioned technical delivery and stakeholder alignment as adoption levers for AI/cloud programs, with resume variants emphasizing customer success, renewal, and measurable business outcomes.; [Unify Consulting] Designed and operationalized a governed agentic AI platform for regulated enterprise workflows, improving control-plane delivery, validation discipline, and audit-ready execution.; [Unify Consulting] Developed AI-enhanced usage-based forecasting models to optimize subscription pricing and renewals, adding $5M in recurring revenue.",
-        "skill_evidence_cluster:9643eab665ae8935": "[Claim] integrated anomaly detection with a structured NPS feedback process that reinforced trust and maximized platform utilization | [Outcomes] CFO-aligned enterprise adoption motions tied to reusable AI platform commercialization; $5M ACV from CFO-aligned enterprise AI workflow adoption; 93% annual renewal rate via consumption-based SaaS licensing | [Evidence] [Multiple] Translated complex AI, data, and cloud architecture into executive value propositions and measurable ROI for senior stakeholders.; [Unify Consulting] Drove $5M in annual contract value by aligning generative AI workflows with CFO priorities and facilitating enterprise-wide adoption of data-driven decision-making.",
-        "skill_evidence_cluster:1ff9124e0e4cf59c": "[Claim] Utilized Watson Studio for fraud detection and money laundering analytics, ensuring regulatory compliance and operational security | [Evidence] [EY / Unify Consulting] Developed or deployed AI/ML anomaly and fraud-detection models that reduced false positives by 20% and surfaced market or derivative irregularities earlier.; [IBM / EY / Unify Consulting] Developed industry-specific AI, analytics, and cloud modernization solutions across financial-services risk, compliance, fraud, and regulatory use cases."
-      },
-      "failure_tags": {
-        "skill_evidence_cluster:3feb9a9a44585398": "Different Work+Keyword Trap",
-        "metric_outcome_story:04a1fe461902f87a": "Adjacent Work",
-        "skill_evidence_cluster:9643eab665ae8935": "Unclear Ownership+Missing Proof",
-        "skill_evidence_cluster:1ff9124e0e4cf59c": "Different Work+Keyword Trap"
-      },
-      "canonical_failure_tags": {
-        "skill_evidence_cluster:3feb9a9a44585398": "WRONG_ENTITY_OR_SCOPE+KEYWORD_TRAP",
-        "metric_outcome_story:04a1fe461902f87a": "ADJACENT_SUBTOPIC",
-        "skill_evidence_cluster:9643eab665ae8935": "IMPRECISE_BOUNDARY+MISSING_PROOF",
-        "skill_evidence_cluster:1ff9124e0e4cf59c": "WRONG_ENTITY_OR_SCOPE+KEYWORD_TRAP"
-      }
-    },
-    {
-      "query_id": "q_rg_t10",
-      "topic_id": "topic_rg_t10_unify_l0_route_policy_dispatch",
-      "partition": "dev",
-      "surface": "resume_graph_engine",
-      "answerable": true,
-      "split_role": "grader_calibration_70pct",
-      "query_text": "Policy-based routing that deterministically selects which agent workflow runs",
-      "target_record_id": "metric_outcome_story:471bdca0211faaeb",
-      "ground_truth_summary": "[Claim] Unify graph evidence supports L0 route-policy dispatch surface for deterministic agent workflow selection. | [Outcomes] L0 route-policy dispatch surface for deterministic agent workflow selection | [Evidence] [Unify Consulting] Designed and operationalized a governed agentic AI platform for regulated enterprise workflows, improving control-plane delivery, validation discipline, and audit-ready execution.",
-      "record_grades": {
-        "skill_evidence_cluster:ae1645f803c8a11b": 1,
-        "engagement_episode:1dc6cf482b7719df": 1,
-        "metric_outcome_story:471bdca0211faaeb": 2,
-        "career_epoch_summary:9f8cb548c53d9e2a": 0
-      },
-      "passage_texts": {
-        "skill_evidence_cluster:ae1645f803c8a11b": "[Claim] Deterministic route selection via L0 route contract; no JD/briefing as proof. | [Outcomes] agent-to-agent orchestration contract surface across multi-agent coordination workflows; privacy-isolated multimodal ingestion and low-latency speech processing with speaker attribution; typed contracts for inter-agent communication, context handoffs, and workflow boundary validation | [Evidence] Domain architecture concept: G07Routepolicy; Domain architecture concept: L0Routecontract; Production implementation evidence: Resume Graph Runtime Orchestration (apps_rg/runtime/orchestration/)",
-        "engagement_episode:1dc6cf482b7719df": "[Claim] Engineered governed runtime architectures, deterministic proof lineage, and a validation mesh enforcing 100% gate conformance for critical workflows | [Outcomes] governed runtime telemetry and verification mesh coverage for deployed agents; 100% deterministic gate mesh conformance for critical workflows; audit-grade execution lineage assurance across multi-agent traces | [Evidence] [Slalom] Designed and implemented an outcome-based evaluation harness for enterprise agentic systems, moving beyond turn-by-turn checks toward holistic ground-truth verification and deterministic gate mesh validation with fine-grained execution lineage.",
-        "metric_outcome_story:471bdca0211faaeb": "[Claim] Unify graph evidence supports L0 route-policy dispatch surface for deterministic agent workflow selection. | [Outcomes] L0 route-policy dispatch surface for deterministic agent workflow selection | [Evidence] [Unify Consulting] Designed and operationalized a governed agentic AI platform for regulated enterprise workflows, improving control-plane delivery, validation discipline, and audit-ready execution.",
-        "career_epoch_summary:9f8cb548c53d9e2a": "[Claim] Organizes the Agentic AI Runtime Architecture career phase around Agentic AI Platforms, Insurance Carrier Technology Transformation; the epoch scopes chronology and does not independently prove a claim. | [Outcomes] 20% gross margin expansion; $22M IP-led revenue; GraphRAG context-pack grounding surface for evidence-bound agent outputs"
-      },
-      "failure_tags": {
-        "skill_evidence_cluster:ae1645f803c8a11b": "Adjacent Work",
-        "engagement_episode:1dc6cf482b7719df": "Adjacent Work",
-        "metric_outcome_story:471bdca0211faaeb": "Missing Scope+Missing Proof+Unclear Ownership",
-        "career_epoch_summary:9f8cb548c53d9e2a": "Different Work+Keyword Trap"
-      },
-      "canonical_failure_tags": {
-        "skill_evidence_cluster:ae1645f803c8a11b": "ADJACENT_SUBTOPIC",
-        "engagement_episode:1dc6cf482b7719df": "ADJACENT_SUBTOPIC",
-        "metric_outcome_story:471bdca0211faaeb": "MISSING_SCOPE+MISSING_PROOF+IMPRECISE_BOUNDARY",
-        "career_epoch_summary:9f8cb548c53d9e2a": "WRONG_ENTITY_OR_SCOPE+KEYWORD_TRAP"
-      }
-    },
-    {
-      "query_id": "q_rg_t15",
-      "topic_id": "topic_rg_t15_ey_challenger_model_variants",
-      "partition": "dev",
-      "surface": "resume_graph_engine",
-      "answerable": true,
-      "split_role": "grader_calibration_70pct",
-      "query_text": "Validate challenger models against production models across regulatory and capital processes",
-      "target_record_id": "metric_outcome_story:aed26de8980f271d",
-      "ground_truth_summary": "[Claim] EY graph evidence supports challenger and model variants validated across regulatory, capital, and remediation workflows. | [Outcomes] challenger and model variants validated across regulatory, capital, and remediation workflows | [Evidence] [Ernst & Young] Architected three-lines-of-defense risk-governance operating models aligning first-line operations, second-line risk and compliance, and third-line audit across global financial institutions.; [Ernst & Young] Led an AI-driven credit-adjudication and default-risk program for a banking client, reducing default exposure by 15% through dynamic risk profiling and improved underwriting accuracy.",
-      "record_grades": {
-        "metric_outcome_story:aed26de8980f271d": 2,
-        "engagement_episode:5c1556ded5f926ed": 1,
-        "metric_outcome_story:11fce89f5a422ea9": 0,
-        "engagement_episode:7cbdbd4f3ada5636": 0
-      },
-      "passage_texts": {
-        "metric_outcome_story:aed26de8980f271d": "[Claim] EY graph evidence supports challenger and model variants validated across regulatory, capital, and remediation workflows. | [Outcomes] challenger and model variants validated across regulatory, capital, and remediation workflows | [Evidence] [Ernst & Young] Architected three-lines-of-defense risk-governance operating models aligning first-line operations, second-line risk and compliance, and third-line audit across global financial institutions.; [Ernst & Young] Led an AI-driven credit-adjudication and default-risk program for a banking client, reducing default exposure by 15% through dynamic risk profiling and improved underwriting accuracy.",
-        "engagement_episode:5c1556ded5f926ed": "[Claim] Built stochastic capital models and high-performance compute (HPC) valuation frameworks for scenario testing, economic capital adequacy, and model-risk governance discipline applied across enterprise AI platforms. | [Outcomes] Stochastic capital modeling and HPC valuation frameworks for scenario testing and capital adequacy | [Evidence] [Early Career - Actuarial] Built stochastic models and applied rigorous actuarial methods to refine capital models and drive more precise enterprise risk assessment.; [Early Career - Actuarial] Supported HPC-based valuation frameworks for scenario testing and capital adequacy, bridging high-performance computing with actuarial risk fundamentals.; [Early Career] Built an FSA-grade quantitative foundation - derivatives pricing, capital modeling, and portfolio stress analytics - across early-career actuarial roles.",
-        "metric_outcome_story:11fce89f5a422ea9": "[Claim] Governed M&A technology-integration synergy and risk-model consolidation across a $1B regulated financial portfolio. | [Outcomes] traceable M&A technology-integration synergy and risk-model consolidation across a $1B regulated financial portfolio | [Evidence] [EY / IBM] Implemented Basel III / CCAR data lineage, cataloging, and automated validation frameworks that cut regulatory reporting errors by 40%.; [IBM] Conducted preliminary M&A due diligence and developed synergy models to quantify technology integration costs and revenue opportunities.; [IBM] Deployed transparent budget dashboards and microservices to reallocate underused resources and drive 30% cost optimization for senior finance teams.",
-        "engagement_episode:7cbdbd4f3ada5636": "[Claim] Architected NLP and ML decision-support pipelines translating unstructured regulatory and risk signals into actionable compliance workflows for banking and insurance institutions | [Outcomes] explainable AI/ML anomaly and risk models packaged for compliance officers (reducing false positives by 20%) | [Evidence] [EY / IBM] Implemented Basel III / CCAR data lineage, cataloging, and automated validation frameworks that cut regulatory reporting errors by 40%.; [IBM] Re-architected monolithic risk analytics with containerized microservices and HPC, trimming calculation or stress-testing cycles by 40% and enabling real-time stress testing.; [IBM] Unified data latency governance processes across three business units, enabling standardized risk metrics and more consistent CCAR compliance."
-      },
-      "failure_tags": {
-        "metric_outcome_story:aed26de8980f271d": "Missing Proof",
-        "engagement_episode:5c1556ded5f926ed": "Adjacent Work",
-        "metric_outcome_story:11fce89f5a422ea9": "Different Work",
-        "engagement_episode:7cbdbd4f3ada5636": "Different Work"
-      },
-      "canonical_failure_tags": {
-        "metric_outcome_story:aed26de8980f271d": "MISSING_PROOF",
-        "engagement_episode:5c1556ded5f926ed": "ADJACENT_SUBTOPIC",
-        "metric_outcome_story:11fce89f5a422ea9": "WRONG_ENTITY_OR_SCOPE",
-        "engagement_episode:7cbdbd4f3ada5636": "WRONG_ENTITY_OR_SCOPE"
+        "skill_evidence_cluster:8fc13b23d33da6f5": "ERA_OR_ROLE_TRANSFER+ADJACENT_SUBTOPIC",
+        "skill_evidence_cluster:f0b5798c08b7c453": "MISSING_PROOF+IMPRECISE_BOUNDARY"
       }
     },
     {
@@ -657,30 +546,28 @@
       "partition": "dev",
       "surface": "resume_graph_engine",
       "answerable": true,
-      "split_role": "grader_calibration_70pct",
+      "split_role": "human_holdout_30pct",
       "query_text": "Privacy-first voice capture that keeps sensitive executive audio off the cloud",
       "target_record_id": "metric_outcome_story:f5e11fe891f0e86d",
-      "ground_truth_summary": "[Claim] Graph evidence supports privacy-isolated multimodal ingestion and low-latency speech processing with speaker attribution. | [Outcomes] privacy-isolated multimodal ingestion and low-latency speech processing with speaker attribution | [Evidence] [Slalom] Architected a 100% local acoustic airgap (<200ms zero-drop PCM audio spooler and Apple Silicon Metal MLX Whisper STT with Knowledge-Graph lexical priming and voiceprint speaker attribution) paired with a Dual-Track Live Executive Copilot delivering <250ms Track 1 Flash-Snap responses over speculative 2-hop RAM subgraphs and <1200ms Track 2 streaming gated by Speak Gate and a shadow-graph isolation firewall.; [Slalom] Engineered a decomposed 3-stage multimodal synthesis pipeline (Stage 01 Forensic Speaker-Attributed Transcript, Stage 02 Executive Recap, and Stage 03 Canonical Signal Projection) fortified by pre-egress credential/PII sanitization and a deterministic 3-tier self-healing mesh (quote pointer healer, graph healer, and reconciliation coverage healer) achieving 0% silent signal loss.",
+      "ground_truth_summary": "[Claim] Privacy-isolated multimodal ingestion and low-latency speech processing with speaker attribution. | [Outcomes] privacy-isolated multimodal ingestion and low-latency speech processing with speaker attribution | [Evidence] [Slalom] Architected a 100% local acoustic airgap (<200ms zero-drop PCM audio spooler and Apple Silicon Metal MLX Whisper STT with Knowledge-Graph lexical priming and voiceprint speaker attribution) paired with a Dual-Track Live Executive Copilot delivering <250ms Track 1 Flash-Snap responses over speculative 2-hop RAM subgraphs and <1200ms Track 2 streaming gated by Speak Gate and a shadow-graph isolation firewall.; [Slalom] Engineered a decomposed 3-stage multimodal synthesis pipeline (Stage 01 Forensic Speaker-Attributed Transcript, Stage 02 Executive Recap, and Stage 03 Canonical Signal Projection) fortified by pre-egress credential/PII sanitization and a deterministic 3-tier self-healing mesh (quote pointer healer, graph healer, and reconciliation coverage healer) achieving 0% silent signal loss.",
       "record_grades": {
-        "engagement_episode:91d3923348221396": 0,
         "engagement_episode:60cac9d9f340db53": 0,
-        "skill_evidence_cluster:6882b37601d3c330": 0,
-        "metric_outcome_story:f5e11fe891f0e86d": 3
+        "engagement_episode:91d3923348221396": 0,
+        "skill_evidence_cluster:6882b37601d3c330": 0
       },
       "passage_texts": {
-        "engagement_episode:91d3923348221396": "[Claim] Built decision-support data models and BI views that connected modernization programs to executive operating decisions | [Outcomes] traceable M&A technology-integration synergy and risk-model consolidation across a $1B regulated financial portfolio | [Evidence] [EY / IBM] Implemented Basel III / CCAR data lineage, cataloging, and automated validation frameworks that cut regulatory reporting errors by 40%.; [IBM] Conducted preliminary M&A due diligence and developed synergy models to quantify technology integration costs and revenue opportunities.; [IBM] Deployed transparent budget dashboards and microservices to reallocate underused resources and drive 30% cost optimization for senior finance teams.",
         "engagement_episode:60cac9d9f340db53": "[Claim] Framed AWS public-cloud adoption against private/on-prem alternatives for regulated insurance workloads. | [Outcomes] 9 core insurance workloads and 11 legacy Oracle/SQL Server databases (14TB) replatformed onto AWS architecture | [Evidence] [InsurTech Cloud Solutions] Drove early-stage AWS cloud modernization, re-hosting legacy relational database systems to AWS - establishing the cloud-migration foundation for insurance-technology platforms.",
-        "skill_evidence_cluster:6882b37601d3c330": "[Claim] Held executive responsibility for expanding AI and cloud-focused revenue streams within the IBM-AWS alliance for financial services and designed AI-driven sales frameworks that boosted joint revenue by 20%. | [Outcomes] 20% joint revenue growth across the IBM-AWS regulated financial-services alliance portfolio; AI-driven Salesforce account-scoring and cloud GTM frameworks driving 20% joint alliance revenue growth and $10M in new ARR; client adoption timeframes compressed from months to weeks with reusable agentic IP accelerators | [Evidence] [IBM] Held executive responsibility for expanding AI and cloud-focused revenue streams within the IBM-AWS alliance for financial services and designed AI-driven sales frameworks that boosted joint revenue by 20%.; [Slalom] Championed joint partner co-sell initiatives and alliance solutions with Google Cloud, AWS, and Databricks, curating reusable agentic IP accelerators that compressed client adoption timeframes from months to weeks.",
-        "metric_outcome_story:f5e11fe891f0e86d": "[Claim] Graph evidence supports privacy-isolated multimodal ingestion and low-latency speech processing with speaker attribution. | [Outcomes] privacy-isolated multimodal ingestion and low-latency speech processing with speaker attribution | [Evidence] [Slalom] Architected a 100% local acoustic airgap (<200ms zero-drop PCM audio spooler and Apple Silicon Metal MLX Whisper STT with Knowledge-Graph lexical priming and voiceprint speaker attribution) paired with a Dual-Track Live Executive Copilot delivering <250ms Track 1 Flash-Snap responses over speculative 2-hop RAM subgraphs and <1200ms Track 2 streaming gated by Speak Gate and a shadow-graph isolation firewall.; [Slalom] Engineered a decomposed 3-stage multimodal synthesis pipeline (Stage 01 Forensic Speaker-Attributed Transcript, Stage 02 Executive Recap, and Stage 03 Canonical Signal Projection) fortified by pre-egress credential/PII sanitization and a deterministic 3-tier self-healing mesh (quote pointer healer, graph healer, and reconciliation coverage healer) achieving 0% silent signal loss."
+        "engagement_episode:91d3923348221396": "[Claim] Built decision-support data models and BI views that connected modernization programs to executive operating decisions | [Outcomes] traceable M&A technology-integration synergy and risk-model consolidation across a $1B regulated financial portfolio | [Evidence] [EY / IBM] Implemented Basel III / CCAR data lineage, cataloging, and automated validation frameworks that cut regulatory reporting errors by 40%.; [IBM] Conducted preliminary M&A due diligence and developed synergy models to quantify technology integration costs and revenue opportunities.; [IBM] Deployed transparent budget dashboards and microservices to reallocate underused resources and drive 30% cost optimization for senior finance teams.",
+        "skill_evidence_cluster:6882b37601d3c330": "[Claim] Held executive responsibility for expanding AI and cloud-focused revenue streams within the IBM-AWS alliance for financial services and designed AI-driven sales frameworks that boosted joint revenue by 20%. | [Outcomes] 20% joint revenue growth across the IBM-AWS regulated financial-services alliance portfolio; AI-driven Salesforce account-scoring and cloud GTM frameworks driving 20% joint alliance revenue growth and $10M in new ARR; client adoption timeframes compressed from months to weeks with reusable agentic IP accelerators | [Evidence] [IBM] Held executive responsibility for expanding AI and cloud-focused revenue streams within the IBM-AWS alliance for financial services and designed AI-driven sales frameworks that boosted joint revenue by 20%.; [Slalom] Championed joint partner co-sell initiatives and alliance solutions with Google Cloud, AWS, and Databricks, curating reusable agentic IP accelerators that compressed client adoption timeframes from months to weeks."
       },
       "failure_tags": {
-        "engagement_episode:91d3923348221396": "Different Work",
         "engagement_episode:60cac9d9f340db53": "Different Work",
+        "engagement_episode:91d3923348221396": "Different Work",
         "skill_evidence_cluster:6882b37601d3c330": "Different Work"
       },
       "canonical_failure_tags": {
-        "engagement_episode:91d3923348221396": "WRONG_ENTITY_OR_SCOPE",
         "engagement_episode:60cac9d9f340db53": "WRONG_ENTITY_OR_SCOPE",
+        "engagement_episode:91d3923348221396": "WRONG_ENTITY_OR_SCOPE",
         "skill_evidence_cluster:6882b37601d3c330": "WRONG_ENTITY_OR_SCOPE"
       }
     },
@@ -690,66 +577,29 @@
       "partition": "dev",
       "surface": "resume_graph_engine",
       "answerable": false,
-      "split_role": "grader_calibration_70pct",
+      "split_role": "human_holdout_30pct",
       "query_text": "Certify real-time Ada fire-control software for shipboard Aegis radar",
       "target_record_id": null,
       "ground_truth_summary": "",
       "record_grades": {
-        "metric_outcome_story:7b4a4e66fad78704": 0,
+        "engagement_episode:4deb0471020a5405": 0,
         "skill_evidence_cluster:ebe1b5fd70c525c6": 0,
-        "engagement_episode:0b89bbaf0cbb42fe": 0,
-        "engagement_episode:4deb0471020a5405": 0
+        "engagement_episode:0b89bbaf0cbb42fe": 0
       },
       "passage_texts": {
-        "metric_outcome_story:7b4a4e66fad78704": "[Claim] InsurTech graph evidence supports 9 real-time Kinesis and S3 ingestion feeds implemented for insurer underwriting and claims decision support. | [Outcomes] 9 real-time Kinesis and S3 ingestion feeds streaming policy, claim, MVR, and catastrophe-risk signals | [Evidence] [InsurTech Cloud Solutions] Drove early-stage AWS cloud modernization, re-hosting legacy relational database systems to AWS - establishing the cloud-migration foundation for insurance-technology platforms.",
+        "engagement_episode:4deb0471020a5405": "[Claim] Led 105 software engineers and data leaders across a leading energy and utility company, managing all client relationships, delivery execution, and sales pipeline | [Outcomes] 105 software engineers and data leaders directed across a leading energy and utility company, managing all client relationships, delivery execution, and sales pipeline | [Evidence] [Slalom] Led 105 software engineers and data leaders across a leading energy and utility company, managing all client relationships, delivery execution, and sales pipeline across advanced analytics and digital operations.",
         "skill_evidence_cluster:ebe1b5fd70c525c6": "[Claim] sale and rollout of specialized actuarial software | [Outcomes] derivative pricing model families reviewed across exotics, structured derivatives, and liability guarantees; Greek, higher-order Greek, and cross-Greek stress scenarios run for hedge design; variable-annuity and liability hedge design programs led using liability Greeks and capital stress testing | [Evidence] [Ernst & Young] Contributed to the sale and rollout of specialized actuarial/insurance software, expanding adoption of advanced risk solutions for leading insurers.",
-        "engagement_episode:0b89bbaf0cbb42fe": "[Claim] Engineered DevSecOps release resilience frameworks, establishing automated security scanning and deployment blueprints across regulated hybrid-cloud workloads | [Outcomes] 100% automated CI/CD security release-gate scanning across regulated banking pipelines (sustaining 99.9% production uptime) | [Evidence] [IBM] Launched AWS streaming microservices / streaming analytics ecosystems to validate market data in near real time and increase decision capacity by about 25%.; [IBM] Unified disparate infrastructures under streaming pipelines, enabling real-time risk scoring and reducing downtime by 25%.",
-        "engagement_episode:4deb0471020a5405": "[Claim] Led 105 software engineers and data leaders across a leading energy and utility company, managing all client relationships, delivery execution, and sales pipeline | [Outcomes] 105 software engineers and data leaders directed across a leading energy and utility company, managing all client relationships, delivery execution, and sales pipeline | [Evidence] [Slalom] Led 105 software engineers and data leaders across a leading energy and utility company, managing all client relationships, delivery execution, and sales pipeline across advanced analytics and digital operations."
+        "engagement_episode:0b89bbaf0cbb42fe": "[Claim] Engineered DevSecOps release resilience frameworks, establishing automated security scanning and deployment blueprints across regulated hybrid-cloud workloads | [Outcomes] 100% automated CI/CD security release-gate scanning across regulated banking pipelines (sustaining 99.9% production uptime) | [Evidence] [IBM] Launched AWS streaming microservices / streaming analytics ecosystems to validate market data in near real time and increase decision capacity by about 25%.; [IBM] Unified disparate infrastructures under streaming pipelines, enabling real-time risk scoring and reducing downtime by 25%."
       },
       "failure_tags": {
-        "metric_outcome_story:7b4a4e66fad78704": "Not in Career Record",
+        "engagement_episode:4deb0471020a5405": "Not in Career Record",
         "skill_evidence_cluster:ebe1b5fd70c525c6": "Not in Career Record",
-        "engagement_episode:0b89bbaf0cbb42fe": "Not in Career Record",
-        "engagement_episode:4deb0471020a5405": "Not in Career Record"
+        "engagement_episode:0b89bbaf0cbb42fe": "Not in Career Record"
       },
       "canonical_failure_tags": {
-        "metric_outcome_story:7b4a4e66fad78704": "OUT_OF_SCOPE_QUERY",
+        "engagement_episode:4deb0471020a5405": "OUT_OF_SCOPE_QUERY",
         "skill_evidence_cluster:ebe1b5fd70c525c6": "OUT_OF_SCOPE_QUERY",
-        "engagement_episode:0b89bbaf0cbb42fe": "OUT_OF_SCOPE_QUERY",
-        "engagement_episode:4deb0471020a5405": "OUT_OF_SCOPE_QUERY"
-      }
-    },
-    {
-      "query_id": "q_rg_t21",
-      "topic_id": "topic_rg_t21_slalom_quarterly_sow_expansion",
-      "partition": "calibration",
-      "surface": "resume_graph_engine",
-      "answerable": true,
-      "split_role": "grader_calibration_70pct",
-      "query_text": "Set common architecture standards and reusable design patterns for AI agents across business lines",
-      "target_record_id": "metric_outcome_story:ec9ca85043ce059b",
-      "ground_truth_summary": "[Claim] Graph evidence supports agentic architecture standards and shared design patterns across utility lines of business. | [Outcomes] agentic architecture standards and shared design patterns across utility lines of business | [Evidence] [Slalom] Directed the technical architecture and delivery of Project Lens, a visual asset intelligence platform productizing multi-modal image processing, automated asset extraction, and scalable cloud ingestion for power generation infrastructure.; [Slalom] Spearheaded AI Product Delivery Lifecycle (AI-PDLC) framework and agentic architecture standards across utility lines of business, bridging divergent development cultures and establishing shared design patterns.",
-      "record_grades": {
-        "metric_outcome_story:8986eb7fa33d7283": 1,
-        "skill_evidence_cluster:a924eca43cb5bd2b": 1,
-        "metric_outcome_story:ec9ca85043ce059b": 3,
-        "skill_evidence_cluster:781fe2a2401406ac": 1
-      },
-      "passage_texts": {
-        "metric_outcome_story:8986eb7fa33d7283": "[Claim] Graph evidence supports high-availability distributed service patterns for enterprise AI platforms. | [Outcomes] high-availability distributed service patterns for enterprise AI platforms | [Evidence] [Unify Consulting] Architected cloud-native microservices across AWS and Databricks Lakehouse, integrating enterprise data pipelines, vector services, API gateways, identity controls, and highly available execution layers.",
-        "skill_evidence_cluster:a924eca43cb5bd2b": "[Claim] GraphRAG and dense/sparse retrieval design for evidence grounding. | [Outcomes] agentic architecture standards and shared design patterns across utility lines of business; hybrid semantic vector and lexical retrieval pipelines governed by production release qualification gates; deterministic subgraph context caching and prompt-prefix alignment for multi-hop knowledge-graph retrieval | [Evidence] Domain architecture concept: Densesparseretrieval; Domain architecture concept: Graphrag; Production implementation evidence: Resume Graph Package (apps_rg/)",
-        "metric_outcome_story:ec9ca85043ce059b": "[Claim] Graph evidence supports agentic architecture standards and shared design patterns across utility lines of business. | [Outcomes] agentic architecture standards and shared design patterns across utility lines of business | [Evidence] [Slalom] Directed the technical architecture and delivery of Project Lens, a visual asset intelligence platform productizing multi-modal image processing, automated asset extraction, and scalable cloud ingestion for power generation infrastructure.; [Slalom] Spearheaded AI Product Delivery Lifecycle (AI-PDLC) framework and agentic architecture standards across utility lines of business, bridging divergent development cultures and establishing shared design patterns.",
-        "skill_evidence_cluster:781fe2a2401406ac": "[Claim] Designed governed agentic AI platform capabilities with deterministic routing, orchestration, and policy gating. | [Outcomes] agent-to-agent orchestration contract surface across multi-agent coordination workflows; privacy-isolated multimodal ingestion and low-latency speech processing with speaker attribution; 105 software engineers and data leaders directed across a leading energy and utility company, managing all client relationships, delivery execution, and sales pipeline | [Evidence] Domain architecture concept: Governedagenticruntime; Domain architecture concept: L2Proposel3Execute; Domain architecture concept: Spinecontracts"
-      },
-      "failure_tags": {
-        "metric_outcome_story:8986eb7fa33d7283": "Adjacent Work",
-        "skill_evidence_cluster:a924eca43cb5bd2b": "Adjacent Work",
-        "skill_evidence_cluster:781fe2a2401406ac": "Adjacent Work"
-      },
-      "canonical_failure_tags": {
-        "metric_outcome_story:8986eb7fa33d7283": "ADJACENT_SUBTOPIC",
-        "skill_evidence_cluster:a924eca43cb5bd2b": "ADJACENT_SUBTOPIC",
-        "skill_evidence_cluster:781fe2a2401406ac": "ADJACENT_SUBTOPIC"
+        "engagement_episode:0b89bbaf0cbb42fe": "OUT_OF_SCOPE_QUERY"
       }
     },
     {
@@ -758,7 +608,7 @@
       "partition": "dev",
       "surface": "resume_graph_engine",
       "answerable": true,
-      "split_role": "grader_calibration_70pct",
+      "split_role": "human_holdout_30pct",
       "query_text": "Scale a machine learning engineering organization while productizing AI platform capabilities",
       "target_record_id": "metric_outcome_story:237d6e5a4fca2279",
       "ground_truth_summary": "[Claim] Scaled the platform engineering team from 8 to 28 while commercializing reusable AI platform capability. | [Outcomes] engineering team scaled from 8 to 28 | [Evidence] [Unify Consulting] Productized agentic AI primitives into reusable platform services, generating $22M in IP-led revenue, expanding gross margins by 20%, and scaling the ML engineering organization from 8 to 28 specialists.",
@@ -796,29 +646,25 @@
       "split_role": "grader_calibration_70pct",
       "query_text": "Use several AI models as independent judges and recalibrate scoring rubrics from the results",
       "target_record_id": "metric_outcome_story:6d2c7109edb4b913",
-      "ground_truth_summary": "[Claim] Graph evidence supports independent multi-model evaluation adjudication with closed-loop rubric calibration. | [Outcomes] independent multi-model evaluation adjudication with closed-loop rubric calibration | [Evidence] [Slalom] Built a 7-wave (W1-W7) Strategic Decision Intelligence Engine orchestrating 18 specialized reasoning roles across 6 cognitive modalities, paired with a Dialectical Judge and Bayesian Dirichlet-Laplace conjugate-prior Human-in-the-Loop (HITL) ambiguity gate enforcing a 20% calibrated confidence margin and 65% floor.",
+      "ground_truth_summary": "[Claim] Independent multi-model evaluation adjudication with closed-loop rubric calibration. | [Outcomes] independent multi-model evaluation adjudication with closed-loop rubric calibration | [Evidence] [Slalom] Built a 7-wave (W1-W7) Strategic Decision Intelligence Engine orchestrating 18 specialized reasoning roles across 6 cognitive modalities, paired with a Dialectical Judge and Bayesian Dirichlet-Laplace conjugate-prior Human-in-the-Loop (HITL) ambiguity gate enforcing a 20% calibrated confidence margin and 65% floor.",
       "record_grades": {
-        "metric_outcome_story:6d2c7109edb4b913": 1,
-        "skill_evidence_cluster:b364bb37bb71e444": 0,
         "skill_evidence_cluster:8fc13b23d33da6f5": 0,
+        "skill_evidence_cluster:b364bb37bb71e444": 0,
         "metric_outcome_story:4ef5402a60e4f8e8": 0
       },
       "passage_texts": {
-        "metric_outcome_story:6d2c7109edb4b913": "[Claim] Graph evidence supports independent multi-model evaluation adjudication with closed-loop rubric calibration. | [Outcomes] independent multi-model evaluation adjudication with closed-loop rubric calibration | [Evidence] [Slalom] Built a 7-wave (W1-W7) Strategic Decision Intelligence Engine orchestrating 18 specialized reasoning roles across 6 cognitive modalities, paired with a Dialectical Judge and Bayesian Dirichlet-Laplace conjugate-prior Human-in-the-Loop (HITL) ambiguity gate enforcing a 20% calibrated confidence margin and 65% floor.",
-        "skill_evidence_cluster:b364bb37bb71e444": "[Claim] Reusable AI IP via app overlays and generic core engines. | [Outcomes] automated multi-stage SDLC readiness gates and governed MCP tool integration workflows; modular multi-layer agentic platform architecture enforcing strict boundaries between layers; closed-loop system learning calibration across the agentic platform | [Evidence] Domain architecture concept: Overlaydesign; Domain architecture concept: Reusableaiip; Production implementation evidence: Resume Graph Agent Guidance (apps_rg/AGENTS.md)",
         "skill_evidence_cluster:8fc13b23d33da6f5": "[Claim] AI-driven credit adjudication project that cut default exposure by 15% through dynamic risk profiling and improved underwriting accuracy | [Outcomes] capital and liquidity assumption sets reconciled across finance, risk, and model validation; CCAR-era capital, liquidity, and balance-sheet stress scenario libraries structured with traceable assumptions; model-risk and audit findings remediated through validation evidence and control redesign | [Evidence] [Ernst & Young] Led an AI-driven credit-adjudication and default-risk program for a banking client, reducing default exposure by 15% through dynamic risk profiling and improved underwriting accuracy.",
+        "skill_evidence_cluster:b364bb37bb71e444": "[Claim] Reusable AI IP via app overlays and generic core engines. | [Outcomes] automated multi-stage SDLC readiness gates and governed MCP tool integration workflows; modular multi-layer agentic platform architecture enforcing strict boundaries between layers; closed-loop system learning calibration across the agentic platform | [Evidence] Domain architecture concept: Overlaydesign; Domain architecture concept: Reusableaiip; Production implementation evidence: Resume Graph Agent Guidance (apps_rg/AGENTS.md)",
         "metric_outcome_story:4ef5402a60e4f8e8": "[Claim] Graph evidence supports joint partner co-sell motions packaged around reusable AI platform services. | [Outcomes] joint partner co-sell motions packaged around reusable AI platform services | [Evidence] Positioned technical delivery and stakeholder alignment as adoption levers for AI/cloud programs, with resume variants emphasizing customer success, renewal, and measurable business outcomes.; [IBM / Unify Consulting] Established strategic alliances with leading data providers, combining co-sell arrangements and subscription-based offerings to drive new financial-services revenue streams.; [Multiple] Forged relationships with cloud and AI vendors, combining market influence with solution roadmaps and joint go-to-market strategies to accelerate enterprise adoption of advanced analytics and platform services."
       },
       "failure_tags": {
-        "metric_outcome_story:6d2c7109edb4b913": "Generic Stub",
-        "skill_evidence_cluster:b364bb37bb71e444": "Different Work",
         "skill_evidence_cluster:8fc13b23d33da6f5": "Different Work",
+        "skill_evidence_cluster:b364bb37bb71e444": "Different Work",
         "metric_outcome_story:4ef5402a60e4f8e8": "Different Work"
       },
       "canonical_failure_tags": {
-        "metric_outcome_story:6d2c7109edb4b913": "STRUCTURAL_STUB",
-        "skill_evidence_cluster:b364bb37bb71e444": "WRONG_ENTITY_OR_SCOPE",
         "skill_evidence_cluster:8fc13b23d33da6f5": "WRONG_ENTITY_OR_SCOPE",
+        "skill_evidence_cluster:b364bb37bb71e444": "WRONG_ENTITY_OR_SCOPE",
         "metric_outcome_story:4ef5402a60e4f8e8": "WRONG_ENTITY_OR_SCOPE"
       }
     },
@@ -831,27 +677,25 @@
       "split_role": "grader_calibration_70pct",
       "query_text": "Documentation standards and central data catalogs that speed up audits",
       "target_record_id": "skill_evidence_cluster:fb7f565253aa4085",
-      "ground_truth_summary": "[Claim] Defined documentation standards and centralized data catalogs that expedited audits. | [Outcomes] audit-control workflows automated with lineage-backed reconciliation controls; predictive risk analytics use cases implemented across audit and regulatory workflows; regulatory analytics data domains mapped through lineage, control ownership, and audit traceability | [Evidence] [EY] Defined documentation standards and centralized data catalogs that expedited audits by 20%.",
+      "ground_truth_summary": "[Claim] Defined documentation standards and centralized data catalogs that expedited audits. | [Outcomes] audit-control workflows automated with lineage-backed reconciliation controls; predictive risk analytics use cases implemented across audit and regulatory workflows; regulatory analytics data domains mapped through lineage, control ownership, and audit traceability | [Evidence] [Ernst & Young] Defined documentation standards and centralized data catalogs that expedited audits by 20%.",
       "record_grades": {
-        "skill_evidence_cluster:71e2e55694ad9c3b": 1,
         "skill_evidence_cluster:43b0d5233e85ec07": 0,
-        "skill_evidence_cluster:fb7f565253aa4085": 3,
+        "skill_evidence_cluster:71e2e55694ad9c3b": 1,
         "metric_outcome_story:39933f532d0b9612": 1
       },
       "passage_texts": {
-        "skill_evidence_cluster:71e2e55694ad9c3b": "[Claim] data usage controls and compliance checkpoints | [Evidence] [Ernst & Young] Architected three-lines-of-defense risk-governance operating models aligning first-line operations, second-line risk and compliance, and third-line audit across global financial institutions.; [Ernst & Young] Implemented BCBS 239-aligned risk-data aggregation with centralized lineage, cataloging, and metadata standards enabling consistent, auditable risk metrics across business units.; [Ernst & Young] Led insurance regulatory IT modernization aligned to Solvency II capital-adequacy and AG43 actuarial-reporting requirements across property & casualty and life insurers.",
         "skill_evidence_cluster:43b0d5233e85ec07": "[Claim] Strengthened enterprise retrieval quality, context assembly, evaluation gates, telemetry instrumentation, rollback controls, and AI CI/CD standards | [Evidence] [Unify Consulting] Strengthened retrieval quality, context assembly, evaluation gates, telemetry instrumentation, rollback controls, and AI CI/CD standards to make AI behavior more traceable, supportable, and repeatable.",
-        "skill_evidence_cluster:fb7f565253aa4085": "[Claim] Defined documentation standards and centralized data catalogs that expedited audits. | [Outcomes] audit-control workflows automated with lineage-backed reconciliation controls; predictive risk analytics use cases implemented across audit and regulatory workflows; regulatory analytics data domains mapped through lineage, control ownership, and audit traceability | [Evidence] [EY] Defined documentation standards and centralized data catalogs that expedited audits by 20%.",
+        "skill_evidence_cluster:71e2e55694ad9c3b": "[Claim] data usage controls and compliance checkpoints | [Evidence] [Ernst & Young] Architected three-lines-of-defense risk-governance operating models aligning first-line operations, second-line risk and compliance, and third-line audit across global financial institutions.; [Ernst & Young] Implemented BCBS 239-aligned risk-data aggregation with centralized lineage, cataloging, and metadata standards enabling consistent, auditable risk metrics across business units.; [Ernst & Young] Led insurance regulatory IT modernization aligned to Solvency II capital-adequacy and AG43 actuarial-reporting requirements across property & casualty and life insurers.",
         "metric_outcome_story:39933f532d0b9612": "[Claim] Automated compliance reviews using LLM document intelligence, accelerating regulatory submissions by 40% while improving audit readiness. | [Outcomes] 40% faster regulatory compliance submissions via LLM document intelligence | [Evidence] [Unify Consulting] Architected GraphRAG / retrieval-augmented agentic systems and applies them to insurance use cases - underwriting copilots, claims triage, and policy/coverage Q&A - grounding LLM outputs in governed, auditable enterprise knowledge.; [Unify Consulting] Deployed LLM-based document intelligence to automate compliance reviews and accelerate regulatory submissions by 40%.; [Unify Consulting] Established executive AI governance councils and model-explainability/data-security standards to reinforce stakeholder trust and compliance in automated financial decisions."
       },
       "failure_tags": {
-        "skill_evidence_cluster:71e2e55694ad9c3b": "Adjacent Work+Generic Stub",
         "skill_evidence_cluster:43b0d5233e85ec07": "Different Work",
+        "skill_evidence_cluster:71e2e55694ad9c3b": "Adjacent Work+Generic Stub",
         "metric_outcome_story:39933f532d0b9612": "Adjacent Work"
       },
       "canonical_failure_tags": {
-        "skill_evidence_cluster:71e2e55694ad9c3b": "ADJACENT_SUBTOPIC+STRUCTURAL_STUB",
         "skill_evidence_cluster:43b0d5233e85ec07": "WRONG_ENTITY_OR_SCOPE",
+        "skill_evidence_cluster:71e2e55694ad9c3b": "ADJACENT_SUBTOPIC+STRUCTURAL_STUB",
         "metric_outcome_story:39933f532d0b9612": "ADJACENT_SUBTOPIC"
       }
     },
@@ -866,24 +710,136 @@
       "target_record_id": "skill_evidence_cluster:34114752be805835",
       "ground_truth_summary": "[Claim] Held partial P&L accountability for a channel program built from inception, which reached $3M in partner-derived revenue. | [Evidence] [Unify Consulting] Built a global AI channel program from inception, co-developing analytics frameworks with strategic partners, bundling consulting packages with LLM-driven compliance analysis, and using co-marketing campaigns to generate $3M in partner-derived revenue.",
       "record_grades": {
+        "skill_evidence_cluster:34114752be805835": 2,
         "skill_evidence_cluster:4e29820ee1fa39ef": 2,
         "career_epoch_summary:17ec9a2f8c58e4a8": 3,
-        "skill_evidence_cluster:34114752be805835": 2,
         "metric_outcome_story:f7952f4a620a08d8": 3
       },
       "passage_texts": {
+        "skill_evidence_cluster:34114752be805835": "[Claim] Held partial P&L accountability for a channel program built from inception, which reached $3M in partner-derived revenue. | [Evidence] [Unify Consulting] Built a global AI channel program from inception, co-developing analytics frameworks with strategic partners, bundling consulting packages with LLM-driven compliance analysis, and using co-marketing campaigns to generate $3M in partner-derived revenue.",
         "skill_evidence_cluster:4e29820ee1fa39ef": "[Claim] Architected multi-channel GTM strategies, aligning marketing, product, and sales to expand market share and increase ARR | [Outcomes] $10M in new annual recurring revenue (ARR) generated via Salesforce deal-prioritization analytics and multi-account P&L governance | [Evidence] [IBM] Designed analytics in Salesforce to prioritize high-potential deals, generating $10M in new annual recurring revenue and refining GTM strategies.",
         "career_epoch_summary:17ec9a2f8c58e4a8": "[Claim] Organizes the Partner GTM & Revenue Leadership career phase around Applied AI Partner Architecture, Cloud / Data / AWS, Co-selling / Partner Engineering, Customer / Enterprise Stakeholder Leadership, and 7 more; the epoch scopes chronology and does not independently prove a claim. | [Outcomes] 20% joint revenue growth across the IBM-AWS regulated financial-services alliance portfolio; AI-driven Salesforce account-scoring and cloud GTM frameworks driving 20% joint alliance revenue growth and $10M in new ARR; near-real-time AWS streaming analytics and partner data-provider co-sell ecosystems across 3 regulated banking business units",
-        "skill_evidence_cluster:34114752be805835": "[Claim] Held partial P&L accountability for a channel program built from inception, which reached $3M in partner-derived revenue. | [Evidence] [Unify Consulting] Built a global AI channel program from inception, co-developing analytics frameworks with strategic partners, bundling consulting packages with LLM-driven compliance analysis, and using co-marketing campaigns to generate $3M in partner-derived revenue.",
         "metric_outcome_story:f7952f4a620a08d8": "[Claim] Built a global AI channel program from inception and co-developed analytics frameworks with strategic partners that generated $3M in partner-derived revenue. | [Outcomes] $3M in partner-derived revenue from global AI channel program and strategic partner analytics frameworks | [Evidence] Positioned technical delivery and stakeholder alignment as adoption levers for AI/cloud programs, with resume variants emphasizing customer success, renewal, and measurable business outcomes.; [IBM / Unify Consulting] Established strategic alliances with leading data providers, combining co-sell arrangements and subscription-based offerings to drive new financial-services revenue streams.; [Multiple] Forged relationships with cloud and AI vendors, combining market influence with solution roadmaps and joint go-to-market strategies to accelerate enterprise adoption of advanced analytics and platform services."
       },
       "failure_tags": {
-        "skill_evidence_cluster:4e29820ee1fa39ef": "Missing Scope",
-        "skill_evidence_cluster:34114752be805835": "Unclear Ownership+Missing Scope"
+        "skill_evidence_cluster:34114752be805835": "Unclear Ownership+Missing Scope",
+        "skill_evidence_cluster:4e29820ee1fa39ef": "Missing Scope"
       },
       "canonical_failure_tags": {
-        "skill_evidence_cluster:4e29820ee1fa39ef": "MISSING_SCOPE",
-        "skill_evidence_cluster:34114752be805835": "IMPRECISE_BOUNDARY+MISSING_SCOPE"
+        "skill_evidence_cluster:34114752be805835": "IMPRECISE_BOUNDARY+MISSING_SCOPE",
+        "skill_evidence_cluster:4e29820ee1fa39ef": "MISSING_SCOPE"
+      }
+    },
+    {
+      "query_id": "q_rg_t25",
+      "topic_id": "topic_rg_t25_unify_nps_anomaly_customer_health",
+      "partition": "calibration",
+      "surface": "resume_graph_engine",
+      "answerable": true,
+      "split_role": "human_holdout_30pct",
+      "query_text": "Combine anomaly detection with customer NPS feedback to build trust and raise platform usage",
+      "target_record_id": "skill_evidence_cluster:9643eab665ae8935",
+      "ground_truth_summary": "[Claim] integrated anomaly detection with a structured NPS feedback process that reinforced trust and maximized platform utilization | [Outcomes] CFO-aligned enterprise adoption motions tied to reusable AI platform commercialization; $5M ACV from CFO-aligned enterprise AI workflow adoption; 93% annual renewal rate via consumption-based SaaS licensing | [Evidence] [Unify Consulting] Drove $5M in annual contract value by aligning generative AI workflows with CFO priorities and facilitating enterprise-wide adoption of data-driven decision-making.",
+      "record_grades": {
+        "metric_outcome_story:04a1fe461902f87a": 1,
+        "skill_evidence_cluster:1ff9124e0e4cf59c": 0
+      },
+      "passage_texts": {
+        "metric_outcome_story:04a1fe461902f87a": "[Claim] Drove enterprise AI adoption by aligning generative-AI workflows with CFO priorities, unlocking $5M in annual contract value. | [Outcomes] $5M ACV from CFO-aligned enterprise AI workflow adoption | [Evidence] Positioned technical delivery and stakeholder alignment as adoption levers for AI/cloud programs, with resume variants emphasizing customer success, renewal, and measurable business outcomes.; [Unify Consulting] Designed and operationalized a governed agentic AI platform for regulated enterprise workflows, improving control-plane delivery, validation discipline, and audit-ready execution.; [Unify Consulting] Developed AI-enhanced usage-based forecasting models to optimize subscription pricing and renewals, adding $5M in recurring revenue.",
+        "skill_evidence_cluster:1ff9124e0e4cf59c": "[Claim] Utilized Watson Studio for fraud detection and money laundering analytics, ensuring regulatory compliance and operational security | [Evidence] [EY / Unify Consulting] Developed or deployed AI/ML anomaly and fraud-detection models that reduced false positives by 20% and surfaced market or derivative irregularities earlier.; [IBM / EY / Unify Consulting] Developed industry-specific AI, analytics, and cloud modernization solutions across financial-services risk, compliance, fraud, and regulatory use cases."
+      },
+      "failure_tags": {
+        "metric_outcome_story:04a1fe461902f87a": "Adjacent Work",
+        "skill_evidence_cluster:1ff9124e0e4cf59c": "Different Work+Keyword Trap"
+      },
+      "canonical_failure_tags": {
+        "metric_outcome_story:04a1fe461902f87a": "ADJACENT_SUBTOPIC",
+        "skill_evidence_cluster:1ff9124e0e4cf59c": "WRONG_ENTITY_OR_SCOPE+KEYWORD_TRAP"
+      }
+    },
+    {
+      "query_id": "q_rg_t10",
+      "topic_id": "topic_rg_t10_unify_l0_route_policy_dispatch",
+      "partition": "dev",
+      "surface": "resume_graph_engine",
+      "answerable": true,
+      "split_role": "grader_calibration_70pct",
+      "query_text": "Policy-based routing that deterministically selects which agent workflow runs",
+      "target_record_id": "metric_outcome_story:471bdca0211faaeb",
+      "ground_truth_summary": "[Claim] Policy-based routing for deterministic agent workflow selection. | [Outcomes] policy-based routing for deterministic agent workflow selection | [Evidence] [Unify Consulting] Designed and operationalized a governed agentic AI platform for regulated enterprise workflows, improving control-plane delivery, validation discipline, and audit-ready execution.",
+      "record_grades": {
+        "skill_evidence_cluster:ae1645f803c8a11b": 1,
+        "engagement_episode:1dc6cf482b7719df": 1
+      },
+      "passage_texts": {
+        "skill_evidence_cluster:ae1645f803c8a11b": "[Claim] Deterministic route selection via L0 route contract; no JD/briefing as proof. | [Outcomes] agent-to-agent orchestration contract surface across multi-agent coordination workflows; privacy-isolated multimodal ingestion and low-latency speech processing with speaker attribution; typed contracts for inter-agent communication, context handoffs, and workflow boundary validation | [Evidence] Domain architecture concept: G07Routepolicy; Domain architecture concept: L0Routecontract; Production implementation evidence: Resume Graph Runtime Orchestration (apps_rg/runtime/orchestration/)",
+        "engagement_episode:1dc6cf482b7719df": "[Claim] Engineered governed runtime architectures, deterministic proof lineage, and a validation mesh enforcing 100% gate conformance for critical workflows | [Outcomes] governed runtime telemetry and verification mesh coverage for deployed agents; 100% deterministic gate mesh conformance for critical workflows; audit-grade execution lineage assurance across multi-agent traces | [Evidence] [Slalom] Designed and implemented an outcome-based evaluation harness for enterprise agentic systems, moving beyond turn-by-turn checks toward holistic ground-truth verification and deterministic gate mesh validation with fine-grained execution lineage."
+      },
+      "failure_tags": {
+        "skill_evidence_cluster:ae1645f803c8a11b": "Adjacent Work",
+        "engagement_episode:1dc6cf482b7719df": "Adjacent Work"
+      },
+      "canonical_failure_tags": {
+        "skill_evidence_cluster:ae1645f803c8a11b": "ADJACENT_SUBTOPIC",
+        "engagement_episode:1dc6cf482b7719df": "ADJACENT_SUBTOPIC"
+      }
+    },
+    {
+      "query_id": "q_rg_t15",
+      "topic_id": "topic_rg_t15_ey_challenger_model_variants",
+      "partition": "dev",
+      "surface": "resume_graph_engine",
+      "answerable": true,
+      "split_role": "grader_calibration_70pct",
+      "query_text": "Validate challenger models against production models across regulatory and capital processes",
+      "target_record_id": "metric_outcome_story:aed26de8980f271d",
+      "ground_truth_summary": "[Claim] Challenger and model variants validated across regulatory, capital, and remediation workflows. | [Outcomes] challenger and model variants validated across regulatory, capital, and remediation workflows | [Evidence] [Ernst & Young] Led an AI-driven credit-adjudication and default-risk program for a banking client, reducing default exposure by 15% through dynamic risk profiling and improved underwriting accuracy.; [Ernst & Young] Architected three-lines-of-defense risk-governance operating models aligning first-line operations, second-line risk and compliance, and third-line audit across global financial institutions.",
+      "record_grades": {
+        "engagement_episode:5c1556ded5f926ed": 1,
+        "metric_outcome_story:11fce89f5a422ea9": 0,
+        "engagement_episode:7cbdbd4f3ada5636": 0
+      },
+      "passage_texts": {
+        "engagement_episode:5c1556ded5f926ed": "[Claim] Built stochastic capital models and high-performance compute (HPC) valuation frameworks for scenario testing, economic capital adequacy, and model-risk governance discipline applied across enterprise AI platforms. | [Outcomes] Stochastic capital modeling and HPC valuation frameworks for scenario testing and capital adequacy | [Evidence] [Early Career - Actuarial] Built stochastic models and applied rigorous actuarial methods to refine capital models and drive more precise enterprise risk assessment.; [Early Career - Actuarial] Supported HPC-based valuation frameworks for scenario testing and capital adequacy, bridging high-performance computing with actuarial risk fundamentals.; [Early Career] Built an FSA-grade quantitative foundation - derivatives pricing, capital modeling, and portfolio stress analytics - across early-career actuarial roles.",
+        "metric_outcome_story:11fce89f5a422ea9": "[Claim] Governed M&A technology-integration synergy and risk-model consolidation across a $1B regulated financial portfolio. | [Outcomes] traceable M&A technology-integration synergy and risk-model consolidation across a $1B regulated financial portfolio | [Evidence] [EY / IBM] Implemented Basel III / CCAR data lineage, cataloging, and automated validation frameworks that cut regulatory reporting errors by 40%.; [IBM] Conducted preliminary M&A due diligence and developed synergy models to quantify technology integration costs and revenue opportunities.; [IBM] Deployed transparent budget dashboards and microservices to reallocate underused resources and drive 30% cost optimization for senior finance teams.",
+        "engagement_episode:7cbdbd4f3ada5636": "[Claim] Architected NLP and ML decision-support pipelines translating unstructured regulatory and risk signals into actionable compliance workflows for banking and insurance institutions | [Outcomes] explainable AI/ML anomaly and risk models packaged for compliance officers (reducing false positives by 20%) | [Evidence] [EY / IBM] Implemented Basel III / CCAR data lineage, cataloging, and automated validation frameworks that cut regulatory reporting errors by 40%.; [IBM] Re-architected monolithic risk analytics with containerized microservices and HPC, trimming calculation or stress-testing cycles by 40% and enabling real-time stress testing.; [IBM] Unified data latency governance processes across three business units, enabling standardized risk metrics and more consistent CCAR compliance."
+      },
+      "failure_tags": {
+        "engagement_episode:5c1556ded5f926ed": "Adjacent Work",
+        "metric_outcome_story:11fce89f5a422ea9": "Different Work",
+        "engagement_episode:7cbdbd4f3ada5636": "Different Work"
+      },
+      "canonical_failure_tags": {
+        "engagement_episode:5c1556ded5f926ed": "ADJACENT_SUBTOPIC",
+        "metric_outcome_story:11fce89f5a422ea9": "WRONG_ENTITY_OR_SCOPE",
+        "engagement_episode:7cbdbd4f3ada5636": "WRONG_ENTITY_OR_SCOPE"
+      }
+    },
+    {
+      "query_id": "q_rg_t21",
+      "topic_id": "topic_rg_t21_slalom_quarterly_sow_expansion",
+      "partition": "calibration",
+      "surface": "resume_graph_engine",
+      "answerable": true,
+      "split_role": "grader_calibration_70pct",
+      "query_text": "Set common architecture standards and reusable design patterns for AI agents across business lines",
+      "target_record_id": "metric_outcome_story:ec9ca85043ce059b",
+      "ground_truth_summary": "[Claim] Agentic architecture standards and shared design patterns across utility lines of business. | [Outcomes] agentic architecture standards and shared design patterns across utility lines of business | [Evidence] [Slalom] Spearheaded AI Product Delivery Lifecycle (AI-PDLC) framework and agentic architecture standards across utility lines of business, bridging divergent development cultures and establishing shared design patterns.; [Slalom] Directed the technical architecture and delivery of Project Lens, a visual asset intelligence platform productizing multi-modal image processing, automated asset extraction, and scalable cloud ingestion for power generation infrastructure.",
+      "record_grades": {
+        "skill_evidence_cluster:a924eca43cb5bd2b": 1,
+        "skill_evidence_cluster:781fe2a2401406ac": 1
+      },
+      "passage_texts": {
+        "skill_evidence_cluster:a924eca43cb5bd2b": "[Claim] GraphRAG and dense/sparse retrieval design for evidence grounding. | [Outcomes] agentic architecture standards and shared design patterns across utility lines of business; hybrid semantic vector and lexical retrieval pipelines governed by production release qualification gates; deterministic subgraph context caching and prompt-prefix alignment for multi-hop knowledge-graph retrieval | [Evidence] Domain architecture concept: Densesparseretrieval; Domain architecture concept: Graphrag; Production implementation evidence: Resume Graph Package (apps_rg/)",
+        "skill_evidence_cluster:781fe2a2401406ac": "[Claim] Designed governed agentic AI platform capabilities with deterministic routing, orchestration, and policy gating. | [Outcomes] agent-to-agent orchestration contract surface across multi-agent coordination workflows; privacy-isolated multimodal ingestion and low-latency speech processing with speaker attribution; 105 software engineers and data leaders directed across a leading energy and utility company, managing all client relationships, delivery execution, and sales pipeline | [Evidence] Domain architecture concept: Governedagenticruntime; Domain architecture concept: L2Proposel3Execute; Domain architecture concept: Spinecontracts"
+      },
+      "failure_tags": {
+        "skill_evidence_cluster:a924eca43cb5bd2b": "Adjacent Work",
+        "skill_evidence_cluster:781fe2a2401406ac": "Adjacent Work"
+      },
+      "canonical_failure_tags": {
+        "skill_evidence_cluster:a924eca43cb5bd2b": "ADJACENT_SUBTOPIC",
+        "skill_evidence_cluster:781fe2a2401406ac": "ADJACENT_SUBTOPIC"
       }
     },
     {
@@ -894,8 +850,8 @@
       "answerable": true,
       "split_role": "grader_calibration_70pct",
       "query_text": "Background in insurance cloud data platforms, IT strategy, and systems integration",
-      "target_record_id": "career_epoch_summary:e7f53a74b6b3742b",
-      "ground_truth_summary": "[Claim] Organizes the Cloud & Data Platform Engineering career phase around Cloud / Data / AWS, Insurer IT Strategy & AI Enablement, Interoperability & Integration Platform; the epoch scopes chronology and does not independently prove a claim. | [Outcomes] 100% immutable CloudTrail, AWS Config, and VPC Flow Log audit coverage across regulated carrier workloads; 78 AWS IAM, KMS, VPC, and Config controls mapped to SOC 2 Type II and NYDFS cybersecurity requirements; 9 core insurance workloads and 11 legacy Oracle/SQL Server databases (14TB) replatformed onto AWS architecture",
+      "target_record_id": "career_epoch_summary:6e0706b8d39456cc",
+      "ground_truth_summary": "[Claim] The Cloud & Data Platform Engineering phase of the career covered Cloud / Data / AWS, Insurer IT Strategy & AI Enablement, and Interoperability & Integration Platform. | [Outcomes] 100% immutable CloudTrail, AWS Config, and VPC Flow Log audit coverage across regulated carrier workloads; 40% lower client infrastructure cost through monolith-to-AWS transformation; 78 AWS IAM, KMS, VPC, and Config controls mapped to SOC 2 Type II and NYDFS cybersecurity requirements",
       "record_grades": {
         "career_epoch_summary:e7f53a74b6b3742b": 0,
         "engagement_episode:afdda99ca8293647": 3

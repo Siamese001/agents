@@ -1,6 +1,6 @@
 {
   "schema_version": "2.0.0",
-  "corpus_digest": "cf00e5e0ec2884205dd65b4a69808805598db55cdb0b916a154c39568917bfbe",
+  "corpus_digest": "e8ba03bef6c87c7064bc64f656a35eb31b3e909ff95b7f9a55d6290b550e2b62",
   "total_queries": 285,
   "answerable_count": 256,
   "unanswerable_count": 29,
@@ -421,7 +421,7 @@
       "phrasing_type": "engineering",
       "answerable": true,
       "target_record_id": "engagement_episode:afdda99ca8293647",
-      "ground_truth_summary": "[Claim] Enabled real-time ingestion, BI, underwriting analytics, and pricing decision support for insurer operations. | [Outcomes] 52% commercial underwriting turnaround compression across Multi-AZ AWS architectures; 9 real-time Kinesis and S3 ingestion feeds streaming policy, claim, MVR, and catastrophe-risk signals; 65% actuarial and underwriting reporting latency reduction (compressing overnight 12-hour batch runs to <45 minutes) | [Evidence] [InsurTech Cloud Solutions] Drove early-stage AWS cloud modernization, re-hosting legacy relational database systems to AWS - establishing the cloud-migration foundation for insurance-technology platforms.",
+      "ground_truth_summary": "[Claim] Enabled real-time ingestion, BI, underwriting analytics, and pricing decision support for insurer operations. | [Outcomes] 52% commercial underwriting turnaround compression across Multi-AZ AWS architectures; 9 real-time Kinesis and S3 ingestion feeds streaming policy, claim, MVR, and catastrophe-risk signals; actuarial and underwriting batch reporting cut from 12 hours to under 45 minutes | [Evidence] [InsurTech Cloud Solutions] Drove early-stage AWS cloud modernization, re-hosting legacy relational database systems to AWS - establishing the cloud-migration foundation for insurance-technology platforms.",
       "query_text": "What real-time data ingestion and business intelligence analytics supported carrier underwriting and pricing decisions?"
     },
     {
@@ -1625,7 +1625,7 @@
       "phrasing_type": "engineering",
       "answerable": true,
       "target_record_id": "metric_outcome_story:b75cf760d2e6a326",
-      "ground_truth_summary": "[Claim] 65% insurer reporting latency reduction (12-hour batch runs compressed to <45 minutes) for underwriting, pricing, and operations decision support. | [Outcomes] 65% actuarial and underwriting reporting latency reduction (compressing overnight 12-hour batch runs to <45 minutes) | [Evidence] [InsurTech Cloud Solutions] Drove early-stage AWS cloud modernization, re-hosting legacy relational database systems to AWS - establishing the cloud-migration foundation for insurance-technology platforms.",
+      "ground_truth_summary": "[Claim] Cut batch reporting from 12 hours to under 45 minutes for underwriting, pricing, and operations decision support. | [Outcomes] actuarial and underwriting batch reporting cut from 12 hours to under 45 minutes | [Evidence] [InsurTech Cloud Solutions] Drove early-stage AWS cloud modernization, re-hosting legacy relational database systems to AWS - establishing the cloud-migration foundation for insurance-technology platforms.",
       "query_text": "How did InsurTech Cloud Solutions compress overnight actuarial and underwriting batch reporting latency for pricing and operations decision support?"
     },
     {
