@@ -732,6 +732,7 @@ def _competencies_graph_selection_prompt(
     skills_ref = (targeting_context or {}).get("skills_graph_ref") or ""
     required_bundle_ids = _required_competency_bundle_ids(targeting_context)
     n_max = min(n_max, len(required_bundle_ids))
+    evidence = selector_evidence_block((targeting_context or {}).get(SELECTOR_EVIDENCE_PACKET_KEY))
     return (
         "You are the sole selector for competencies (graph_8x8_v1).\n"
         f"{n_paths} PROVIDER_MODEL self-consistency paths produced candidate category sets (up to {n_candidate} labels). "
@@ -766,6 +767,7 @@ def _competencies_graph_selection_prompt(
         f'"max_category_count":{n_max},'
         f'"candidate_category_count":{n_candidate},'
         f'"min_score_threshold":{min_score_threshold:.2f},"selector":"{selector_name}","mode":"graph_8x8"}}}}\n\n'
+        f"{evidence}\n\n"
         "CANDIDATE POOL:\n"
         f"{pool_text}"
     )
@@ -812,16 +814,20 @@ def _format_competency_pool(paths: list[SelfConsistencyPath]) -> str:
             taxonomy_category_id, _ = visible_graph_surface_taxonomy_for_bundle(bundle_id)
             terms = cat.get("terms") or []
             phrase_bits: list[str] = []
+            source_ids: list[str] = []
             if isinstance(terms, list):
                 for t in terms[:6]:
                     if isinstance(t, dict):
                         phrase_bits.append(str(t.get("text") or ""))
+                        for key in ("source_skill_ids", "source_fact_ids", "source_fact_id"):
+                            source_ids.extend(_as_str_list(t.get(key)))
                     else:
                         phrase_bits.append(str(t))
             lines.append(
                 f"[{label}] competency_bundle_id={bundle_id or 'MISSING'} "
                 f"taxonomy_category_id={taxonomy_category_id or 'MISSING'} "
                 f"terms={', '.join(p for p in phrase_bits if p)}"
+                + (f" | source_ids={list(dict.fromkeys(source_ids))}" if source_ids else "")
             )
         blocks.append("\n".join(lines))
     return "\n\n".join(blocks)

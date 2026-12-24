@@ -237,7 +237,7 @@ def _statement_lines(statements: tuple[EvidenceStatement, ...], citable_fact_ids
     return lines
 
 
-# Where a bullet lane hands the pool selector the fact packet its judges will read.
+# Where a lane hands the pool selector the fact packet its judges will read.
 SELECTOR_EVIDENCE_PACKET_KEY = "judge_fact_packet"
 
 
@@ -256,8 +256,8 @@ def selector_evidence_block(allowed_fact_packet: Any) -> str:
     return "\n".join(
         [
             *([CAPABILITY_LABEL_RULE] if any(is_capability_label(st) for st in statements) else []),
-            f"{JUDGE_EVIDENCE_BLOCK_MARKER} (the only proof for the candidates below: each candidate's bullet_id and "
-            "source_fact_ids name the groups it is written from):",
+            f"{JUDGE_EVIDENCE_BLOCK_MARKER} (the only proof for the candidates below: the ids a candidate "
+            "carries name the groups it is written from):",
             *_statement_lines(statements),
             JUDGE_EVIDENCE_BLOCK_END,
         ]

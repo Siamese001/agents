@@ -672,9 +672,10 @@ def test_lane_prejudge_rewrite_sends_only_the_failing_unit(monkeypatch: pytest.M
     monkeypatch.setattr(cle, "rel_posix", lambda *_a, **_k: "artifacts/test/comp")
     monkeypatch.setattr("apps_rg.runtime.c0.section_proof_loader.apply_proof_pool_to_usage_ledger", lambda doc, _p: doc)
     monkeypatch.setattr(cle, "competencies_provider_preflight_disabled", lambda: True)
+    selector_contexts: list[dict[str, Any]] = []
     monkeypatch.setattr(
         "apps_rg.runtime.reasoning.bullet_lane_generation.generate_bullet_lane_with_sc_and_claude",
-        lambda **_k: (
+        lambda **k: selector_contexts.append(k["targeting_context"]) or (
             ProviderResult(
                 provider_requested="external_claude",
                 provider_attempted=True,
@@ -755,6 +756,10 @@ def test_lane_prejudge_rewrite_sends_only_the_failing_unit(monkeypatch: pytest.M
         artifact_dir_override=out_dir,
         print_output=False,
     )
+
+    # The pool selector is handed the packet the Skills judges read, from this lane's own facts.
+    packet = selector_contexts[0]["judge_fact_packet"]
+    assert {r["fact_id"]: r["claim_text"] for r in packet["facts"]} == {f["fact_id"]: f["claim_text"] for f in facts}
 
     assert diagnostics, "the pre-judge rewrite never called the repair agent"
     assert "competency_unit_rewrite" in diagnostics[0], "the pre-judge rewrite sent the whole section"

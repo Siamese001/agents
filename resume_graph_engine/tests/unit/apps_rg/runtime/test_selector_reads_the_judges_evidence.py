@@ -13,7 +13,11 @@ from typing import Any
 import pytest
 
 from apps_rg.runtime.contracts.metric_lexical_primitives import IBM_HELD_FIGURE_PLACEHOLDER, scan_ibm_held_figures
-from apps_rg.runtime.judges.bullet_pool_claude_selector import _format_bullet_pool, _selection_prompt
+from apps_rg.runtime.judges.bullet_pool_claude_selector import (
+    _format_bullet_pool,
+    _format_competency_pool,
+    _selection_prompt,
+)
 from apps_rg.runtime.judges.grade_only_judge_packet import attach_episode_evidence
 from apps_rg.runtime.judges.judge_evidence_statements import (
     JUDGE_EVIDENCE_BLOCK_END,
@@ -22,6 +26,7 @@ from apps_rg.runtime.judges.judge_evidence_statements import (
     judge_evidence_statements,
 )
 from apps_rg.runtime.reasoning.bullet_lane_self_consistency import SelfConsistencyPath
+from apps_rg.runtime.sections.competencies_judge_fact_packet import competencies_judge_fact_packet
 from apps_rg.runtime.sections.role_episode.lane_config import _ROLE_LANES
 
 LANES = {
@@ -134,3 +139,34 @@ def test_the_packet_is_never_dumped_raw_into_another_pools_prompt() -> None:
         targeting_context={"jd_text": "JD", SELECTOR_EVIDENCE_PACKET_KEY: [{"fact_id": "bul_ibm_002", "claim_text": ALLIANCE}]},
     )
     assert "$15M" not in prompt and SELECTOR_EVIDENCE_PACKET_KEY not in prompt
+
+
+def test_the_skills_selector_reads_the_evidence_its_terms_cite_and_no_held_figure() -> None:
+    packet = competencies_judge_fact_packet(
+        plan_facts=[
+            {"fact_id": "bul_unify_001", "claim_text": PLATFORM, "raw_chunk": PLATFORM},
+            {"fact_id": "bul_ibm_002", "claim_text": ALLIANCE, "raw_chunk": ALLIANCE},
+        ],
+        allowed_fact_ids=["bul_unify_001", "bul_ibm_002"],
+    )
+    terms = [
+        {"text": "Claims intake platform delivery", "source_fact_id": "bul_unify_001"},
+        {"text": "Cloud alliance growth", "source_fact_ids": ["bul_ibm_002"]},
+    ]
+    path = SelfConsistencyPath(
+        path_index=0, temperature=0.3, raw_output="", parse_error="", runtime_generation_status="REAL_LLM", provider_result=None,
+        parsed={"competencies": [{"category_label": "Delivery", "competency_bundle_id": "ccb_agentic_platforms", "terms": terms}]},
+    )
+    prompt = _selection_prompt(
+        section_id="competencies", slot_kind="competencies", pool_text=_format_competency_pool([path]),
+        required_bullet_ids=None, targeting_context={"jd_text": "JD", SELECTOR_EVIDENCE_PACKET_KEY: packet},
+    )
+    assert JUDGE_EVIDENCE_BLOCK_MARKER in prompt
+    evidence = prompt.split(JUDGE_EVIDENCE_BLOCK_MARKER, 1)[1].split(JUDGE_EVIDENCE_BLOCK_END, 1)[0]
+    pool = prompt.split("CANDIDATE POOL:", 1)[1]
+    for fact_id in ("bul_unify_001", "bul_ibm_002"):
+        assert f"[{fact_id}]" in evidence and fact_id in pool
+    for statement in judge_evidence_statements(attach_episode_evidence(packet)):
+        assert statement.text in evidence
+    assert PLATFORM in evidence and IBM_HELD_FIGURE_PLACEHOLDER in evidence
+    assert not scan_ibm_held_figures(prompt)
