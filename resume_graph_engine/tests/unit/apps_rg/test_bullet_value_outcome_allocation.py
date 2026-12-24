@@ -226,7 +226,7 @@ def test_truist_fde_c0_allocation_states_every_approved_figure_its_bullets_can()
     assert {slot_id: why[slot_id] for slot_id in resultless} == {
         "ibm_bullets:bul_ibm_002": ("resultless_work_kept", ["no_solution"]),
         "ibm_bullets:bul_ibm_004": ("resultless_work_kept", ["no_solution"]),
-        "slalom_bullets:bul_slalom_002": ("resultless_work_kept", ["a_role_need_would_be_lost"]),
+        "slalom_bullets:bul_slalom_004": ("no_candidate_states_a_result", []),
         "unify_bullets:bul_unify_003": ("no_candidate_states_a_result", []),
     }
 
