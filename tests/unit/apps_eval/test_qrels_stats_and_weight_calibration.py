@@ -23,6 +23,7 @@ from apps_eval.qrels.qrels_calibration_stats import (
 from apps_eval.qrels.weight_calibration import (
     CANONICAL_QRELS_RRF_WEIGHTS,
     calculate_dynamic_query_weights,
+    calibrate_abstention_threshold,
     classify_query_intent,
     generate_4_simplex_grid,
     run_holdout_isolated_weight_calibration,
@@ -213,3 +214,40 @@ def test_audit_qrels_coverage_passes_valid_and_fails_closed_on_tamper_or_low_kap
     low_gt.write_text(json.dumps(low_k), encoding="utf-8")
     assert verify_kappa_calibration_receipt(low_k)["reason"] == "kappa_below_threshold"
     assert audit_main(["--partitions", str(p_path), "--ground-truth", str(low_gt), "--pool", str(pool_path)]) == 1
+
+
+def _scored_query(query_id: str, score: float, *, answerable: bool) -> dict[str, object]:
+    return {"query_id": query_id, "answerable": answerable, "judged_candidates": [{"fused_score": score}]}
+
+
+def test_abstention_threshold_splits_the_gap_when_the_queries_separate() -> None:
+    queries = [_scored_query("real", 0.004, answerable=True), _scored_query("probe", 0.002, answerable=False)]
+    res = calibrate_abstention_threshold(queries, queries, CANONICAL_QRELS_RRF_WEIGHTS)
+    assert res["tau_abstain"] == pytest.approx(0.003)
+    assert (res["false_abstains"], res["negative_probe_abstention_rate"]) == (0, 1.0)
+    assert res["missed_unanswerable_query_ids"] == []
+
+
+@pytest.mark.parametrize("probe_score", [0.003714, 0.003186, 0.003185])
+def test_abstention_threshold_never_declines_a_real_question_that_a_probe_outscores(probe_score: float) -> None:
+    """On 12/22 an unanswerable probe scored 0.003714 and a correctly answered question 0.003186."""
+    queries = [
+        _scored_query("strong", 0.0089, answerable=True),
+        _scored_query("weak_but_real", 0.003186, answerable=True),
+        _scored_query("probe_high", probe_score, answerable=False),
+        _scored_query("probe_low", 0.0018, answerable=False),
+    ]
+    res = calibrate_abstention_threshold(queries, queries, CANONICAL_QRELS_RRF_WEIGHTS)
+    assert res["tau_abstain"] < 0.003186
+    assert res["false_abstains"] == 0
+    assert res["false_abstain_query_ids"] == []
+    assert res["missed_unanswerable_query_ids"] == (["probe_high"] if probe_score >= 0.003186 else [])
+    assert res["true_negative_abstains"] == (1 if probe_score >= 0.003186 else 2)
+
+
+def test_abstention_report_names_a_real_question_declined_outside_the_tuning_split() -> None:
+    tuning = [_scored_query("real", 0.004, answerable=True), _scored_query("probe", 0.002, answerable=False)]
+    held_out = [_scored_query("held_out_real", 0.0025, answerable=True)]
+    res = calibrate_abstention_threshold(tuning, held_out, CANONICAL_QRELS_RRF_WEIGHTS)
+    assert res["false_abstain_query_ids"] == ["held_out_real"]
+    assert res["false_abstains"] == 1
