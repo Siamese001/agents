@@ -292,6 +292,21 @@ def _append_competencies(
         )
 
 
+def printed_generated_section_texts(final_resume: dict[str, Any]) -> dict[str, str]:
+    """section id -> the lines each generated section prints, so a quoted span can be traced to its section."""
+    printed: dict[str, str] = {}
+    for section in final_resume.get("sections") or []:
+        snap = section.get("l2_output_snapshot") if isinstance(section, dict) else None
+        if not isinstance(snap, dict):
+            continue
+        lines = [str(snap.get(key) or "") for key in ("headline_line", "resume_display_text", "narrative_sentence")]
+        lines += bullets_from_list(snap.get("bullets") or [])
+        if snap.get("competencies"):
+            lines += [f"{label}: {', '.join(terms)}" for label, terms in competency_display_rows(snap) if terms]
+        printed[str(section.get("section_id") or "")] = "\n".join(line for line in lines if line.strip())
+    return printed
+
+
 def flatten_final_resume_to_text(final_resume: dict[str, Any]) -> str:
     identity = final_resume.get("candidate_identity") or {}
     contact = identity.get("header_contact") or {}

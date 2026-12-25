@@ -243,6 +243,24 @@ class EvidenceSources:
         return not own or not named or bool(own & set(named))
 
 
+def approved_claims_the_section_judges_read(facts: Sequence[Mapping[str, Any]], section_id: str) -> list[tuple[str, str]]:
+    """(source id, approved claim) the summary's own judge packet puts beside its fact rows.
+
+    A summary fact cites a role episode, and the approved claims behind it stand in ``display_override_text``, which
+    only the summary's writer and judges were given. This review called the insurance-assistant sentence and "in the
+    first year" unsupported while the section judges had read the approved claim for each. Same producer, same text.
+    """
+    if section_id != "executive_summary":
+        return []
+    from apps_rg.runtime.judges.executive_summary_judge_packet import enrich_allowed_fact_packet_for_judges
+
+    return [
+        (str(row.get("fact_id") or ""), text)
+        for row in enrich_allowed_fact_packet_for_judges(list(facts))
+        if (text := str(row.get("display_override_text") or "").strip())
+    ]
+
+
 def section_evidence(
     snapshot: Mapping[str, Any],
     metric_index: Mapping[str, Mapping[str, Any]],
@@ -435,6 +453,7 @@ def same_number_different_results(
 __all__ = [
     "ALLOCATION_PLAN_UNAVAILABLE",
     "EvidenceSources",
+    "approved_claims_the_section_judges_read",
     "allocated_facts",
     "bound_allocation_plan",
     "plan_evidence_texts",

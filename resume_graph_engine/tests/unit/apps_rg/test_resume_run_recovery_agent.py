@@ -639,6 +639,48 @@ class TestResumeRunRecoveryAgent(unittest.TestCase):
             )
         self.assertEqual(failing, ["executive_summary"])
 
+    def _review_quoting(self, *findings: str, rationale: str = "") -> set[str]:
+        asm_dir = self.artifact_dir / "modular_r4" / "final_resume_assembly"
+        asm_dir.mkdir(parents=True, exist_ok=True)
+        (asm_dir / "final_resume.json").write_text(
+            json.dumps(
+                {
+                    "sections": [
+                        {"section_id": "competencies", "l2_output_snapshot": {"resume_display_text": "Data quality controls"}},
+                        {
+                            "section_id": "slalom_bullets",
+                            "l2_output_snapshot": {"bullets": [{"bullet_text": "Ran tests with harness-grade trace lineage."}]},
+                        },
+                    ]
+                }
+            ),
+            encoding="utf-8",
+        )
+        (asm_dir / "full_resume_llm_coherence_review.json").write_text(
+            json.dumps(
+                {
+                    "full_resume_coherence_pass": False,
+                    "judge_verdicts": [
+                        {"pass": False, "provider_status": "MODEL_BACKED_FAIL", "findings": list(findings), "rationale": rationale}
+                    ],
+                }
+            ),
+            encoding="utf-8",
+        )
+        return ResumeRunRecoveryAgent(artifact_dir=self.artifact_dir)._load_assembly_coherence_failures()[0]
+
+    def test_a_quoted_fault_sends_back_the_section_that_prints_it(self) -> None:
+        rationale = "The core competencies and the summary read well."
+        voice = "consistent_executive_voice [AI_FILLER_VOICE]: "
+        self.assertEqual(self._review_quoting(voice + "harness-grade trace lineage", rationale=rationale), {"slalom_bullets"})
+        self.assertEqual(
+            self._review_quoting(voice + "harness-grade trace lineage", voice + "Data quality controls", rationale=rationale),
+            {"slalom_bullets", "competencies"},
+        )
+
+    def test_a_fault_no_section_prints_still_falls_back_to_the_sections_the_review_names(self) -> None:
+        self.assertEqual(self._review_quoting("Core competencies repeat a credential."), {"competencies"})
+
     def test_default_dispatch_lane_honors_cancel_event_and_forwards_all_recovery_directives(self) -> None:
         import threading
         from apps_rg.runtime.orchestration.patch_run import _default_dispatch_lane

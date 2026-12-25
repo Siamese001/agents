@@ -615,3 +615,20 @@ def test_a_skills_row_carries_the_source_sentence_of_the_skill_it_cites(monkeypa
         "Wrote depot intake standards for regional crews.",
     ]
     assert plan_evidence.section_verified_statements([], [], sources, section_id="competencies") == []
+
+
+def test_the_summary_carries_the_approved_claims_its_own_judges_read() -> None:
+    """Run 50's summary cites a role episode; the approved claims behind two of its sentences stayed out of this packet."""
+    from apps_rg.runtime.assembly import coherence_plan_evidence as plan_evidence
+    from apps_rg.runtime.judges.executive_summary_judge_packet import enrich_allowed_fact_packet_for_judges
+
+    root = "reb_unify_regulated_enterprise_ai_governance"
+    fact = {"fact_id": root, "claim_text": "Established governance workflows", "display_override_text": "Steered one client rollout in the first year."}
+    read = plan_evidence.approved_claims_the_section_judges_read([fact], "executive_summary")
+    assert read == [(root, row["display_override_text"]) for row in enrich_allowed_fact_packet_for_judges([fact])]
+    claims = [{"claim_text": "Steered a rollout", "source_fact_ids": [root]}]
+    sources = plan_evidence.EvidenceSources({"assignments": []}, {})
+    carried = plan_evidence.section_verified_statements(claims, read, sources, section_id="executive_summary")
+    assert "Steered one client rollout in the first year." in [row["statement"] for row in carried]
+    # The other sections' judges were never given that field, so this review is not either.
+    assert plan_evidence.approved_claims_the_section_judges_read([fact], "slalom_bullets") == []

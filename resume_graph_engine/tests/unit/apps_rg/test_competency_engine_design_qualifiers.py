@@ -19,3 +19,11 @@ def test_the_skills_writer_leaves_out_engine_design_qualifiers() -> None:
 
     assert competency_term_slots.COMPETENCY_INTERNAL_NAME_RULE is COMPETENCY_INTERNAL_NAME_RULE
     assert ExecutiveVoiceRepairAgent.COMPETENCY_INTERNAL_NAME_RULE is COMPETENCY_INTERNAL_NAME_RULE
+
+
+def test_the_skills_writer_leaves_out_engine_parts_and_nouns_made_from_verbs() -> None:
+    """Run 51's whole-resume review refused "productization of agentic capabilities ... reusable IP with app-specific overlays"."""
+    from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import COMPETENCY_PLAIN_TERM_RULE
+
+    assert "'app overlay'" in COMPETENCY_INTERNAL_NAME_RULE and "'core engine'" in COMPETENCY_INTERNAL_NAME_RULE
+    assert "never an abstract noun for the act" in COMPETENCY_PLAIN_TERM_RULE
