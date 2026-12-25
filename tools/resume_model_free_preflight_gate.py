@@ -66,6 +66,14 @@ binds that metric alone and states the quote verbatim, the branch's career facts
 with the entry's ruling word for word, and the base's career facts approved it. An entry for a replayed
 run that matches no FAIL row fails the stage, an invalid ledger fails the stage, and guard rows always
 block.
+
+A fourth case is a headline limit the operator changed: a saved headline was written to the old limits,
+so the checks of its length and shape now refuse it. Its rows are non-blocking only when
+``CHANGED_LIMIT_LEDGER_REL`` names that run and quotes its whole headline, and the gate proves all of it:
+the ledger's old and new limits are the ones the base and the branch define and at least one differs, the
+saved headline keeps the old limits and breaks the new ones, and every failing gate the base passes is
+both in ``HEADLINE_LIMIT_GATE_IDS`` and listed by that entry. A check of what a headline claims is not in
+that set, so it always blocks. An entry whose run was replayed without such a failure fails the stage.
 """
 
 from __future__ import annotations
@@ -156,6 +164,32 @@ WITHDRAWN_FIELDS: tuple[str, ...] = ("run_id", "section", "gate_id", "bullet_id"
 WITHDRAWN_RULING_PREFIX = "The operator ruled on "
 WITHDRAWN_TRACK, WITHDRAWN_STAGE = "drafts", "x2_saved_drafts"
 CAREER_BUNDLE_GLOB = "resume_graph_engine/src/apps_rg/fact_inventory/*_role_episode_bundles.json"
+
+# Changed headline limits: the operator changed the limits after a headline was drafted (see the docstring).
+CHANGED_LIMIT_LEDGER_REL = "config/governance/resume_preflight_changed_headline_limit_acknowledgments.json"
+CHANGED_LIMIT_SCHEMA = "resume_preflight_changed_headline_limit_acknowledgments.v1"
+CHANGED_LIMIT_FIELDS: tuple[str, ...] = ("run_id", "saved_headline", "gate_ids")
+CHANGED_LIMIT_SECTION = "headline"
+CHANGED_LIMIT_STAGES: tuple[str, ...] = ("x2_saved_drafts", "prompt_drift")
+HEADLINE_LIMIT_NAMES: tuple[str, ...] = ("HEADLINE_SEGMENT_COUNT", "HEADLINE_WORD_MIN", "HEADLINE_WORD_MAX", "HEADLINE_MAX_CHARS")
+HEADLINE_LIMIT_SOURCES: tuple[str, ...] = (
+    "resume_graph_engine/src/apps_rg/runtime/sections/section_product_shape_ssot.py",
+    "resume_graph_engine/src/apps_rg/runtime/contracts/prompt_validator_vocab_ssot.py",
+)
+# The checks that read only a headline's length and shape, or count its parts. Never one of what it claims.
+HEADLINE_LIMIT_GATE_IDS = frozenset(
+    {
+        "x2_headline_executive_length",
+        "x2_headline_no_hyphenated_words",
+        "x2_headline_pipe_segments",
+        "x2_headline_segments_quality",
+        "x2_headline_self_check_consistent",
+        "x2_headline_text_claim_coverage_integrity",
+        "x2_headline_word_count",
+        "x2_input_usage_accounting_consistent",
+    }
+)
+HEADLINE_LIMIT_DRIFT_PREFIXES: tuple[str, ...] = ("prompt_drift:headline_max_chars:", "prompt_drift:headline_word_band:")
 CORRECTION_FIELDS: tuple[str, ...] = (
     "run_id",
     "section",
@@ -245,10 +279,13 @@ def engine_import_closure(repo_root: Path) -> frozenset[str]:
     return frozenset(path.relative_to(root).as_posix() for path in seen)
 
 
+_LEDGERS = (ACK_LEDGER_REL, CORRECTION_LEDGER_REL, WITHDRAWN_LEDGER_REL, CHANGED_LIMIT_LEDGER_REL)
+
+
 def applies(paths: Sequence[str], repo_root: Path | None = None) -> bool:
     """True when a changed path is engine code, a module the engine imports, or a data file beside one."""
     normalized = [str(path).replace("\\", "/") for path in paths]
-    if any(path.startswith(APPLIES_TO_PREFIXES) or path in (ACK_LEDGER_REL, CORRECTION_LEDGER_REL, WITHDRAWN_LEDGER_REL) for path in normalized):
+    if any(path.startswith(APPLIES_TO_PREFIXES) or path in _LEDGERS for path in normalized):
         return True
     if not normalized:
         return False
@@ -1118,6 +1155,185 @@ def report_withdrawn_problems(errors: Sequence[str], verdict: WithdrawnVerdict) 
     return bool(errors or verdict.stale)
 
 
+@dataclass(frozen=True)
+class OldLimitHeadline:
+    """One saved headline written to the limits the operator has since changed."""
+
+    run_id: str
+    saved_headline: str
+    gate_ids: frozenset[str]
+
+    def describe(self) -> str:
+        return f'{self.run_id} "{self.saved_headline}"'
+
+
+@dataclass(frozen=True)
+class ChangedLimits:
+    """The ledger: the operator's ruling, the limits on both sides of it, and the headlines it reaches."""
+
+    ruling: str = ""
+    old: Mapping[str, int] | None = None
+    new: Mapping[str, int] | None = None
+    headlines: tuple[OldLimitHeadline, ...] = ()
+
+
+def _headline_limit_gate(gate_id: str) -> bool:
+    return gate_id in HEADLINE_LIMIT_GATE_IDS or gate_id.startswith(HEADLINE_LIMIT_DRIFT_PREFIXES)
+
+
+def _limits(value: Any) -> bool:
+    return isinstance(value, dict) and set(value) == set(HEADLINE_LIMIT_NAMES) and all(type(v) is int and v > 0 for v in value.values())
+
+
+def load_changed_limits(repo_root: Path) -> tuple[ChangedLimits, list[str]]:
+    """``CHANGED_LIMIT_LEDGER_REL`` and every reason it is invalid (no file: no headline is excepted)."""
+    path = repo_root / CHANGED_LIMIT_LEDGER_REL
+    if not path.is_file():
+        return ChangedLimits(), []
+    try:
+        doc = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        return ChangedLimits(), [f"{CHANGED_LIMIT_LEDGER_REL} is not readable JSON: {exc}"]
+    if not isinstance(doc, dict) or doc.get("schema") != CHANGED_LIMIT_SCHEMA or not isinstance(doc.get("saved_headlines"), list):
+        return ChangedLimits(), [f"{CHANGED_LIMIT_LEDGER_REL} must be an object with schema {CHANGED_LIMIT_SCHEMA!r} and a 'saved_headlines' list"]
+    errors: list[str] = []
+    ruling, old, new = str(doc.get("ruling") or ""), doc.get("old_limits"), doc.get("new_limits")
+    if not ruling.startswith(WITHDRAWN_RULING_PREFIX):
+        errors.append("ruling must state the operator's ruling and its date")
+    if not _limits(old) or not _limits(new) or old == new:
+        errors.append(f"old_limits and new_limits must each give {', '.join(HEADLINE_LIMIT_NAMES)} and must differ")
+    entries: list[OldLimitHeadline] = []
+    for index, raw in enumerate(doc["saved_headlines"]):
+        if not isinstance(raw, dict) or set(raw) != set(CHANGED_LIMIT_FIELDS):
+            errors.append(f"headline {index}: needs exactly {', '.join(CHANGED_LIMIT_FIELDS)}")
+            continue
+        run_id, headline, gates = raw["run_id"], raw["saved_headline"], raw["gate_ids"]
+        if not isinstance(run_id, str) or not run_id.strip() or set(run_id) & NAME_FORBIDDEN_CHARS:
+            errors.append(f"headline {index}: run_id must be one exact name (no wildcard or list)")
+        elif not isinstance(headline, str) or len(headline) < MIN_DEFECT_QUOTE_CHARS:
+            errors.append(f"headline {index}: {run_id}: saved_headline must be the whole saved headline")
+        elif not isinstance(gates, list) or not gates or not all(isinstance(g, str) and _headline_limit_gate(g) for g in gates):
+            errors.append(f"headline {index}: {run_id}: gate_ids may name only checks of a headline's length and shape")
+        elif any(entry.run_id == run_id for entry in entries):
+            errors.append(f"headline {index}: {run_id} is listed twice")
+        else:
+            entries.append(OldLimitHeadline(run_id, headline, frozenset(gates)))
+    return (ChangedLimits(), errors) if errors else (ChangedLimits(ruling, old, new, tuple(entries)), [])
+
+
+def headline_limits(checkout: Path) -> dict[str, int] | None:
+    """The headline limits a checkout defines as whole numbers, or None unless each is defined once."""
+    found: dict[str, list[int]] = {name: [] for name in HEADLINE_LIMIT_NAMES}
+    for rel in HEADLINE_LIMIT_SOURCES:
+        try:
+            tree = ast.parse((checkout / rel).read_text(encoding="utf-8"))
+        except (OSError, SyntaxError, ValueError):
+            return None
+        for node in tree.body:
+            targets = node.targets if isinstance(node, ast.Assign) else [node.target] if isinstance(node, ast.AnnAssign) else []
+            value = getattr(node, "value", None)
+            for target in targets:
+                if isinstance(target, ast.Name) and target.id in found and isinstance(value, ast.Constant) and type(value.value) is int:
+                    found[target.id].append(value.value)
+    return {name: values[0] for name, values in found.items()} if all(len(v) == 1 for v in found.values()) else None
+
+
+def saved_headline(run: Path) -> str:
+    """The headline line the replay checks: the lane's final one, else its parsed draft's ("" for neither)."""
+    draft = saved_draft_dir(run, CHANGED_LIMIT_SECTION)
+    if draft is None:
+        return ""
+    for name, wrapper in (("l2_output.json", None), (DRAFT_FILE, "parsed")):
+        try:
+            doc = json.loads((draft / name).read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            continue
+        except (OSError, ValueError):
+            return ""
+        doc = doc.get(wrapper) if wrapper and isinstance(doc, dict) else doc
+        line = str(doc.get("headline_line") or "").strip() if isinstance(doc, dict) else ""
+        if line:
+            return line
+    return ""
+
+
+def keeps_limits(headline: str, limits: Mapping[str, int]) -> bool:
+    words = len([word for word in headline.split() if word != "|"])
+    return (
+        len(headline.split(" | ")) == limits["HEADLINE_SEGMENT_COUNT"]
+        and limits["HEADLINE_WORD_MIN"] <= words <= limits["HEADLINE_WORD_MAX"]
+        and len(headline) <= limits["HEADLINE_MAX_CHARS"]
+    )
+
+
+@dataclass(frozen=True)
+class ChangedLimitVerdict:
+    accepted: list[tuple[FailKey, OldLimitHeadline]]
+    blocking: list[FailKey]
+    refusals: dict[FailKey, list[str]]
+    stale: list[OldLimitHeadline]
+    unchecked: list[OldLimitHeadline]
+
+
+def settle_changed_limits(
+    blocking: Sequence[FailKey],
+    branch: Iterable[FailKey],
+    base: Iterable[FailKey],
+    ledger: ChangedLimits,
+    *,
+    runs: Sequence[Path],
+    branch_limits: Mapping[str, int] | None,
+    base_limits: Mapping[str, int] | None,
+) -> ChangedLimitVerdict:
+    """Take the rows proven to be an old headline meeting new limits out of ``blocking``; the rest block."""
+    run_dirs = {run.name: run for run in runs}
+    entries = {entry.run_id: entry for entry in ledger.headlines}
+    base_failing: dict[Place, set[str]] = {}
+    for key in base:
+        base_failing.setdefault(key[:4], set()).update(key[4])
+    accepted: list[tuple[FailKey, OldLimitHeadline]] = []
+    still: list[FailKey] = []
+    refusals: dict[FailKey, list[str]] = {}
+    for key in blocking:
+        entry = entries.get(key[0])
+        if entry is None or key[1] != WITHDRAWN_TRACK or key[2] not in CHANGED_LIMIT_STAGES or key[3] != CHANGED_LIMIT_SECTION:
+            still.append(key)
+            continue
+        why: list[str] = []
+        new_gates = set(key[4]) - base_failing.get(key[:4], set())
+        if not new_gates or new_gates - entry.gate_ids:
+            why.append(f"not a listed length or shape check: {', '.join(sorted(new_gates - entry.gate_ids)) or 'no gate named'}")
+        if base_limits != ledger.old or branch_limits != ledger.new:
+            why.append("the base and the branch do not define the ledger's old and new headline limits")
+        run = run_dirs.get(entry.run_id)
+        if run is None or saved_headline(run) != entry.saved_headline:
+            why.append("the saved headline is not the one quoted")
+        elif not keeps_limits(entry.saved_headline, ledger.old or {}) or keeps_limits(entry.saved_headline, ledger.new or {}):
+            why.append("the saved headline does not keep the old limits and break the new ones")
+        if why:
+            still.append(key)
+            refusals[key] = why
+        else:
+            accepted.append((key, entry))
+    failing: dict[str, set[str]] = {}
+    for key in branch:
+        if key[1] == WITHDRAWN_TRACK and key[2] in CHANGED_LIMIT_STAGES and key[3] == CHANGED_LIMIT_SECTION:
+            failing.setdefault(key[0], set()).update(key[4])
+    stale = [e for e in ledger.headlines if e.run_id in run_dirs and not e.gate_ids <= failing.get(e.run_id, set())]
+    return ChangedLimitVerdict(accepted, still, refusals, stale, [e for e in ledger.headlines if e.run_id not in run_dirs])
+
+
+def report_changed_limit_problems(errors: Sequence[str], verdict: ChangedLimitVerdict) -> bool:
+    """Print the changed-limit ledger's problems; True when any of them fails the stage."""
+    for error in errors:
+        print(f"{LOG_PREFIX} FAIL: invalid changed-headline-limit ledger: {error}", file=sys.stderr)
+    for entry in verdict.stale:
+        print(f"{LOG_PREFIX} FAIL: old-limit headline lists a check that does not fail on the branch (remove it): {entry.describe()}", file=sys.stderr)
+    for entry in verdict.unchecked:
+        print(f"{LOG_PREFIX} old-limit headline not replayed (its run is not in this replay): {entry.describe()}")
+    return bool(errors or verdict.stale)
+
+
 def materialize_base(repo_root: Path, commit: str, dest: Path) -> bool:
     """Check ``commit`` out at ``dest`` (detached) and copy the branch's harness onto it."""
     proc = _git(repo_root, "worktree", "add", "--detach", str(dest), commit)
@@ -1266,6 +1482,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         replayed_runs = [run.name for run in all_runs]
         corrections, correction_errors = load_corrected_checks(repo_root)
         withdrawn, withdrawn_errors = load_withdrawn_results(repo_root)
+        changed, changed_errors = load_changed_limits(repo_root)
 
         def settle_corrections(blocking: Sequence[FailKey]) -> CorrectionVerdict:
             return settle_corrected_checks(
@@ -1287,7 +1504,9 @@ def main(argv: Sequence[str] | None = None) -> int:
             ledger_failed = report_ledger_problems(ledger_errors, empty.stale, empty.unchecked)
             ledger_failed = report_correction_problems(correction_errors, settle_corrections([])) or ledger_failed
             none_failed = settle_withdrawn_results([], {}, withdrawn, runs=all_runs, repo_root=repo_root, base_approved=set())
-            if report_withdrawn_problems(withdrawn_errors, none_failed) or ledger_failed:
+            ledger_failed = report_withdrawn_problems(withdrawn_errors, none_failed) or ledger_failed
+            no_old = settle_changed_limits([], [], [], changed, runs=all_runs, branch_limits=None, base_limits=None)
+            if report_changed_limit_problems(changed_errors, no_old) or ledger_failed:
                 return 1
             print(f"{LOG_PREFIX} PASS: no FAIL row on {len(all_runs)} run(s) ({time.perf_counter() - started:.0f}s)")
             return 0
@@ -1310,6 +1529,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             )
             base_defined = base_defined_gate_ids(base_dir, {ack.gate_id for ack in acks}) if acks else set()
             base_records = {entry.metric_id: career_metric(base_dir, entry.metric_id) for entry in withdrawn}
+            base_limits = headline_limits(base_dir)
         finally:
             remove_base(repo_root, base_dir)
         if base_report is None:
@@ -1371,12 +1591,30 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(_describe(key, branch_fails[key]))
             print(f'      "{entry.draft_quote}": {entry.ruling}')
     ledger_failed = report_withdrawn_problems(withdrawn_errors, final) or ledger_failed
-    if final.blocking:
-        _print_rows(
-            f"FAIL: introduced by this branch (base {commit[:10]} passes them)", final.blocking, branch_fails, stream=sys.stderr
+    limits = settle_changed_limits(
+        final.blocking,
+        branch_fails,
+        base_fails,
+        changed,
+        runs=all_runs,
+        branch_limits=headline_limits(repo_root),
+        base_limits=base_limits,
+    )
+    if limits.accepted:
+        print(
+            f"{LOG_PREFIX} changed headline limits, not blocking: a saved headline was written to the old limits "
+            f"({len(limits.accepted)}; {CHANGED_LIMIT_LEDGER_REL}): {changed.ruling}"
         )
-        for key in final.blocking:
-            for why in [*verdict.refusals.get(key, []), *final.refusals.get(key, [])]:
+        for key, entry in limits.accepted:
+            print(_describe(key, branch_fails[key]))
+            print(f'      "{entry.saved_headline}"')
+    ledger_failed = report_changed_limit_problems(changed_errors, limits) or ledger_failed
+    if limits.blocking:
+        _print_rows(
+            f"FAIL: introduced by this branch (base {commit[:10]} passes them)", limits.blocking, branch_fails, stream=sys.stderr
+        )
+        for key in limits.blocking:
+            for why in [*verdict.refusals.get(key, []), *final.refusals.get(key, []), *limits.refusals.get(key, [])]:
                 print(f"{LOG_PREFIX}   not acknowledgeable: {key[0]} {key[3]}: {why}", file=sys.stderr)
         return 1
     if ledger_failed:

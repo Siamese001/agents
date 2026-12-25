@@ -57,6 +57,7 @@ DEFAULT_CHECKER_LOCKED_PATTERNS: tuple[str, ...] = (
     "config/governance/resume_preflight_new_gate_acknowledgments.json",
     "config/governance/resume_preflight_corrected_check_acknowledgments.json",
     "config/governance/resume_preflight_withdrawn_result_acknowledgments.json",
+    "config/governance/resume_preflight_changed_headline_limit_acknowledgments.json",
 )
 
 CHECKER_SURFACE_GLOBS: tuple[str, ...] = (
