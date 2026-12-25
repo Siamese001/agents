@@ -190,7 +190,8 @@ def test_final_resume_outputs_synthesize_required_failed_run_package(tmp_path: P
 
     text = (tmp_path / FINAL_RESUME_OUTPUT_TXT).read_text(encoding="utf-8")
     assert "AMIT AYER" in text.upper()
-    assert "+1-917-239-3830" in text
+    contact = next(line for line in text.splitlines() if "@" in line)
+    assert contact == "amitayer1@gmail.com | 917-239-3830 | linkedin.com/in/amitayer1 | github.com/Siamese001"
     assert "Slalom \u2014 Senior Director" in text
     assert "Boca Raton, FL | Jun 2026 \u2013 Present" in text
     assert "Unify Consulting \u2014 SVP Engineering, Agentic AI Platforms" in text

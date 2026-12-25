@@ -39,7 +39,7 @@ def _extract_many_shot_headlines(txt: str) -> list[str]:
     start = txt.index("<many_shot_examples>")
     end = txt.index("</many_shot_examples>")
     block = txt[start:end]
-    return [ln.strip() for ln in block.splitlines() if ln.strip().count(" | ") == 3]
+    return [ln.strip() for ln in block.splitlines() if ln.strip().count(" | ") == 2]
 
 
 def test_template_version_is_1_7() -> None:
@@ -48,17 +48,21 @@ def test_template_version_is_1_7() -> None:
 
 
 def test_many_shot_examples_word_counts_and_banned_patterns() -> None:
+    from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import headline_hyphenated_words
+    from apps_rg.runtime.sections.section_product_shape_ssot import HEADLINE_MAX_CHARS
     from apps_rg.runtime.validators.headline_x2 import has_valid_headline_prefix
 
     txt = TEMPLATE_PATH.read_text(encoding="utf-8")
     examples = _extract_many_shot_headlines(txt)
     assert len(examples) >= 4
     for hl in examples:
-        assert hl.count(" | ") == 3
+        assert hl.count(" | ") == 2
+        assert not headline_hyphenated_words(hl), hl
         assert has_valid_headline_prefix(hl), hl
         assert not hl.startswith(("SVP ", "Senior Vice President", "VP ", "Chief ", "CTO")), hl
         wc = headline_word_count(hl)
-        assert 10 <= wc <= 14, (hl, wc)
+        assert 8 <= wc <= 10, (hl, wc)
+        assert len(hl) <= HEADLINE_MAX_CHARS, (hl, len(hl))
         assert _METRIC_RE.search(hl) is None
         assert _KEYWORD_STUFF_RE.search(hl) is None
         assert _EXTRA_HYPE_MARKERS_RE.search(hl) is None
@@ -73,13 +77,13 @@ def test_many_shot_examples_material_theme_variation() -> None:
 
     txt = TEMPLATE_PATH.read_text(encoding="utf-8")
     examples = _extract_many_shot_headlines(txt)
-    triples: list[tuple[str, str, str]] = []
+    pairs: list[tuple[str, str]] = []
     for hl in examples:
         parts = [p.strip() for p in hl.split(" | ")]
-        assert len(parts) == 4
+        assert len(parts) == 3
         assert has_valid_headline_prefix(hl), hl
-        triples.append((parts[1].lower(), parts[2].lower(), parts[3].lower()))
-    assert len(set(triples)) >= 4
+        pairs.append((parts[1].lower(), parts[2].lower()))
+    assert len(set(pairs)) >= 4
 
 
 def test_contrastive_section_preserves_mechanical_copy_warning() -> None:

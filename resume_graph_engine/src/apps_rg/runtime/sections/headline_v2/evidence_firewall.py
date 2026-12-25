@@ -21,9 +21,6 @@ TRACE_RUNTIME_PATH_DEFAULT = "apps_rg.runtime.sections.headline_lane"
 HEADLINE_JSON_OUTPUT_STATUSES: frozenset[str] = frozenset({"REAL_LLM", OFFLINE_CONTRACT_STUB_RUNTIME_STATUS})
 HEADLINE_SELF_CHECK_PROOF_KEYS: tuple[str, ...] = ("word_count", "segment_count", "separator_count", "word_count_in_range", "fixed_prefix", "no_metrics", "no_employer_names", "no_company_names")
 RELEASE_HEADLINE_CONTENT_SIGNAL_REPAIR_ENABLED, CONTENT_SIGNAL_REPAIR_MAX_ATTEMPTS, CONTENT_SIGNAL_REPAIR_LIVE_MAX_ATTEMPTS = True, 3, 1
-_FORBIDDEN_BACKOFFICE_HEADLINE_SEGMENTS: frozenset[str] = frozenset({"three lines governance", "three lines risk governance", "client adoption systems"})
-_SHARP_POSITIONING_SEGMENT_REWRITES: dict[str, str] = {"three lines governance": "Regulated Insurance Governance", "three lines risk governance": "Regulated Insurance Governance", "three lines of defense governance": "Regulated Insurance Governance", "client adoption systems": "Cloud Data Modernization", "client value realization systems": "Cloud Data Modernization", "regulated aws migration execution": "Cloud Data Modernization", "regulated insurance cloud modernization": "Cloud Data Modernization", "governed agentic ai platforms": "Agentic AI Platforms", "enterprise agentic ai platforms": "Agentic AI Platforms"}
-
 def _find_repo_root() -> Path:
     here = Path(__file__).resolve()
     return next((p for p in [here.parent, *here.parents] if (p / "apps_rg" / "resume" / "base").exists()), Path.cwd())
@@ -56,20 +53,6 @@ def content_signal_repair_env_state() -> str:
     raw = get_runtime_env_str("APPS_RG_HEADLINE_CONTENT_SIGNAL_REPAIR")
     return raw.strip() if isinstance(raw, str) and raw.strip() else "unset"
 
-def candidate_3word_subsequences(seg: str) -> list[str]:
-    low = (seg or "").strip().lower()
-    if low in _SHARP_POSITIONING_SEGMENT_REWRITES:
-        return [_SHARP_POSITIONING_SEGMENT_REWRITES[low]]
-    words = seg.split()
-    if len(words) < 4:
-        return []
-    out: list[str] = []
-    for c in (" ".join(words[:3]), " ".join([words[0], words[2], words[3]]), " ".join([words[0], words[1], words[3]]), " ".join(words[-3:])):
-        c_val = _SHARP_POSITIONING_SEGMENT_REWRITES.get(c.strip().lower(), "") if c.strip().lower() in _FORBIDDEN_BACKOFFICE_HEADLINE_SEGMENTS else c
-        if c_val and c_val not in out:
-            out.append(c_val)
-    return out
-
 def collect_employer_names_lower(base_resume: dict[str, Any]) -> list[str]:
     return [e for emp in base_resume.get("facts", base_resume).get("employment", []) if (e := str(emp.get("employer", "")).strip().lower())]
 
@@ -95,8 +78,8 @@ def resolve_canonical_source_fact_id(fid: str, allowed_fact_ids: set[str]) -> st
     mc = sorted(a for a in allowed_fact_ids if str(a).startswith(f"{base}_metric_"))
     return mc[0] if len(mc) == 1 else (next((c for c in mc if c == repaired or c.startswith(repaired)), None) if mc and repaired.startswith(base + "_metric_") else None)
 
-def _segment_claim_rows_already_valid(rows: list[dict[str, Any]], segments: tuple[str, str, str]) -> bool:
-    return len(rows) >= 3 and {str(r.get("claim_text") or "").strip().lower() for r in rows if isinstance(r, dict)} >= {s.strip().lower() for s in segments}
+def _segment_claim_rows_already_valid(rows: list[dict[str, Any]], segments: tuple[str, ...]) -> bool:
+    return len(rows) >= len(segments) and {str(r.get("claim_text") or "").strip().lower() for r in rows if isinstance(r, dict)} >= {s.strip().lower() for s in segments}
 
 def coerce_segment_claim_ledger_rows(headline_line: str, source_fact_ids: list[str], existing_rows: list[dict[str, Any]] | None = None) -> list[dict[str, Any]]:
     segs, ids = _headline_positioning_segments(headline_line), sorted({str(x) for x in source_fact_ids if str(x).strip()})

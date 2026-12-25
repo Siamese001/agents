@@ -54,9 +54,25 @@ def format_dates(start: str, end: str, is_current: bool) -> str:
     return f"{sp} – {ep}"
 
 
+# The contact line's fields, in printed order. ``huggingface`` prints only when the base resume holds it.
+CONTACT_LINE_FIELDS: tuple[str, ...] = ("email", "phone", "linkedin", "github", "huggingface")
+CONTACT_FIELDS: tuple[str, ...] = (*CONTACT_LINE_FIELDS, "location")
+_WEB_CONTACT_FIELDS = frozenset({"linkedin", "github", "huggingface"})
+
+
+def contact_display(field: str, value: Any) -> str:
+    """How one contact field prints: a web address without its scheme and last slash, a US phone without +1."""
+    text = str(value or "").strip()
+    if field in _WEB_CONTACT_FIELDS:
+        return re.sub(r"^https?://(?:www\.)?", "", text, flags=re.IGNORECASE).rstrip("/")
+    if field == "phone":
+        return re.sub(r"^\+1[\s.-]+(?=\(?\d{3}\)?[\s.-]*\d{3}[\s.-]*\d{4}$)", "", text)
+    return text
+
+
 def contact_line(contact: dict[str, Any]) -> str:
-    order = ("phone", "email", "linkedin", "github")
-    return " | ".join(str(contact[k]).strip() for k in order if contact.get(k))
+    shown = (contact_display(field, contact.get(field)) for field in CONTACT_LINE_FIELDS)
+    return " | ".join(text for text in shown if text)
 
 
 def format_edu(entry: dict[str, Any], *, dateless: bool = False) -> str:

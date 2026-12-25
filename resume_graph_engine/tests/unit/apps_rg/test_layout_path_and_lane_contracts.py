@@ -43,7 +43,6 @@ from apps_rg.runtime.sections.headline_lane import (
 from apps_rg.runtime.claim_ledger.headline_claim_ledger import build_headline_text_claim_coverage
 from apps_rg.runtime.sections.lane_perf_sync_helpers import (
     execute_headline_judges_with_final_display_gate,
-    remap_trimmed_headline_claim_ledger,
 )
 from apps_rg.runtime.sections_root_manifest import SECTIONS_ROOT_MANIFEST_FILENAME
 from apps_rg.runtime.worktree_path_resolution import (
@@ -154,7 +153,7 @@ def test_forensics_baseline_resolves_in_worktree_and_reads_split_section_output(
         encoding="utf-8",
     )
     (run_root / "modular_r4" / "sections" / "headline" / "headline_output.txt").write_text(
-        "SVP Engineering | Partner AI Platforms | Runtime Governance | Enterprise Delivery\n",
+        "SVP Engineering | Partner AI Platforms | Runtime Governance\n",
         encoding="utf-8",
     )
 
@@ -246,20 +245,6 @@ def test_single_path_competencies_succeeds_without_value_error(monkeypatch: pyte
 def test_headline_gates_final_display_text_blocks_overlap_and_rejects_bad_voice_repair(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    parsed_trim = {
-        "claim_ledger": [
-            {"claim_text": "Governed Agentic Platform Controls", "source_fact_ids": ["bul_unify_001"]},
-            {"claim_text": "Runtime Infrastructure", "source_fact_ids": ["bul_unify_001"]},
-            {"claim_text": "Regulated Delivery", "source_fact_ids": ["bul_unify_001"]},
-        ]
-    }
-    remap_trimmed_headline_claim_ledger(
-        parsed_trim,
-        ("Governed Agentic Platform Controls", "Runtime Infrastructure", "Regulated Delivery"),
-        ["Governed Agentic Platforms", "Runtime Infrastructure", "Regulated Delivery"],
-    )
-    assert parsed_trim["claim_ledger"][0]["claim_text"] == "Governed Agentic Platforms"
-
     allowed = {"bul_unify_001"}
     runtime_payload = {
         "selected_fact_plan": {
@@ -275,7 +260,7 @@ def test_headline_gates_final_display_text_blocks_overlap_and_rejects_bad_voice_
     }
 
     # Case 1: Overlapping headline fails pre-judge without invoking LLM judges
-    overlap_hl = "SVP Engineering | Governed Agentic Platforms | Agentic Platform Systems | Regulated Delivery"
+    overlap_hl = "SVP Engineering | Governed Agentic Platforms | Agentic Platform Systems"
     overlap_ledger = _coerce_segment_claim_ledger_rows(overlap_hl, ["bul_unify_001"])
     judge_calls: list[dict[str, Any]] = []
 
@@ -343,7 +328,7 @@ def test_headline_gates_final_display_text_blocks_overlap_and_rejects_bad_voice_
     assert any("segment_overlap" in issue for issue in gate_receipt["issues"])
 
     # Case 2: Valid grounded headline passes pre-judge, and overlapping voice-repair candidate is rejected
-    clean_hl = "Enterprise AI Platform Leader | Governed Agentic Platforms | Distributed Cloud Infrastructure | Regulated Delivery"
+    clean_hl = "AI Platform Leader | Governed Agentic Platforms | Distributed Cloud Infrastructure"
     clean_ledger = _coerce_segment_claim_ledger_rows(clean_hl, ["bul_unify_001"])
     from apps_rg.runtime.sections import ExecutiveVoiceRepairAgent
 

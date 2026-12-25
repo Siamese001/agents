@@ -28,7 +28,10 @@ from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     COMPETENCY_ECHO_RULE,
     COMPETENCY_SIBLING_PHRASE_RULE,
     COMPETENCY_TERM_EVIDENCE_RULE,
-    HEADLINE_EXECUTIVE_ABSTRACTION_NOUNS,
+    HEADLINE_LEAD_MAX_WORDS,
+    HEADLINE_LEAD_MIN_WORDS,
+    HEADLINE_PIPE_SEPARATORS,
+    HEADLINE_SEGMENT_COUNT,
     HEADLINE_FORBIDDEN_PLUMBING_LABELS,
     HEADLINE_PILLAR_STATEMENT_KEY,
     HEADLINE_PILLAR_STATEMENT_RULE,
@@ -229,9 +232,10 @@ def _build_headline_repair_prompt(
     briefing = str(tc.get("briefing") or "").strip()
     facts_summary = _format_allowed_facts_for_prompt(allowed_facts, limit=20, include_capability_theme=True)
 
+    from apps_rg.runtime.sections.section_product_shape_ssot import HEADLINE_MAX_CHARS, HEADLINE_WORD_MAX, HEADLINE_WORD_MIN
+
     approved_prefixes_str = ", ".join(APPROVED_HEADLINE_SENIORITY_PREFIXES)
     forbidden_plumbing_str = ", ".join(f"'{lbl}'" for lbl in HEADLINE_FORBIDDEN_PLUMBING_LABELS)
-    abstraction_nouns_str = ", ".join(HEADLINE_EXECUTIVE_ABSTRACTION_NOUNS[:-1]) + f", or {HEADLINE_EXECUTIVE_ABSTRACTION_NOUNS[-1]}"
     platform_floor_str = ", ".join(f"'{tok}'" for tok in HEADLINE_SIGNAL_FLOOR_PLATFORM_TOKENS[:-1]) + f", or '{HEADLINE_SIGNAL_FLOOR_PLATFORM_TOKENS[-1]}'"
     governance_floor_str = ", ".join(f"'{tok}'" for tok in HEADLINE_SIGNAL_FLOOR_GOVERNANCE_TOKENS[:-1]) + f", or '{HEADLINE_SIGNAL_FLOOR_GOVERNANCE_TOKENS[-1]}'"
 
@@ -254,30 +258,29 @@ DIAGNOSTIC FEEDBACK:
 - Suggestions: {json.dumps(suggestions)}
 
 RULES:
-1. Exact format: "<Executive Value-Proposition Lead> | <Core Pillar 1> | <Core Pillar 2> | <Differentiating Impact>" (capability-first Segment 1 examples: {approved_prefixes_str}; NEVER use inflated/unverified corporate job titles such as SVP Engineering, Senior Vice President, VP, Chief AI Officer, or CTO).
-2. Must contain exactly 4 pipe-delimited segments (2 to 5 words in Segment 1). {headline_pillar_revision_rule()}
-3. Word count must be strictly between 10 and 14 words total.
+1. Exact format: "<Executive Value-Proposition Lead> | <Strongest Proof> | <Second Proof>" (capability-first Segment 1 examples: {approved_prefixes_str}; NEVER use inflated/unverified corporate job titles such as SVP Engineering, Senior Vice President, VP, Chief AI Officer, or CTO).
+2. Must contain exactly {HEADLINE_SEGMENT_COUNT} pipe-delimited segments ({HEADLINE_LEAD_MIN_WORDS} to {HEADLINE_LEAD_MAX_WORDS} words in Segment 1). {headline_pillar_revision_rule()}
+3. Word count must be {HEADLINE_WORD_MIN} to {HEADLINE_WORD_MAX} words total, in at most {HEADLINE_MAX_CHARS} characters. No hyphenated words.
 4. Avoid noun stacks, buzzword salads, narrow hardware/plumbing labels ({forbidden_plumbing_str}), and clichés.
-5. Every X/Y/Z segment (segments 2, 3, and 4) MUST include an executive operating abstraction noun ({abstraction_nouns_str}), with zero digits, $, %, or employer/company names.
+5. X and Y (segments 2 and 3) name the work itself, not an abstract noun added for weight, with zero digits, $, %, or employer/company names.
 6. HARD SIGNAL FLOOR: At least ONE segment MUST contain {platform_floor_str}, AND at least ONE segment MUST contain {governance_floor_str}. These words alone do not make a pillar: rule 9 asks for the specific word beside them.
-7. Do NOT repeat the token 'AI' in more than 2 of the 4 segments, never invert English modifier ordering (e.g., write 'AI Partner Ecosystems' or 'Platform Commercialization', never 'Licensing AI Platform' or 'Partner AI Ecosystem'), and align segments to the Target Role (e.g., for Applied AI Architecture & Partnerships, pair AI Platform Architecture + Partner Ecosystems + Runtime Governance rather than off-target financial vertical modernization).
+7. Do NOT repeat the token 'AI' in more than 2 of the 3 segments, never invert English modifier ordering (e.g., write 'AI Partner Ecosystems' or 'Platform Commercialization', never 'Licensing AI Platform' or 'Partner AI Ecosystem'), and align segments to the Target Role (e.g., for Applied AI Architecture & Partnerships, pair AI Platform Architecture + Partner Ecosystems + Runtime Governance rather than off-target financial vertical modernization).
 8. Ground all terms in the ALLOWED GROUNDED FACTS above (claim text or capability theme) and executive engineering leadership.
 9. {HEADLINE_PILLAR_STATEMENT_RULE}. claim_ledger has one row per segment, claim_text copied exactly from your repaired headline; the first segment's row cites the facts it rests on and carries no statement_id.
 
 OUTPUT FORMAT:
 Return a JSON object. self_check reports YOUR repaired headline exactly as written (count every
-whitespace-separated word across all four segments, pipes excluded); a deterministic check compares it
+whitespace-separated word across all three segments, pipes excluded); a deterministic check compares it
 with the text:
 {{
-  "repaired_headline": "Enterprise AI Transformation Leader | ... | ... | ...",
+  "repaired_headline": "Enterprise AI Transformation Leader | ... | ...",
   "rationale": "Explanation of fixes",
   "claim_ledger": [
     {{"claim_text": "<segment 1>", "source_fact_ids": ["<fact_id>"]}},
     {{"claim_text": "<X>", "source_fact_ids": ["<fact_id>"], "{HEADLINE_PILLAR_STATEMENT_KEY}": "<fact_id>#<n>"}},
-    {{"claim_text": "<Y>", "source_fact_ids": ["<fact_id>"], "{HEADLINE_PILLAR_STATEMENT_KEY}": "<fact_id>#<n>"}},
-    {{"claim_text": "<Z>", "source_fact_ids": ["<fact_id>"], "{HEADLINE_PILLAR_STATEMENT_KEY}": "<fact_id>#<n>"}}
+    {{"claim_text": "<Y>", "source_fact_ids": ["<fact_id>"], "{HEADLINE_PILLAR_STATEMENT_KEY}": "<fact_id>#<n>"}}
   ],
-  "self_check": {{"word_count": 0, "segment_count": 4, "separator_count": 3, "word_count_in_range": true,
+  "self_check": {{"word_count": 0, "segment_count": {HEADLINE_SEGMENT_COUNT}, "separator_count": {HEADLINE_PIPE_SEPARATORS}, "word_count_in_range": true,
     "fixed_prefix": true, "no_metrics": true, "no_employer_names": true, "no_company_names": true}}
 }}
 """
@@ -301,7 +304,7 @@ other segments of CURRENT HEADLINE, and rules 1 to 9 apply to the joined headlin
     {{"segment": 2, "text": "<the revised segment>", "source_fact_ids": ["<fact_id>"], "{HEADLINE_PILLAR_STATEMENT_KEY}": "<fact_id>#<n>"}}
   ],
   "rationale": "Explanation of fixes",
-  "self_check": {{"word_count": 0, "segment_count": 4, "separator_count": 3, "word_count_in_range": true,
+  "self_check": {{"word_count": 0, "segment_count": {HEADLINE_SEGMENT_COUNT}, "separator_count": {HEADLINE_PIPE_SEPARATORS}, "word_count_in_range": true,
     "fixed_prefix": true, "no_metrics": true, "no_employer_names": true, "no_company_names": true}}
 }}
 """
@@ -937,12 +940,7 @@ def repair_section_with_executive_voice_agent(
                 mech = "a2a_socratic_repair_loop_failed_audit"
 
     elif sec == "headline":
-        from apps_rg.runtime.validators.headline_x2 import (
-            HEADLINE_WORD_MAX,
-            HEADLINE_WORD_MIN,
-            has_valid_headline_prefix,
-            headline_word_count,
-        )
+        from apps_rg.runtime.validators.headline_x2 import headline_shape_issues
 
         prompt = _build_headline_repair_prompt(
             str(candidate_data.get("headline_line") or ""), diagnostic, allowed_facts, targeting_context, evidence_block,
@@ -954,13 +952,8 @@ def repair_section_with_executive_voice_agent(
         )
         if resp and isinstance(resp.get("repaired_headline"), str):
             hl = resp["repaired_headline"].strip()
-            parts = [p.strip() for p in hl.split("|")]
-            wc = headline_word_count(hl)
-            if (
-                len(parts) == 4
-                and has_valid_headline_prefix(hl)
-                and HEADLINE_WORD_MIN <= wc <= HEADLINE_WORD_MAX
-            ):
+            shape_issues = headline_shape_issues(hl)
+            if not shape_issues:
                 updated_data["headline_line"] = hl
                 updated_data["claim_ledger"] = _headline_reply_ledger(resp)
                 # The repaired headline's own self-report; the draft's self_check described other text.
@@ -968,10 +961,7 @@ def repair_section_with_executive_voice_agent(
                     updated_data["self_check"] = dict(resp["self_check"])
                 ok = True
             else:
-                failure = (
-                    f"the reply {hl!r} is not a valid headline: {len(parts)} segments (4 needed), {wc} words "
-                    f"({HEADLINE_WORD_MIN} to {HEADLINE_WORD_MAX} needed), or an opening segment that is not accepted"
-                )
+                failure = f"the reply {hl!r} is not a valid headline: {'; '.join(shape_issues)}"
         else:
             failure = "the writer gave no usable reply"
 

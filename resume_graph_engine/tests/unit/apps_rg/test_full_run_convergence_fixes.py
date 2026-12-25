@@ -242,8 +242,8 @@ def test_wave1_phase1_dispatcher_caps_ide_cli_parallelism_to_3_unless_pinned(
 def _headline_gate_kwargs(headline: str, **overrides: Any) -> dict[str, Any]:
     parts = [p.strip() for p in headline.split(" | ")]
     claim_ledger = (
-        [{"claim_text": seg, "source_fact_ids": ["bul_1"]} for seg in parts[1:4]]
-        if len(parts) == 4
+        [{"claim_text": seg, "source_fact_ids": ["bul_1"]} for seg in parts[1:]]
+        if len(parts) == 3
         else [{"claim_text": headline, "source_fact_ids": ["bul_1"]}]
     )
     parsed = {
@@ -305,23 +305,23 @@ def _headline_gate_kwargs(headline: str, **overrides: Any) -> dict[str, Any]:
 @pytest.mark.parametrize(
     "headline",
     [
-        "Enterprise AI Transformation Leader | Regulated Agentic Platforms | Production Model Governance | Financial Risk Systems",
-        "Regulated Agentic AI Architect | Distributed AI Infrastructure | Runtime Governance Controls | Financial Risk Systems",
-        "Production AI Platform Leader | Regulated Agentic Platforms | Runtime Governance Controls | Financial Risk Systems",
-        "Enterprise AI & Risk Executive | Regulated Agentic Platforms | Runtime Governance Controls | Cloud Data Platforms",
-        "Agentic AI Systems Leader | Enterprise AI Architecture | Runtime Governance Controls | Regulated Delivery Platforms",
+        "Enterprise AI Transformation Leader | Regulated Agentic Platforms | Model Governance",
+        "Regulated Agentic AI Architect | Distributed AI Infrastructure | Runtime Governance",
+        "Production AI Platform Leader | Regulated Agentic Platforms | Runtime Governance",
+        "Enterprise AI Risk Executive | Regulated Agentic Platforms | Runtime Governance",
+        "Agentic AI Systems Leader | Enterprise AI Architecture | Runtime Governance Controls",
     ],
 )
 def test_wave2_capability_first_value_prop_headlines_pass_all_gates(headline: str) -> None:
     from apps_rg.runtime.claim_ledger.headline_claim_ledger import _headline_positioning_segments
     from apps_rg.runtime.validators.headline_quality_x2 import (
-        check_headline_compact_four_segment_format,
         check_headline_no_narrowing_it_labels,
         check_headline_positioning_families,
         check_headline_seniority_floor,
     )
     from apps_rg.runtime.validators.headline_x2 import (
         has_valid_headline_prefix,
+        headline_shape_issues,
         run_headline_x2_gates,
     )
 
@@ -330,7 +330,7 @@ def test_wave2_capability_first_value_prop_headlines_pass_all_gates(headline: st
     assert check_headline_seniority_floor(headline).passed is True
     assert check_headline_no_narrowing_it_labels(headline).passed is True
     assert check_headline_positioning_families(headline, min_families=2).passed is True
-    assert check_headline_compact_four_segment_format(headline).passed is True
+    assert headline_shape_issues(headline) == []
 
     gates = run_headline_x2_gates(headline_line=headline, **_headline_gate_kwargs(headline))
     failed = [g.gate_id for g in gates if not g.pass_]
@@ -340,12 +340,12 @@ def test_wave2_capability_first_value_prop_headlines_pass_all_gates(headline: st
 @pytest.mark.parametrize(
     "inflated_headline",
     [
-        "SVP Engineering | Regulated Agentic Platforms | Production ML Governance | Financial Risk Systems",
-        "SVP Enterprise Architecture | Regulated Agentic Platforms | Production ML Governance | Financial Risk Systems",
-        "Senior Vice President AI | Regulated Agentic Platforms | Production ML Governance | Financial Risk Systems",
-        "Chief AI Officer | Regulated Agentic Platforms | Production ML Governance | Financial Risk Systems",
-        "CTO | Regulated Agentic Platforms | Production ML Governance | Financial Risk Systems",
-        "VP Artificial Intelligence | Regulated Agentic Platforms | Production ML Governance | Financial Risk Systems",
+        "SVP Engineering | Regulated Agentic Platforms | Production ML Governance",
+        "SVP Enterprise Architecture | Regulated Agentic Platforms | Production ML Governance",
+        "Senior Vice President AI | Regulated Agentic Platforms | Production ML Governance",
+        "Chief AI Officer | Regulated Agentic Platforms | Production ML Governance",
+        "CTO | Regulated Agentic Platforms | Production ML Governance",
+        "VP Artificial Intelligence | Regulated Agentic Platforms | Production ML Governance",
     ],
 )
 def test_wave2_inflated_job_titles_fail_closed(inflated_headline: str) -> None:
@@ -362,7 +362,7 @@ def test_wave2_inflated_job_titles_fail_closed(inflated_headline: str) -> None:
         **_headline_gate_kwargs(inflated_headline),
     )
     failed = {g.gate_id for g in gates if not g.pass_}
-    assert "x2_headline_pipe_four_segments" in failed
+    assert "x2_headline_pipe_segments" in failed
     assert "x2_headline_no_title_inflation" in failed
 
 
@@ -374,22 +374,22 @@ def test_wave2_narrowing_labels_name_leaks_metrics_and_duplicates_fail_closed() 
     from apps_rg.runtime.validators.headline_x2 import run_headline_x2_gates
 
     # Narrowing IT label in Segment 1
-    narrow = "IT Modernization Leader | Regulated Agentic Platforms | Production ML Governance | Financial Risk Systems"
+    narrow = "IT Modernization Leader | Regulated Agentic Platforms | Production ML Governance"
     assert check_headline_seniority_floor(narrow).passed is False
     assert check_headline_no_narrowing_it_labels(narrow).passed is False
 
     # Candidate personal name leak
-    name_leak = "Amit Ayer AI Leader | Regulated Agentic Platforms | Production ML Governance | Financial Risk Systems"
+    name_leak = "Amit Ayer AI Leader | Regulated Agentic Platforms | Production ML Governance"
     gates_name = run_headline_x2_gates(headline_line=name_leak, **_headline_gate_kwargs(name_leak))
     assert "x2_headline_no_candidate_name_tokens" in {g.gate_id for g in gates_name if not g.pass_}
 
     # Metric token leak
-    metric_hl = "Enterprise AI Platform Leader | $22M Agentic Platforms | Production ML Governance | Financial Risk Systems"
+    metric_hl = "Enterprise AI Platform Leader | $22M Agentic Platforms | Production ML Governance"
     gates_metric = run_headline_x2_gates(headline_line=metric_hl, **_headline_gate_kwargs(metric_hl))
     assert "x2_headline_no_metrics" in {g.gate_id for g in gates_metric if not g.pass_}
 
     # Duplicate segment themes
-    dup_hl = "Enterprise AI Platform Leader | Regulated Agentic Platforms | Regulated Agentic Platforms | Financial Risk Systems"
+    dup_hl = "Enterprise AI Platform Leader | Regulated Agentic Platforms | Regulated Agentic Platforms"
     gates_dup = run_headline_x2_gates(headline_line=dup_hl, **_headline_gate_kwargs(dup_hl))
     assert "x2_headline_segments_quality" in {g.gate_id for g in gates_dup if not g.pass_}
 
@@ -5772,7 +5772,7 @@ def test_role_narrative_prompts_name_only_scope_the_allowed_facts_state() -> Non
 
 
 def test_headline_character_cap_is_checked_before_the_judges() -> None:
-    """The pre-judge contract enforces the same 140-character cap as x2_headline_executive_length."""
+    """The pre-judge contract enforces the same character cap as x2_headline_executive_length."""
     from apps_rg.runtime.sections.lane_perf_sync_helpers import evaluate_final_headline_pre_judge_contract
     from apps_rg.runtime.sections.section_product_shape_ssot import HEADLINE_MAX_CHARS
 
@@ -5792,7 +5792,7 @@ def test_headline_character_cap_is_checked_before_the_judges() -> None:
             evaluate_grounding_fn=lambda **_: (True, {}, ""),
         )
 
-    long_line = "Enterprise AI Transformation Leader | Modular Agentic Architecture | Decision Intelligence Governance | Repeatable Platform Commercialization"
+    long_line = "Enterprise AI Transformation Leader | Modular Agent Architecture | Decision Governance"
     assert len(long_line) == HEADLINE_MAX_CHARS + 1
     assert f"character_count_over_max:{len(long_line)}" in _gate(long_line)["issues"]
     assert not [i for i in _gate(long_line[:-1])["issues"] if i.startswith("character_count")]

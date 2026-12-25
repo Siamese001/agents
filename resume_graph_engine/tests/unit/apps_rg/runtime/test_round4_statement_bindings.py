@@ -31,27 +31,26 @@ def _row(text: str, facts: list[str], sid: str | None) -> dict:
 
 
 def _check(z: dict) -> tuple[bool, dict, str | None]:
-    line = "Production AI Leader | Claims Triage Platform | Human Escalation Design | " + z["claim_text"]
+    line = "Production AI Leader | Claims Triage Platform | " + z["claim_text"]
     ledger = [
         _row("Claims Triage Platform", ["reb_a"], "reb_a#1"),
-        _row("Human Escalation Design", ["reb_b"], "reb_b#1"),
         z,
     ]
     return check_headline_pillar_statement_binding(headline_line=line, claim_ledger=ledger, allowed_fact_packet=[])
 
 
 def test_pillar_naming_the_built_thing_of_its_delivered_statement_passes() -> None:
-    ok, _obs, reason = _check(_row("Privacy-Isolated Advisory Copilot", ["reb_c"], "reb_c#2"))
+    ok, _obs, reason = _check(_row("Isolated Advisory Copilot", ["reb_c"], "reb_c#2"))
     assert ok, reason
 
 
 @pytest.mark.parametrize(
     ("z", "problem"),
     [
-        (_row("Privacy-Isolated Advisory Copilot", ["reb_c"], None), "declares no statement_id"),
-        (_row("Privacy-Isolated Advisory Copilot", ["reb_c"], "reb_c#9"), "not a statement the judges read"),
-        (_row("Privacy-Isolated Advisory Copilot", ["reb_c"], "reb_c#1"), "capability label"),
-        (_row("Privacy-Isolated Advisory Copilot", ["reb_a"], "reb_c#2"), "does not cite"),
+        (_row("Isolated Advisory Copilot", ["reb_c"], None), "declares no statement_id"),
+        (_row("Isolated Advisory Copilot", ["reb_c"], "reb_c#9"), "not a statement the judges read"),
+        (_row("Isolated Advisory Copilot", ["reb_c"], "reb_c#1"), "capability label"),
+        (_row("Isolated Advisory Copilot", ["reb_a"], "reb_c#2"), "does not cite"),
         (_row("Agentic Delivery Platforms", ["reb_c"], "reb_c#2"), "only of generic words"),
         (_row("Quantum Ledger Copilot", ["reb_c"], "reb_c#2"), "content words"),
     ],

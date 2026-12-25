@@ -52,7 +52,7 @@ from apps_rg.runtime.c0.allocation.detail_ownership import row_role_scope
 from apps_rg.runtime.c0.allocation.jd_requirement_coverage import extract_jd_requirement_lines
 from apps_rg.runtime.c0.brief_source_facts import coerce_brief_source_facts
 from apps_rg.runtime.c0.mandate_routing_engine import affirmed_job_text
-from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import states_delivered_result
+from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import HEADLINE_SEGMENT_COUNT, states_delivered_result
 from apps_rg.runtime.contracts.stopword_vocab_ssot import ENGLISH_STOPWORDS, TOKEN_OVERLAP_STOPWORDS
 from apps_rg.runtime.judges.ibm_held_source_mask import mask_ibm_held_figures
 
@@ -61,10 +61,10 @@ SECTION_ROLE_NEEDS_SCHEMA = "apps_rg.section_role_needs.v1"
 POSTING_SOURCE = "job_posting"
 BRIEF_SOURCE = "research_brief_source_fact"
 
-# What a section can hold. A headline has three pillars and a summary one claim per sentence, each
+# What a section can hold. A headline has two pillars and a summary one claim per sentence, each
 # from its own statement; a bullet section holds one need per bullet, which its statement count
 # already bounds. A competencies block is read as a scan, so it is asked for the first six.
-SECTION_NEED_LIMITS: Mapping[str, int] = {"headline": 3, "executive_summary": 4, "competencies": 6}
+SECTION_NEED_LIMITS: Mapping[str, int] = {"headline": HEADLINE_SEGMENT_COUNT - 1, "executive_summary": 4, "competencies": 6}
 # One sentence of role scope carries two needs; a third would make it a list of wins, which bullets state.
 NARRATIVE_NEED_LIMIT = 2
 NARRATIVE_SECTION_SUFFIX = "_narrative"

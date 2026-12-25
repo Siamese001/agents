@@ -104,9 +104,9 @@ domain_threshold_owners:
       NARRATIVE_MAX_CHARS: 360
       NARRATIVE_PREFERRED_WORD_MIN: 34
       NARRATIVE_PREFERRED_WORD_MAX: 48
-      HEADLINE_WORD_MIN: 10
-      HEADLINE_WORD_MAX: 13
-      HEADLINE_MAX_CHARS: 140
+      HEADLINE_WORD_MIN: 8
+      HEADLINE_WORD_MAX: 10
+      HEADLINE_MAX_CHARS: 85
     governed_surfaces:
       - "resume_graph_engine/src/apps_rg/rg_output_schema.json"
       - "resume_graph_engine/src/apps_rg/prompt_assembly/templates/unify_position_narrative_v1.yaml"
@@ -198,7 +198,6 @@ domain_threshold_owners:
       IBM_BULLET_CAPSTONE_MAX_WORDS: 55
       COMPETENCY_CANDIDATE_PHRASE_MAX_CHARS: 56
       COMPETENCY_CATEGORY_LABEL_MAX_CHARS: 72
-      HEADLINE_COMPACT_MAX_NON_SEP_CHARS: 95
       COMPETENCY_SOURCE_FRAGMENT_MAX_CHARS: 96
     governed_surfaces:
       - "resume_graph_engine/src/apps_rg/runtime/sections/competencies_lane_runtime.py"

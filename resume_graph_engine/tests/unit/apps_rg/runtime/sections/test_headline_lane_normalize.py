@@ -5,7 +5,7 @@ from __future__ import annotations
 from apps_rg.runtime.sections.headline_lane import ensure_claim_ledger, normalize_parsed_output
 
 CANONICAL_HL = (
-    "Agentic AI Systems Leader | Agentic AI Platforms | Distributed AI Infrastructure | Governed Enterprise Systems"
+    "Agentic AI Systems Leader | Agentic AI Platforms | Distributed AI Infrastructure"
 )
 
 
@@ -27,11 +27,10 @@ def test_ensure_claim_ledger_coerces_flat_ids_to_xyz_segment_rows() -> None:
     parsed: dict = {"claim_ledger": ["bul_unify_001", "bul_unify_003"]}
     ensure_claim_ledger(CANONICAL_HL, parsed, {"bul_unify_001", "bul_unify_003"})
     ledger = parsed["claim_ledger"]
-    assert len(ledger) == 3
+    assert len(ledger) == 2
     texts = {row["claim_text"] for row in ledger}
     assert "Agentic AI Platforms" in texts
     assert "Distributed AI Infrastructure" in texts
-    assert "Governed Enterprise Systems" in texts
     for row in ledger:
         assert set(row["source_fact_ids"]) == {"bul_unify_001", "bul_unify_003"}
 

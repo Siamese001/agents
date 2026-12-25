@@ -43,7 +43,7 @@
     "headline_line": {
       "type": "string",
       "minLength": 1,
-      "maxLength": 140,
+      "maxLength": 85,
       "description": "Professional headline from headline lane (export / merge enrichment; X2 x2_headline_executive_length)"
     },
     "contact_info": {
@@ -53,7 +53,8 @@
         "phone": { "type": "string" },
         "email": { "type": "string" },
         "linkedin": { "type": "string" },
-        "github": { "type": "string" }
+        "github": { "type": "string" },
+        "huggingface": { "type": "string" }
       },
       "additionalProperties": false
     },

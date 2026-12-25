@@ -36,7 +36,6 @@ HEADLINE_PA_REL_PATH = "resume_graph_engine/src/apps_rg/runtime/sections/headlin
 
 MANDATORY_CONSUMER_IMPORTS: dict[str, tuple[str, ...]] = {
     "resume_graph_engine/src/apps_rg/runtime/sections/headline_pa.py": (
-        "HEADLINE_EXECUTIVE_ABSTRACTION_NOUNS",
         "HEADLINE_FORBIDDEN_PLUMBING_LABELS",
         "headline_pillar_contract_block",
     ),
@@ -63,7 +62,6 @@ MANDATORY_CONSUMER_IMPORTS: dict[str, tuple[str, ...]] = {
         "COMPETENCY_INTERNAL_NAME_RULE",
         "COMPETENCY_SIBLING_PHRASE_RULE",
         "COMPETENCY_TERM_EVIDENCE_RULE",
-        "HEADLINE_EXECUTIVE_ABSTRACTION_NOUNS",
         "headline_pillar_revision_rule",
     ),
     # The first-draft Skills writer table and the unit rewrite prompt state one term-wording contract.

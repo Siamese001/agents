@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any, Final, Mapping
 
 from apps_rg.l2_recipe.rg_output_jsonschema_validate import validate_rg_output_object
+from apps_rg.runtime.assembly.full_resume_text import CONTACT_LINE_FIELDS
 from apps_rg.runtime.internal.generated_lane_rollup import GENERATED_LANES
 from apps_rg.runtime.reasoning.employment_bullet_pool import FINAL_BULLET_COUNT
 from apps_rg.runtime.sections.section_product_shape_export_bounds import (
@@ -223,13 +224,13 @@ def _candidate_name(base: dict[str, Any]) -> str:
 
 
 def _contact_from_base(base: dict[str, Any]) -> dict[str, str]:
-    """Header contact fields aligned with base resume (phone, email, linkedin, github)."""
+    """Header contact fields aligned with base resume (``CONTACT_LINE_FIELDS``)."""
     facts = _facts(base)
     hdr_top = base.get("header") if isinstance(base.get("header"), dict) else {}
     hdr_facts = facts.get("header") if isinstance(facts.get("header"), dict) else {}
     merged: dict[str, Any] = {**hdr_facts, **hdr_top}
     out: dict[str, str] = {}
-    for k in ("phone", "email", "linkedin", "github"):
+    for k in CONTACT_LINE_FIELDS:
         raw = merged.get(k)
         if raw is None:
             continue

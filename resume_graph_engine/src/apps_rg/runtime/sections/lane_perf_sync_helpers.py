@@ -146,35 +146,6 @@ def format_headline_clarity_reason(clarity_pre: dict[str, Any]) -> str:
     return "headline_pre_x1d_resume_native_clarity:" + "|".join(reasons)
 
 
-def remap_trimmed_headline_claim_ledger(
-    fixed_parsed: dict[str, Any],
-    old_segments: tuple[str, ...],
-    new_segments: list[str],
-) -> None:
-    ledger = fixed_parsed.get("claim_ledger")
-    if not isinstance(ledger, list):
-        return
-    seg_map = {
-        old.strip().lower(): new.strip()
-        for old, new in zip(old_segments, new_segments)
-        if old.strip() and new.strip()
-    }
-    rebuilt: list[Any] = []
-    for idx, row in enumerate(ledger):
-        if not isinstance(row, dict):
-            rebuilt.append(row)
-            continue
-        nr = dict(row)
-        cur = str(nr.get("claim_text") or "").strip()
-        mapped = seg_map.get(cur.lower())
-        if mapped:
-            nr["claim_text"] = mapped
-        elif idx < len(new_segments):
-            nr["claim_text"] = new_segments[idx]
-        rebuilt.append(nr)
-    fixed_parsed["claim_ledger"] = rebuilt
-
-
 def _headline_rewrite_binding_issues(
     headline_line: str, claim_ledger: list[dict[str, Any]], evidence: Mapping[str, Any]
 ) -> list[str]:
@@ -220,18 +191,19 @@ def evaluate_final_headline_pre_judge_contract(
     ``rewrite_evidence`` (``allowed_fact_packet`` and ``selected_fact_plan``) is given for a rewrite made
     after judging: it also answers the statement and allocation checks the final gates run, so a rewrite
     that lost a declaration is sent back instead of judged, accepted and then blocked."""
+    from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import headline_hyphenated_words
+    from apps_rg.runtime.sections.section_product_shape_ssot import HEADLINE_MAX_CHARS, HEADLINE_PIPE_SEPARATORS
+
     hl = str(headline_line or "").strip()
-    pipe_ok = hl.count(" | ") == 3 and "\n" not in hl
+    pipe_ok = hl.count(" | ") == HEADLINE_PIPE_SEPARATORS and "\n" not in hl
     prefix_ok = bool(hl) and bool(has_valid_prefix_fn(hl))
     wc = int(word_count_fn(hl)) if hl else 0
     wc_ok = word_min <= wc <= word_max
-    from apps_rg.runtime.sections.section_product_shape_ssot import HEADLINE_MAX_CHARS
-
     chars_ok = len(hl) <= HEADLINE_MAX_CHARS
     clarity = clarity_report_fn(hl) if hl else {"pass": False, "opaque_segments": [], "semantic_overlap_issues": ["empty_headline"]}
     pairwise_overlaps: list[str] = []
     if pipe_ok:
-        tail_segs = [p.strip() for p in hl.split(" | ")[1:4]]
+        tail_segs = [p.strip() for p in hl.split(" | ")[1:]]
         seg_stems = [
             {
                 w[:-1] if len(w) > 4 and w.endswith("s") else w
@@ -273,7 +245,6 @@ def evaluate_final_headline_pre_judge_contract(
     from apps_rg.runtime.validators.headline_x2 import headline_executive_abstraction_report
 
     abs_report = headline_executive_abstraction_report(hl) if pipe_ok else {}
-    missing_abs = list(abs_report.get("segments_missing_executive_abstraction") or [])
     standalone_vendor = list(abs_report.get("standalone_vendor_architecture_segments") or [])
     vendor_no_abs = list(abs_report.get("vendor_terms_without_executive_abstraction") or [])
     issues: list[str] = []
@@ -285,6 +256,8 @@ def evaluate_final_headline_pre_judge_contract(
         issues.append(f"word_count_out_of_range:{wc}")
     if not chars_ok:
         issues.append(f"character_count_over_max:{len(hl)}")
+    for word in headline_hyphenated_words(hl):
+        issues.append(f"hyphenated_word:{word}")
     if not clarity_ok:
         for op in clarity.get("opaque_segments") or []:
             issues.append(f"opaque_segment:{op}")
@@ -292,17 +265,15 @@ def evaluate_final_headline_pre_judge_contract(
             issues.append(f"segment_overlap:{ov}")
         if not (clarity.get("opaque_segments") or clarity.get("semantic_overlap_issues")):
             issues.append("clarity_gate_failed")
-    for seg_m in missing_abs:
-        issues.append(f"missing_executive_abstraction:{seg_m}")
     for seg_v in standalone_vendor:
         issues.append(f"standalone_vendor_architecture:{seg_v}")
     for seg_v2 in vendor_no_abs:
         issues.append(f"vendor_without_abstraction:{seg_v2}")
     if pipe_ok and headline_positioning_consumption_active(proof_pool_metadata):
         if not platform_or_runtime_signal_families_matched(hl):
-            issues.append("missing_platform_or_runtime_signal_in_segments_2_to_4")
+            issues.append("missing_platform_or_runtime_signal_in_headline")
         if not governance_signal_families_matched(hl):
-            issues.append("missing_governance_or_regulated_signal_in_segments_2_to_4")
+            issues.append("missing_governance_or_regulated_signal_in_headline")
     if not ledger_rows_ok:
         issues.append("claim_ledger_ungrounded_or_malformed")
     if not grounding_ok:
@@ -738,93 +709,4 @@ def extract_all_headline_graph_allocations(
         )
     return out
 
-
-def compact_overlong_headline_and_ledger(
-    headline_line: str,
-    parsed_out: dict[str, Any],
-    *,
-    clarity_report_fn: Any,
-) -> str:
-    """Deterministically compact >=14-word 4-segment headlines into the 10..13 word window."""
-    from apps_rg.runtime.claim_ledger.headline_claim_ledger import _headline_positioning_segments
-    from apps_rg.runtime.sections.section_product_shape_ssot import (
-        HEADLINE_MAX_CHARS,
-        HEADLINE_WORD_MAX,
-        HEADLINE_WORD_MIN,
-    )
-    from apps_rg.runtime.validators.headline_positioning_x2 import (
-        POSITIONING_FAMILY_FLOOR,
-        governance_signal_families_matched,
-        positioning_families_matched,
-    )
-    from apps_rg.runtime.validators.headline_x2 import (
-        has_valid_headline_prefix,
-        headline_executive_abstraction_report,
-        headline_word_count,
-    )
-
-    hl = str(headline_line or "").strip()
-    wc = headline_word_count(hl)
-    if wc <= HEADLINE_WORD_MAX or not has_valid_headline_prefix(hl) or hl.count(" | ") != 3:
-        return hl
-    segments = _headline_positioning_segments(hl)
-    if segments is None or len(segments) != 3:
-        return hl
-
-    prefix = hl.split(" | ")[0].strip()
-    had_gov = bool(governance_signal_families_matched(hl))
-    had_spec = len(positioning_families_matched(hl)) >= POSITIONING_FAMILY_FLOOR
-    opaque0 = set((clarity_report_fn(hl) or {}).get("opaque_segments") or [])
-    new_segs = list(segments)
-    modified = False
-    ordered_indices = [i for i, s in enumerate(new_segs) if s in opaque0] + [
-        i for i, s in enumerate(new_segs) if s not in opaque0
-    ]
-    for idx in ordered_indices:
-        cur_line = f"{prefix} | {' | '.join(new_segs)}"
-        cur_wc = headline_word_count(cur_line)
-        cur_opaque = set((clarity_report_fn(cur_line) or {}).get("opaque_segments") or [])
-        if cur_wc <= HEADLINE_WORD_MAX and len(cur_line) <= HEADLINE_MAX_CHARS and new_segs[idx] not in cur_opaque:
-            continue
-        words = new_segs[idx].split()
-        if len(words) < 4:
-            continue
-        from apps_rg.runtime.sections.headline_v2 import candidate_3word_subsequences
-
-        for candidate_seg in candidate_3word_subsequences(new_segs[idx]):
-            trial_segs = list(new_segs)
-            trial_segs[idx] = candidate_seg
-            trial_line = f"{prefix} | {' | '.join(trial_segs)}"
-            if headline_word_count(trial_line) < HEADLINE_WORD_MIN:
-                continue
-            if headline_executive_abstraction_report(trial_line).get("segments_missing_executive_abstraction"):
-                continue
-            if had_gov and not governance_signal_families_matched(trial_line):
-                continue
-            if had_spec and len(positioning_families_matched(trial_line)) < POSITIONING_FAMILY_FLOOR:
-                continue
-            trial_opaque = set((clarity_report_fn(trial_line) or {}).get("opaque_segments") or [])
-            if candidate_seg in trial_opaque:
-                continue
-            new_segs = trial_segs
-            modified = True
-            break
-
-    if not modified:
-        return hl
-    final_line = f"{prefix} | {' | '.join(new_segs)}"
-    if not (HEADLINE_WORD_MIN <= headline_word_count(final_line) <= HEADLINE_WORD_MAX):
-        return hl
-    remap_trimmed_headline_claim_ledger(parsed_out, segments, new_segs)
-    change_log = parsed_out.setdefault("change_log", [])
-    if isinstance(change_log, list):
-        change_log.append(
-            {
-                "operation": "headline_word_count_deterministic_compact",
-                "reason": f"word_count={wc} above {HEADLINE_WORD_MAX}",
-                "from": hl,
-                "to": final_line,
-            }
-        )
-    return final_line
 

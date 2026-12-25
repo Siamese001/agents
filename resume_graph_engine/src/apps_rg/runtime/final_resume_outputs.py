@@ -16,6 +16,7 @@ from apps_rg.runtime.section_display_labels import ALLOWED_COMPETENCIES_HEADINGS
 from apps_rg.runtime.candidate_record import capability_groups
 from apps_rg.runtime.resume_resolution import fixed_details_only
 from apps_rg.runtime.assembly.full_resume_text import (
+    CONTACT_FIELDS,
     BASE_ROLE_HEADER_KEYS, base_role_header_lines_from_final_resume, base_role_headers_from_final_resume,
     flatten_final_resume_to_text, format_cert, format_edu, rendered_resume_section_order,
 )
@@ -199,7 +200,7 @@ def _fallback_final_resume_blob(run_root: Path, repo_root: Path | None) -> dict[
         "generated_at_utc": _utc_now(),
         "candidate_identity": {
             "candidate_name": header.get("name") or base.get("candidate_name") or "Candidate",
-            "header_contact": {key: header.get(key) for key in ("phone", "email", "linkedin", "github", "location") if header.get(key)},
+            "header_contact": {key: header.get(key) for key in CONTACT_FIELDS if header.get(key)},
         },
         "sections": generated_sections + locked_sections,
         "locked_copy_invariants": {
@@ -833,7 +834,7 @@ def _ensure_jd_tailored_final_resume_json(
         },
         "candidate_identity": {
             "candidate_name": header.get("name") or base.get("candidate_name") or "Candidate",
-            "header_contact": {k: header.get(k) for k in ("phone", "email", "linkedin", "github", "location") if header.get(k)},
+            "header_contact": {k: header.get(k) for k in CONTACT_FIELDS if header.get(k)},
         },
         "sections": generated_sections + locked_sections,
         "locked_copy_invariants": {

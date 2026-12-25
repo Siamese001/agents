@@ -121,7 +121,7 @@ def test_whole_resume_allocation_attaches_fact_anchor_and_18_word_raw_chunk_to_a
     # The receipt counts the rows themselves, so the other sections are held to this posting's own totals.
     # The summary of a partnerships role tells the Unify team beside its three partner claims (operator decision
     # of 12/22/2026: the summary tells that team with its $22M).
-    assert (counts["headline"], counts["executive_summary"], counts["competencies"]) == (3, 4, 18)
+    assert (counts["headline"], counts["executive_summary"], counts["competencies"]) == (2, 4, 18)
     for row in assignments:
         anchor = row.get("fact_anchor")
         assert isinstance(anchor, dict), f"Missing fact_anchor on {row.get('claim_unit_id')}"

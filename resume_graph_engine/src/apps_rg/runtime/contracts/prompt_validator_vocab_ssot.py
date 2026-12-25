@@ -23,7 +23,7 @@ APPROVED_HEADLINE_VALUE_PROP_ANCHORS: tuple[str, ...] = (
     "Enterprise AI Transformation Leader",
     "Regulated Agentic AI Architect",
     "Production AI Platform Leader",
-    "Enterprise AI & Risk Executive",
+    "Enterprise AI Risk Executive",
     "Agentic AI Systems Leader",
     "Enterprise AI Platform Leader",
     "AI Partner Ecosystem Leader",
@@ -154,11 +154,11 @@ def validate_headline_value_prop_segment1(segment1: str) -> tuple[bool, str | No
     seg = (segment1 or "").strip()
     if not seg:
         return False, "first segment is empty"
-    words = [w for w in seg.split() if w.strip()]
-    if len(words) < 2 or len(words) > 5:
+    words = headline_words(seg)
+    if not HEADLINE_LEAD_MIN_WORDS <= len(words) <= HEADLINE_LEAD_MAX_WORDS:
         return (
             False,
-            f"first segment must be 2 to 5 words expressing executive capability/value proposition (got {len(words)} words: {seg!r})",
+            f"first segment must be {HEADLINE_LEAD_MIN_WORDS} to {HEADLINE_LEAD_MAX_WORDS} words expressing executive capability/value proposition (got {len(words)} words: {seg!r})",
         )
     if re.search(r"[\d$%]", seg):
         return False, f"first segment must not contain digits or metrics (got {seg!r})"
@@ -248,7 +248,7 @@ HEADLINE_SIGNAL_FLOOR_GOVERNANCE_TOKENS: tuple[str, ...] = (
     "Regulated",
 )
 
-# Headline pillars (segments X, Y, Z). The writer prompt, every bounded headline rewrite prompt, the
+# Headline pillars (segments X and Y, the headline's two proofs). The writer prompt, every bounded headline rewrite prompt, the
 # pre-judge clarity check and the literal-grounding gate share this one definition, and it is worded to
 # match what the headline judges ask of a pillar: that it aligns with the target role's mandate and
 # leadership altitude, and that it reads as a crisp executive capability instead of opaque jargon.
@@ -256,6 +256,29 @@ HEADLINE_SIGNAL_FLOOR_GOVERNANCE_TOKENS: tuple[str, ...] = (
 # A cited fact describes how a system was built. Its capability theme (the fact row's ``domain``) says
 # what that work proves the candidate can lead. The pillar names the latter, so the gate accepts a
 # pillar grounded in either field and the writer is shown both.
+# The headline's shape: a lead of 2 to 4 words, then the two strongest proofs. The word range and character
+# cap sit beside them in section_product_shape_ssot. A hyphenated pair reads as filler in one short line, so
+# the headline carries none, and one written anyway counts as the two words it is.
+HEADLINE_SEGMENT_COUNT: int = 3
+HEADLINE_PIPE_SEPARATORS: int = HEADLINE_SEGMENT_COUNT - 1
+HEADLINE_LEAD_MIN_WORDS: int = 2
+HEADLINE_LEAD_MAX_WORDS: int = 4
+_HEADLINE_HYPHENATED_RE: re.Pattern[str] = re.compile(r"\w+(?:[-\u2010\u2011]\w+)+")
+HEADLINE_NO_HYPHEN_RULE: str = (
+    "write no hyphenated word anywhere in the headline; choose plain words that need no hyphen "
+    "(a hyphenated pair also counts as two words)"
+)
+
+
+def headline_words(text: str) -> list[str]:
+    """The words of a headline or one of its segments: separators and hyphens both divide words."""
+    return [w for w in re.split(r"[\s|\-\u2010\u2011]+", str(text or "")) if w]
+
+
+def headline_hyphenated_words(text: str) -> list[str]:
+    return _HEADLINE_HYPHENATED_RE.findall(str(text or ""))
+
+
 HEADLINE_PILLAR_MIN_WORDS: int = 2
 HEADLINE_PILLAR_MAX_WORDS: int = 3
 HEADLINE_PILLAR_GROUNDING_EVIDENCE_FIELDS: tuple[str, ...] = ("claim_text", "domain")
@@ -268,7 +291,7 @@ HEADLINE_PILLAR_GENERIC_WORDS_SHOWN: tuple[str, ...] = (
     "orchestration", "controls", "integration", "deployment", "adoption", "automation", "modernization",
 )
 HEADLINE_PILLAR_NAMING_RULE: str = (
-    "each of X, Y, Z names one capability area the candidate can lead, in words that a hiring executive "
+    "each of X and Y names one capability area the candidate can lead, in words that a hiring executive "
     "who has never seen the candidate's systems understands on a cold read and that the target role's "
     "mandate would recognise as one of its own; it names the capability, never the mechanism that "
     "delivered it, and it keeps the kind of work the fact proves (built, operated, governed or "
@@ -284,7 +307,7 @@ HEADLINE_PILLAR_FRAME_WORDS: tuple[str, ...] = (
     "enterprise", "engineering", "leadership", "strategy", "scale", "data", "production", "operations",
 )
 HEADLINE_PILLAR_GROUNDING_RULE: str = (
-    "each of X, Y, Z is worded from its cited fact's claim text, capability theme or bound skills: when "
+    "each of X and Y is worded from its cited fact's claim text, capability theme or bound skills: when "
     "it carries non-generic words, at least one and at least half of them appear there; when it is made "
     f"only of generic capability words, at least {HEADLINE_PILLAR_GENERIC_ONLY_MIN_SUPPORTED_WORDS} of its "
     f"words other than frame words ({', '.join(HEADLINE_PILLAR_FRAME_WORDS)}) appear there"
@@ -292,19 +315,18 @@ HEADLINE_PILLAR_GROUNDING_RULE: str = (
 
 
 def headline_pillar_can_hold(part: str) -> bool:
-    """Whether a pillar has room for ``part``'s content words. Beside them a pillar also needs an operating noun
-    when they hold none and a specific word when they are all generic, and it has a word limit. A part that does
-    not fit can only be shown by the first segment, which those two rules do not cover."""
+    """Whether a pillar has room for ``part``'s content words. Beside them a pillar also needs a specific
+    word when they are all generic, and it has a word limit. A part that does not fit can only be shown by the
+    first segment, which that rule does not cover."""
     words = [w for w in re.findall(r"[a-z0-9]+", str(part or "").lower()) if w not in ENGLISH_STOPWORDS]
     generic = {w.removesuffix("s") for w in HEADLINE_PILLAR_GENERIC_WORDS_SHOWN}
-    needs_noun = not HEADLINE_EXECUTIVE_ABSTRACTION_RE.search(" ".join(words))
     needs_specific = all(w.removesuffix("s") in generic for w in words)
-    return len(words) + needs_noun + needs_specific <= HEADLINE_PILLAR_MAX_WORDS
+    return len(words) + needs_specific <= HEADLINE_PILLAR_MAX_WORDS
 
 
 def headline_pillar_word_range_rule() -> str:
     return (
-        f"each of X, Y, Z is {HEADLINE_PILLAR_MIN_WORDS} to {HEADLINE_PILLAR_MAX_WORDS} words; a longer "
+        f"each of X and Y is {HEADLINE_PILLAR_MIN_WORDS} to {HEADLINE_PILLAR_MAX_WORDS} words; a longer "
         "pillar is sent back before judging"
     )
 
@@ -313,6 +335,7 @@ def headline_pillar_revision_rule() -> str:
     """One-line pillar rule appended to every bounded headline rewrite instruction."""
     return (
         f"PILLAR RULE: {HEADLINE_PILLAR_NAMING_RULE}; {headline_pillar_word_range_rule()}; "
+        f"{HEADLINE_NO_HYPHEN_RULE}; "
         f"{HEADLINE_PILLAR_GROUNDING_RULE}. When a pillar must be shortened or regrounded, rename the "
         "capability at the same altitude and keep the word that ties it to the target role's mandate."
     )
@@ -321,7 +344,7 @@ def headline_pillar_revision_rule() -> str:
 HEADLINE_PILLAR_STATEMENT_KEY = "statement_id"
 HEADLINE_PILLAR_STATEMENT_GATE_ID = "x2_headline_pillar_names_its_statement"
 HEADLINE_PILLAR_STATEMENT_RULE = (
-    "PILLAR STATEMENT: each X, Y and Z claim_ledger row carries statement_id, the one statement id "
+    "PILLAR STATEMENT: each X and Y claim_ledger row carries statement_id, the one statement id "
     "(fact_id#n) from the verified statements below that the pillar comes from. That statement must "
     "state delivered work (never one marked as a capability label), its fact must be among the row's "
     "source_fact_ids, and most of the pillar's content words must be words of that statement: the pillar "
@@ -338,7 +361,7 @@ def headline_pillar_contract_block() -> str:
         "\n<pillar_contract>\n"
         f"WHAT A PILLAR IS: {HEADLINE_PILLAR_NAMING_RULE}.\n"
         "The headline judges read the line cold, with the job description beside it, and ask two things "
-        "of X, Y, Z: do the pillars align directly with the target role's mandate and leadership "
+        "of X and Y: do the pillars align directly with the target role's mandate and leadership "
         "altitude, and do they read as crisp executive capabilities instead of opaque jargon. Write to "
         "those two questions.\n"
         "- A cited fact's claim text describes how a system was built: its components, counts, design "
@@ -348,7 +371,7 @@ def headline_pillar_contract_block() -> str:
         "the pillar names the thing built or operated at capability level; a theme phrase that only "
         "frames the work (how an organisation changes, a model for operating) is context, never the pillar.\n"
         "- Choose the facts by the mandate, not the mandate by the facts: the numbered FIXED ROLE NEEDS "
-        "listed below are the target role's needs for this line. Give X, Y, Z one listed need each, in the "
+        "listed below are the target role's needs for this line. Give X and Y one listed need each, in the "
         "list's order, from the work named with it; when fewer needs are listed than pillars, give the rest "
         "to other asks of JD_TEXT an allowed fact answers. The role's first listed duty is its top ask, so "
         "Segment 1 or X answers it when an allowed fact does. A pillar for an ask no allowed fact answers "
@@ -366,6 +389,7 @@ def headline_pillar_contract_block() -> str:
         "tool, component or method, is renamed at capability level.\n"
         f"- {HEADLINE_PILLAR_STATEMENT_RULE}.\n"
         f"- Length: {headline_pillar_word_range_rule()}.\n"
+        f"- Hyphens: {HEADLINE_NO_HYPHEN_RULE}.\n"
         f"- Grounding: {HEADLINE_PILLAR_GROUNDING_RULE}. Generic capability words: "
         f"{', '.join(HEADLINE_PILLAR_GENERIC_WORDS_SHOWN)}. If the cited evidence has no capability-level word for the theme "
         "you want, pick a theme the evidence does support; never invent positioning.\n"
@@ -1783,6 +1807,13 @@ __all__ = [
     "NARRATIVE_CONSULTING_PHRASES",
     "NARRATIVE_STRONG_VERBS",
     "NARRATIVE_WEAK_VERBS",
+    "HEADLINE_LEAD_MAX_WORDS",
+    "HEADLINE_LEAD_MIN_WORDS",
+    "HEADLINE_NO_HYPHEN_RULE",
+    "HEADLINE_PIPE_SEPARATORS",
+    "HEADLINE_SEGMENT_COUNT",
+    "headline_hyphenated_words",
+    "headline_words",
     "HEADLINE_PILLAR_STATEMENT_GATE_ID",
     "HEADLINE_PILLAR_STATEMENT_KEY",
     "HEADLINE_PILLAR_STATEMENT_RULE",

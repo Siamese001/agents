@@ -68,7 +68,7 @@ def _root_cause(section: dict[str, Any]) -> str:
     if "headline executive positioning contract" in classification:
         return (
             "The headline normalization path did not rewrite a vendor-specific migration phrase "
-            "into the executive positioning vocabulary required for X/Y/Z display segments."
+            "into the executive positioning vocabulary required for X/Y display segments."
         )
     if "x1d decisive judge failure" in classification:
         return (
@@ -143,7 +143,7 @@ def _implementation_plan(section: dict[str, Any]) -> list[str]:
     if "headline executive positioning contract" in classification:
         return [
             "Map vendor-specific migration fragments to proof-backed executive headline abstractions before X2 runs.",
-            "Rebuild the segment claim ledger after headline rewrites so the displayed X/Y/Z phrases remain source-bound.",
+            "Rebuild the segment claim ledger after headline rewrites so the displayed X/Y phrases remain source-bound.",
             "Keep vendor names and product terms in proof evidence, not standalone display segments, unless the segment also carries an executive abstraction.",
             "Add a regression fixture using the live failed headline with AWS Migration Modernization Execution.",
         ]

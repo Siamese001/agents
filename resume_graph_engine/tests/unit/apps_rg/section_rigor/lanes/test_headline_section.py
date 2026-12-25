@@ -11,7 +11,7 @@ from apps_rg.runtime.validators.headline_x2 import run_headline_x2_gates
 HEADLINE_CRITICAL_GATES = frozenset(
     {
         "x2_headline_exactly_one_line",
-        "x2_headline_pipe_four_segments",
+        "x2_headline_pipe_segments",
         "x2_headline_word_count",
         "x2_headline_executive_length",
         "x2_headline_claim_ledger_rows_present",
@@ -83,17 +83,17 @@ def _failed(gates: list[Any]) -> set[str]:
 
 
 def test_multiline_headline_fails_exactly_one_line_gate() -> None:
-    hl = "SVP Engineering | Agentic AI Platforms | Runtime Infrastructure | Regulated Delivery\nExtra line"
+    hl = "SVP Engineering | Agentic AI Platforms | Runtime Infrastructure\nExtra line"
     assert "x2_headline_exactly_one_line" in _failed(_run(hl))
 
 
 def test_empty_claim_ledger_fails_rows_present_gate() -> None:
-    hl = "SVP Engineering | Agentic AI Platforms | Runtime Infrastructure | Regulated Delivery"
+    hl = "SVP Engineering | Agentic AI Platforms | Runtime Infrastructure"
     assert "x2_headline_claim_ledger_rows_present" in _failed(
         _run(hl, claim_ledger=[])
     )
 
 
 def test_duplicate_tail_segments_fails_segments_quality_gate() -> None:
-    hl = "SVP Engineering | Agentic AI Platforms | Agentic AI Platforms | Regulated Delivery"
+    hl = "SVP Engineering | Agentic AI Platforms | Agentic AI Platforms"
     assert "x2_headline_segments_quality" in _failed(_run(hl))

@@ -229,7 +229,7 @@ def _headline_weak_pipe_segments():
 def _headline_weak_segment_decomposition():
     from apps_rg.runtime.validators.headline_x2 import run_headline_x2_gates
 
-    hl = "SVP Engineering | Governed Agentic Platforms | Runtime Infrastructure | Regulated Delivery"
+    hl = "SVP Engineering | Governed Agentic Platforms | Runtime Infrastructure"
     parsed = {
         "headline_line": hl,
         "selected_fact_plan": {"section_id": "headline", "required_fact_ids": ["bul_unify_001"]},
@@ -257,7 +257,7 @@ def _headline_weak_segment_decomposition():
 def _headline_weak_silent_row_drop():
     from apps_rg.runtime.validators.headline_x2 import run_headline_x2_gates
 
-    hl = "SVP Engineering | Governed Agentic Platforms | Runtime Infrastructure | Regulated Delivery"
+    hl = "SVP Engineering | Governed Agentic Platforms | Runtime Infrastructure"
     parsed = {
         "headline_line": hl,
         "_headline_ledger_rows_dropped": 1,
@@ -939,7 +939,7 @@ def all_weak_fail_cases() -> tuple[WeakFailCase, ...]:
             "x2_competencies_approved_category_labels",
             _competencies_weak_unapproved_labels,
         ),
-        WeakFailCase("headline", "x2_headline_pipe_four_segments", _headline_weak_pipe_segments),
+        WeakFailCase("headline", "x2_headline_pipe_segments", _headline_weak_pipe_segments),
         WeakFailCase(
             "headline",
             "x2_headline_claim_ledger_segment_decomposition",

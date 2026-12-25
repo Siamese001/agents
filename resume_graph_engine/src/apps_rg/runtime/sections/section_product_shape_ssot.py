@@ -28,6 +28,7 @@ from apps_rg.runtime.validators.executive_summary_x2 import (
     EXEC_SUMMARY_MIN_SENTENCES,
     EXPECTED_PROMPT_ID as EXEC_SUMMARY_PROMPT_ID,
 )
+from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import HEADLINE_PIPE_SEPARATORS, HEADLINE_SEGMENT_COUNT
 from apps_rg.runtime.reasoning.employment_bullet_pool import (
     FINAL_BULLET_COUNT,
     SC_PATH_COUNT_BY_LANE,
@@ -38,12 +39,11 @@ from apps_rg.runtime.validators.bullet_line_discipline_x2 import DEFAULT_BULLET_
 from apps_rg.runtime.validators.competencies_quality_x2 import GENERIC_CATEGORY_MIN_GRAPH_TERMS
 
 # Headline (aligned with headline_x2 headline_runtime_self_check_truth)
-HEADLINE_WORD_MIN = 10
-HEADLINE_WORD_MAX = 14
-HEADLINE_MAX_CHARS = 140
+# 8 to 10 words in 85 characters keeps the line on one row of the page at the role-header size.
+HEADLINE_WORD_MIN = 8
+HEADLINE_WORD_MAX = 10
+HEADLINE_MAX_CHARS = 85
 HEADLINE_SEGMENT_PREFIX = "Enterprise AI Platform Leader"
-HEADLINE_PIPE_SEPARATORS = 3
-HEADLINE_SEGMENT_COUNT = 4
 
 NARRATIVE_MAX_WORDS, NARRATIVE_MAX_CHARS = 58, 360
 
@@ -333,8 +333,9 @@ def _headline_shape() -> SectionProductShape:
         ),
         bounds_gate_ids=(
             "x2_headline_exactly_one_line",
-            "x2_headline_pipe_four_segments",
+            "x2_headline_pipe_segments",
             "x2_headline_word_count",
+            "x2_headline_no_hyphenated_words",
             "x2_headline_executive_length",
         ),
         proof_gate_ids=(
@@ -349,8 +350,8 @@ def _headline_shape() -> SectionProductShape:
             "x2_headline_raw_model_schema_valid",
         ),
         required_any_text_patterns=(
-            r"10\s*[-–]\s*14",
-            r"10 to 14",
+            rf"{HEADLINE_WORD_MIN}\s*[-–]\s*{HEADLINE_WORD_MAX}",
+            rf"{HEADLINE_WORD_MIN} to {HEADLINE_WORD_MAX}",
         ),
         required_all_text_patterns=(
             "value proposition",
@@ -365,7 +366,7 @@ def _headline_shape() -> SectionProductShape:
             f"word_band={HEADLINE_WORD_MIN}-{HEADLINE_WORD_MAX}",
             f"segments={HEADLINE_SEGMENT_COUNT}",
             f"pipes={HEADLINE_PIPE_SEPARATORS}",
-            "X/Y/Z are fresh phrases not JD/briefing copy",
+            "X/Y are fresh phrases not JD/briefing copy",
         ),
     )
 

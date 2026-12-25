@@ -50,8 +50,7 @@ from apps_rg.runtime.sections.role_narrative_v2 import (  # noqa: E402
 )
 from apps_rg.runtime.validators.headline_x2 import (  # noqa: E402
     has_valid_headline_prefix,
-    headline_executive_abstraction_report,
-    headline_word_count,
+    headline_shape_issues,
 )
 from apps_rg.runtime.validators.narrative_quality_x2 import (  # noqa: E402
     check_narrative_no_consulting_language,
@@ -197,28 +196,25 @@ def test_narrative_and_headline_v2_six_jd_multi_industry_scale_e2e(case: dict[st
     assert len(hl_compiled.artifact.messages) >= 1
 
     hl_first_id = sorted(hl_allowed)[0]
-    candidate_hl = "Enterprise AI Platform Leader | Agentic AI Platforms | Runtime Governance Architecture | Cloud Data Modernization"
+    candidate_hl = "Enterprise AI Platform Leader | Agentic AI Platforms | Runtime Governance"
     hl_norm = normalize_headline_v2_parsed(
         {
             "headline_line": candidate_hl,
             "claim_ledger": [
                 {"claim_text": "Agentic AI Platforms", "source_fact_ids": [hl_first_id]},
-                {"claim_text": "Runtime Governance Architecture", "source_fact_ids": [hl_first_id]},
-                {"claim_text": "Cloud Data Modernization", "source_fact_ids": [hl_first_id]},
+                {"claim_text": "Runtime Governance", "source_fact_ids": [hl_first_id]},
             ],
         },
         hl_runtime_payload,
         hl_allowed,
         candidate_hl,
-        allow_prose_mutation=False,
     )
     assert hl_norm is not None
     assert hl_norm["headline_line"] == candidate_hl
     assert has_valid_headline_prefix(hl_norm["headline_line"])
     # The headline opens on what the candidate brings, never on a job title they have not held.
     assert not has_valid_headline_prefix(candidate_hl.replace("Enterprise AI Platform Leader", "SVP Engineering"))
-    assert 10 <= headline_word_count(hl_norm["headline_line"]) <= 13
-    assert headline_executive_abstraction_report(hl_norm["headline_line"])["segments_missing_executive_abstraction"] == []
+    assert headline_shape_issues(hl_norm["headline_line"]) == []
     assert headline_resume_native_clarity_report(hl_norm["headline_line"])["pass"] is True
 
     # 2. Unify & IBM role_narrative_v2 prompt compile + zero-mutation REAL_LLM normalization + X2

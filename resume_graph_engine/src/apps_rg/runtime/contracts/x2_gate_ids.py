@@ -7,7 +7,8 @@ moved, or counted one check twice:
 * ``x2_v2_sentence_band_3_to_4`` checked 4 to 5 sentences (``executive_summary_v2.x2_invariants``);
 * ``x2_v2_visual_char_band_420_to_680`` checked 520 to 980 characters;
 * ``x2_exec_summary_sentence_band_3_to_4`` checked 4 to 5 sentences (the v1 executive summary gates);
-* ``x2_headline_word_count_10_to_13`` checked 10 to 14 words;
+* ``x2_headline_word_count_10_to_13`` checked 10 to 14 words, today 8 to 10;
+* ``x2_headline_pipe_four_segments`` checked four segments, today three;
 * ``x2_unify_bullet_count_6`` checked the allocated Unify count, whatever it was;
 * ``x2_ibm_bullet_count_<n>`` was emitted with ``x2_ibm_bullet_count_5`` whenever the allocated IBM
   count was not 5, so one failure counted as two;
@@ -34,6 +35,7 @@ EXEC_SUMMARY_V2_SENTENCE_BAND_GATE_ID = "x2_v2_sentence_band"
 EXEC_SUMMARY_V2_VISUAL_CHAR_BAND_GATE_ID = "x2_v2_visual_char_band"
 EXEC_SUMMARY_SENTENCE_BAND_GATE_ID = "x2_exec_summary_sentence_band"
 HEADLINE_WORD_COUNT_GATE_ID = "x2_headline_word_count"
+HEADLINE_PIPE_SEGMENTS_GATE_ID = "x2_headline_pipe_segments"
 IBM_BULLET_COUNT_GATE_ID = "x2_ibm_bullet_count"
 UNIFY_BULLET_COUNT_GATE_ID = "x2_unify_bullet_count"
 
@@ -43,6 +45,7 @@ RETIRED_GATE_ID_ALIASES: Mapping[str, str] = MappingProxyType(
         "x2_v2_visual_char_band_420_to_680": EXEC_SUMMARY_V2_VISUAL_CHAR_BAND_GATE_ID,
         "x2_exec_summary_sentence_band_3_to_4": EXEC_SUMMARY_SENTENCE_BAND_GATE_ID,
         "x2_headline_word_count_10_to_13": HEADLINE_WORD_COUNT_GATE_ID,
+        "x2_headline_pipe_four_segments": HEADLINE_PIPE_SEGMENTS_GATE_ID,
         "x2_unify_bullet_count_6": UNIFY_BULLET_COUNT_GATE_ID,
         "x2_ibm_bullet_count_5": IBM_BULLET_COUNT_GATE_ID,
         "x2_within_section_bullet_cosine_similarity": "x2_within_section_bullet_overlap",

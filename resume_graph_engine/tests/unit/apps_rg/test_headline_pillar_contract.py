@@ -1,6 +1,6 @@
 """The headline writer, its rewrite prompts and its pre-judge gates share one definition of a pillar.
 
-A pillar (segment X, Y or Z) names a capability area the target mandate recognises. These tests pin
+A pillar (segment X or Y) names a capability area the target mandate recognises. These tests pin
 that the definition is worded the way the headline judges ask about it, that the writer is no longer
 told to build pillars around nouns lifted from fact prose, and that the deterministic gates accept
 what the prompt asks for: the same word range, and grounding in the cited fact's capability theme.
@@ -55,7 +55,7 @@ _LEAD = "Enterprise AI Platform Leader"
 
 
 def _grounding(pillar: str, fact: dict[str, Any] = _FACT) -> tuple[bool, dict[str, Any], str | None]:
-    headline = f"{_LEAD} | {pillar} | {pillar} | {pillar}"
+    headline = f"{_LEAD} | {pillar} | {pillar}"
     ledger = [{"claim_text": pillar, "source_fact_ids": [fact["fact_id"]]}]
     return evaluate_headline_literal_grounding(
         headline_line=headline,
@@ -128,7 +128,7 @@ def test_pillar_word_range_is_stated_once_and_enforced_as_stated() -> None:
     assert range_rule in headline_pillar_revision_rule()
 
     static = " ".join(_template_slots()[k] for k in ("S0", "D0", "I0"))
-    for stale in ("2 to 4 words", "prefer 3 words", "3 words for X/Y/Z"):
+    for stale in ("2 to 4 words for X", "prefer 3 words", "3 words for X/Y/Z"):
         assert stale not in static, stale
 
     clarity_emphasis = _content_signal_emphasis("resume_native_clarity", [], clarity_report_pre={"opaque_segments": ["x"]})
@@ -141,8 +141,8 @@ def test_pillar_word_range_is_stated_once_and_enforced_as_stated() -> None:
 
     at_cap = " ".join(["Claims", "Intake", "Automation", "Triage"][:HEADLINE_PILLAR_MAX_WORDS])
     over_cap = at_cap + " Programs"
-    ok = headline_resume_native_clarity_report(f"{_LEAD} | {at_cap} | Fraud Triage Systems | Workflow Orchestration")
-    too_long = headline_resume_native_clarity_report(f"{_LEAD} | {over_cap} | Fraud Triage Systems | Workflow Orchestration")
+    ok = headline_resume_native_clarity_report(f"{_LEAD} | {at_cap} | Fraud Triage Systems")
+    too_long = headline_resume_native_clarity_report(f"{_LEAD} | {over_cap} | Fraud Triage Systems")
     assert ok["opaque_segments"] == []
     assert too_long["opaque_segments"] == [over_cap]
 
@@ -198,7 +198,7 @@ def test_rewrite_prompts_state_the_same_pillar_rule() -> None:
     for arm in ("literal_grounding", "resume_native_clarity", "governance_signal"):
         assert rule in _content_signal_emphasis(arm, [])
     repair = _build_headline_repair_prompt(
-        f"{_LEAD} | Retry Ledger Architecture | Fraud Triage Systems | Workflow Orchestration",
+        f"{_LEAD} | Retry Ledger Architecture | Fraud Triage Systems",
         {"findings": ["natural_executive_clarity: Retry Ledger Architecture"]},
         [_FACT],
         {"target_title": "Head of Platform", "jd_text": "Own the platform roadmap."},

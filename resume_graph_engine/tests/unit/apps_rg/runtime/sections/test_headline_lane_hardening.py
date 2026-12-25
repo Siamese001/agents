@@ -29,13 +29,12 @@ from apps_rg.runtime.validators.headline_positioning_x2 import (
 from apps_rg.runtime.validators.headline_quality_x2 import POSITIONING_FAMILIES
 from apps_rg.runtime.validators.headline_x2 import (
     check_headline_xyz_literal_grounding,
-    headline_executive_abstraction_report,
     headline_word_count,
     run_headline_x2_gates,
 )
 from apps_rg.runtime.w3_execution_path_labels import BUCKET_GOVERNED_PA_L2_EXIT
 
-HL = "AI Architect | Governed Agentic Platforms | Runtime Infrastructure | Regulated Delivery"
+HL = "AI Architect | Governed Agentic Platforms | Runtime Infrastructure"
 
 
 def test_internal_normalize_calls_only_pass_supported_keywords() -> None:
@@ -56,46 +55,6 @@ def test_internal_normalize_calls_only_pass_supported_keywords() -> None:
     assert invalid == []
 
 
-def test_machine_phrase_repair_compacts_live_keyword_stack_without_new_claims() -> None:
-    headline = (
-        "AI Architect | Hyperscaler Alliance Co-Sell | "
-        "Runtime Governance Telemetry Controls | Enterprise Solution Portfolio Expansion"
-    )
-
-    repaired, changes = headline_lane._rewrite_machine_headline_segments(headline)
-
-    assert repaired == (
-        "AI Architect | Hyperscaler Alliance Co-Sell | Runtime Governance | "
-        "Enterprise Portfolio Expansion"
-    )
-    assert headline_word_count(repaired) == 10
-    assert [change["from"] for change in changes] == [
-        "Runtime Governance Telemetry Controls",
-        "Enterprise Solution Portfolio Expansion",
-    ]
-
-
-def test_machine_phrase_repair_lifts_quota_label_to_enterprise_scope() -> None:
-    headline = (
-        "AI Architect | Hyperscaler Alliance Co-Sell | Runtime Governance | "
-        "Portfolio Quota Leadership"
-    )
-
-    repaired, changes = headline_lane._rewrite_machine_headline_segments(headline)
-
-    assert repaired == (
-        "AI Architect | Hyperscaler Alliance Co-Sell | Runtime Governance | "
-        "Enterprise Portfolio Leadership"
-    )
-    assert headline_executive_abstraction_report(repaired)[
-        "segments_missing_executive_abstraction"
-    ] == []
-    assert changes == [
-        {
-            "from": "Portfolio Quota Leadership",
-            "to": "Enterprise Portfolio Leadership",
-        }
-    ]
 METRIC_ID = "fact_engineering_platform_001_metric_deadbeef"
 BASE_ID = "fact_engineering_platform_001"
 
@@ -196,185 +155,6 @@ def test_text_claim_coverage_requires_token_overlap_not_substring_false_positive
     by_seg = {row["segment_text"]: row["pass"] for row in doc["segments"]}
     assert by_seg["Governed Agentic Platforms"] is False
     assert by_seg["Runtime Infrastructure"] is True
-    assert by_seg["Regulated Delivery"] is True
-
-
-def test_normalize_repairs_runtime_spine_and_short_cosell_headline() -> None:
-    hl = "AI Architect | Governed Runtime Spine | Databricks Lakehouse | Partner Co-Sell"
-    expected = (
-        "AI Architect | Runtime Governance Architecture | "
-        "Databricks Lakehouse | Partner Co-Sell Motions"
-    )
-    allowed = {
-        "reb_unify_distributed_ecosystem_engineering",
-        "reb_unify_partner_channel_cosell",
-        "skill_provider_and_egress_governance",
-        "skill_sr_w12_databricks_lakehouse_fundamentals",
-        "skill_partner_partner_motions",
-        "skill_partner_co_selling",
-    }
-    payload = {
-        "target_company": "",
-        "selected_fact_plan": {
-            "section_id": "headline",
-            "required_fact_ids": sorted(allowed),
-            "selected_skill_ids": [
-                "skill_provider_and_egress_governance",
-                "skill_sr_w12_databricks_lakehouse_fundamentals",
-                "skill_partner_partner_motions",
-                "skill_partner_co_selling",
-            ],
-            "facts": [
-                {
-                    "fact_id": "reb_unify_distributed_ecosystem_engineering",
-                    "claim_text": "Distributed cloud and data execution infrastructure",
-                },
-                {
-                    "fact_id": "reb_unify_partner_channel_cosell",
-                    "claim_text": "AI Partnerships, Co-Sell Channel & Alliance GTM",
-                },
-            ],
-        },
-        "proof_pool_metadata": {"proof_pool_type": "augmented_skills_graph"},
-    }
-    parsed = {
-        "headline_line": hl,
-        "claim_ledger": [
-            {"claim_text": "Governed Runtime Spine", "source_fact_ids": sorted(allowed)},
-            {"claim_text": "Databricks Lakehouse", "source_fact_ids": sorted(allowed)},
-            {"claim_text": "Partner Co-Sell", "source_fact_ids": sorted(allowed)},
-        ],
-        "jd_alignment": {
-            "targeting_only": True,
-            "jd_used_as_proof": False,
-            "briefing_used_as_proof": False,
-        },
-        "gap_notes": [],
-        "change_log": [],
-        "self_check": {},
-    }
-
-    out = normalize_parsed_output(parsed, payload, allowed, hl)
-
-    assert out is not None
-    assert out["headline_line"] == expected
-    assert headline_word_count(out["headline_line"]) == 10
-    assert "spine" not in out["headline_line"].lower()
-    assert "runtime_governance" in governance_signal_families_matched(out["headline_line"])
-    assert len(positioning_families_matched(out["headline_line"])) >= POSITIONING_FAMILY_FLOOR
-    assert narrowing_labels_found(out["headline_line"]) == []
-    assert {row["claim_text"] for row in out["claim_ledger"]} == {
-        "Runtime Governance Architecture",
-        "Databricks Lakehouse",
-        "Partner Co-Sell Motions",
-    }
-    assert any(e.get("operation") == "headline_machine_phrase_repair" for e in out["change_log"])
-    assert any(e.get("operation") == "headline_word_count_deterministic_expand" for e in out["change_log"])
-
-
-def test_word_count_expansion_repairs_live_hyphenated_alliance_cosell_candidate() -> None:
-    """Keep the runtime word counter authoritative when a model splits Co-Sell."""
-    candidate = (
-        "AI Architect | Alliance Co-Sell | Runtime Governance | "
-        "Enterprise Sales Leadership"
-    )
-
-    assert headline_word_count(candidate) == 9
-    expanded = headline_lane.deterministic_headline_word_count_expand(candidate)
-    assert expanded == (
-        "AI Architect | Alliance Co-Sell Motions | Runtime Governance | "
-        "Enterprise Sales Leadership"
-    )
-    assert headline_word_count(expanded) == 10
-    assert headline_executive_abstraction_report(expanded)[
-        "segments_missing_executive_abstraction"
-    ] == []
-
-
-def test_normalize_repairs_governed_data_infrastructure_headline_segment() -> None:
-    hl = (
-        "AI Architect | Governed Data Infrastructure | "
-        "Hyperscaler Alliance Co-Sell | Regulated Insurance Platforms"
-    )
-    expected = (
-        "AI Architect | Distributed Cloud Data Governance | "
-        "Hyperscaler Alliance Co-Sell | Regulated Insurance Platforms"
-    )
-    allowed = {
-        "reb_ibm_aws_alliance_partner_cosell_gtm",
-        "reb_insurtech_aws_migration_execution",
-        "reb_unify_distributed_ecosystem_engineering",
-        "skill_aws_migration_readiness_assessment",
-        "skill_provider_and_egress_governance",
-        "skill_sr_w12_hyperscaler_alliance_co_sell",
-    }
-    payload = {
-        "target_company": "",
-        "selected_fact_plan": {
-            "section_id": "headline",
-            "required_fact_ids": sorted(allowed),
-            "selected_skill_ids": [
-                "skill_aws_migration_readiness_assessment",
-                "skill_provider_and_egress_governance",
-                "skill_sr_w12_hyperscaler_alliance_co_sell",
-            ],
-            "facts": [
-                {
-                    "fact_id": "reb_unify_distributed_ecosystem_engineering",
-                    "claim_text": "Distributed cloud and data execution infrastructure",
-                },
-                {
-                    "fact_id": "reb_ibm_aws_alliance_partner_cosell_gtm",
-                    "claim_text": "IBM-AWS alliance co-sell motions",
-                },
-                {
-                    "fact_id": "reb_insurtech_aws_migration_execution",
-                    "claim_text": "Regulated insurance platform migration execution",
-                },
-            ],
-        },
-        "proof_pool_metadata": {"proof_pool_type": "augmented_skills_graph"},
-    }
-    parsed = {
-        "headline_line": hl,
-        "claim_ledger": [
-            {"claim_text": "Governed Data Infrastructure", "source_fact_ids": sorted(allowed)},
-            {"claim_text": "Hyperscaler Alliance Co-Sell", "source_fact_ids": sorted(allowed)},
-            {"claim_text": "Regulated Insurance Platforms", "source_fact_ids": sorted(allowed)},
-        ],
-        "jd_alignment": {
-            "targeting_only": True,
-            "jd_used_as_proof": False,
-            "briefing_used_as_proof": False,
-        },
-        "gap_notes": [],
-        "change_log": [],
-        "self_check": {},
-    }
-
-    out = normalize_parsed_output(parsed, payload, allowed, hl)
-
-    assert out is not None
-    assert out["headline_line"] == expected
-    assert {row["claim_text"] for row in out["claim_ledger"]} == {
-        "Distributed Cloud Data Governance",
-        "Hyperscaler Alliance Co-Sell",
-        "Regulated Insurance Platforms",
-    }
-    fact_text = {
-        "reb_unify_distributed_ecosystem_engineering": "Distributed cloud and data execution infrastructure",
-        "reb_ibm_aws_alliance_partner_cosell_gtm": "IBM-AWS alliance co-sell motions",
-        "reb_insurtech_aws_migration_execution": "Regulated insurance platform migration execution",
-        "skill_aws_migration_readiness_assessment": "aws migration readiness assessment",
-        "skill_provider_and_egress_governance": "provider and egress governance",
-        "skill_sr_w12_hyperscaler_alliance_co_sell": "hyperscaler alliance co sell",
-    }
-    ok, _observed, failure = check_headline_xyz_literal_grounding(
-        headline_line=out["headline_line"],
-        claim_ledger=out["claim_ledger"],
-        fact_id_to_text=fact_text,
-    )
-    assert ok is True, failure
 
 
 def test_build_headline_allowed_fact_packet_includes_facts_and_anchor() -> None:
@@ -489,16 +269,15 @@ def test_weak_payload_silent_row_drop_fails() -> None:
 
 _CS_RECEIPT = "headline_content_signal_repair_receipt.json"
 _CS_GATE_ID = "x2_headline_governance_or_regulated_ai_signal_required"
-PRE_HL_NO_GOV = "AI Architect | Distributed AI Infrastructure | Retrieval Context Engineering | Platform Productization"
-GOV_HL = "AI Architect | Governed Agentic AI Platforms | Runtime Governance Gates | Regulated Enterprise Delivery"
-NO_GOV_REGEN_HL = "AI Architect | Distributed AI Platforms | Retrieval Context Systems | Platform Productization Scale"
-SHORT_GOV_HL = "AI Architect | Governed Platforms | Runtime Gates | Regulated Delivery"
+PRE_HL_NO_GOV = "Production AI Platform Leader | Distributed AI Infrastructure | Context Retrieval"
+GOV_HL = "Enterprise AI Platform Leader | Agentic AI Platforms | Runtime Governance Gates"
+NO_GOV_REGEN_HL = "Production AI Platform Leader | Distributed AI Infrastructure | Data Retrieval"
+SHORT_GOV_HL = "AI Architect | Governed Platforms | Runtime Gates"
 RETRY8_OPAQUE_HL = (
-    "AI Architect | Governed Runtime Reliability | Distributed Partner Solution "
-    "Infrastructure | Agentic Context Evaluation Platform"
+    "Regulated AI Platform Architect | Partner Solution Data Systems | Context Testing"
 )
 RESUME_NATIVE_HL = (
-    "AI Architect | Runtime Governance | Partner Solution Architecture | Agentic AI Platforms"
+    "Enterprise AI Platform Leader | Runtime Governance | Partner Solution Architecture"
 )
 
 
@@ -506,8 +285,7 @@ def test_resume_native_clarity_report_rejects_retry8_opaque_noun_stacks() -> Non
     retry8 = headline_lane.headline_resume_native_clarity_report(RETRY8_OPAQUE_HL)
     assert retry8["pass"] is False
     assert retry8["opaque_segments"] == [
-        "Distributed Partner Solution Infrastructure",
-        "Agentic Context Evaluation Platform",
+        "Partner Solution Data Systems",
     ]
 
     clear = headline_lane.headline_resume_native_clarity_report(RESUME_NATIVE_HL)
@@ -517,15 +295,14 @@ def test_resume_native_clarity_report_rejects_retry8_opaque_noun_stacks() -> Non
 
 def test_retry14_repeated_runtime_pillars_fail_prejudge_clarity() -> None:
     headline = (
-        "AI Architect | Alliance GTM Leadership | Runtime Reliability Governance | "
-        "Telemetry Evaluation Runtime"
+        "Enterprise AI Architect | Runtime Reliability Governance | Telemetry Evaluation Runtime"
     )
 
     report = headline_lane.headline_resume_native_clarity_report(headline)
 
     assert report["pass"] is False
     assert report["semantic_overlap_issues"] == [
-        "repeated_positioning_token:runtime:seg3,seg4"
+        "repeated_positioning_token:runtime:seg2,seg3"
     ]
 
 
@@ -848,20 +625,17 @@ class TestHeadlineContentSignalRepairRung:
     def test_live_hyphenated_cosell_repair_preserves_real_llm_verbatim_without_expansion(
         self, tmp_path, monkeypatch
     ):
-        """REAL_LLM repairs must not deterministically expand <10-word output or rewrite machine phrases."""
+        """REAL_LLM repairs are kept word for word: a short, hyphenated reply is sent back, never padded or reworded."""
         from apps_rg.runtime.section_repair_ledger import init_ledger
 
         initial = (
-            "AI Architect | Alliance Co-Sell Motions | Runtime Governance Telemetry | "
-            "Quota Aligned Solution Pursuits"
+            "AI Architect | Runtime Governance Telemetry | Quota Aligned Solution Pursuits"
         )
         candidate = (
-            "AI Architect | Alliance Co-Sell | Runtime Governance | "
-            "Enterprise Sales Leadership"
+            "AI Architect | Alliance Co-Sell | Runtime Governance"
         )
         expected = (
-            "AI Architect | Hyperscaler Alliance Revenue | Runtime Governance | "
-            "Agentic AI Platforms"
+            "Agentic AI Architect | Hyperscaler Alliance Revenue | Runtime Governance"
         )
         init_ledger(tmp_path, section_id="headline", run_id="csr-test")
         provider = _RecordingProvider(
@@ -894,8 +668,7 @@ class TestHeadlineContentSignalRepairRung:
 
         monkeypatch.setenv("APPS_RG_HEADLINE_DETERMINISTIC_CLARITY_TRIM", "1")
         initial = (
-            "AI Architect | Hyperscaler Alliance Co-Sell | Runtime Reliability Governance | "
-            "Enterprise Portfolio Expansion Leadership"
+            "AI Platform Leader | Runtime Governance | Enterprise Portfolio Growth Leadership"
         )
         init_ledger(tmp_path, section_id="headline", run_id="csr-test")
         provider = _RecordingProvider("REAL_LLM", _regen_json(RESUME_NATIVE_HL))
@@ -1031,26 +804,24 @@ class TestHeadlineContentSignalRepairRung:
 _SPEC_GATE_ID = "x2_headline_technical_specificity_floor_met"
 
 
-def test_retry13_graph_bound_partnership_headline_counts_partner_family_and_abstraction():
+def test_retry13_graph_bound_partnership_headline_counts_partner_family():
     """A required graph positioning family must not disappear at the X2 vocabulary seam."""
     headline = (
-        "AI Architect | Alliance GTM Partnerships | "
-        "Runtime Reliability Governance | Telemetry Rollback Controls"
+        "AI Architect | Alliance GTM Partnerships | Runtime Reliability Governance"
     )
 
     assert positioning_families_matched(headline) == [
         "runtime_governance",
         "partner_applied_ai_architecture",
     ]
-    assert headline_executive_abstraction_report(headline)[
-        "segments_missing_executive_abstraction"
-    ] == []
+
+
 # governance present, only ONE positioning family (runtime_governance) -> specificity arm.
-SPEC_FLOOR_HL = "AI Architect | Runtime Governance Gates | Deterministic Policy Controls | Resilient Delivery Programs"
+SPEC_FLOOR_HL = "AI Architect | Runtime Governance Gates | Deterministic Policy Controls"
 # no governance signal AND only one positioning family (platform_productization) -> both arms.
-BOTH_ARMS_HL = "AI Architect | Retrieval Context Programs | Platform Productization Roadmaps | Resilient Delivery Leadership"
+BOTH_ARMS_HL = "AI Architect | Retrieval Context Programs | Platform Productization Roadmaps"
 # regen result that still matches only one family (governance present) -> rejected.
-SPEC_STILL_ONE_HL = "AI Architect | Runtime Governance Gates | Deterministic Policy Controls | Resilient Program Delivery Leadership"
+SPEC_STILL_ONE_HL = "AI Architect | Runtime Governance Gates | Deterministic Policy Controls"
 
 
 class TestHeadlineContentSignalSpecificityArm:
@@ -1233,25 +1004,23 @@ class TestHeadlineContentSignalSpecificityArm:
 _NARROW_GATE_ID = "x2_headline_no_narrowing_it_labels"
 _DEMOTE_GATE_ID = "x2_headline_generic_it_strategy_demote_forbidden"
 # Verbatim live failure shape: governance ok, 2 families, one narrowing label.
-LIVE_NARROWING_HL = "AI Architect | Retrieval Telemetry Governance | AI Lifecycle Standardization | HPC Microservices Architecture"
+LIVE_NARROWING_HL = "Enterprise AI Architect | Runtime Governance | AI Lifecycle Standardization"
 # No governance signal + 2 families + narrowing label -> governance+narrowing combo.
-GOV_PLUS_NARROWING_HL = "AI Architect | Distributed AI Infrastructure | Digital Transformation Programs | Platform Productization"
+GOV_PLUS_NARROWING_HL = "Production AI Platform Leader | Distributed Systems | Digital Transformation"
 # All three arms fire.
-TRIPLE_ARM_HL = "AI Architect | Digital Transformation Leadership | Program Management Excellence | Innovation Team Leadership"
+TRIPLE_ARM_HL = "AI Architect | Digital Transformation Leadership | Program Management Excellence"
 # Regen with governance + 2 families but STILL carrying a narrowing label -> rejected.
-NARROWING_REGEN_STILL_DIRTY_HL = "AI Architect | Runtime Governance Gates | Agentic AI Platforms | Digital Transformation Leadership"
+NARROWING_REGEN_STILL_DIRTY_HL = "Enterprise AI Architect | Runtime Governance Gates | Digital Transformation"
 
 
 def test_graph_content_repair_triggers_and_accepts_full_x2_content_contract(
     tmp_path, monkeypatch
 ) -> None:
     failed = (
-        "AI Architect | Quota-Aligned Client Expansion | "
-        "Multi-Agent Runtime Governance | Partner Portfolio Oversight"
+        "Enterprise AI Architect | Sourdough Bakery Openings | Runtime Reliability Governance"
     )
     repaired = (
-        "AI Architect | Quota-Aligned Platform Leadership | "
-        "Runtime Reliability Governance | Enterprise Partner Portfolio"
+        "Enterprise AI Architect | Client Portfolio Expansion | Runtime Reliability Governance"
     )
     facts = [
         {
@@ -1268,9 +1037,8 @@ def test_graph_content_repair_triggers_and_accepts_full_x2_content_contract(
     ]
     # Each repaired pillar names the statement it comes from (x2_headline_pillar_names_its_statement).
     pillar_statement = {
-        "Quota-Aligned Platform Leadership": "reb_ibm_revenue_sales_target_execution#1",
+        "Client Portfolio Expansion": "reb_ibm_revenue_sales_target_execution#1",
         "Runtime Reliability Governance": "reb_unify_runtime_reliability_governance#1",
-        "Enterprise Partner Portfolio": "reb_ibm_revenue_sales_target_execution#1",
     }
     ledger = [
         {
@@ -1322,27 +1090,22 @@ def test_graph_content_repair_triggers_and_accepts_full_x2_content_contract(
     assert accepted is True and snap is not None
     assert out["headline_line"] == repaired
     receipt = _read_receipt(tmp_path)
-    assert "executive_abstraction" in receipt["trigger_arm"]
     assert "literal_grounding" in receipt["trigger_arm"]
-    assert receipt["families_matched_post"]["segments_missing_executive_abstraction"] == []
 
 
-def test_retry29_recomputes_trigger_after_abstraction_fix_exposes_opaque_segment(
+def test_retry29_recomputes_trigger_after_a_grounding_fix_exposes_opaque_segment(
     tmp_path, monkeypatch
 ) -> None:
     """Bounded retries must target the candidate's defect, not the stale first defect."""
 
     failed = (
-        "AI Architect | Runtime Telemetry Governance | "
-        "Quota-Aligned Pursuit Execution | Alliance Co-Sell Motions"
+        "AI Platform Leader | Runtime Reliability Governance | Sourdough Bakery Openings"
     )
-    abstraction_fixed_but_opaque = (
-        "AI Architect | Runtime Telemetry Governance | "
-        "Enterprise Quota-Aligned Solution Leadership | Alliance Co-Sell Motions"
+    grounded_but_opaque = (
+        "AI Platform Leader | Runtime Reliability Governance | Quota Aligned Client Pursuits"
     )
     repaired = (
-        "AI Architect | Runtime Telemetry Governance | "
-        "Enterprise Solution Leadership | Alliance Co-Sell Motions"
+        "AI Platform Leader | Runtime Reliability Governance | Enterprise Solution Leadership"
     )
     facts = [
         {
@@ -1368,7 +1131,6 @@ def test_retry29_recomputes_trigger_after_abstraction_fix_exposes_opaque_segment
     segment_fact_ids = [
         ["reb_unify_runtime_reliability_governance"],
         ["reb_ibm_revenue_sales_target_execution"],
-        ["reb_ibm_aws_alliance_partner_cosell_gtm"],
     ]
 
     def candidate_json(headline: str) -> str:
@@ -1396,7 +1158,7 @@ def test_retry29_recomputes_trigger_after_abstraction_fix_exposes_opaque_segment
 
     provider = _RecordingProvider(
         "REAL_LLM",
-        [candidate_json(abstraction_fixed_but_opaque), candidate_json(repaired)],
+        [candidate_json(grounded_but_opaque), candidate_json(repaired)],
     )
     parsed = json.loads(candidate_json(failed))
     runtime_payload = _bundle_runtime_payload()
@@ -1419,10 +1181,10 @@ def test_retry29_recomputes_trigger_after_abstraction_fix_exposes_opaque_segment
     assert out["headline_line"] == repaired
     second_emphasis = provider.payloads[1]["messages"][-1]["content"]
     assert "headline_pre_x1d_resume_native_clarity" in second_emphasis
-    assert "Enterprise Quota-Aligned Solution Leadership" in second_emphasis
+    assert "Quota Aligned Client Pursuits" in second_emphasis
     receipt = _read_receipt(tmp_path)
     assert [row["trigger_arm"] for row in receipt["attempts"]] == [
-        "executive_abstraction",
+        "literal_grounding+pillar_statement",
         "resume_native_clarity",
     ]
     assert [row["rejected_reason"] for row in receipt["attempts"]] == [
@@ -1435,12 +1197,10 @@ def test_retry32_repairs_orphan_frozen_headline_allocation_before_acceptance(
     tmp_path, monkeypatch
 ) -> None:
     failed = (
-        "AI Architect | Runtime Reliability Leadership | "
-        "Telemetry Governance Controls | Alliance Co-Sell Leadership"
+        "AI Platform Leader | Runtime Reliability Governance | Telemetry Rollback Controls"
     )
     repaired = (
-        "AI Architect | Runtime Reliability Governance | "
-        "Enterprise Solution Leadership | Alliance Co-Sell Motions"
+        "AI Platform Leader | Runtime Reliability Governance | Enterprise Solution Leadership"
     )
     facts = [
         {
@@ -1472,11 +1232,6 @@ def test_retry32_repairs_orphan_frozen_headline_allocation_before_acceptance(
             "headline:skill:02",
             "skill_context_engineering",
             "reb_unify_runtime_reliability_governance",
-        ),
-        (
-            "headline:skill:03",
-            "skill_sr_w12_hyperscaler_alliance_co_sell",
-            "reb_ibm_aws_alliance_partner_cosell_gtm",
         ),
     ]
     fact_text = {str(row["fact_id"]): str(row["claim_text"]) for row in facts}
@@ -1531,23 +1286,13 @@ def test_retry32_repairs_orphan_frozen_headline_allocation_before_acceptance(
 
     initial = parsed_for(
         failed,
-        [
-            ["reb_ibm_aws_alliance_partner_cosell_gtm", "reb_unify_runtime_reliability_governance"],
-            ["reb_ibm_aws_alliance_partner_cosell_gtm", "reb_unify_runtime_reliability_governance"],
-            ["reb_ibm_aws_alliance_partner_cosell_gtm", "reb_unify_runtime_reliability_governance"],
-        ],
-        [
-            "reb_unify_runtime_reliability_governance#1",
-            "reb_unify_runtime_reliability_governance#1",
-            "reb_ibm_aws_alliance_partner_cosell_gtm#1",
-        ],
+        [["reb_unify_runtime_reliability_governance"], ["reb_unify_runtime_reliability_governance"]],
     )
     candidate = parsed_for(
         repaired,
         [
             ["reb_unify_runtime_reliability_governance"],
             ["reb_ibm_revenue_sales_target_execution"],
-            ["reb_ibm_aws_alliance_partner_cosell_gtm"],
         ],
     )
     runtime_payload = _bundle_runtime_payload()
@@ -1645,8 +1390,8 @@ class TestHeadlineContentSignalNarrowingArm:
         assert _SPEC_GATE_ID not in emphasis
         # constraint reminder preserved (value-prop segment 1, pipes, word count, no metrics/employers)
         assert "capability-first value-proposition Segment 1" in emphasis
-        assert "three ' | ' " in emphasis or "three ' | '" in emphasis
-        assert "10 to 14 total words" in emphasis
+        assert "exactly two ' | ' separators" in emphasis
+        assert "8 to 10 total words" in emphasis
         assert "no metrics" in emphasis
         assert "no employer" in emphasis
 
