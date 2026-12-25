@@ -1,7 +1,7 @@
 {
   "default_rubric_id": "external_judge_rubric_v2",
   "rubric_id": "surface_human_rubrics_v3",
-  "rubric_sha256": "3c08fc71b67086ed7b45fe79500639b1d1f13576b225f6a5e1abe8d7db06a018",
+  "rubric_sha256": "5079114045aa8c756aab1fd79566a2459e36043820b1f44d081dd68d6a60a7ea",
   "schema_version": "3.0.0",
   "surfaces": {
     "outreach_human_rubric_v3": {
@@ -142,7 +142,7 @@
           "weight": 0.2
         },
         {
-          "critical": false,
+          "critical": true,
           "failure_badge": "Template Voice",
           "failure_tag": "AI_FILLER_VOICE",
           "id": "cold_reader_jargon_free",
@@ -152,7 +152,7 @@
           "weight": 0.15
         },
         {
-          "critical": false,
+          "critical": true,
           "failure_badge": "Repeats Itself",
           "failure_tag": "UNACTIONABLE_TAKEAWAY",
           "id": "concrete_owner_and_next_step",
@@ -171,11 +171,11 @@
         "source_contradiction_absent": "proof_boundary_integrity",
         "unsupported_claim_absent": "verified_claim_entailment"
       },
-      "pass_rule": "human_verdict == PASS requires all critical checks == YES and sum(passed check weights) >= 0.85",
-      "pass_threshold": 0.85,
+      "pass_rule": "human_verdict == PASS requires all critical checks == YES and sum(passed check weights) >= 0.95",
+      "pass_threshold": 0.95,
       "project_ids": [],
       "rubric_id": "resume_exec_summary_human_rubric_v3",
-      "rubric_sha256": "45179b0732e97fc5cd1709aae6cb290db3e3ea889b8ad8f31645c43b77cb0db8",
+      "rubric_sha256": "ef21940bf6749fafbc2da20a5046794b487d493fefc75cabd5c1a094a866b6bb",
       "scale_type": "atomic_binary_v2",
       "schema_version": "3.0.0",
       "surface_prefixes": [
