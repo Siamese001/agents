@@ -282,6 +282,10 @@ def test_ibm_pack_does_not_mandate_an_unquantified_metric_as_quantified_proof() 
     # This work states no result at all, so its line says so instead of asking for one beside the detail.
     assert f"approved_metric: {label} (this slot's approved text states work and no business result" in pack
     assert f"approved_metric: {label} (MANDATORY" not in pack
+    # Run 51 fused two pieces of work into one ("due diligence ... as part of decision-support data modeling"), because
+    # the line asked for "part of the same action" whatever the detail was.
+    assert "as part of the same action" not in pack
+    assert "joined by 'and' with its own verb: neither is ever 'part of' the other" in pack
 
 
 def test_entailment_corpus_admits_the_slot_outcome_proof_figures() -> None:

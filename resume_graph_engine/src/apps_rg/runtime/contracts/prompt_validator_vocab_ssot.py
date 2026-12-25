@@ -452,9 +452,15 @@ COMPETENCY_TERM_EVIDENCE_RULE: str = (
 # them in plain words, so the coined-name test (competency_skill_clarity) reads them as resume vocabulary.
 # Both Skills judges failed "Runtime Gate Verdicts for Agent Release Control" as opaque shorthand; of the 35
 # distinct saved Skills sections, none that prints one of these phrases passed both judges. The row that
-# carries them also shows plain wording ("agent execution release control"). Guidance to the writer only: no check
-# refuses these phrases.
-COMPETENCY_ENGINE_COMPONENT_PHRASES: tuple[str, ...] = ("gate verdict", "verdict contract")
+# carries them also shows plain wording ("agent execution release control"). "app overlay" and
+# "core engine" are here for another reason: the Skills judges passed "reusable IP with app-specific overlays", and
+# run 51's whole-resume review then refused it as jargon. Guidance to the writer only: no check refuses these phrases.
+COMPETENCY_ENGINE_COMPONENT_PHRASES: tuple[str, ...] = (
+    "gate verdict",
+    "verdict contract",
+    "app overlay",
+    "core engine",
+)
 # Engineering idioms a cold reader does not know. The Skills rule below and the bullet writers' metric-label rule
 # (METRIC_LABEL_PLAIN_RULE) name the same examples.
 ENGINEERING_IDIOM_EXAMPLES: tuple[str, ...] = ("blast radius",)
@@ -468,12 +474,16 @@ COMPETENCY_SLASH_RULE: str = (
 )
 # Both whole-resume judges failed the Skills term "agent execution release and rollback control" as a noun stack that
 # is hard to read. The row's own wording is one ("runtime gate verdict contracts for agent execution release control"),
-# and the rule to word a term from its row invited the copy. A writer rule only: no check counts nouns.
+# and the rule to word a term from its row invited the copy. Unpacking then turned "agentic platform productization"
+# into "productization of agentic capabilities", which run 51's review refused: a noun made from a verb came first.
+# A writer rule only: no check counts nouns.
 COMPETENCY_PLAIN_TERM_RULE: str = (
     "a hiring executive understands each term on first reading: never a string of stacked nouns. When a row's own "
     "wording is such a string, unpack it into a plain phrase: name the main thing first, then join what it is for or "
     "what it covers with 'for', 'of', 'in' or 'with', in the row's words, claiming no more than the row states "
-    "('supplier invoice exception approval workflow' reads 'approval workflow for supplier invoice exceptions')"
+    "('supplier invoice exception approval workflow' reads 'approval workflow for supplier invoice exceptions'). The "
+    "main thing is what was built, run or led, never an abstract noun for the act: 'productization of invoice tools' "
+    "reads 'invoice tool products'"
 )
 COMPETENCY_INTERNAL_NAME_RULE: str = (
     "an internal state, rule or component name or shorthand in a row (ALL-CAPS states, CamelCase names, "
@@ -3961,9 +3971,11 @@ def bullet_metric_detail_note(*, slot_has_result: bool = True) -> str:
         )
     return (
         "this slot's approved text states work and no business result, so this delivered detail completes the "
-        "bullet: tell it as part of the same action, as something the candidate did or built, never as an add-on ('delivered "
-        "with ...'). State an effect only where one of this work's "
-        "own statements says it happened: work moved off old code was moved, not said to be eliminated, reduced or enabled"
+        "bullet, as something the candidate did or built, never as an add-on ('delivered with ...'). Where the detail is "
+        "a step of the slot's own work, tell both as one action. Where it is other work, tell the slot's work first, then "
+        "the detail as a second thing done, joined by 'and' with its own verb: neither is ever 'part of' the other. Say "
+        "each in one short clause and leave out the rest of the slot's scope wording. State an effect only where one of "
+        "this work's own statements says it happened: work moved off old code was moved, not said to be eliminated, reduced or enabled"
     )
 
 

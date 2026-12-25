@@ -8,9 +8,12 @@ import hashlib
 import json
 import logging
 import os
+import re
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Mapping
+
+from apps_rg.runtime.assembly.full_resume_text import printed_generated_section_texts
 
 logger = logging.getLogger(__name__)
 
@@ -18,6 +21,25 @@ RESUME_RUN_RECOVERY_RECEIPT_SCHEMA = "apps_rg_x3_lane_recovery_receipt_v1"
 RESUME_RUN_RECOVERY_RECEIPT_FILENAME = "x3_lane_recovery_receipt.json"
 
 AUTHORIZING_X3_CODES = frozenset({"X3_ALLOW", "X3D_ALLOW_FINISH", "X3A_ALLOW_REROUTE"})
+
+
+# "<check id> [<FAILURE_TAG>]: <words quoted from the resume>", as the review records each NO.
+_QUOTED_FINDING_RE = re.compile(r"^\w+ \[[A-Z_]+\]: (?P<span>.+)$", re.DOTALL)
+
+
+def sections_printing_quoted_findings(findings: list[str], printed_sections: Mapping[str, str]) -> dict[str, list[str]]:
+    """section id -> the review findings whose quoted words that section prints."""
+    from apps_rg.runtime.judges.v3_section_judge import verify_verbatim_evidence_span
+
+    placed: dict[str, list[str]] = {}
+    for finding in dict.fromkeys(findings):
+        if match := _QUOTED_FINDING_RE.match(finding):
+            for section_id, text in printed_sections.items():
+                if text and verify_verbatim_evidence_span(
+                    match["span"], candidate_text=text, min_chars=3, allow_omission_prefix=False
+                ):
+                    placed.setdefault(section_id, []).append(finding)
+    return placed
 
 
 def is_resume_run_recovery_enabled() -> bool:
@@ -216,10 +238,12 @@ class ResumeRunRecoveryAgent:
             except (OSError, json.JSONDecodeError, TypeError, ValueError):
                 pass
 
+        printed_sections: dict[str, str] = {}
         final_path = asm_dir / "final_resume.json"
         if final_path.is_file():
             try:
                 final_doc = json.loads(final_path.read_text(encoding="utf-8"))
+                printed_sections = printed_generated_section_texts(final_doc)
                 for sec in final_doc.get("sections") or []:
                     if not isinstance(sec, Mapping):
                         continue
@@ -308,9 +332,17 @@ class ResumeRunRecoveryAgent:
                 pass
 
         if coh_triggered:
+            # A NO quotes the resume, so the section that prints the quote is the one at fault. Section names in the
+            # review's free text are read only when no quote can be placed: run 50 redrafted a passing Skills
+            # section for a sentence quoted from the Slalom bullets.
+            quoted = sections_printing_quoted_findings(coh_findings, printed_sections)
+            for ln, spans in quoted.items():
+                if ln in valid_lanes:
+                    implicated.add(ln)
+                    notes.setdefault(ln, f"12th-stage coherence critique: {'; '.join(spans)[:200]}")
             blob = " ".join(coh_findings)
-            coh_matched = _match_aliases(blob) if blob else []
-            if not coh_matched and not implicated:
+            coh_matched = _match_aliases(blob) if blob and not quoted else []
+            if not coh_matched and not implicated and not quoted:
                 coh_matched = ["executive_summary"]
             critique = "; ".join(coh_findings[:4]) or "12th-stage full_resume_llm_coherence failed"
             for ln in coh_matched:

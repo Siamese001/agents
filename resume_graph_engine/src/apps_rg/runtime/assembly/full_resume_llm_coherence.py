@@ -274,7 +274,10 @@ def build_full_resume_evidence_packet(
             evidence_by_section[sid] = evidence
             verified_statements = _plan_evidence.section_verified_statements(
                 claims,
-                own_evidence,
+                [
+                    *own_evidence,
+                    *_plan_evidence.approved_claims_the_section_judges_read(_mapping_rows(plan.get("facts")), sid),
+                ],
                 sources,
                 section_id=sid,
                 skill_ids=[
