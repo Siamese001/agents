@@ -56,10 +56,10 @@ def test_the_base_resume_states_no_held_figure_outside_the_early_career_job() ->
     from apps_rg.runtime.resume_resolution import load_lane_base_resume_json
 
     loaded, _path, _digest = load_lane_base_resume_json()
-    loaded["facts"]["employment"] = [
-        job for job in loaded["facts"]["employment"] if job["fact_id"] != "exp_early_career_001"
-    ]
-    assert not scan_ibm_held_figures(json.dumps(loaded, ensure_ascii=False))
+    # The loader shares one cached document, so the test builds its own view instead of editing that one.
+    jobs = [job for job in loaded["facts"]["employment"] if job["fact_id"] != "exp_early_career_001"]
+    view = {**loaded, "facts": {**loaded["facts"], "employment": jobs}}
+    assert not scan_ibm_held_figures(json.dumps(view, ensure_ascii=False))
 
 
 def test_ibm_employment_anchor_offers_no_held_figure() -> None:
