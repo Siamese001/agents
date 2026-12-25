@@ -3,7 +3,7 @@
 Plan: apps-rg-e2e-gap-remediation-7e2d9c (W3; gaps G2-build, G3, G10, G14).
 
 Source = first-principles, tracked inputs: the canonical **candidate fact ledger** plus the
-canonical base-resume employment fact blocks. Each eligible HIGH / proof-eligible source fact
+approved career records. The base resume supplies no indexed text. Each eligible HIGH / proof-eligible source fact
 becomes one embeddable atom, assigned to the resume lanes it can enrich, embedded with BGE-M3,
 and upserted **idempotently** (stable chunk ids) into the Chroma ``fact_vectors`` collection.
 A manifest + checksum is emitted as the pre-run index receipt.
@@ -35,7 +35,7 @@ from typing import Any
 from apps_rg.runtime.core_io import write_gateway as _wg
 from apps_rg.runtime.core_sqlite import sqlite3_adapter as sqlite3
 from apps_rg.repository_layout import repository_root
-from apps_rg.runtime.c0.constants import PROOF_ELIGIBLE, SOURCE_BASE_RESUME
+from apps_rg.runtime.c0.constants import PROOF_ELIGIBLE
 from apps_rg.runtime.cli_exit_codes import EXIT_GENERIC_FAILURE, EXIT_SUCCESS
 
 try:
@@ -67,14 +67,6 @@ CROSS_SECTION_TARGETS: tuple[str, ...] = ("competencies", "headline", "executive
 # No generated lane is excluded from pre-C0 fact-vector hydration. A section may still be
 # deterministic in prose generation, but its C0 retrieval/handoff contract must have index coverage.
 LOCKED_DETERMINISTIC_LANES: tuple[str, ...] = ()
-
-_BASE_RESUME_EMPLOYER_LANES: tuple[tuple[tuple[str, ...], list[str]], ...] = (
-    (("slalom",), ["slalom_bullets", "slalom_narrative"]),
-    (("ibm",), ["ibm_bullets", "ibm_narrative"]),
-    (("unify",), ["unify_bullets", "unify_narrative"]),
-    (("insurtech",), ["insurtech_bullets", "insurtech_narrative"]),
-    (("ernst", "young"), ["ey_bullets", "ey_narrative"]),
-)
 
 MANIFEST_REL = "artifacts/apps_rg/c0/fact_vectors_bootstrap_manifest.json"
 FALLBACK_MANIFEST_NAME = "fact_vectors_bootstrap_fallback_manifest.json"
@@ -540,122 +532,61 @@ def build_section_atoms(*, repo_root: Path | None = None) -> tuple[list[dict[str
     return atoms, summary
 
 
-def build_base_resume_employment_atoms(
-    *,
-    repo_root: Path | None = None,
-) -> tuple[list[dict[str, Any]], dict[str, Any]]:
-    """Build one grounded atom per canonical base-resume employment bullet.
+def build_bullet_slot_atoms(*, repo_root: Path | None = None) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    """One atom per role bullet slot (``bul_unify_001``), worded by the career record the slot maps to.
 
-    These are first-principles source facts, not generated output. They hydrate employer-specific
-    bullet and narrative lanes before C0 so those sections are not dependent on same-run writeback.
+    The index preflight requires every slot to have a source document. The base résumé's bullets share
+    these ids but supply no wording: a slot whose career record is missing raises.
     """
     from apps_rg.runtime.c0.c02_fact_vector_ingest import c02_atom_ingest_eligible
-    from apps_rg.runtime.resume_resolution import load_lane_base_resume_json
+    from apps_rg.runtime.sections.ey_role_episode_evidence import EY_BULLET_SLOT_BUNDLE_MAP
+    from apps_rg.runtime.sections.ibm_role_episode_evidence import IBM_BULLET_SLOT_BUNDLE_MAP
+    from apps_rg.runtime.sections.insurtech_role_episode_evidence import INSURTECH_BULLET_SLOT_BUNDLE_MAP
+    from apps_rg.runtime.sections.slalom_role_episode_evidence import SLALOM_BULLET_SLOT_BUNDLE_MAP
+    from apps_rg.runtime.sections.unify_role_episode_evidence import UNIFY_BULLET_SLOT_BUNDLE_MAP
 
-    root = repo_root or _repo_root()
+    bundle_atoms, _summary = build_graph_bundle_and_skill_atoms(repo_root=repo_root)
+    records = {atom["fact_id"]: atom for atom in bundle_atoms if atom["source_type"] == "role_episode_bundle"}
+    claims = _bundle_claim_texts(repo_root or _repo_root())
     atoms: list[dict[str, Any]] = []
     section_counts: Counter[str] = Counter()
-    skipped: list[dict[str, str]] = []
-    try:
-        base, base_path, base_digest = load_lane_base_resume_json(
-            source_resume_ref=None,
-            repo_root=root,
-        )
-    except (FileNotFoundError, ValueError, RuntimeError) as exc:
-        return atoms, {
-            "base_resume_error": f"{type(exc).__name__}:{exc}",
-            "base_resume_path": "",
-            "base_resume_digest": "",
-            "base_resume_employment_atoms": 0,
-            "base_resume_skipped": [],
-            "base_resume_per_section_counts": {lane: 0 for lane in GENERATED_LANES},
-        }
-
-    employment = ((base.get("facts") or {}).get("employment")) or []
-    for block in employment:
-        if not isinstance(block, dict):
-            continue
-        label = str(block.get("employer") or block.get("company") or "").lower()
-        lanes: list[str] = []
-        for needles, sections in _BASE_RESUME_EMPLOYER_LANES:
-            if any(n in label for n in needles):
-                lanes = sections
-                break
-        if not lanes:
-            continue
-        targets = sorted((set(lanes) | set(CROSS_SECTION_TARGETS)) & set(GENERATED_LANES))
-        career_phase_refs: list[str] = []
-        graph_node_refs: list[str] = []
-        if any(n in label for n in ("slalom",)):
-            career_phase_refs = [
-                "epoch_agentic_ai_runtime_architecture",
-                "epoch_ai_platform_commercialization",
-            ]
-            graph_node_refs = ["employment_exp_slalom_001"]
-        elif any(n in label for n in ("unify",)):
-            career_phase_refs = [
-                "epoch_agentic_ai_runtime_architecture",
-                "epoch_ai_platform_commercialization",
-            ]
-            graph_node_refs = ["employment_exp_unify_001"]
-        elif any(n in label for n in ("ibm",)):
-            career_phase_refs = [
-                "epoch_cloud_data_platform_engineering",
-                "epoch_partner_gtm_revenue_leadership",
-            ]
-            graph_node_refs = ["employment_exp_ibm_001"]
-        elif any(n in label for n in ("insurtech",)):
-            career_phase_refs = ["epoch_cloud_data_platform_engineering"]
-            graph_node_refs = ["employment_exp_insurtech_001"]
-        elif any(n in label for n in ("ernst", "young", "ey")):
-            career_phase_refs = ["epoch_enterprise_risk_governance"]
-            graph_node_refs = ["employment_exp_early_career_001"]  # EY is part of the combined entry
-        elif any(n in label for n in ("early", "actuarial")):
-            career_phase_refs = ["epoch_actuarial_financial_engineering"]
-            graph_node_refs = ["employment_exp_early_career_001"]
-
-        for bullet in block.get("bullets") or []:
-            if not isinstance(bullet, dict):
-                continue
-            bid = str(bullet.get("bullet_id") or "").strip()
-            text = str(bullet.get("text") or bullet.get("bullet_text") or "").strip()
-            if not bid or not text:
-                continue
-            atom: dict[str, Any] = {
-                "fact_id": bid,
-                "text_to_embed": text[:2000],
-                "source_type": SOURCE_BASE_RESUME,
-                "fact_vector_source_class": "project_evidence",
-                "source_ref": "apps_rg/resume/base",
-                "source_span_ref": f"base_resume:{bid}",
-                "confidence": "HIGH",
-                "domain_tags": [str(bullet.get("domain"))] if bullet.get("domain") else [],
-                "skill_tags": [str(t) for t in (bullet.get("technologies") or []) if str(t).strip()],
-                "metric_refs": [str(bullet.get("metric_raw"))] if bullet.get("metric_raw") else [],
-                "career_phase_refs": list(career_phase_refs),
-                "graph_node_refs": list(graph_node_refs),
-                "allowed_sections": targets,
-                "blocked_sections": [],
-                "proof_status": PROOF_ELIGIBLE,
-                "requires_trace_audit": False,
-                "retrieval_score": 1.0,
-                "rejected_reason": "",
+    for employer, slot_map in (
+        ("slalom", SLALOM_BULLET_SLOT_BUNDLE_MAP),
+        ("unify", UNIFY_BULLET_SLOT_BUNDLE_MAP),
+        ("ibm", IBM_BULLET_SLOT_BUNDLE_MAP),
+        ("insurtech", INSURTECH_BULLET_SLOT_BUNDLE_MAP),
+        ("ey", EY_BULLET_SLOT_BUNDLE_MAP),
+    ):
+        lanes = {f"{employer}_bullets", f"{employer}_narrative", *CROSS_SECTION_TARGETS} & set(GENERATED_LANES)
+        for slot_id, record_id in slot_map.items():
+            if record_id not in records or not claims.get(record_id):
+                raise ValueError(f"bullet slot {slot_id} maps to {record_id}, which has no career record")
+            atom = {
+                **records[record_id],
+                "fact_id": slot_id,
+                "text_to_embed": claims[record_id][:2000],
+                "allowed_sections": sorted(lanes),
             }
             ok, reason = c02_atom_ingest_eligible(atom)
             if not ok:
-                skipped.append({"fact_id": bid, "reason": reason})
-                continue
+                raise ValueError(f"bullet slot {slot_id} cannot be indexed: {reason}")
             atoms.append(atom)
-            for section in targets:
-                section_counts[section] += 1
+            section_counts.update(lanes)
     return atoms, {
-        "base_resume_path": base_path.as_posix(),
-        "base_resume_digest": str(base_digest),
-        "base_resume_employment_atoms": len(atoms),
-        "base_resume_skipped": skipped[:50],
-        "base_resume_per_section_counts": {
-            lane: int(section_counts.get(lane, 0)) for lane in GENERATED_LANES
-        },
+        "bullet_slot_atoms": len(atoms),
+        "bullet_slot_per_section_counts": {lane: int(section_counts.get(lane, 0)) for lane in GENERATED_LANES},
+    }
+
+
+def _bundle_claim_texts(repo_root: Path) -> dict[str, str]:
+    """Each career record's own statement, by record id."""
+    from apps_rg.fact_inventory.skills_graph.lineage import discover_role_episode_bundle_files
+
+    return {
+        str(bundle.get("role_episode_bundle_id") or ""): str(bundle.get("claim_text") or "").strip()
+        for path in discover_role_episode_bundle_files(repo_root)
+        for bundle in json.loads(path.read_text(encoding="utf-8")).get("bundles") or []
+        if isinstance(bundle, dict)
     }
 
 
@@ -1101,13 +1032,13 @@ def run_bootstrap_fact_vectors(
         chroma = str(hydration_env.get("chroma_path") or chroma)
 
     ledger_atoms, summary = build_section_atoms(repo_root=root)
-    base_atoms, base_summary = build_base_resume_employment_atoms(repo_root=root)
+    slot_atoms, slot_summary = build_bullet_slot_atoms(repo_root=root)
     seen_ids = {
         str(a.get("fact_id") or "").strip()
-        for a in (ledger_atoms + base_atoms)
+        for a in (ledger_atoms + slot_atoms)
         if str(a.get("fact_id") or "").strip()
     }
-    if ledger_atoms or base_atoms:
+    if ledger_atoms or slot_atoms:
         graph_atoms, graph_summary = build_graph_bundle_and_skill_atoms(
             repo_root=root, seen_fact_ids=seen_ids
         )
@@ -1118,14 +1049,14 @@ def run_bootstrap_fact_vectors(
             "graph_skill_atoms": 0,
             "graph_per_section_counts": {lane: 0 for lane in GENERATED_LANES},
         }
-    atoms = ledger_atoms + base_atoms + graph_atoms
-    summary.update(base_summary)
+    atoms = ledger_atoms + slot_atoms + graph_atoms
+    summary.update(slot_summary)
     summary.update(graph_summary)
     summary["eligible_atoms"] = len(atoms)
     summary["ledger_eligible_atoms"] = len(ledger_atoms)
     summary["per_section_target_counts"] = _merge_per_section_counts(
         summary.get("per_section_target_counts") or {},
-        base_summary.get("base_resume_per_section_counts") or {},
+        slot_summary.get("bullet_slot_per_section_counts") or {},
         graph_summary.get("graph_per_section_counts") or {},
     )
     missing_required_lanes = [
@@ -1136,7 +1067,7 @@ def run_bootstrap_fact_vectors(
         "plan": "apps-rg-e2e-gap-remediation-7e2d9c",
         "generated_at_utc": timestamp or datetime.now(timezone.utc).isoformat(),
         "source": (
-            "candidate_fact_ledger + base_resume_employment_bullets "
+            "candidate_fact_ledger + career records "
             "(tracked first-principles sources); generated output is never a live fact source"
         ),
         "chroma_path": chroma,
@@ -1327,10 +1258,10 @@ def run_bootstrap_cli(argv: list[str]) -> int:
 
 
 __all__ = [
+    "build_bullet_slot_atoms",
     "GENERATED_LANES",
     "LOCKED_DETERMINISTIC_LANES",
     "assign_sections_for_fact",
-    "build_base_resume_employment_atoms",
     "build_section_atoms",
     "run_bootstrap_cli",
     "run_bootstrap_fact_vectors",

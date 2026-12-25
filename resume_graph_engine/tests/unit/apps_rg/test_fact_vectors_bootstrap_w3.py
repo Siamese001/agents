@@ -15,6 +15,7 @@ from pathlib import Path
 import pytest
 
 from apps_rg.runtime import fact_vectors_bootstrap as fvb
+from apps_rg.runtime.resume_resolution import base_resume_wording_for_comparison
 from apps_rg.runtime.cli_exit_codes import EXIT_GENERIC_FAILURE, EXIT_SUCCESS
 
 
@@ -58,10 +59,14 @@ def test_build_section_atoms_sources_tracked_ledger() -> None:
     assert summary["per_section_target_counts"]["competencies"] > 0
 
 
-def test_base_resume_employment_atoms_hydrate_all_employer_sections() -> None:
-    atoms, summary = fvb.build_base_resume_employment_atoms()
-    assert atoms
-    counts = summary["base_resume_per_section_counts"]
+def test_bullet_slots_are_worded_by_career_records_for_every_employer() -> None:
+    atoms, summary = fvb.build_bullet_slot_atoms()
+    base = base_resume_wording_for_comparison()
+    base_only = {b["text"] for job in base["facts"]["employment"] for b in job["bullets"]}
+    claims = set(fvb._bundle_claim_texts(fvb._repo_root()).values())
+    assert atoms and {a["text_to_embed"] for a in atoms} <= claims
+    assert not {a["text_to_embed"] for a in atoms} & (base_only - claims)
+    counts = summary["bullet_slot_per_section_counts"]
     for lane in (
         "slalom_bullets",
         "unify_bullets",
@@ -90,9 +95,9 @@ def test_dry_run_manifest_shape_and_strict_pass(_no_side_effects) -> None:
     assert manifest["required_lanes"] == list(fvb.GENERATED_LANES)
     assert manifest["missing_required_lane_targets"] == []
     assert len(manifest["manifest_checksum"]) == 64
-    assert "base_resume_employment_bullets" in manifest["source"]
+    assert "career records" in manifest["source"] and "base_resume" not in manifest["source"]
     assert "generated output is never" in manifest["source"]
-    assert manifest["base_resume_employment_atoms"] > 0
+    assert manifest["bullet_slot_atoms"] > 0
     assert manifest["ledger_version_hash"]
     assert manifest["manifest_path"].endswith("fact_vectors_bootstrap_dry_run_manifest.json")
 
@@ -173,18 +178,15 @@ def test_strict_fails_loud_on_zero_eligible_atoms(_no_side_effects, monkeypatch)
         "skipped": [],
         "per_section_target_counts": {lane: 0 for lane in fvb.GENERATED_LANES},
     }
-    empty_base_summary = {
-        "base_resume_path": "",
-        "base_resume_digest": "",
-        "base_resume_employment_atoms": 0,
-        "base_resume_skipped": [],
-        "base_resume_per_section_counts": {lane: 0 for lane in fvb.GENERATED_LANES},
+    empty_slot_summary = {
+        "bullet_slot_atoms": 0,
+        "bullet_slot_per_section_counts": {lane: 0 for lane in fvb.GENERATED_LANES},
     }
     monkeypatch.setattr(fvb, "build_section_atoms", lambda **kwargs: ([], empty_summary))
     monkeypatch.setattr(
         fvb,
-        "build_base_resume_employment_atoms",
-        lambda **kwargs: ([], empty_base_summary),
+        "build_bullet_slot_atoms",
+        lambda **kwargs: ([], empty_slot_summary),
     )
     _manifest, code = fvb.run_bootstrap_fact_vectors(strict=True, dry_run=True, timestamp="t")
     assert code == EXIT_GENERIC_FAILURE

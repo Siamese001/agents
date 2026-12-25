@@ -13,17 +13,11 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+from apps_rg.runtime.resume_resolution import BASE_RESUME_JOB_FIELDS
+
 EMPLOYMENT_NODE_PREFIX = "employment_"
 PRESENT_END_LABEL = "present"
-IDENTITY_FIELDS: tuple[str, ...] = (
-    "fact_id",
-    "employer",
-    "title",
-    "location",
-    "start_date",
-    "end_date",
-    "is_current",
-)
+IDENTITY_FIELDS = BASE_RESUME_JOB_FIELDS
 
 
 class BaseResumeEmploymentError(LookupError):

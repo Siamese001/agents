@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import json
 import re
-from pathlib import Path
 from typing import Any
 
 import pytest
@@ -53,38 +52,14 @@ def test_the_value_bar_holds_the_summary_figures() -> None:
     assert {"$15M", "30%"} <= set(EXECUTIVE_SUMMARY_HELD_FIGURES)
 
 
-def test_value_bar_section_states_no_held_figure() -> None:
-    from apps_rg.l2_recipe.modular_rg_output_builder import value_bar_from_base
+def test_the_base_resume_states_no_held_figure_outside_the_early_career_job() -> None:
+    from apps_rg.runtime.resume_resolution import load_lane_base_resume_json
 
-    base = _base()
-    value_bar = value_bar_from_base(base)
-    assert value_bar is not None and len(value_bar) == len(base["facts"]["value_bar"])
-    for column in value_bar:
-        for text in (column["header"], *column["items"]):
-            assert not scan_held_figures(text, section_id=VALUE_BAR_SECTION_ID), text
-    kept = [i for col in value_bar for i in col["items"]]
-    assert "$15M Cloud Co-Sell" not in kept and "30%-40% Cost Takeout" not in kept
-    # Only held items are dropped; every other item keeps its base wording and order.
-    expected = [
-        i for col in base["facts"]["value_bar"] for i in col["items"]
-        if not scan_held_figures(i, section_id=VALUE_BAR_SECTION_ID)
+    loaded, _path, _digest = load_lane_base_resume_json()
+    loaded["facts"]["employment"] = [
+        job for job in loaded["facts"]["employment"] if job["fact_id"] != "exp_early_career_001"
     ]
-    assert kept == expected and "$30M IBM Portfolio" in kept
-
-
-def test_ibm_role_header_states_no_held_figure() -> None:
-    from apps_rg.l2_recipe.modular_rg_output_builder import experience_header_extras
-    from apps_rg.runtime.base_resume_employment import employment_header
-
-    base = _base()
-    for emp in base["facts"]["employment"]:
-        extras = experience_header_extras(emp)
-        header = employment_header(emp["fact_id"])
-        for text in (*header.values(), *extras.values()):
-            assert not scan_ibm_held_figures(str(text)), (emp["fact_id"], text)
-        if not scan_ibm_held_figures(str(emp.get("mandate_line") or "")):
-            assert extras.get("mandate_line") == str(emp.get("mandate_line") or "").strip() or not emp.get("mandate_line")
-    assert "mandate_line" not in experience_header_extras(_ibm(base))
+    assert not scan_ibm_held_figures(json.dumps(loaded, ensure_ascii=False))
 
 
 def test_ibm_employment_anchor_offers_no_held_figure() -> None:
@@ -122,43 +97,6 @@ def test_base_skills_and_headline_inputs_state_no_held_figure() -> None:
     skills = _base()["facts"]["skills"]
     text = json.dumps(skills, ensure_ascii=False)
     assert not scan_held_figures(text, section_id="executive_summary"), re.findall(r".{0,40}\$15M.{0,20}", text)
-
-
-def test_value_bar_header_drops_a_total_that_folds_in_a_held_item() -> None:
-    """"$82M+" sums $30M IBM + $22M Unify + $15M IBM co-sell + $15M EY, so it carries the held $15M."""
-    from apps_rg.l2_recipe.modular_rg_output_builder import value_bar_from_base
-
-    base = _base()
-    headers = {c["column_id"]: c["header"] for c in base["facts"]["value_bar"]}
-    assert headers["commercial_pnl"] == "$82M+ COMMERCIAL P&L"  # guard: the base keeps the total
-    out = {c["column_id"]: c for c in value_bar_from_base(base)}
-    assert out["commercial_pnl"]["header"] == "COMMERCIAL P&L"
-    # "+20%" is backed by the shown "+20% Gross Margin", so it stays though that column lost items.
-    assert out["margin_and_cost"]["header"] == "+20% MARGIN & COST"
-    assert out["margin_and_cost"]["items"] == ["+20% Gross Margin"]
-    # Columns that lost no item keep their headers as written.
-    for cid in ("engineer_scale", "velocity_and_safety"):
-        assert out[cid]["header"] == headers[cid]
-    assert "82M" not in json.dumps(list(out.values()), ensure_ascii=False)
-
-
-@pytest.mark.parametrize(
-    ("header", "shown", "held_any", "expected"),
-    [
-        ("$82M+ COMMERCIAL P&L", ["$30M IBM Portfolio"], True, "COMMERCIAL P&L"),
-        ("$82M+ COMMERCIAL P&L", ["$30M IBM Portfolio"], False, "$82M+ COMMERCIAL P&L"),
-        ("+20% MARGIN & COST", ["+20% Gross Margin"], True, "+20% MARGIN & COST"),
-        ("+20% MARGIN & COST", ["$1M Other"], True, "MARGIN & COST"),
-        ("TOTAL $52M+", ["$52M Programs"], True, "TOTAL $52M+"),
-        ("VELOCITY & SAFETY", [], True, "VELOCITY & SAFETY"),
-    ],
-)
-def test_value_bar_header_figure_needs_a_shown_item_once_an_item_is_held(
-    header: str, shown: list[str], held_any: bool, expected: str
-) -> None:
-    from apps_rg.l2_recipe.modular_rg_output_builder import value_bar_column_header
-
-    assert value_bar_column_header(header, shown_items=shown, held_any=held_any) == expected
 
 
 _DOLLAR_FIGURE = re.compile(r"\$\s?\d")

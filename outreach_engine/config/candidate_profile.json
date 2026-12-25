@@ -1,19 +1,6 @@
 {
   "schema_version": "outreach_engine::candidate_profile::v2",
   "candidate_id": "cand_amit_ayer",
-  "full_name": "Amit Ayer",
-  "email": "Siamese001@users.noreply.github.com",
-  "phone": "+1-917-239-3830",
-  "linkedin_url": "www.linkedin.com/in/amitayer1/",
-  "github_url": "www.github.com/Siamese001/Agentic-Workflow",
-  "location": "Boca Raton, FL",
-  "key_competencies": [
-    "Agentic Systems",
-    "Enterprise AI Architecture",
-    "Human-in-the-loop Governance",
-    "High-Scale Distributed Systems",
-    "Executive Technology Leadership"
-  ],
   "career_record_ids": [
     "reb_slalom_engineering_practice_leadership",
     "reb_slalom_ecosystem_accelerators",

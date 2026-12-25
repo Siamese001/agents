@@ -56,6 +56,14 @@ from .evidence_firewall import BRIEFING_DEFAULT, JD_TEXT_DEFAULT, REPO_ROOT, TAR
 from .prompt_and_generate import compile_narrative_v2_prompt, normalize_ibm_narrative_parsed, normalize_unify_narrative_parsed, parse_narrative_model_json, shell_jd_alignment
 from .x2_invariants import companion_bullets_as_list, cosine_echo_diagnostic_summary, enrich_unify_narrative_parsed_for_x2, infer_narrative_product_quality, pre_judge_failed_gate_ids
 
+def intro_allowed_fact_ids(pool_fact_ids: Any, companion_context: dict[str, Any]) -> set[str]:
+    """What an intro may cite: its pool's facts and the finished bullets below it.
+
+    The intro packet drops any bullet that arrives without the evidence it was written from.
+    """
+    return {str(i) for i in (*pool_fact_ids, *(companion_context.get("bullet_ids") or ()))}
+
+
 def run_role_narrative_v2(
     section_id: str, args: argparse.Namespace | Any, *, artifact_dir_override: Path | None = None,
     trace_runtime_path: str | None = None, print_output: bool = False, repo_root_override: Path | None = None,
@@ -67,15 +75,15 @@ def run_role_narrative_v2(
     repo_root = repo_root_override or REPO_ROOT
     pool, base, base_path, base_hash, front_spine = load_section_proof_for_lane(section_id=section_id, args=args, repo_root=repo_root, collect_employment_bullets_fn=collect_employment_bullets)
     candidate_name = str(base.get("candidate_name") or (base.get("header") or {}).get("name") or "").strip()
-    emp_header, canon_bullets, canon_allowed = extract_employer_employment(base, employer_match=spec.employer_match_substring, default_fact_id=spec.default_employment_fact_id, base_narrative_fact_id=spec.base_narrative_fact_id)
+    emp_header, canon_bullets, _ = extract_employer_employment(base, employer_match=spec.employer_match_substring, default_fact_id=spec.default_employment_fact_id, base_narrative_fact_id=spec.base_narrative_fact_id)
     plan_facts = [_graph_evidence.plan_fact_to_employment_bullet_row(f) for f in pool.selected_fact_plan.get("facts", [])]
     if section_id == "unify_narrative":
         selected_fact_plan = build_narrative_selected_fact_plan(section_id, plan_facts, role_narrative=str(emp_header.get("role_narrative") or ""), employment_fact_id=str(emp_header.get("fact_id") or spec.default_employment_fact_id))
-        allowed_fact_ids = set(pool.allowed_fact_ids) | {str(fid).strip() for fid in canon_allowed if str(fid).strip().startswith("bul_unify_")}
     else:
         plan_facts.sort(key=lambda r: spec.canonical_bullet_ids.index(r["fact_id"]) if r.get("fact_id") in spec.canonical_bullet_ids else 99)
-        selected_fact_plan, allowed_fact_ids = {**pool.selected_fact_plan, "facts": plan_facts}, set(pool.allowed_fact_ids) | set(canon_allowed)
+        selected_fact_plan = {**pool.selected_fact_plan, "facts": plan_facts}
     companion_context = load_companion_bullets_context(section_id, repo_root=repo_root)
+    allowed_fact_ids = intro_allowed_fact_ids(pool.allowed_fact_ids, companion_context)
     companion_text = str(companion_context.get("text") or "")
     ibm_l2 = resolve_effective_lane_l2_path(repo_root, "ibm_bullets") if section_id == "ibm_narrative" else None
     companion_ref = (rel_posix(ibm_l2, repo_root) if ibm_l2 is not None and companion_text else companion_context.get("l2_ref")) if section_id == "ibm_narrative" else (companion_context.get("l2_ref") if companion_text else None)

@@ -1,11 +1,11 @@
 {
   "schema_version": "apps_rg.fact_vectors_bootstrap_manifest.v1",
   "plan": "apps-rg-e2e-gap-remediation-7e2d9c",
-  "generated_at_utc": "2026-11-12T00:01:35.659802+00:00",
-  "source": "candidate_fact_ledger + base_resume_employment_bullets (tracked first-principles sources); generated output is never a live fact source",
-  "chroma_path": "<REPO_ROOT>/.worktrees/feat_unblock_true_graph_hybrid_retrieval/resume_graph_engine/data/cache/chromadb",
+  "generated_at_utc": "2026-12-25T15:56:53.966089+00:00",
+  "source": "candidate_fact_ledger + career records (tracked first-principles sources); generated output is never a live fact source",
+  "chroma_path": "<REPO_ROOT>/resume_graph_engine/data/cache/chromadb",
   "dry_run": false,
-  "ledger_version_hash": "3830ba9cb0c37d65069b52d8772f076f",
+  "ledger_version_hash": "d3f363d1368c0f659b390662dde5ce2e",
   "locked_deterministic_lanes": [],
   "required_lanes": [
     "competencies",
@@ -23,167 +23,53 @@
     "headline"
   ],
   "missing_required_lane_targets": [],
-  "ledger_path": "<REPO_ROOT>/.worktrees/feat_unblock_true_graph_hybrid_retrieval/resume_graph_engine/artifacts/apps_rg/fact_inventory/master_candidate_skills_fact_ledger_20260518T1100Z.json",
-  "total_ledger_facts": 67,
-  "eligible_atoms": 351,
-  "skipped_count": 29,
+  "ledger_path": "<REPO_ROOT>/resume_graph_engine/artifacts/apps_rg/fact_inventory/master_candidate_skills_fact_ledger_20260518T1100Z.json",
+  "total_ledger_facts": 65,
+  "eligible_atoms": 364,
+  "skipped_count": 1,
   "skipped": [
     {
-      "fact_id": "fact_partnerships_gtm_001",
-      "reason": "requires_proof_eligible_or_high_confidence"
-    },
-    {
-      "fact_id": "fact_partnerships_gtm_002",
-      "reason": "requires_proof_eligible_or_high_confidence"
-    },
-    {
-      "fact_id": "fact_partnerships_gtm_003",
-      "reason": "requires_proof_eligible_or_high_confidence"
-    },
-    {
-      "fact_id": "fact_partnerships_gtm_004",
-      "reason": "requires_proof_eligible_or_high_confidence"
-    },
-    {
-      "fact_id": "fact_partnerships_gtm_005",
-      "reason": "requires_proof_eligible_or_high_confidence"
-    },
-    {
-      "fact_id": "fact_sales_accounts_001",
-      "reason": "requires_proof_eligible_or_high_confidence"
-    },
-    {
-      "fact_id": "fact_sales_accounts_002",
-      "reason": "requires_proof_eligible_or_high_confidence"
-    },
-    {
-      "fact_id": "fact_sales_accounts_003",
-      "reason": "requires_proof_eligible_or_high_confidence"
-    },
-    {
-      "fact_id": "fact_sales_accounts_004",
-      "reason": "pending_trace_not_ingested"
-    },
-    {
-      "fact_id": "fact_sales_accounts_005",
-      "reason": "pending_trace_not_ingested"
-    },
-    {
-      "fact_id": "fact_revenue_ops_001",
-      "reason": "requires_proof_eligible_or_high_confidence"
-    },
-    {
-      "fact_id": "fact_revenue_ops_002",
-      "reason": "requires_proof_eligible_or_high_confidence"
-    },
-    {
-      "fact_id": "fact_revenue_ops_003",
-      "reason": "requires_proof_eligible_or_high_confidence"
-    },
-    {
-      "fact_id": "fact_revenue_ops_004",
-      "reason": "requires_proof_eligible_or_high_confidence"
-    },
-    {
-      "fact_id": "fact_revenue_ops_005",
-      "reason": "requires_proof_eligible_or_high_confidence"
-    },
-    {
-      "fact_id": "fact_solutions_001",
-      "reason": "requires_proof_eligible_or_high_confidence"
-    },
-    {
-      "fact_id": "fact_solutions_002",
-      "reason": "requires_proof_eligible_or_high_confidence"
-    },
-    {
       "fact_id": "fact_customer_success_001",
-      "reason": "requires_proof_eligible_or_high_confidence"
-    },
-    {
-      "fact_id": "fact_governance_001",
-      "reason": "requires_proof_eligible_or_high_confidence"
-    },
-    {
-      "fact_id": "fact_governance_002",
-      "reason": "requires_proof_eligible_or_high_confidence"
-    },
-    {
-      "fact_id": "fact_governance_004",
-      "reason": "requires_proof_eligible_or_high_confidence"
-    },
-    {
-      "fact_id": "fact_governance_005",
-      "reason": "requires_proof_eligible_or_high_confidence"
-    },
-    {
-      "fact_id": "fact_data_analytics_001",
-      "reason": "requires_proof_eligible_or_high_confidence"
-    },
-    {
-      "fact_id": "fact_data_analytics_002",
-      "reason": "requires_proof_eligible_or_high_confidence"
-    },
-    {
-      "fact_id": "fact_data_analytics_003",
-      "reason": "requires_proof_eligible_or_high_confidence"
-    },
-    {
-      "fact_id": "fact_data_analytics_004",
-      "reason": "requires_proof_eligible_or_high_confidence"
-    },
-    {
-      "fact_id": "fact_quant_hpc_004",
-      "reason": "requires_proof_eligible_or_high_confidence"
-    },
-    {
-      "fact_id": "fact_exec_001",
-      "reason": "requires_proof_eligible_or_high_confidence"
-    },
-    {
-      "fact_id": "fact_consulting_002",
       "reason": "requires_proof_eligible_or_high_confidence"
     }
   ],
   "per_section_target_counts": {
-    "competencies": 351,
+    "competencies": 364,
     "slalom_bullets": 14,
-    "unify_bullets": 46,
-    "ibm_bullets": 18,
+    "unify_bullets": 61,
+    "ibm_bullets": 29,
     "insurtech_bullets": 16,
-    "ey_bullets": 15,
+    "ey_bullets": 17,
     "slalom_narrative": 14,
-    "unify_narrative": 46,
-    "ibm_narrative": 18,
+    "unify_narrative": 61,
+    "ibm_narrative": 29,
     "insurtech_narrative": 16,
-    "ey_narrative": 15,
-    "executive_summary": 351,
-    "headline": 351
+    "ey_narrative": 17,
+    "executive_summary": 364,
+    "headline": 364
   },
-  "base_resume_path": "<REPO_ROOT>/.worktrees/feat_unblock_true_graph_hybrid_retrieval/resume_graph_engine/src/apps_rg/resume/base/amit_ayer_base_resume_v1.json",
-  "base_resume_digest": "b7410afc0d2f0f52be535297797d506d14432e6288b761cfc7dfe6b83b8ddd6d",
-  "base_resume_employment_atoms": 22,
-  "base_resume_skipped": [],
-  "base_resume_per_section_counts": {
-    "competencies": 22,
+  "bullet_slot_atoms": 21,
+  "bullet_slot_per_section_counts": {
+    "competencies": 21,
     "slalom_bullets": 4,
     "unify_bullets": 6,
     "ibm_bullets": 5,
     "insurtech_bullets": 3,
-    "ey_bullets": 4,
+    "ey_bullets": 3,
     "slalom_narrative": 4,
     "unify_narrative": 6,
     "ibm_narrative": 5,
     "insurtech_narrative": 3,
-    "ey_narrative": 4,
-    "executive_summary": 22,
-    "headline": 22
+    "ey_narrative": 3,
+    "executive_summary": 21,
+    "headline": 21
   },
-  "graph_bundle_atoms": 47,
-  "graph_supplemental_fact_atoms": 25,
-  "graph_skill_atoms": 219,
+  "graph_bundle_atoms": 51,
+  "graph_supplemental_fact_atoms": 1,
+  "graph_skill_atoms": 227,
+  "graph_skills_without_employer": [],
   "graph_per_section_counts": {
-    "competencies": 291,
+    "competencies": 279,
     "slalom_bullets": 10,
     "unify_bullets": 10,
     "ibm_bullets": 10,
@@ -194,32 +80,32 @@
     "ibm_narrative": 10,
     "insurtech_narrative": 12,
     "ey_narrative": 5,
-    "executive_summary": 291,
-    "headline": 291
+    "executive_summary": 279,
+    "headline": 279
   },
-  "ledger_eligible_atoms": 38,
-  "chunks_built": 351,
-  "upserted_count": 351,
-  "collection_count_after": 351,
+  "ledger_eligible_atoms": 64,
+  "chunks_built": 364,
+  "upserted_count": 364,
+  "collection_count_after": 364,
   "sparse_sidecar_built": true,
   "hydration_env": {
     "schema_version": "apps_rg.fact_vector_hydration_env.v1",
-    "chroma_path": "<REPO_ROOT>/.worktrees/feat_unblock_true_graph_hybrid_retrieval/resume_graph_engine/data/cache/chromadb",
+    "chroma_path": "<REPO_ROOT>/resume_graph_engine/data/cache/chromadb",
     "embedding_enabled": true,
     "embedding_model_id": "BAAI/bge-m3",
-    "embedding_model_path": "${HOME}/.cache/huggingface/hub/models--BAAI--bge-m3/snapshots/5617a9f61b028005a4858fdac845db406aefb181",
+    "embedding_model_path": "<HOME>/.cache/huggingface/hub/models--BAAI--bge-m3/snapshots/5617a9f61b028005a4858fdac845db406aefb181",
     "embedding_model_source": "pre_provisioned",
     "device": "mps",
     "allow_cpu": false,
     "applied_env": {
       "EMBEDDING_ENABLED": "true",
       "APPS_RG_EMBEDDING_ENABLED": "true",
-      "APPS_RG_EMBEDDING_MODEL_PATH": "${HOME}/.cache/huggingface/hub/models--BAAI--bge-m3/snapshots/5617a9f61b028005a4858fdac845db406aefb181"
+      "APPS_RG_EMBEDDING_MODEL_PATH": "<HOME>/.cache/huggingface/hub/models--BAAI--bge-m3/snapshots/5617a9f61b028005a4858fdac845db406aefb181"
     }
   },
   "hydration_runtime": {
     "schema_version": "apps_rg.fact_vector_hydration_runtime.v1",
-    "generated_at_utc": "2026-11-12T00:01:38.458819+00:00",
+    "generated_at_utc": "2026-12-25T15:59:34.357204+00:00",
     "status": "PASS",
     "block_code": "BLOCKED_FACT_VECTOR_HYDRATION_RUNTIME",
     "reasons": [],
@@ -236,7 +122,7 @@
     "torch_cuda_available": false,
     "cuda_device_name": "",
     "torch_mps_available": true,
-    "embedding_model_path": "${HOME}/.cache/huggingface/hub/models--BAAI--bge-m3/snapshots/5617a9f61b028005a4858fdac845db406aefb181",
+    "embedding_model_path": "<HOME>/.cache/huggingface/hub/models--BAAI--bge-m3/snapshots/5617a9f61b028005a4858fdac845db406aefb181",
     "embedding_model_path_present": true,
     "offline_model_required": true,
     "hf_hub_offline": true,
@@ -244,27 +130,27 @@
   },
   "hydration_lock": {
     "schema_version": "apps_rg.fact_vector_hydration_lock.v1",
-    "lock_path": "<REPO_ROOT>/.worktrees/feat_unblock_true_graph_hybrid_retrieval/resume_graph_engine/data/cache/chromadb/.apps_rg_fact_vector_hydration.lock",
+    "lock_path": "<REPO_ROOT>/resume_graph_engine/data/cache/chromadb/.apps_rg_fact_vector_hydration.lock",
     "status": "ACQUIRED",
     "block_code": "BLOCKED_FACT_VECTOR_HYDRATION_LOCK",
-    "lock_id": "5234858e0eaa401ca91883a434ddd9a8",
-    "acquired_at_utc": "2026-11-12T00:01:38.458868+00:00",
+    "lock_id": "63d4f4b4560f4c159f56899c7113b47d",
+    "acquired_at_utc": "2026-12-25T15:59:34.357875+00:00",
     "released": true,
     "reasons": [],
-    "pid": 30834,
-    "released_at_utc": "2026-11-12T00:01:43.331832+00:00"
+    "pid": 16299,
+    "released_at_utc": "2026-12-25T15:59:43.279977+00:00"
   },
   "chroma_snapshot": {
     "schema_version": "apps_rg.fact_vector_chroma_snapshot.v1",
-    "generated_at_utc": "2026-11-12T00:01:38.459150+00:00",
-    "source_path": "<REPO_ROOT>/.worktrees/feat_unblock_true_graph_hybrid_retrieval/resume_graph_engine/data/cache/chromadb",
+    "generated_at_utc": "2026-12-25T15:59:34.358113+00:00",
+    "source_path": "<REPO_ROOT>/resume_graph_engine/data/cache/chromadb",
     "status": "PASS",
-    "snapshot_path": "<REPO_ROOT>/.worktrees/feat_unblock_true_graph_hybrid_retrieval/resume_graph_engine/artifacts/apps_rg/c0/chroma_snapshots/fact_vectors_chroma_20261111_190138_1794441698459176000",
+    "snapshot_path": "<REPO_ROOT>/resume_graph_engine/artifacts/apps_rg/c0/chroma_snapshots/fact_vectors_chroma_20261225_105934_1798214374358157000",
     "reasons": []
   },
-  "reset_deleted_count": 0,
+  "reset_deleted_count": 351,
   "chunk_skipped": [],
-  "sparse_doc_count": 351,
-  "sparse_term_count": 4465,
-  "manifest_checksum": "13352db1439b85708834aae14d5d3e2046e4880087e8c5a6ab568b3bda46c28b"
+  "sparse_doc_count": 393,
+  "sparse_term_count": 5094,
+  "manifest_checksum": "74780899696c79d04a80b9b17417bc85b3b874d575fcfc6dc267f7f62e3ba274"
 }
