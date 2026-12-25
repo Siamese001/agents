@@ -3,10 +3,10 @@
   "external_rubric_id": "external_judge_rubric_v2",
   "external_rubric_sha256": "cee3eb227656f0fd09255f6dbd93d7aab3e7a38fbe2bb5e08f8c47eeb3bd6e91",
   "surface_rubric_id": "resume_exec_summary_human_rubric_v3",
-  "surface_rubric_sha256": "45179b0732e97fc5cd1709aae6cb290db3e3ea889b8ad8f31645c43b77cb0db8",
+  "surface_rubric_sha256": "ef21940bf6749fafbc2da20a5046794b487d493fefc75cabd5c1a094a866b6bb",
   "record_count": 0,
   "records": [],
   "quarantined_count": 0,
   "quarantined_records": [],
-  "store_digest": "d361b6afd6dc3221b7016c6f6ff19cfc5b4a39310fb806700b58d40925cf6706"
+  "store_digest": "c9ea8d15aff8ab50c67b2df34b100547ccf23a58a53bc9b4404ba7aaf059edfb"
 }
