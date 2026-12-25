@@ -230,7 +230,9 @@ def test_canonical_pipeline_e2e_across_three_jds(
     rendered_txt = txt_file.read_text(encoding="utf-8")
     assert company not in rendered_txt, "a resume names the role it targets, never the employer"
     assert role in rendered_txt
-    assert "https://github.com/Siamese001/" in rendered_txt.splitlines()[1]
+    headline = next(sec for sec in json.loads(spine_file.read_text(encoding="utf-8"))["sections"] if sec["section_id"] == "headline")
+    assert headline["l2_output_snapshot"]["headline_line"].count(" | ") == 2, "a lead and two proofs"
+    assert rendered_txt.splitlines()[1].split(" | ")[-1] == "github.com/Siamese001"
     assert "Boca Raton, FL" not in rendered_txt.splitlines()[1]
 
 
@@ -294,7 +296,7 @@ def test_brown_brown_resume_keeps_its_capability_rows_and_contact_line(tmp_path:
         briefing_text=(TARGETING_DIR / "brown_brown_svp_it_strategy_innovation_briefing.md").read_text(encoding="utf-8"),
     )
     bb_rendered = (bb_dir / FINAL_RESUME_OUTPUT_TXT).read_text(encoding="utf-8")
-    assert "https://github.com/Siamese001/" in bb_rendered.splitlines()[1]
+    assert bb_rendered.splitlines()[1].split(" | ")[-1] == "github.com/Siamese001"
     assert "Boca Raton, FL" not in bb_rendered.splitlines()[1]
     assert len([g for g in capability_groups() if g["category"] in bb_rendered]) == 6
     assert "Ernst & Young / Early Career Roles" in bb_rendered
