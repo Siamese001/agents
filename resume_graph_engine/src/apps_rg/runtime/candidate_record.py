@@ -4,7 +4,8 @@ The operator ruled on 12/23/2026 that the base résumé supplies only fixed deta
 details and links, education, certifications, and each job's employer, title, dates and location.
 What the candidate did, and every figure, comes from the career records: the approved role-episode
 bundles and their approved results. This module joins the two, so no writer reads an accomplishment
-from the base résumé.
+from the base résumé, with one exception the operator set on 12/25/2026: the Ernst & Young / early
+career job is stated with the base résumé's own bullets.
 
 It adds no approval list and no hold list of its own. A result is offered only when the shared
 approval check admits it (``_load_approved_metric_outcome_nodes``), and an IBM statement only when the
@@ -18,6 +19,7 @@ from typing import Any, Mapping
 
 from apps_rg.runtime.base_resume_employment import IDENTITY_FIELDS, employment_fact_id
 from apps_rg.runtime.contracts.metric_lexical_primitives import scan_ibm_held_figures
+from apps_rg.runtime.resume_resolution import EARLY_CAREER_EMPLOYMENT_ID
 
 CANDIDATE_RECORD_SCHEMA = "apps_rg.candidate_record.v1"
 _IBM_EMPLOYMENT_ID = "exp_ibm_001"
@@ -65,7 +67,7 @@ def _accomplishments_by_employment() -> dict[str, list[dict[str, Any]]]:
     return by_employment
 
 
-def _skills() -> list[dict[str, Any]]:
+def capability_groups() -> list[dict[str, Any]]:
     """The Skills section's capability groups and their display-ready terms, in registry order."""
     from apps_rg.runtime.sections.competency_capability_evidence import VISIBLE_GRAPH_SURFACE_TERM_OVERRIDES
     from apps_rg.runtime.sections.competency_capability_registry import get_bundle_by_id
@@ -92,6 +94,12 @@ def build_candidate_record(base_resume: Mapping[str, Any]) -> dict[str, Any]:
     if not jobs:
         raise CandidateRecordError("base resume has no employment entries")
     accomplishments = _accomplishments_by_employment()
+    accomplishments[EARLY_CAREER_EMPLOYMENT_ID] = [
+        {"fact_id": str(row["bullet_id"]), "text": str(row["text"]), "approved_results": []}
+        for job in jobs
+        if job.get("fact_id") == EARLY_CAREER_EMPLOYMENT_ID
+        for row in job.get("bullets") or ()
+    ]
     employment: list[dict[str, Any]] = []
     for job in jobs:
         rows = accomplishments.get(str(job.get("fact_id") or ""))
@@ -107,11 +115,16 @@ def build_candidate_record(base_resume: Mapping[str, Any]) -> dict[str, Any]:
         "header": dict(header),
         "facts": {
             "employment": employment,
-            "skills": _skills(),
+            "skills": capability_groups(),
             "education": list(facts.get("education") or ()),
             "certifications": list(facts.get("certifications") or ()),
         },
     }
 
 
-__all__ = ["CANDIDATE_RECORD_SCHEMA", "CandidateRecordError", "build_candidate_record"]
+__all__ = [
+    "CANDIDATE_RECORD_SCHEMA",
+    "CandidateRecordError",
+    "build_candidate_record",
+    "capability_groups",
+]

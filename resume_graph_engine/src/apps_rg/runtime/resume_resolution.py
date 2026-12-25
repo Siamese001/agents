@@ -84,6 +84,62 @@ def u0_inline_text_from_payload(resume_payload: dict[str, Any]) -> str:
     return _canonical_json(resume_payload)
 
 
+# What the base résumé supplies: who the candidate is, how to reach them, education, certifications and
+# where they worked. Accomplishments, figures, skills and role wording come from the career records.
+# One exception, by the operator's ruling of 12/25/2026: the Ernst & Young / early career job is printed
+# with the base résumé's own narrative and bullets.
+EARLY_CAREER_EMPLOYMENT_ID = "exp_early_career_001"
+EARLY_CAREER_WORDING_FIELDS: tuple[str, ...] = ("role_narrative", "bullets")
+BASE_RESUME_JOB_FIELDS: tuple[str, ...] = (
+    "fact_id",
+    "employer",
+    "title",
+    "location",
+    "start_date",
+    "end_date",
+    "is_current",
+)
+BASE_RESUME_FACT_FIELDS: tuple[str, ...] = ("employment", "education", "certifications")
+
+
+def fixed_details_only(document: dict[str, Any]) -> dict[str, Any]:
+    """``document`` with nothing under ``facts`` but the details the base résumé supplies.
+
+    The early career job also keeps its narrative and bullets, which the résumé prints as they are.
+
+    A document without a ``facts`` object is not a base résumé record and is returned as it is.
+    """
+    facts = document.get("facts")
+    if not isinstance(facts, dict):
+        return document
+    kept = {key: facts[key] for key in BASE_RESUME_FACT_FIELDS if key in facts}
+    if isinstance(kept.get("employment"), list):
+        kept["employment"] = [
+            {
+                field: job[field]
+                for field in BASE_RESUME_JOB_FIELDS
+                + (EARLY_CAREER_WORDING_FIELDS if job.get("fact_id") == EARLY_CAREER_EMPLOYMENT_ID else ())
+                if field in job
+            }
+            for job in kept["employment"]
+            if isinstance(job, dict)
+        ]
+    return {**document, "facts": kept}
+
+
+def base_resume_wording_for_comparison(*, repo_root: Path | None = None) -> dict[str, Any]:
+    """The whole active base résumé file, only to check that a draft does not copy its wording.
+
+    Never pass this to a writer, a judge or an assembler: they read :func:`load_lane_base_resume_json`.
+    """
+    path, _ref = _default_path_from_pointer(repo_root=repo_root or _repo_root())
+    raw, _disk_ref = _load_file_body(path)
+    document = build_canonical_resume_payload(raw).get("document")
+    if not isinstance(document, dict):
+        raise ResumeResolutionError(f"base resume is not a JSON object: {path}")
+    return document
+
+
 def _repo_root() -> Path:
     return repository_root(Path(__file__))
 
@@ -224,6 +280,8 @@ def resolve_resume_for_lanes(
         path_for_meta = path
 
     payload = build_canonical_resume_payload(raw)
+    if payload.get("material_kind") == "json":
+        payload = {**payload, "document": fixed_details_only(payload["document"])}
     digest = canonical_resume_digest(payload)
 
     doc: dict[str, Any] | None = None
@@ -357,9 +415,15 @@ __all__ = [
     "ResumeResolutionError",
     "ResumeSource",
     "ResolvedResume",
+    "BASE_RESUME_FACT_FIELDS",
+    "BASE_RESUME_JOB_FIELDS",
+    "EARLY_CAREER_EMPLOYMENT_ID",
+    "EARLY_CAREER_WORDING_FIELDS",
+    "base_resume_wording_for_comparison",
     "build_canonical_resume_payload",
     "canonical_resume_digest",
     "clear_resume_cache",
+    "fixed_details_only",
     "load_candidate_static_profile_json",
     "load_lane_base_resume_json",
     "resolve_resume_for_lanes",

@@ -5689,9 +5689,9 @@ def test_narrative_judge_packet_carries_role_header_and_every_allowed_fact() -> 
     assert "extra_field" not in rows["reb_unify_hyperscaler_joint_solution_architecture"]
     employment = rows["exp_unify_001"]["raw_chunk"]
     assert "SVP Engineering, Agentic AI Platforms at Unify Consulting" in employment
-    # The verified role narrative and mandate line reach the judge, so role-scope claims are checkable.
-    assert "financial institutions" in employment
-    assert "Mandate:" in employment
+    # The job's row is its fixed details; the base resume's narrative and mandate line prove nothing.
+    assert "financial institutions" not in employment
+    assert "Mandate:" not in employment
 
 
 def test_derived_narrative_row_rebuilds_evidence_from_its_own_root() -> None:

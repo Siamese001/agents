@@ -10,6 +10,7 @@ from enum import Enum
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+from infrastructure.config.base_resume_contact import load_base_resume_contact
 from infrastructure.config.base_resume_reader import base_resume_fingerprint, load_base_resume
 from infrastructure.config.career_record_reader import CareerRecordError, career_records_fingerprint, load_career_records
 from infrastructure.config.env_loader import get_env_str
@@ -383,6 +384,10 @@ PROFILE_FILE_KEYS: frozenset[str] = frozenset(
     {"schema_version", "candidate_id", "full_name", "name", "target_title", "key_competencies", "linkedin_url", "linkedin",
      "github_url", "github", "phone", "email", "location", "career_record_ids"}
 )
+# The base resume header is the one place the sender's own contact details are kept.
+_CONTACT_FILE_KEYS: frozenset[str] = frozenset(
+    {"linkedin_url", "linkedin", "github_url", "github", "phone", "email", "location"}
+)
 _NEVER_STATED_BY_CALLERS: frozenset[str] = frozenset(
     {"verified_facts", "current_title", "current_employer", "executive_summary"}
 )
@@ -394,7 +399,7 @@ def require_only_known_sender_keys(data: Dict[str, Any], allowed: frozenset[str]
     if extra:
         raise CareerRecordError(
             f"{where} may not state {', '.join(extra)} for the sender. The sender's facts come only from the "
-            f"career records: list career_record_ids instead. Titles and employers come "
+            f"career records: list career_record_ids instead. Titles, employers and contact details come "
             f"from the base resume. Allowed keys: {', '.join(sorted(allowed))}."
         )
 
@@ -402,9 +407,9 @@ def require_only_known_sender_keys(data: Dict[str, Any], allowed: frozenset[str]
 class CandidateProfileLoader:
     """Authoritative loader for candidate profiles.
 
-    The profile file holds contact details, competencies and the career record ids outreach may
-    use. Facts are read from the approved career records; the base resume supplies only the job behind each
-    one (employer, title, dates).
+    The profile file holds the career record ids outreach may use. Facts are read from the approved
+    career records; the base resume supplies the sender's name and contact details and the job behind each
+    fact (employer, title, dates).
     """
 
     _lock = threading.Lock()
@@ -452,9 +457,23 @@ class CandidateProfileLoader:
         require_only_known_sender_keys(data, PROFILE_FILE_KEYS, "The candidate profile file")
         facts = cls._facts_from_career_records(data.get("career_record_ids"))
         current_job = load_base_resume().current_job
+        contact = load_base_resume_contact()
+        full_name = str(data.get("full_name") or data.get("name") or contact.full_name)
+        own_details: Dict[str, str] = {}
+        if _plain_words(full_name) == _plain_words(contact.full_name):
+            require_only_known_sender_keys(
+                data, PROFILE_FILE_KEYS - _CONTACT_FILE_KEYS, "The candidate profile file"
+            )
+            own_details = {
+                "linkedin_url": contact.linkedin_url,
+                "github_url": contact.github_url,
+                "phone": contact.phone,
+                "email": contact.email,
+                "location": contact.location,
+            }
         profile_data: Dict[str, Any] = {
             "candidate_id": str(data.get("candidate_id", "cand_exec")),
-            "full_name": str(data.get("full_name") or data.get("name") or "Executive Candidate"),
+            "full_name": full_name,
             "target_title": str(data.get("target_title") or ""),
             "current_title": current_job.title,
             "current_employer": current_job.employer,
@@ -466,6 +485,7 @@ class CandidateProfileLoader:
             "phone": str(data.get("phone") or ""),
             "email": str(data.get("email") or ""),
             "location": str(data.get("location") or ""),
+            **own_details,
         }
         if overrides:
             stated = sorted(k for k in _NEVER_STATED_BY_CALLERS if overrides.get(k))

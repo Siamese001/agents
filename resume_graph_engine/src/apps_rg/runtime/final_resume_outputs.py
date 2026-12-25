@@ -13,7 +13,8 @@ from typing import Any
 from xml.etree import ElementTree
 
 from apps_rg.runtime.section_display_labels import ALLOWED_COMPETENCIES_HEADINGS, ENGINEERING_PLATFORM_COMPETENCIES_HEADING
-from apps_rg.runtime.assembly.competencies_display import csuite_capability_display_rows
+from apps_rg.runtime.candidate_record import capability_groups
+from apps_rg.runtime.resume_resolution import fixed_details_only
 from apps_rg.runtime.assembly.full_resume_text import (
     BASE_ROLE_HEADER_KEYS, base_role_header_lines_from_final_resume, base_role_headers_from_final_resume,
     flatten_final_resume_to_text, format_cert, format_edu, rendered_resume_section_order,
@@ -93,7 +94,7 @@ def _base_resume_path(repo_root: Path | None) -> Path:
 
 
 def _load_base_resume(repo_root: Path | None) -> dict[str, Any]:
-    return _load_json(_base_resume_path(repo_root))
+    return fixed_details_only(_load_json(_base_resume_path(repo_root)))
 
 
 def _json_dumps(value: Any) -> str:
@@ -685,10 +686,17 @@ def _synthesize_live_graph_section_snapshots(
         exec_sentences += endings[: max(0, EXEC_SUMMARY_MIN_SENTENCES - len(exec_sentences))]
     exec_summary_text = " ".join(exec_sentences)
 
-    cap_rows = csuite_capability_display_rows(base)
+    # The plan's own families lead, in its order; the remaining groups fill the six rows.
+    selected_families = [f"ccb_{family}" for family in comp_plan.get("selected_competency_families") or ()]
+    groups = sorted(
+        capability_groups(),
+        key=lambda group: selected_families.index(group["fact_id"])
+        if group["fact_id"] in selected_families
+        else len(selected_families),
+    )
     comp_categories = [
-        {"category_label": label, "terms": [{"text": summary}]}
-        for label, summary in cap_rows
+        {"category_label": group["category"], "terms": [{"text": term} for term in group["terms"]]}
+        for group in groups[:6]
     ]
 
     def _lane_bullets_and_narrative(bullet_sec: str, narr_sec: str) -> tuple[dict[str, Any], dict[str, Any]]:

@@ -66,8 +66,18 @@ def base_resume_employment_bullet_fingerprints(
     *,
     employment_fact_id: str,
 ) -> frozenset[str]:
-    """Normalized base-resume bullet bodies for one employment block (comparison only)."""
+    """Normalized base-resume bullet bodies for one employment block (comparison only).
+
+    A lane's base résumé carries no bullets for a job a writer words, so they are read from the file.
+    """
     facts_obj = base_resume.get("facts", base_resume)
+    if isinstance(facts_obj, dict) and any(
+        isinstance(emp, dict) and emp.get("fact_id") == employment_fact_id and not emp.get("bullets")
+        for emp in facts_obj.get("employment") or []
+    ):
+        from apps_rg.runtime.resume_resolution import base_resume_wording_for_comparison
+
+        facts_obj = base_resume_wording_for_comparison().get("facts")
     if not isinstance(facts_obj, dict):
         return frozenset()
     for emp in facts_obj.get("employment") or []:

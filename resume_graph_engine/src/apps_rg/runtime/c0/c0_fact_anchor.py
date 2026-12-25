@@ -15,7 +15,6 @@ from apps_rg.runtime.contracts.metric_lexical_primitives import (
     WORD_TOKEN_RE as _WORD_TOKEN_RE,
     extract_content_word_stems,
     extract_numeric_tokens,
-    scan_ibm_held_figures,
     stem_token as _stem_token,
 )
 from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
@@ -23,6 +22,7 @@ from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     BULLET_PROOF_TEXT_KEY,
     BULLET_SIBLING_FIGURES_KEY,
 )
+from apps_rg.runtime.resume_resolution import fixed_details_only
 
 _BUNDLE_FILES: tuple[tuple[str, str], ...] = (
     ("slalom", "slalom_role_episode_bundles.json"),
@@ -829,7 +829,7 @@ def _load_full_judge_evidence_corpora(
 
     try:
         base_path = resolve_apps_rg_path(repo_root, "resume", "base", "amit_ayer_base_resume_v1.json")
-        base_doc = json.loads(base_path.read_text(encoding="utf-8"))
+        base_doc = fixed_details_only(json.loads(base_path.read_text(encoding="utf-8")))
         emp_list = base_doc.get("facts", base_doc).get("employment") or []
         for emp in emp_list:
             if isinstance(emp, Mapping):
@@ -1054,17 +1054,8 @@ def _build_hydrated_fact_row(
         window = str(emp.get("time_window") or "").strip()
         if not window and (emp.get("start_date") or emp.get("end_date")):
             window = f"{emp.get('start_date') or ''} to {emp.get('end_date') or 'present'}".strip()
-        # A mandate line that states a held IBM figure (shared held-figure predicate) is left out.
-        mandate_line = str(emp.get("mandate_line") or "")
-        summary = _join_unique_prose(
-            [
-                emp.get("summary") or emp.get("role_summary") or emp.get("narrative") or emp.get("role_narrative"),
-                None if scan_ibm_held_figures(mandate_line) else mandate_line,
-            ]
-        )
         header_desc = " ".join(p for p in (title, f"at {employer}" if employer else "", f"({window})" if window else "") if p).strip()
-        claim_text = summary or header_desc or fid
-        raw_chunk = _join_unique_prose([header_desc, summary])
+        claim_text = raw_chunk = header_desc or fid
         if compact_schema:
             return {
                 "fact_id": fid,

@@ -28,7 +28,7 @@ from apps_rg.runtime.c0.c02_evidence_fetch import (
     _atom_from_ledger_row,
     _atom_from_manifest_row,
 )
-from apps_rg.runtime.fact_vectors_bootstrap import build_base_resume_employment_atoms
+from apps_rg.runtime.fact_vectors_bootstrap import build_bullet_slot_atoms
 
 ROOT = Path(__file__).resolve().parents[4]
 ENGINE_ROOT = Path(__file__).resolve().parents[3]
@@ -159,8 +159,8 @@ def test_skills_by_career_phase_retrieval_and_assertion_support(sqlite_conn: sql
 
 def test_fact_vector_bootstrap_career_phase_lineage() -> None:
     """Test 4: Fact vector atoms are grounded in career phase lineage and graph employment nodes."""
-    atoms, summary = build_base_resume_employment_atoms(repo_root=ENGINE_ROOT)
-    assert len(atoms) > 0, "Expected base resume employment atoms"
+    atoms, _summary = build_bullet_slot_atoms(repo_root=ENGINE_ROOT)
+    assert len(atoms) > 0, "Expected bullet slot atoms"
 
     for atom in atoms:
         refs = atom.get("career_phase_refs")

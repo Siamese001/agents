@@ -3,13 +3,12 @@
 from __future__ import annotations
 
 import json
-import re
 from pathlib import Path
 from typing import Any
 
 import pytest
 
-from apps_rg.runtime.assembly.competencies_display import csuite_capability_display_rows
+from apps_rg.runtime.candidate_record import capability_groups
 from apps_rg.runtime.assembly.full_resume_text import (
     format_cert,
     format_edu,
@@ -27,7 +26,6 @@ from apps_rg.runtime.run_output_contract import (
     FINAL_RESUME_DOCX_RELPATH,
     FINAL_RESUME_OUTPUT_TXT,
 )
-from apps_rg.runtime.sections.competencies_rigor import CSUITE_CAPABILITY_CATEGORY_LABELS
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 RG_SRC_ROOT = REPO_ROOT / "resume_graph_engine" / "src"
@@ -113,11 +111,6 @@ def test_canonical_competency_rows_and_role_Consolidation(tmp_path: Path) -> Non
         "Ernst & Young / Early Career Roles",
     )
 
-    base = _load_base_resume()
-    cap_rows = csuite_capability_display_rows(base)
-    assert len(cap_rows) == 6
-    assert tuple(label for label, _ in cap_rows) == CSUITE_CAPABILITY_CATEGORY_LABELS
-
     contract = emit_final_resume_product_outputs(
         tmp_path,
         repo_root=RG_SRC_ROOT,
@@ -152,8 +145,11 @@ def test_canonical_competency_rows_and_role_Consolidation(tmp_path: Path) -> Non
 
     early_bullets = [ln for ln in early_block.splitlines() if ln.strip().startswith("\u2022")]
     assert len(early_bullets) == 4
-    assert "Solvency II and AG43" in early_block
     assert "multi-Greek hedging" in early_block
+    for figure in ("$15M", "40%", "12%"):  # this section prints the base resume's own bullets
+        assert figure in early_block
+    printed = [g["category"] for g in capability_groups() if g["category"] in rendered]
+    assert len(printed) == 6
 
 
 def test_canonical_education_and_certification_formatters() -> None:
@@ -286,7 +282,7 @@ def test_canonical_exec_summary_passes_the_summary_gates(
 
 
 
-def test_brown_brown_resume_keeps_its_insurance_rows_and_contact_line(tmp_path: Path) -> None:
+def test_brown_brown_resume_keeps_its_capability_rows_and_contact_line(tmp_path: Path) -> None:
     bb_dir = tmp_path / "bb"
     emit_final_resume_product_outputs(
         bb_dir,
@@ -300,9 +296,7 @@ def test_brown_brown_resume_keeps_its_insurance_rows_and_contact_line(tmp_path: 
     bb_rendered = (bb_dir / FINAL_RESUME_OUTPUT_TXT).read_text(encoding="utf-8")
     assert "https://github.com/Siamese001/" in bb_rendered.splitlines()[1]
     assert "Boca Raton, FL" not in bb_rendered.splitlines()[1]
-    for label, _summary in csuite_capability_display_rows(_load_base_resume()):
-        assert label in bb_rendered
-    assert "Solvency II and AG43" in bb_rendered
+    assert len([g for g in capability_groups() if g["category"] in bb_rendered]) == 6
     assert "Ernst & Young / Early Career Roles" in bb_rendered
     assert "\nHEADLINE\n" not in f"\n{bb_rendered}\n"
 

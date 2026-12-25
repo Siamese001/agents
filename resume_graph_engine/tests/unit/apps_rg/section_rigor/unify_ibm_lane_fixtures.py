@@ -113,10 +113,12 @@ def unify_bullets_parsed_from_mock() -> tuple[dict[str, Any], set[str]]:
         extract_unify_employment,
         load_base_resume,
     )
+    from apps_rg.runtime.resume_resolution import base_resume_wording_for_comparison
     from apps_rg.runtime.sections.unify_bullets_graph_evidence import TRACK_RANKED_SELECTION_METHOD
 
-    base, path, base_hash = load_base_resume()
-    header, facts, allowed = extract_unify_employment(base)
+    _base, path, base_hash = load_base_resume()
+    # Offline sample wording only: a run's own facts come from the career records.
+    header, facts, allowed = extract_unify_employment(base_resume_wording_for_comparison())
     plan = build_selected_fact_plan(facts)
     plan["selection_method"] = TRACK_RANKED_SELECTION_METHOD
     rp = build_runtime_payload(
@@ -145,15 +147,15 @@ def unify_bullets_parsed_from_mock() -> tuple[dict[str, Any], set[str]]:
 
 
 def ibm_bullets_parsed_from_mock() -> tuple[dict[str, Any], set[str]]:
-    from apps_rg.runtime.resume_resolution import load_lane_base_resume_json
+    from apps_rg.runtime.resume_resolution import base_resume_wording_for_comparison
     from apps_rg.runtime.sections.ibm_bullets_lane import (
         build_mock_output,
         extract_ibm_employment,
     )
     from apps_rg.runtime.validators.ibm_bullets_x2 import IBM_BULLET_IDS
 
-    base, _path, _digest = load_lane_base_resume_json(repo_root=REPO)
-    _hdr, facts, allowed = extract_ibm_employment(base)
+    # Offline sample wording only: a run's own facts come from the career records.
+    _hdr, facts, allowed = extract_ibm_employment(base_resume_wording_for_comparison())
     rp = {
         "selected_fact_plan": {"facts": facts},
         "jd_alignment": {"targeting_only": True},

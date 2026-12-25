@@ -12,7 +12,7 @@ import apps_rg.bare_pipeline as bare_pipeline
 import apps_rg.runtime.candidate_record as candidate_record
 from apps_rg.runtime.candidate_record import CandidateRecordError, build_candidate_record
 from apps_rg.runtime.contracts.metric_lexical_primitives import scan_ibm_held_figures
-from apps_rg.runtime.resume_resolution import load_lane_base_resume_json
+from apps_rg.runtime.resume_resolution import EARLY_CAREER_EMPLOYMENT_ID, base_resume_wording_for_comparison
 from apps_rg.runtime.sections.role_episode_bundle_registry import (
     ROLE_EPISODE_BUNDLE_DIR,
     load_role_episode_bundle_doc,
@@ -24,13 +24,14 @@ FIXED_JOB_FIELDS = ("employer", "title", "location", "start_date", "end_date")
 
 @pytest.fixture()
 def base_resume() -> dict:
-    base, _path, _digest = load_lane_base_resume_json(source_resume_ref=None, repo_root=None)
-    return copy.deepcopy(base)
+    return copy.deepcopy(base_resume_wording_for_comparison())
 
 
 def _mark_every_accomplishment(base: dict) -> dict:
     """Put a marker in every base résumé field the operator ruled out as a source."""
     for job in base["facts"]["employment"]:
+        if job["fact_id"] == EARLY_CAREER_EMPLOYMENT_ID:
+            continue  # the one job the operator has the résumé word from the base résumé
         for field in ("mandate_line", "role_narrative", "capsule_bullet", "earlier_quantitative_foundation"):
             job[field] = f"{MARK} {field}"
         for bullet in job["bullets"]:
@@ -55,6 +56,17 @@ def test_no_base_resume_accomplishment_reaches_the_record(base_resume: dict) -> 
     marked = build_candidate_record(_mark_every_accomplishment(base_resume))
     assert MARK not in json.dumps(marked)
     assert marked == plain
+
+
+def test_the_early_career_job_is_stated_with_the_base_resume_bullets(base_resume: dict) -> None:
+    def early(document: dict) -> dict:
+        return next(j for j in document["facts"]["employment"] if j["fact_id"] == EARLY_CAREER_EMPLOYMENT_ID)
+
+    stated = [row["text"] for row in early(build_candidate_record(base_resume))["bullets"]]
+    assert stated == [bullet["text"] for bullet in early(base_resume)["bullets"]]
+    early(base_resume)["bullets"] = []
+    with pytest.raises(CandidateRecordError, match="does not supply accomplishments"):
+        build_candidate_record(base_resume)
 
 
 def test_every_result_offered_is_approved_and_no_ibm_statement_holds_a_held_figure(base_resume: dict) -> None:
