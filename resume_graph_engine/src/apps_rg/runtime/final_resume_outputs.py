@@ -16,6 +16,7 @@ from apps_rg.runtime.section_display_labels import ALLOWED_COMPETENCIES_HEADINGS
 from apps_rg.runtime.candidate_record import capability_groups
 from apps_rg.runtime.resume_resolution import fixed_details_only
 from apps_rg.runtime.assembly.full_resume_text import (
+    CONTACT_FIELDS,
     BASE_ROLE_HEADER_KEYS, base_role_header_lines_from_final_resume, base_role_headers_from_final_resume,
     flatten_final_resume_to_text, format_cert, format_edu, rendered_resume_section_order,
 )
@@ -199,7 +200,7 @@ def _fallback_final_resume_blob(run_root: Path, repo_root: Path | None) -> dict[
         "generated_at_utc": _utc_now(),
         "candidate_identity": {
             "candidate_name": header.get("name") or base.get("candidate_name") or "Candidate",
-            "header_contact": {key: header.get(key) for key in ("phone", "email", "linkedin", "github", "location") if header.get(key)},
+            "header_contact": {key: header.get(key) for key in CONTACT_FIELDS if header.get(key)},
         },
         "sections": generated_sections + locked_sections,
         "locked_copy_invariants": {
@@ -548,6 +549,7 @@ def _synthesize_live_graph_section_snapshots(
         EXEC_SUMMARY_MECHANICAL_OPENERS,
         EXEC_SUMMARY_MIN_SENTENCES,
         check_exec_summary_meta_filler_patterns,
+        check_exec_summary_no_credential_dump,
         check_exec_summary_no_mechanism_inventory,
     )
 
@@ -585,6 +587,7 @@ def _synthesize_live_graph_section_snapshots(
     # The summary names only the credentials its own gate allows; vendor certifications stay in the
     # headline and the certifications block.
     from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
+        HEADLINE_SEGMENT_COUNT,
         filter_executive_summary_credential_elevation_ids,
         strip_executive_summary_aws_cert_text,
     )
@@ -596,22 +599,23 @@ def _synthesize_live_graph_section_snapshots(
     role_label = str(target_role or "Enterprise AI & Technology Executive").strip()
     headline_rows = by_section.get("headline") or []
     headline_pillars: list[str] = []
-    for row in headline_rows[:3]:
+    pillar_count = HEADLINE_SEGMENT_COUNT - 1  # the role label leads
+    for row in headline_rows[:pillar_count]:
         theme = str(row.get("root_bundle_theme") or row.get("skill_label") or "").strip()
         if theme:
             short = theme.split(",")[0].split("—")[0].strip()
             if short and short not in headline_pillars:
                 headline_pillars.append(short[:48])
     if elevated_creds and not any(c.lower() in " ".join(headline_pillars).lower() for c in elevated_creds):
-        if len(headline_pillars) >= 3:
+        if len(headline_pillars) >= pillar_count:
             headline_pillars[-1] = elevated_creds[0]
         else:
             headline_pillars.append(elevated_creds[0])
-    while len(headline_pillars) < 3:
+    while len(headline_pillars) < pillar_count:
         for default_p in ("Governed Agentic AI Platforms", "Cloud Modernization & P&L Scale", "Quantitative Risk & FSA Foundation"):
-            if default_p not in headline_pillars and len(headline_pillars) < 3:
+            if default_p not in headline_pillars and len(headline_pillars) < pillar_count:
                 headline_pillars.append(default_p)
-    headline_line = " | ".join([role_label, *headline_pillars[:3]])
+    headline_line = " | ".join([role_label, *headline_pillars[:pillar_count]])
 
     # Build 3-era Executive Summary live from sealed executive_summary assignments (zero hardcoded HOLD figures).
     exec_rows = sorted(
@@ -679,8 +683,11 @@ def _synthesize_live_graph_section_snapshots(
         # The best-matched work whose sentence the summary's own wording checks accept comes first.
         endings = [text for row in closers if (text := _summary_sentence(len(exec_rows), row, closing=True))]
         endings.sort(
+            # The credential check reads a sentence by its place in the summary, so it sees the whole text.
             key=lambda text: not (
-                check_exec_summary_meta_filler_patterns(text)[0] and check_exec_summary_no_mechanism_inventory(text)[0]
+                check_exec_summary_meta_filler_patterns(text)[0]
+                and check_exec_summary_no_mechanism_inventory(text)[0]
+                and check_exec_summary_no_credential_dump(" ".join([*exec_sentences, text]))[0]
             )
         )
         exec_sentences += endings[: max(0, EXEC_SUMMARY_MIN_SENTENCES - len(exec_sentences))]
@@ -833,7 +840,7 @@ def _ensure_jd_tailored_final_resume_json(
         },
         "candidate_identity": {
             "candidate_name": header.get("name") or base.get("candidate_name") or "Candidate",
-            "header_contact": {k: header.get(k) for k in ("phone", "email", "linkedin", "github", "location") if header.get(k)},
+            "header_contact": {k: header.get(k) for k in CONTACT_FIELDS if header.get(k)},
         },
         "sections": generated_sections + locked_sections,
         "locked_copy_invariants": {

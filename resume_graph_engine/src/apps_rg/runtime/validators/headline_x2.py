@@ -1,4 +1,4 @@
-"""Deterministic X2 gates for headline runtime slice (Value-Prop Lead | X | Y | Z)."""
+"""Deterministic X2 gates for headline runtime slice (Value-Prop Lead | X | Y)."""
 from __future__ import annotations
 
 import json
@@ -22,6 +22,15 @@ from apps_rg.runtime.validators.executive_summary_x2 import (
 from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     APPROVED_HEADLINE_SENIORITY_PREFIXES,
     HEADLINE_EXECUTIVE_ABSTRACTION_RE,
+    HEADLINE_LEAD_MAX_WORDS,
+    HEADLINE_LEAD_MIN_WORDS,
+    HEADLINE_NO_HYPHEN_RULE,
+    HEADLINE_PILLAR_MAX_WORDS,
+    HEADLINE_PILLAR_MIN_WORDS,
+    HEADLINE_PIPE_SEPARATORS,
+    HEADLINE_SEGMENT_COUNT,
+    headline_hyphenated_words,
+    headline_words,
     HEADLINE_PILLAR_FRAME_WORDS,
     HEADLINE_PILLAR_GENERIC_ONLY_MIN_SUPPORTED_WORDS,
     HEADLINE_PILLAR_GROUNDING_EVIDENCE_FIELDS,
@@ -30,6 +39,7 @@ from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
 )
 from apps_rg.runtime.contracts.stopword_vocab_ssot import HEADLINE_GROUNDING_FUNCTION_WORDS
 from apps_rg.runtime.sections.section_product_shape_ssot import (
+    HEADLINE_MAX_CHARS,
     HEADLINE_WORD_MAX,
     HEADLINE_WORD_MIN,
 )
@@ -257,7 +267,7 @@ _HEADLINE_REPEATED_POSITIONING_STEMS: dict[str, frozenset[str]] = {
 
 
 def headline_segment_theme_overlap_issues(segments: list[str]) -> list[str]:
-    """Flag repeated high-signal theme families across X/Y/Z headline segments."""
+    """Flag repeated high-signal theme families across X/Y headline segments."""
     issues: list[str] = []
     family_segments: dict[str, list[str]] = {}
     token_segments: dict[str, list[int]] = {}
@@ -434,7 +444,7 @@ def repair_headline_segment_citations_for_grounding(
     allowed_fact_ids: set[str] | None = None,
     allowed_fact_packet: Any = None,
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
-    """Re-cite each X/Y/Z segment to the facts in selected_fact_plan whose claim_text shares
+    """Re-cite each X/Y segment to the facts in selected_fact_plan whose claim_text shares
     the most content nouns with the segment. Closes Bug:HeadlineSegmentMiscitationByPROVIDER_MODEL
     (Brown SVP full_resume_01b4989c296a — PROVIDER_MODEL cited fact_quant_hpc_002 for "Microservices
     Telemetry" which shares zero content nouns, while fact_engineering_platform_005
@@ -450,9 +460,9 @@ def repair_headline_segment_citations_for_grounding(
     if not h:
         return list(claim_ledger or []), receipt
     parts = [p.strip() for p in h.split(" | ")]
-    if len(parts) < 4:
+    if len(parts) < HEADLINE_SEGMENT_COUNT:
         return list(claim_ledger or []), receipt
-    xyz = parts[1:4]
+    xyz = parts[1:HEADLINE_SEGMENT_COUNT]
 
     fact_text_map = _extract_plan_fact_text_map(
         parsed_output,
@@ -584,9 +594,9 @@ def recite_canonical_segments_to_bundle_facts(
     if not h or not bundle_index:
         return list(claim_ledger or []), receipt
     parts = [p.strip() for p in h.split(" | ")]
-    if len(parts) < 4:
+    if len(parts) < HEADLINE_SEGMENT_COUNT:
         return list(claim_ledger or []), receipt
-    xyz_keys = {p.strip().lower() for p in parts[1:4]}
+    xyz_keys = {p.strip().lower() for p in parts[1:HEADLINE_SEGMENT_COUNT]}
     pool = {str(f).strip() for f in (allowed_fact_ids or set()) if str(f).strip()}
 
     new_rows: list[dict[str, Any]] = []
@@ -657,7 +667,7 @@ def check_headline_xyz_literal_grounding(
     positioning_bundles: list[dict[str, Any]] | None = None,
     allowed_fact_ids: set[str] | None = None,
 ) -> tuple[bool, dict[str, Any], str | None]:
-    """Each X/Y/Z phrase must be grounded in its cited evidence.
+    """Each X/Y phrase must be grounded in its cited evidence.
 
     Two grounding proofs are accepted, in priority order:
 
@@ -682,9 +692,9 @@ def check_headline_xyz_literal_grounding(
     if not h:
         return False, {"reason": "empty_headline"}, "headline_line empty; cannot check grounding."
     parts = [p.strip() for p in h.split(" | ")]
-    if len(parts) < 4:
-        return True, {"reason": "skipped_not_four_segments"}, None  # other gate covers shape
-    xyz = parts[1:4]
+    if len(parts) < HEADLINE_SEGMENT_COUNT:
+        return True, {"reason": "skipped_wrong_segment_count"}, None  # other gate covers shape
+    xyz = parts[1:HEADLINE_SEGMENT_COUNT]
 
     bundle_index = _positioning_bundle_grounding_index(positioning_bundles)
     pool = {str(f).strip() for f in (allowed_fact_ids or set()) if str(f).strip()}
@@ -835,7 +845,7 @@ def pillar_names_something_specific(pillar: str) -> bool:
 def check_headline_pillar_statement_binding(
     *, headline_line: str, claim_ledger: list[dict[str, Any]], allowed_fact_packet: Any
 ) -> tuple[bool, dict[str, Any], str | None]:
-    """Each X/Y/Z pillar names the one verified statement it comes from (``statement_id``).
+    """Each X/Y pillar names the one verified statement it comes from (``statement_id``).
 
     The statement must be one the headline judges read, state delivered work (not a capability
     label), belong to a fact the row cites, and hold most of the pillar's content words. A pillar
@@ -850,15 +860,15 @@ def check_headline_pillar_statement_binding(
     )
 
     parts = [p.strip() for p in str(headline_line or "").split(" | ")]
-    if len(parts) < 4:
-        return True, {"reason": "skipped_not_four_segments"}, None
+    if len(parts) < HEADLINE_SEGMENT_COUNT:
+        return True, {"reason": "skipped_wrong_segment_count"}, None
     by_id = statement_ids(judge_evidence_statements(attach_episode_evidence(allowed_fact_packet)))
     rows = {
         str(r.get("claim_text") or "").strip().lower(): r for r in claim_ledger or [] if isinstance(r, dict)
     }
     per_segment: list[dict[str, Any]] = []
     failures: list[str] = []
-    for seg in parts[1:4]:
+    for seg in parts[1:HEADLINE_SEGMENT_COUNT]:
         row = rows.get(seg.lower()) or {}
         sid = str(row.get(HEADLINE_PILLAR_STATEMENT_KEY) or "").strip()
         statement = by_id.get(sid)
@@ -923,19 +933,37 @@ def headline_executive_abstraction_report(headline_line: str) -> dict[str, Any]:
     """Return the exact executive-abstraction observation used by X2."""
 
     parts = [part.strip() for part in str(headline_line or "").split(" | ")]
-    if len(parts) != 4:
+    if len(parts) != HEADLINE_SEGMENT_COUNT:
         return {
             "skipped": True,
-            "reason": "skipped_not_four_segments",
+            "reason": "skipped_wrong_segment_count",
             "display_tier": "executive_positioning",
             "segments_missing_executive_abstraction": [],
         }
-    return _headline_display_policy_report(parts[1:4])
+    return _headline_display_policy_report(parts[1:HEADLINE_SEGMENT_COUNT])
 
 
 def headline_word_count(headline: str) -> int:
-    flat = re.sub(r"\|", " ", headline.strip())
-    return len([w for w in flat.split() if w.strip()])
+    """Words of the line; pipes are not words and a hyphenated pair is two."""
+    return len(headline_words(headline))
+
+
+def headline_shape_issues(headline_line: str) -> list[str]:
+    """What a draft or a rewrite must fix before it is judged: the shape the final gates enforce."""
+    h = (headline_line or "").strip()
+    words = headline_word_count(h)
+    issues: list[str] = []
+    if h.count(" | ") != HEADLINE_PIPE_SEPARATORS:
+        issues.append(f"segments={len(h.split(' | '))} (exactly {HEADLINE_SEGMENT_COUNT} needed)")
+    if not has_valid_headline_prefix(h):
+        issues.append("the first segment is not an accepted value-proposition lead")
+    if not HEADLINE_WORD_MIN <= words <= HEADLINE_WORD_MAX:
+        issues.append(f"word_count={words} (allowed {HEADLINE_WORD_MIN}-{HEADLINE_WORD_MAX})")
+    if len(h) > HEADLINE_MAX_CHARS:
+        issues.append(f"characters={len(h)} (max {HEADLINE_MAX_CHARS})")
+    if hyphenated := headline_hyphenated_words(h):
+        issues.append(f"hyphenated words {hyphenated}: {HEADLINE_NO_HYPHEN_RULE}")
+    return issues
 
 
 def validate_raw_headline_claim_ledger(parsed: dict[str, Any] | None) -> tuple[bool, str, Any]:
@@ -989,8 +1017,8 @@ def headline_runtime_self_check_truth(
     wc = headline_word_count(h)
     sep = " | "
     sep_count = h.count(sep)
-    parts = [p.strip() for p in h.split(sep)] if sep_count >= 3 else []
-    segment_count = len(parts) if sep_count == 3 else 0
+    parts = [p.strip() for p in h.split(sep)] if sep_count >= HEADLINE_PIPE_SEPARATORS else []
+    segment_count = len(parts) if sep_count == HEADLINE_PIPE_SEPARATORS else 0
     fixed_prefix = has_valid_headline_prefix(h)
     tc = (target_company or "").strip().lower()
     tc_bad = bool(tc) and len(tc) >= 6 and tc in hl_lower
@@ -1012,7 +1040,7 @@ def headline_runtime_self_check_truth(
 
 
 def _headline_display_policy_report(segments: list[str]) -> dict[str, Any]:
-    """Classify X/Y/Z display labels against the executive-positioning headline policy."""
+    """Classify X/Y display labels against the executive-positioning headline policy."""
     rows: list[dict[str, Any]] = []
     standalone_vendor_architecture: list[str] = []
     missing_abstraction: list[str] = []
@@ -1137,84 +1165,76 @@ def run_headline_x2_gates(
 
     _sep = " | "
     pipe_ok = False
-    four_segments_present = False
+    segments_present = False
     pipe_reason = None
-    if h.count(_sep) != 3:
-        pipe_reason = f'must have exactly three {_sep!r} separators (four segments)'
+    if h.count(_sep) != HEADLINE_PIPE_SEPARATORS:
+        pipe_reason = f'must have exactly {HEADLINE_PIPE_SEPARATORS} {_sep!r} separators ({HEADLINE_SEGMENT_COUNT} segments)'
     else:
         parts = [p.strip() for p in h.split(_sep)]
-        if len(parts) != 4 or not all(parts):
-            pipe_reason = "four non-empty segments required when splitting on ' | '"
+        if len(parts) != HEADLINE_SEGMENT_COUNT or not all(parts):
+            pipe_reason = f"{HEADLINE_SEGMENT_COUNT} non-empty segments required when splitting on ' | '"
         else:
-            four_segments_present = True
+            segments_present = True
             seg0_ok, seg0_reason = validate_headline_value_prop_segment1(parts[0])
             if not seg0_ok:
                 pipe_reason = seg0_reason or f'first segment must express executive value proposition (got {parts[0]!r})'
             else:
                 pipe_ok = True
     add(
-        "x2_headline_pipe_four_segments",
+        "x2_headline_pipe_segments",
         pipe_ok,
         pipe_reason or "ok",
-        "Value-Proposition Segment 1 | X | Y | Z (4 capability segments, zero inflated job titles)",
+        "Value-Proposition Segment 1 | X | Y (a lead and two proofs, zero inflated job titles)",
         None if pipe_ok else pipe_reason,
     )
 
     seg_issues: list[str] = []
-    if four_segments_present:
+    if segments_present:
         parts = [p.strip() for p in h.split(_sep)]
-        for si in (0, 1, 2, 3):
-            seg = parts[si]
-            wc_seg = len(seg.split())
-            if wc_seg < 2 or wc_seg > 5:
+        for si, seg in enumerate(parts):
+            wc_seg = len(headline_words(seg))
+            low, high = (
+                (HEADLINE_LEAD_MIN_WORDS, HEADLINE_LEAD_MAX_WORDS)
+                if si == 0
+                else (HEADLINE_PILLAR_MIN_WORDS, HEADLINE_PILLAR_MAX_WORDS)
+            )
+            if not low <= wc_seg <= high:
                 seg_issues.append(f"seg{si + 1}_words:{wc_seg}")
             if seg.count(",") >= 2:
                 seg_issues.append(f"seg{si + 1}_comma_heavy")
             if _SEGMENT_BANNED_FILLERS_RE.search(seg):
                 seg_issues.append(f"seg{si + 1}_banned_filler")
-        uniq_low = [parts[i].lower() for i in (0, 1, 2, 3)]
-        if len(set(uniq_low)) < 4:
+        if len({part.lower() for part in parts}) < len(parts):
             seg_issues.append("duplicate_segment_theme")
-        seg_issues.extend(headline_segment_theme_overlap_issues(parts[1:4]))
+        seg_issues.extend(headline_segment_theme_overlap_issues(parts[1:HEADLINE_SEGMENT_COUNT]))
     add(
         "x2_headline_segments_quality",
         not seg_issues,
         seg_issues or "ok",
-        "segments 1–4: 2–5 words, low comma load, no duplicate/overlapping themes, no banned fillers",
+        f"lead {HEADLINE_LEAD_MIN_WORDS}-{HEADLINE_LEAD_MAX_WORDS} words, proofs {HEADLINE_PILLAR_MIN_WORDS}-{HEADLINE_PILLAR_MAX_WORDS} words, low comma load, no duplicate/overlapping themes, no banned fillers",
         None if not seg_issues else "Segment quality gate failed.",
     )
 
-    if four_segments_present:
+    if segments_present:
         display_policy = headline_executive_abstraction_report(h)
         standalone_vendor_segments = display_policy["standalone_vendor_architecture_segments"]
-        missing_abstraction_segments = display_policy["segments_missing_executive_abstraction"]
         vendor_without_abstraction_segments = display_policy["vendor_terms_without_executive_abstraction"]
     else:
         display_policy = {
             "skipped": True,
-            "reason": "skipped_not_four_segments",
+            "reason": "skipped_wrong_segment_count",
             "display_tier": "executive_positioning",
         }
         standalone_vendor_segments = []
-        missing_abstraction_segments = []
         vendor_without_abstraction_segments = []
     add(
         "x2_headline_no_standalone_vendor_architecture",
         not standalone_vendor_segments,
         display_policy,
-        "raw vendor/tool architecture not used as X/Y/Z segment",
+        "raw vendor/tool architecture not used as X/Y segment",
         None
         if not standalone_vendor_segments
         else "Vendor/tool architecture belongs in proof, not as a standalone headline segment.",
-    )
-    add(
-        "x2_headline_executive_abstraction_floor",
-        not missing_abstraction_segments,
-        display_policy,
-        "each X/Y/Z segment names an executive operating pattern",
-        None
-        if not missing_abstraction_segments
-        else "Each headline segment must express executive scope such as platform, architecture, governance, ecosystem, commercialization, or regulated systems.",
     )
     add(
         "x2_headline_vendor_terms_proof_only",
@@ -1270,6 +1290,15 @@ def run_headline_x2_gates(
         wc,
         f"{HEADLINE_WORD_MIN}..{HEADLINE_WORD_MAX}",
         None if wc_ok else "Word count out of range (count words with pipes as spaces).",
+    )
+
+    hyphenated = headline_hyphenated_words(h)
+    add(
+        "x2_headline_no_hyphenated_words",
+        not hyphenated,
+        hyphenated or "ok",
+        "none",
+        None if not hyphenated else f"Hyphenated word(s) in headline: {', '.join(hyphenated)}.",
     )
 
     metric_hit = _METRIC_RE.search(h)
@@ -1395,32 +1424,28 @@ def run_headline_x2_gates(
 
     seg_decomp_ok = True
     seg_decomp_obs: Any = "n/a"
-    if four_segments_present:
-        parts_xyz = [p.strip() for p in h.split(_sep)][1:4]
+    if segments_present:
+        parts_xyz = [p.strip() for p in h.split(_sep)][1:HEADLINE_SEGMENT_COUNT]
         expected_seg = {p.lower() for p in parts_xyz}
-        if len(ledger_rows) < 3:
-            seg_decomp_ok = False
-            seg_decomp_obs = {"row_count": len(ledger_rows), "expected_segments": parts_xyz}
-        else:
-            matched: set[str] = set()
-            for row in ledger_rows:
-                ct = str(row.get("claim_text") or "").strip().lower()
-                if ct in expected_seg:
-                    matched.add(ct)
-            seg_decomp_ok = matched == expected_seg
-            seg_decomp_obs = {
-                "matched_segments": sorted(matched),
-                "expected_segments": parts_xyz,
-                "row_count": len(ledger_rows),
-            }
+        matched: set[str] = set()
+        for row in ledger_rows:
+            ct = str(row.get("claim_text") or "").strip().lower()
+            if ct in expected_seg:
+                matched.add(ct)
+        seg_decomp_ok = matched == expected_seg
+        seg_decomp_obs = {
+            "matched_segments": sorted(matched),
+            "expected_segments": parts_xyz,
+            "row_count": len(ledger_rows),
+        }
     add(
         "x2_headline_claim_ledger_segment_decomposition",
         seg_decomp_ok,
         seg_decomp_obs,
-        ">=3 rows with claim_text matching X/Y/Z segments",
+        "one row with claim_text matching each of X and Y",
         None
         if seg_decomp_ok
-        else "claim_ledger must include one row per positioning segment (X, Y, Z).",
+        else "claim_ledger must include one row per positioning segment (X and Y).",
     )
 
     dropped_rows = 0
@@ -1449,7 +1474,7 @@ def run_headline_x2_gates(
         "x2_headline_text_claim_coverage_integrity",
         tcov_ok,
         tcov_obs,
-        "each X/Y/Z segment has matching claim_ledger support",
+        "each X/Y segment has matching claim_ledger support",
         tcov_fail,
     )
 
@@ -1482,7 +1507,7 @@ def run_headline_x2_gates(
         "x2_headline_xyz_literal_grounding",
         grounding_pass,
         grounding_obs,
-        "each X/Y/Z segment shares >=1 content noun with its cited fact's claim_text",
+        "each X/Y segment shares >=1 content noun with its cited fact's claim_text",
         grounding_fail,
     )
     if allowed_fact_packet is not None:
@@ -1495,7 +1520,7 @@ def run_headline_x2_gates(
             HEADLINE_PILLAR_STATEMENT_GATE_ID,
             bind_pass,
             bind_obs,
-            "each X/Y/Z names one delivered-work statement it is drawn from",
+            "each X/Y names one delivered-work statement it is drawn from",
             bind_fail,
         )
 
@@ -1503,7 +1528,7 @@ def run_headline_x2_gates(
     req_ids = set(sfp.get("required_fact_ids") or []) if isinstance(sfp, dict) else set()
     # Graph-era headline coherence (typed-edge guardrails): required_fact_ids is the deterministic
     # graph SELECTION (top-N role-episode bundles + skill nodes), but a headline is ONE LINE with
-    # ~4 segments and structurally cannot cite all N selected facts — it cites a prioritized subset.
+    # three segments and structurally cannot cite all N selected facts — it cites a prioritized subset.
     # So the integrity invariant is ledger ⊆ selection (every cited fact was selected — no
     # fabrication), NOT exact equality (which falsely failed good, prioritized headlines). Exact
     # equality additionally demanded "every selected fact is cited", impossible for the one-line
@@ -1663,7 +1688,6 @@ def run_headline_x2_gates(
     else:
         add("x2_x1d_schema_valid", False, "no judges", "present", "No judges.")
 
-    from apps_rg.runtime.sections.section_product_shape_ssot import HEADLINE_MAX_CHARS
 
     exec_ok = bool(h) and len(h) <= HEADLINE_MAX_CHARS
     add(
@@ -1882,6 +1906,7 @@ __all__ = [
     "headline_segment_theme_overlap_issues",
     "has_valid_headline_prefix",
     "headline_runtime_self_check_truth",
+    "headline_shape_issues",
     "headline_word_count",
     "polish_claim_text_when_headline_has_no_metrics",
     "recite_canonical_segments_to_bundle_facts",

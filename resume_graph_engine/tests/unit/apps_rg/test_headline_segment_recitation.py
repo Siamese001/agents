@@ -18,7 +18,7 @@ def _plan(facts: list[tuple[str, str]]) -> dict:
 
 
 def test_recitation_fixes_zero_grounded_segment():
-    headline_line = "SVP Engineering | Databricks Lakehouse Workflows | Microservices Telemetry | AI Lifecycle Standardization"
+    headline_line = "SVP Engineering | Databricks Lakehouse Workflows | Microservices Telemetry"
     parsed = _plan([
         ("fact_engineering_platform_005",
          "Architected cloud-native microservices across AWS and Databricks Lakehouse, integrating pipelines."),
@@ -47,7 +47,7 @@ def test_recitation_fixes_zero_grounded_segment():
 
 
 def test_recitation_passes_x2_grounding_gate_after_repair():
-    headline_line = "SVP Engineering | Databricks Lakehouse Workflows | Microservices Telemetry | AI Lifecycle Standardization"
+    headline_line = "SVP Engineering | Databricks Lakehouse Workflows | Microservices Telemetry"
     parsed = _plan([
         ("fact_engineering_platform_005",
          "Architected cloud-native microservices across AWS and Databricks Lakehouse pipelines."),
@@ -78,7 +78,7 @@ def test_recitation_passes_x2_grounding_gate_after_repair():
 
 
 def test_recitation_stays_with_selected_required_fact_ids():
-    headline_line = "SVP Engineering | Microservices Modernization Architecture | Policy Governed Platforms | Regulated Cloud Delivery"
+    headline_line = "SVP Engineering | Policy Governed Platforms | Regulated Cloud Delivery"
     parsed = {
         "selected_fact_plan": {
             "facts": [
@@ -160,7 +160,7 @@ def test_recitation_stays_with_selected_required_fact_ids():
 
 
 def test_recitation_no_op_when_already_grounded():
-    headline_line = "SVP Engineering | Databricks Lakehouse Workflows | AI Lifecycle Standardization | Microservices Telemetry"
+    headline_line = "SVP Engineering | Databricks Lakehouse Workflows | AI Lifecycle Standardization"
     parsed = _plan([
         ("fact_a", "Databricks Lakehouse pipelines for analytics."),
         ("fact_b", "Standardized the AI lifecycle across teams."),
@@ -191,7 +191,7 @@ def test_recitation_skips_when_no_xyz_segments():
 
 
 def test_recitation_no_op_when_plan_empty():
-    headline_line = "SVP Engineering | X One | X Two | X Three"
+    headline_line = "SVP Engineering | X One | X Two"
     _, receipt = repair_headline_segment_citations_for_grounding(
         headline_line=headline_line,
         parsed_output={"selected_fact_plan": {"facts": []}},

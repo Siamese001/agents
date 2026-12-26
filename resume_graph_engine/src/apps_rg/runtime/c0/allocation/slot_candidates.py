@@ -10,6 +10,7 @@ from apps_rg.runtime.c0.summary_leadership_claim import choose_summary_leadershi
 from apps_rg.runtime.sections.unify_graph_role_episode_registry import load_unify_bullet_slot_contract
 from apps_rg.runtime.contracts.metric_lexical_primitives import planned_ibm_held_figures
 from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
+    HEADLINE_SEGMENT_COUNT,
     EXEC_SUMMARY_INTERNAL_PLUMBING_ROOTS,
     executive_summary_text_states_result,
     filter_executive_summary_credential_elevation_ids,
@@ -520,13 +521,14 @@ def _default_slot_specs(
             "quant_risk_hpc",
         }
     )
-    for index in range(1, 4):
+    pillar_count = HEADLINE_SEGMENT_COUNT - 1  # the lead is a value proposition, not an assigned root
+    for index in range(1, pillar_count + 1):
         headline_slot: dict[str, Any] = {
             "slot_id": f"headline:skill:{index:02d}",
             "section_id": "headline",
             "metric_required": False,
         }
-        if index == 3 and require_t1_headline_slot:
+        if index == pillar_count and require_t1_headline_slot:
             headline_slot["allowed_employer_lanes"] = available_headline_t1
         slots.append(headline_slot)
     return slots

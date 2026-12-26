@@ -14,8 +14,9 @@ import json
 import re
 import zipfile
 from pathlib import Path
-from typing import Any, Mapping
+from typing import Any, Mapping, Sequence
 from xml.etree import ElementTree
+from xml.sax.saxutils import quoteattr
 
 from apps_rg.runtime.section_display_labels import (
     ALLOWED_COMPETENCIES_HEADINGS,
@@ -97,7 +98,9 @@ def _paragraph(
     *,
     style: str | None = None,
     align: str | None = None,
+    runs: Sequence[tuple[str, bool, str]] = (),
 ) -> None:
+    """One paragraph. ``runs`` splits it into (text, bold, link relationship id) pieces; without it, one plain run."""
     paragraph = ElementTree.SubElement(body, _qname(_W_NS, "p"))
     if style or align:
         properties = ElementTree.SubElement(paragraph, _qname(_W_NS, "pPr"))
@@ -113,12 +116,62 @@ def _paragraph(
                 _qname(_W_NS, "jc"),
                 {_qname(_W_NS, "val"): align},
             )
-    if not text:
-        return
-    run = ElementTree.SubElement(paragraph, _qname(_W_NS, "r"))
-    node = ElementTree.SubElement(run, _qname(_W_NS, "t"))
-    node.set(_qname(_XML_NS, "space"), "preserve")
-    node.text = text
+    for piece, bold, link_id in runs or ((text, False, ""),):
+        if not piece:
+            continue
+        parent = paragraph
+        if link_id:
+            parent = ElementTree.SubElement(
+                paragraph, _qname(_W_NS, "hyperlink"), {_qname(_R_NS, "id"): link_id, _qname(_W_NS, "history"): "1"}
+            )
+        run = ElementTree.SubElement(parent, _qname(_W_NS, "r"))
+        if bold:
+            ElementTree.SubElement(ElementTree.SubElement(run, _qname(_W_NS, "rPr")), _qname(_W_NS, "b"))
+        node = ElementTree.SubElement(run, _qname(_W_NS, "t"))
+        node.set(_qname(_XML_NS, "space"), "preserve")
+        node.text = piece
+
+
+_EMAIL_RE = re.compile(r"[^@\s|]+@[^@\s|]+\.[^@\s|]+")
+_WEB_ADDRESS_RE = re.compile(r"(?:[a-z0-9-]+\.)+[a-z]{2,}/\S+", re.IGNORECASE)
+_FIRST_LINK_ID = 5  # rId1 to rId4 are the package's own parts
+
+
+def _contact_link_target(piece: str) -> str:
+    """The address one printed contact field opens, or "" for a field that opens nothing (the phone)."""
+    if _EMAIL_RE.fullmatch(piece):
+        return f"mailto:{piece}"
+    return f"https://{piece}" if _WEB_ADDRESS_RE.fullmatch(piece) else ""
+
+
+def _contact_runs(line: str) -> tuple[list[tuple[str, bool, str]], list[tuple[str, str]]]:
+    """The contact line's runs, and the (relationship id, target) of each link they use. The text is unchanged."""
+    runs: list[tuple[str, bool, str]] = []
+    links: list[tuple[str, str]] = []
+    for index, piece in enumerate(line.split(" | ")):
+        if index:
+            runs.append((" | ", False, ""))
+        link_id = ""
+        if target := _contact_link_target(piece.strip()):
+            link_id = f"rId{_FIRST_LINK_ID + len(links)}"
+            links.append((link_id, target))
+        runs.append((piece, False, link_id))
+    return runs, links
+
+
+def _is_contact_line(index: int, line: str) -> bool:
+    return index == 1 and any(mark in line for mark in ("@", "linkedin.com", "github.com", "+1"))
+
+
+def _document_rels_xml(text: str) -> bytes:
+    """The document's relationships: its own parts, then one external link per linked contact field."""
+    lines = [line.strip() for line in text.splitlines() if line.strip()]
+    links = _contact_runs(lines[1])[1] if len(lines) > 1 and _is_contact_line(1, lines[1]) else []
+    added = "".join(
+        f'  <Relationship Id="{link_id}" Type="{_R_NS}/hyperlink" Target={quoteattr(target)} TargetMode="External"/>\n'
+        for link_id, target in links
+    )
+    return _DOCUMENT_RELS_XML.replace(b"</Relationships>", added.encode("utf-8") + b"</Relationships>")
 
 
 def _document_xml(text: str) -> bytes:
@@ -132,13 +185,19 @@ def _document_xml(text: str) -> bytes:
         CERTIFICATIONS_AND_CREDENTIALS_HEADING,
     }
     raw_lines = [ln for ln in text.splitlines() if ln.strip()]
+    in_competencies = False
     for index, line in enumerate(raw_lines):
         stripped = line.strip()
         align: str | None = None
+        runs: list[tuple[str, bool, str]] = []
+        if stripped in heading_lines:
+            in_competencies = stripped in ALLOWED_COMPETENCIES_HEADINGS
         if index == 0:
             style: str | None = "Title"
-        elif index == 1 and ("@" in stripped or "linkedin.com" in stripped or "github.com" in stripped or "+1" in stripped):
+        elif _is_contact_line(index, stripped):
             style = "ContactLine"
+            line = stripped
+            runs, _links = _contact_runs(stripped)
         elif index == 2 and stripped not in heading_lines:
             style = "RoleHeader"
             align = "center"
@@ -152,7 +211,10 @@ def _document_xml(text: str) -> bytes:
             style = "Bullet"
         else:
             style = None
-        _paragraph(body, line, style=style, align=align)
+            label, colon, terms = line.partition(": ")
+            if in_competencies and colon:
+                runs = [(label + ":", True, ""), (" " + terms, False, "")]
+        _paragraph(body, line, style=style, align=align, runs=runs)
 
     section = ElementTree.SubElement(body, _qname(_W_NS, "sectPr"))
     ElementTree.SubElement(
@@ -273,7 +335,7 @@ _STYLES_XML = b"""<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
   <w:style w:type="paragraph" w:styleId="ContactLine">
     <w:name w:val="Contact Line"/><w:basedOn w:val="Normal"/>
     <w:pPr><w:spacing w:before="0" w:after="100"/><w:jc w:val="center"/></w:pPr>
-    <w:rPr><w:color w:val="334E68"/><w:sz w:val="19"/><w:szCs w:val="19"/></w:rPr>
+    <w:rPr><w:color w:val="1A202C"/><w:sz w:val="20"/><w:szCs w:val="20"/></w:rPr>
   </w:style>
   <w:style w:type="paragraph" w:styleId="Heading1">
     <w:name w:val="heading 1"/><w:basedOn w:val="Normal"/>
@@ -420,7 +482,7 @@ def export(
             archive.writestr("docProps/app.xml", _APP_PROPS_XML)
             archive.writestr("docProps/custom.xml", _custom_props_xml(custom_props))
             archive.writestr("word/document.xml", _document_xml(rendered))
-            archive.writestr("word/_rels/document.xml.rels", _DOCUMENT_RELS_XML)
+            archive.writestr("word/_rels/document.xml.rels", _document_rels_xml(rendered))
             archive.writestr("word/styles.xml", _STYLES_XML)
             archive.writestr("word/settings.xml", _SETTINGS_XML)
             archive.writestr("word/webSettings.xml", _WEB_SETTINGS_XML)

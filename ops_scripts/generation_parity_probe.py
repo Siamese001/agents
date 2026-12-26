@@ -35,8 +35,13 @@ from apps_rg.runtime.judges.x1d_ide_cli import call_ide_cli_judge, lane_writer_m
 from apps_rg.runtime.providers.external_provider import ExternalProvider
 from apps_rg.runtime.providers.ide_cli_generation import CLI_DRAFTING_TRANSPORT, GENERATION_TRANSPORT_ENV
 from apps_rg.runtime.providers.provider_gateway import ProviderProfile
-from apps_rg.runtime.contracts.x2_gate_ids import HEADLINE_WORD_COUNT_GATE_ID
-from apps_rg.runtime.sections.section_product_shape_ssot import HEADLINE_WORD_MAX, HEADLINE_WORD_MIN
+from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import headline_words
+from apps_rg.runtime.contracts.x2_gate_ids import HEADLINE_PIPE_SEGMENTS_GATE_ID, HEADLINE_WORD_COUNT_GATE_ID
+from apps_rg.runtime.sections.section_product_shape_ssot import (
+    HEADLINE_SEGMENT_COUNT,
+    HEADLINE_WORD_MAX,
+    HEADLINE_WORD_MIN,
+)
 from apps_rg.runtime.validators.executive_summary_x2 import (
     EXEC_SUMMARY_MAX_SENTENCES,
     EXEC_SUMMARY_MAX_WORDS,
@@ -166,7 +171,7 @@ def evaluate_lane_candidate_x2(
         line = str(parsed.get("headline_line") or parsed.get("resume_display_text") or "").strip()
         ledger = parsed.get("claim_ledger") if isinstance(parsed.get("claim_ledger"), list) else []
         segments = line.split(" | ")
-        words = len([w for w in line.split() if w != "|"])
+        words = len(headline_words(line))
         cited_ids = [
             str(fid).strip()
             for row in ledger
@@ -177,13 +182,13 @@ def evaluate_lane_candidate_x2(
         bad_ids = sorted({fid for fid in cited_ids if allowed_ids and fid not in allowed_ids})
 
         gates["x2_headline_single_line"] = bool(line) and ("\n" not in line) and ("\r" not in line)
-        gates["x2_headline_four_pipe_segments"] = len(segments) == 4 and all(bool(s.strip()) for s in segments)
+        gates[HEADLINE_PIPE_SEGMENTS_GATE_ID] = len(segments) == HEADLINE_SEGMENT_COUNT and all(bool(s.strip()) for s in segments)
         gates["x2_headline_valid_exec_prefix"] = bool(segments) and any(
             segments[0].strip().startswith(pfx) for pfx in APPROVED_HEADLINE_PREFIXES
         )
         gates[HEADLINE_WORD_COUNT_GATE_ID] = HEADLINE_WORD_MIN <= words <= HEADLINE_WORD_MAX
         gates["x2_headline_no_digits_or_metrics"] = re.search(r"\d", line) is None
-        gates["x2_all_cited_facts_allowed"] = len(bad_ids) == 0 and len(cited_ids) >= 3
+        gates["x2_all_cited_facts_allowed"] = len(bad_ids) == 0 and len(cited_ids) >= HEADLINE_SEGMENT_COUNT - 1
         gates["x2_first_person_zero"] = FIRST_PERSON_RE.search(line) is None
         gates["x2_no_em_dash"] = ("\u2014" not in line) and (" -- " not in line)
         gates["x2_no_target_company_in_prose"] = target_company.lower() not in line.lower()

@@ -1159,3 +1159,182 @@ def test_the_repository_withdrawn_result_ledger_holds_one_ruled_entry() -> None:
     assert (entry.run_id, entry.section, entry.bullet_id) == ("full_resume_a7df330a02c9", "ibm_bullets", "bul_ibm_003")
     node, approved = gate.career_metric(gate._REPO_ROOT, entry.metric_id) or ({}, True)
     assert not approved and node["quarantine_reason"] == entry.ruling
+
+
+# --- changed headline limits: the operator changed them after a headline was drafted -------------------
+
+_OLD_LIMITS = {"HEADLINE_SEGMENT_COUNT": 4, "HEADLINE_WORD_MIN": 10, "HEADLINE_WORD_MAX": 14, "HEADLINE_MAX_CHARS": 140}
+_NEW_LIMITS = {"HEADLINE_SEGMENT_COUNT": 3, "HEADLINE_WORD_MIN": 8, "HEADLINE_WORD_MAX": 10, "HEADLINE_MAX_CHARS": 85}
+_OLD_HEADLINE = "Enterprise AI Leader | Agentic Delivery Platforms | Decision Intelligence Systems | Regulated AI Governance"
+_LIMIT_GATES = ["x2_headline_pipe_segments", "x2_headline_word_count"]
+_DRIFT_GATE = "prompt_drift:headline_max_chars:saved=140:check=85"
+
+
+def _limit_row(*gates: str, **overrides: object) -> dict:
+    row = _row("full_resume_a", "x2_saved_drafts", "", track="drafts")
+    row.update(section="headline", gate_ids=list(gates or _LIMIT_GATES), reasons=["the headline breaks a limit"])
+    return {**row, **overrides}
+
+
+_DRIFT_ROW = _limit_row(_DRIFT_GATE, stage="prompt_drift")
+
+
+def _limit_ledger(root: Path, **overrides: object) -> None:
+    path = root / gate.CHANGED_LIMIT_LEDGER_REL
+    path.parent.mkdir(parents=True, exist_ok=True)
+    entry = {"run_id": "full_resume_a", "saved_headline": _OLD_HEADLINE, "gate_ids": [*_LIMIT_GATES, _DRIFT_GATE]}
+    doc = {
+        "schema": gate.CHANGED_LIMIT_SCHEMA,
+        "ruling": "The operator ruled on 12/25/2026 that a headline has three parts.",
+        "old_limits": _OLD_LIMITS,
+        "new_limits": _NEW_LIMITS,
+        "saved_headlines": [{**entry, **overrides.pop("entry", {})}],  # type: ignore[dict-item]
+        **overrides,
+    }
+    path.write_text(json.dumps(doc), encoding="utf-8")
+
+
+def _limit_sources(checkout: Path, limits: dict[str, int]) -> None:
+    for rel, names in zip(gate.HEADLINE_LIMIT_SOURCES, (list(limits)[1:], list(limits)[:1]), strict=True):
+        path = checkout / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("".join(f"{name}: int = {limits[name]}\n" for name in names), encoding="utf-8")
+
+
+def _old_headline(root: Path, text: str = _OLD_HEADLINE) -> None:
+    lane = root / "full_resume_a/lanes/headline"
+    lane.mkdir(parents=True, exist_ok=True)
+    (lane / "x2_gate_outputs.json").write_text("{}", encoding="utf-8")
+    (lane / "parsed_output.json").write_text(json.dumps({"parsed": {"headline_line": text}, "parse_status": "ok"}), encoding="utf-8")
+
+
+def _limit_verdict(
+    monkeypatch: pytest.MonkeyPatch, root: Path, rows: list[dict] | None = None, *, base: dict[str, int] = _OLD_LIMITS
+) -> int:
+    _flow(monkeypatch, root, rows or [_limit_row(), _DRIFT_ROW], [])
+
+    def base_checkout(repo_root: Path, commit: str, dest: Path) -> bool:
+        _limit_sources(dest, base)
+        return True
+
+    monkeypatch.setattr(gate, "materialize_base", base_checkout)
+    return gate.main(["--repo-root", str(root), "--all"])
+
+
+@pytest.fixture
+def old_headline(tmp_path: Path) -> Path:
+    _limit_sources(tmp_path, _NEW_LIMITS)
+    _old_headline(tmp_path)
+    _limit_ledger(tmp_path)
+    return tmp_path
+
+
+def test_a_listed_headline_written_to_the_old_limits_passes_and_is_reported(
+    monkeypatch: pytest.MonkeyPatch, old_headline: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert _limit_verdict(monkeypatch, old_headline) == 0
+    out = capsys.readouterr().out
+    assert "changed headline limits, not blocking" in out and _OLD_HEADLINE in out
+
+
+def test_an_old_headline_without_the_ledger_blocks(monkeypatch: pytest.MonkeyPatch, old_headline: Path) -> None:
+    (old_headline / gate.CHANGED_LIMIT_LEDGER_REL).unlink()
+    assert _limit_verdict(monkeypatch, old_headline) == 1
+
+
+@pytest.mark.parametrize(
+    "row",
+    [
+        _limit_row(*_LIMIT_GATES, "x2_headline_pillar_names_its_statement"),
+        _limit_row(*_LIMIT_GATES, "x2_headline_no_hyphenated_words"),
+        _limit_row(section="executive_summary"),
+        _limit_row(track="guard"),
+        _limit_row(stage="x2_verdict_flip"),
+        _limit_row(run_id="full_resume_b"),
+    ],
+)
+def test_a_headline_exception_covers_no_other_check_section_or_run(
+    monkeypatch: pytest.MonkeyPatch, old_headline: Path, row: dict
+) -> None:
+    assert _limit_verdict(monkeypatch, old_headline, [_limit_row(), _DRIFT_ROW, row]) == 1
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Enterprise AI Leader | Another Saved Headline | Decision Intelligence Systems | Regulated AI Governance",
+        "AI Leader | Agentic Delivery Platforms | Regulated AI Governance",
+        "Enterprise AI Leader | Agentic Delivery | Decision Systems | Governed Platforms | Regulated AI Governance",
+    ],
+)
+def test_only_the_quoted_headline_that_kept_the_old_limits_is_excepted(
+    monkeypatch: pytest.MonkeyPatch, old_headline: Path, text: str
+) -> None:
+    _old_headline(old_headline, text)
+    assert _limit_verdict(monkeypatch, old_headline) == 1
+    if text.count(" | ") != 3:  # quoting it does not help: it never met the old limits, or it meets the new ones
+        _limit_ledger(old_headline, entry={"saved_headline": text})
+        assert _limit_verdict(monkeypatch, old_headline) == 1
+
+
+def test_the_quote_is_the_final_headline_the_replay_checks_not_an_earlier_draft(
+    monkeypatch: pytest.MonkeyPatch, old_headline: Path
+) -> None:
+    final = "Enterprise AI Leader | Orchestration Systems | Production Agentic Architecture | Governed Decision Systems"
+    path = old_headline / "full_resume_a/lanes/headline/l2_output.json"
+    path.write_text(json.dumps({"headline_line": final}), encoding="utf-8")
+    assert _limit_verdict(monkeypatch, old_headline) == 1
+    _limit_ledger(old_headline, entry={"saved_headline": final})
+    assert _limit_verdict(monkeypatch, old_headline) == 0
+
+
+def test_the_limits_must_really_have_changed_between_the_base_and_the_branch(
+    monkeypatch: pytest.MonkeyPatch, old_headline: Path
+) -> None:
+    assert _limit_verdict(monkeypatch, old_headline, base=_NEW_LIMITS) == 1
+    _limit_sources(old_headline, {**_NEW_LIMITS, "HEADLINE_MAX_CHARS": 60})
+    assert _limit_verdict(monkeypatch, old_headline) == 1
+
+
+def test_an_exception_for_a_check_that_no_longer_fails_must_be_removed(
+    monkeypatch: pytest.MonkeyPatch, old_headline: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert _limit_verdict(monkeypatch, old_headline, [_limit_row()]) == 1
+    assert "does not fail on the branch (remove it)" in capsys.readouterr().err
+    _flow(monkeypatch, old_headline, [_limit_row(status="PASS")], None, branch_rc=0)
+    assert gate.main(["--repo-root", str(old_headline), "--all"]) == 1
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"schema": gate.ACK_SCHEMA},
+        {"ruling": "Shorter is better."},
+        {"new_limits": _OLD_LIMITS},
+        {"old_limits": {"HEADLINE_SEGMENT_COUNT": 4}},
+        {"entry": {"run_id": "full_resume_*"}},
+        {"entry": {"saved_headline": "AI"}},
+        {"entry": {"gate_ids": []}},
+        {"entry": {"gate_ids": ["x2_headline_pillar_names_its_statement"]}},
+        {"entry": {"gate_ids": ["prompt_drift:held_figure"]}},
+        {"entry": {"track": "guard"}},
+    ],
+)
+def test_an_invalid_headline_limit_ledger_fails_the_stage(
+    monkeypatch: pytest.MonkeyPatch, old_headline: Path, capsys: pytest.CaptureFixture[str], change: dict
+) -> None:
+    _limit_ledger(old_headline, **json.loads(json.dumps(change)))
+    assert _limit_verdict(monkeypatch, old_headline) == 1
+    assert "invalid changed-headline-limit ledger" in capsys.readouterr().err
+
+
+def test_a_changed_headline_limit_ledger_makes_the_stage_apply() -> None:
+    assert gate.applies([gate.CHANGED_LIMIT_LEDGER_REL])
+
+
+def test_the_repository_ledger_names_todays_headline_limits() -> None:
+    ledger, errors = gate.load_changed_limits(gate._REPO_ROOT)
+    assert errors == [] and ledger.headlines
+    assert gate.headline_limits(gate._REPO_ROOT) == ledger.new
+    for entry in ledger.headlines:
+        assert gate.keeps_limits(entry.saved_headline, ledger.old or {}) and not gate.keeps_limits(entry.saved_headline, ledger.new or {})

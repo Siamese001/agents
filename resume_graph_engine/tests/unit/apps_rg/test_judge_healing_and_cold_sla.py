@@ -411,7 +411,7 @@ def test_ide_cli_effort_forwarding_is_an_argument_never_a_slug_step(
             judge_model_label=model,
             effort=effort or "low",
             status="SUCCESS",
-            response='{"headline_line": "SVP Engineering | Agentic AI Platforms | Cloud Modernization | Enterprise Governance"}',
+            response='{"headline_line": "SVP Engineering | Agentic AI Platforms | Cloud Modernization"}',
             structured_output=None,
             usage={"input_tokens": 200, "output_tokens": 30, "total_tokens": 230},
             thread_id="thread-gen-low",
@@ -788,13 +788,13 @@ def test_evra_competencies_6_to_8_and_headline_prefixes_with_fact_prompts(
     def _fake_hl_llm(_sec: str, prompt: str, **_kw: Any) -> dict[str, Any]:
         captured_prompts.append(prompt)
         return {
-            "repaired_headline": "Enterprise AI Transformation Leader | Governed AI Platforms | Cloud Modernization | Regulated Delivery"
+            "repaired_headline": "Enterprise AI Transformation Leader | Governed AI Platforms | Cloud Modernization"
         }
 
     monkeypatch.setattr(evra, "_call_llm_repair", _fake_hl_llm)
     hl_upd, hl_rec = evra.repair_section_with_executive_voice_agent(
         section_id="headline",
-        candidate_data={"headline_line": "Enterprise AI Platform Leader | Old | Old2 | Old3"},
+        candidate_data={"headline_line": "Enterprise AI Platform Leader | Old | Old2"},
         diagnostic={"repair_needed": True, "findings": ["Improve headline"]},
         allowed_facts=[{"fact_id": "fact_1", "claim_text": "Led regulated cloud delivery."}],
         targeting_context={"target_title": "VP, Head of AI", "target_company": "Truist", "jd_text": "JD", "briefing": "Brief"},
@@ -844,8 +844,8 @@ def test_headline_healing_reverts_when_rejudge_score_does_not_improve(
         execute_headline_judges_with_final_display_gate,
     )
 
-    orig_hl = "Enterprise AI Platform Leader | Governed Agentic Platforms | Distributed Cloud Infrastructure | Regulated Delivery"
-    cand_hl = "Enterprise AI Transformation Leader | Governed Cloud Architecture | Enterprise Risk Controls | Regulated Scale"
+    orig_hl = "AI Platform Leader | Governed Agentic Platforms | Distributed Cloud Infrastructure"
+    cand_hl = "AI Transformation Leader | Governed Cloud Architecture | Enterprise Risk Controls"
     allowed = {"bul_unify_001"}
     orig_ledger = _coerce_segment_claim_ledger_rows(orig_hl, ["bul_unify_001"])
     runtime_payload = {
@@ -1967,8 +1967,8 @@ def test_competencies_and_headline_real_llm_prose_integrity_verbatim(
         ]
     )
 
-    # 3. headline_lane.normalize_parsed_output(..., allow_prose_mutation=False) preserves headline verbatim
-    raw_hl = "SVP Engineering | Governed Runtime Spine | Alliance Co-Sell | Enterprise Partner Enablement"
+    # 3. headline_lane.normalize_parsed_output(...) preserves headline verbatim
+    raw_hl = "SVP Engineering | Governed Runtime Spine | Alliance Co-Sell"
     hl_out = headline_lane.normalize_parsed_output(
         {
             "headline_line": raw_hl,
@@ -1982,7 +1982,6 @@ def test_competencies_and_headline_real_llm_prose_integrity_verbatim(
         {"selected_fact_plan": {"section_id": "headline", "facts": []}},
         {"bul_unify_001", "bul_unify_002", "bul_unify_003"},
         raw_hl,
-        allow_prose_mutation=False,
     )
     assert hl_out is not None
     assert hl_out["headline_line"] == raw_hl
@@ -2337,8 +2336,8 @@ def test_evra_competencies_parity_and_judge_packet_rollback_on_rejudge_not_impro
     hl_dir = tmp_path / "hl_pkt"
     hl_dir.mkdir()
     hl_pkt_path = hl_dir / "headline_judge_packet.json"
-    orig_hl = "Enterprise AI Platform Leader | Governed Agentic Platforms | Distributed Cloud Infrastructure | Regulated Delivery"
-    cand_hl = "Enterprise AI Transformation Leader | Governed Cloud Architecture | Enterprise Risk Controls | Regulated Scale"
+    orig_hl = "AI Platform Leader | Governed Agentic Platforms | Distributed Cloud Infrastructure"
+    cand_hl = "AI Transformation Leader | Governed Cloud Architecture | Enterprise Risk Controls"
     orig_ledger = _coerce_segment_claim_ledger_rows(orig_hl, ["bul_unify_001"])
     monkeypatch.setattr(
         evra,
@@ -2710,13 +2709,13 @@ def test_headline_real_llm_execution_retries_preserve_prose_verbatim_under_produ
     # 1. retry_headline_proof_shape (flat-string claim_ledger -> retry -> mutator-bait headline preserved verbatim)
     proof_attempt1 = json.dumps(
         {
-            "headline_line": "AI Architect | Governed Runtime Spine | Regulated AWS Migration | Enterprise Partner Enablement",
+            "headline_line": "AI Architect | Governed Runtime Spine | Regulated AWS Migration",
             "claim_ledger": ["bul_unify_001"],
             "jd_alignment": {"targeting_only": True, "jd_used_as_proof": False, "briefing_used_as_proof": False},
-            "self_check": {"word_count": 11, "word_count_in_range": True, "pipe_segment_count": 4, "four_segments_verified": True},
+            "self_check": {"word_count": 8, "word_count_in_range": True, "pipe_segment_count": 3},
         }
     )
-    proof_attempt2_hl = "AI Architect | Governed Runtime Spine | Regulated AWS Migration | Enterprise Partner Enablement"
+    proof_attempt2_hl = "AI Architect | Governed Runtime Spine | Regulated AWS Migration"
     proof_attempt2 = json.dumps(
         {
             "headline_line": proof_attempt2_hl,
@@ -2726,7 +2725,7 @@ def test_headline_real_llm_execution_retries_preserve_prose_verbatim_under_produ
                 {"claim_text": "Enterprise Partner Enablement", "source_fact_ids": ["bul_unify_002"]},
             ],
             "jd_alignment": {"targeting_only": True, "jd_used_as_proof": False, "briefing_used_as_proof": False},
-            "self_check": {"word_count": 11, "word_count_in_range": True, "pipe_segment_count": 4, "four_segments_verified": True},
+            "self_check": {"word_count": 8, "word_count_in_range": True, "pipe_segment_count": 3},
         }
     )
     dir_proof, calls_proof = _run_case("proof_shape_retry", [proof_attempt1, proof_attempt2])
@@ -2734,8 +2733,8 @@ def test_headline_real_llm_execution_retries_preserve_prose_verbatim_under_produ
     assert (dir_proof / "headline_output.txt").read_text(encoding="utf-8").strip() == proof_attempt2_hl
     assert json.loads((dir_proof / "l2_output.json").read_text(encoding="utf-8"))["headline_line"] == proof_attempt2_hl
 
-    # 2. retry_headline_word_and_pipe (9 words -> retry -> mutator-bait headline preserved verbatim)
-    wp_attempt1_hl = "AI Architect | Alliance Co-Sell | Runtime Governance | Enterprise Leadership"
+    # 2. retry_headline_word_and_pipe (7 words -> retry -> mutator-bait headline preserved verbatim)
+    wp_attempt1_hl = "AI Architect | Alliance Co-Sell | Runtime Governance"
     wp_attempt1 = json.dumps(
         {
             "headline_line": wp_attempt1_hl,
@@ -2745,10 +2744,10 @@ def test_headline_real_llm_execution_retries_preserve_prose_verbatim_under_produ
                 {"claim_text": "Enterprise Leadership", "source_fact_ids": ["bul_unify_003"]},
             ],
             "jd_alignment": {"targeting_only": True, "jd_used_as_proof": False, "briefing_used_as_proof": False},
-            "self_check": {"word_count": 9, "word_count_in_range": False, "pipe_segment_count": 4, "four_segments_verified": True},
+            "self_check": {"word_count": 7, "word_count_in_range": False, "pipe_segment_count": 3},
         }
     )
-    wp_attempt2_hl = "AI Architect | Governed Runtime Spine | Regulated AWS Migration | Hyperscaler Partner Ecosystem"
+    wp_attempt2_hl = "AI Architect | Governed Runtime Spine | Regulated AWS Migration"
     wp_attempt2 = json.dumps(
         {
             "headline_line": wp_attempt2_hl,
@@ -2758,7 +2757,7 @@ def test_headline_real_llm_execution_retries_preserve_prose_verbatim_under_produ
                 {"claim_text": "Hyperscaler Partner Ecosystem", "source_fact_ids": ["bul_unify_002"]},
             ],
             "jd_alignment": {"targeting_only": True, "jd_used_as_proof": False, "briefing_used_as_proof": False},
-            "self_check": {"word_count": 11, "word_count_in_range": True, "pipe_segment_count": 4, "four_segments_verified": True},
+            "self_check": {"word_count": 8, "word_count_in_range": True, "pipe_segment_count": 3},
         }
     )
     dir_wp, calls_wp = _run_case("word_pipe_retry", [wp_attempt1, wp_attempt2])
@@ -2768,32 +2767,29 @@ def test_headline_real_llm_execution_retries_preserve_prose_verbatim_under_produ
 
     # 3. apply_headline_content_signal_repair + retry_headline_content_signal under APPS_RG_PRODUCTION_RUN=1
     cs_attempt1_hl = (
-        "AI Architect | Hyperscaler Alliance Co-Sell | Runtime Reliability Governance | "
-        "Enterprise Portfolio Expansion Leadership"
+        "AI Platform Leader | Runtime Governance | Enterprise Portfolio Growth Leadership"
     )
     cs_attempt1 = json.dumps(
         {
             "headline_line": cs_attempt1_hl,
             "claim_ledger": [
-                {"claim_text": "Hyperscaler Alliance Co-Sell", "source_fact_ids": ["bul_unify_002"]},
-                {"claim_text": "Runtime Reliability Governance", "source_fact_ids": ["bul_unify_003"]},
-                {"claim_text": "Enterprise Portfolio Expansion Leadership", "source_fact_ids": ["bul_unify_003"]},
+                {"claim_text": "Runtime Governance", "source_fact_ids": ["bul_unify_003"]},
+                {"claim_text": "Enterprise Portfolio Growth Leadership", "source_fact_ids": ["bul_unify_003"]},
             ],
             "jd_alignment": {"targeting_only": True, "jd_used_as_proof": False, "briefing_used_as_proof": False},
-            "self_check": {"word_count": 13, "word_count_in_range": True, "pipe_segment_count": 4, "four_segments_verified": True},
+            "self_check": {"word_count": 9, "word_count_in_range": True, "pipe_segment_count": 3},
         }
     )
-    cs_attempt2_hl = "AI Architect | Agentic AI Platforms | Runtime Governance | Hyperscaler Alliance Revenue"
+    cs_attempt2_hl = "Enterprise AI Architect | Agentic AI Platforms | Runtime Governance"
     cs_attempt2 = json.dumps(
         {
             "headline_line": cs_attempt2_hl,
             "claim_ledger": [
                 {"claim_text": "Agentic AI Platforms", "source_fact_ids": ["bul_unify_001"]},
                 {"claim_text": "Runtime Governance", "source_fact_ids": ["bul_unify_003"]},
-                {"claim_text": "Hyperscaler Alliance Revenue", "source_fact_ids": ["bul_unify_002"]},
             ],
             "jd_alignment": {"targeting_only": True, "jd_used_as_proof": False, "briefing_used_as_proof": False},
-            "self_check": {"word_count": 10, "word_count_in_range": True, "pipe_segment_count": 4, "four_segments_verified": True},
+            "self_check": {"word_count": 8, "word_count_in_range": True, "pipe_segment_count": 3},
         }
     )
     dir_cs, calls_cs = _run_case("content_signal_retry", [cs_attempt1, cs_attempt2], bundle_consumption=True)
@@ -2801,7 +2797,6 @@ def test_headline_real_llm_execution_retries_preserve_prose_verbatim_under_produ
     assert (dir_cs / "headline_output.txt").read_text(encoding="utf-8").strip() == cs_attempt2_hl
     assert json.loads((dir_cs / "l2_output.json").read_text(encoding="utf-8"))["headline_line"] == cs_attempt2_hl
     cs_receipt = json.loads((dir_cs / "headline_content_signal_repair_receipt.json").read_text(encoding="utf-8"))
-    assert cs_receipt.get("repair_mechanism") != "deterministic_clarity_segment_trim"
     assert cs_receipt["accepted"] is True
 
 
@@ -3544,12 +3539,12 @@ def test_headline_voice_repair_ignores_pipe_separators_and_recovery_uses_low_eff
         evra,
         "_call_llm_repair",
         lambda sec, prompt, model="": {
-            "repaired_headline": "AI Systems Leader | Production Agentic AI Platforms | Regulated Cloud Systems | Enterprise Architecture"
+            "repaired_headline": "AI Systems Leader | Production Agentic AI Platforms | Regulated Cloud Systems"
         },
     )
     updated, receipt = evra.repair_section_with_executive_voice_agent(
         section_id="headline",
-        candidate_data={"headline_line": "VP Engineering | Bad | Draft | Here"},
+        candidate_data={"headline_line": "VP Engineering | Bad | Draft"},
         diagnostic={"repair_needed": True, "findings": ["Fix noun stack"]},
         mock_mode=False,
     )
@@ -3786,15 +3781,15 @@ def test_experience_bullet_shortened_verb_and_headline_solution_delivery_abstrac
     assert density.passed is True, f"Expected Shortened bullet to pass density check, got {density.failure_reason}"
 
     good_hl = headline_executive_abstraction_report(
-        "SVP Enterprise Architecture | AI Partner Ecosystems | Cloud Alliance Commercialization | Joint Solution Delivery"
+        "SVP Enterprise Architecture | AI Partner Ecosystems | Cloud Alliance Commercialization"
     )
     assert good_hl["segments_missing_executive_abstraction"] == []
     assert good_hl["standalone_vendor_architecture_segments"] == []
 
     bad_hl = headline_executive_abstraction_report(
-        "SVP Engineering | Databricks Lakehouse | Snowflake Data Cloud | Watson Studio"
+        "SVP Engineering | Databricks Lakehouse | Snowflake Data Cloud"
     )
-    assert len(bad_hl["segments_missing_executive_abstraction"]) == 3
+    assert len(bad_hl["segments_missing_executive_abstraction"]) == 2
 
     from apps_rg.runtime.validators.headline_positioning_x2 import (
         governance_signal_families_matched,
@@ -3803,15 +3798,15 @@ def test_experience_bullet_shortened_verb_and_headline_solution_delivery_abstrac
 
     assert (
         platform_or_runtime_signal_families_matched(
-            "AI Partner Leader | AI Partner Ecosystems | Cloud Alliance Solutions | Regulated Financial Modernization"
+            "AI Partner Leader | AI Partner Ecosystems | Cloud Alliance Solutions"
         )
         == []
     )
     assert platform_or_runtime_signal_families_matched(
-        "Enterprise AI Platform Leader | AI Partner Ecosystems | Agentic AI Platforms | Runtime Governance"
+        "Enterprise AI Platform Leader | AI Partner Ecosystems | Agentic AI Platforms"
     )
     assert governance_signal_families_matched(
-        "Enterprise AI Platform Leader | AI Partner Ecosystems | Agentic AI Platforms | Runtime Governance"
+        "Enterprise AI Platform Leader | AI Partner Ecosystems | Runtime Governance"
     )
 
 
@@ -4146,8 +4141,8 @@ def test_headline_voice_repair_replaces_the_drafts_self_check_with_its_own(
     )
     from apps_rg.runtime.sections.lane_perf_sync_helpers import execute_headline_judges_with_final_display_gate
 
-    cand_hl = "Enterprise AI Transformation Leader | Governed Cloud Architecture | Enterprise Risk Controls | Regulated Scale"
-    repair_sc = {"word_count": headline_word_count(cand_hl), "segment_count": 4, "separator_count": 3}
+    cand_hl = "AI Transformation Leader | Governed Cloud Architecture | Enterprise Risk Controls"
+    repair_sc = {"word_count": headline_word_count(cand_hl), "segment_count": 3, "separator_count": 2}
     prompts: list[str] = []
 
     def _fake_llm(_sec: str, prompt: str, **_kw: Any) -> dict[str, Any]:
@@ -4162,16 +4157,16 @@ def test_headline_voice_repair_replaces_the_drafts_self_check_with_its_own(
     )
     upd, rec = evra.repair_section_with_executive_voice_agent(
         section_id="headline",
-        candidate_data={"headline_line": "Enterprise AI Platform Leader | Old | Old2 | Old3"},
+        candidate_data={"headline_line": "Enterprise AI Platform Leader | Old | Old2"},
         diagnostic={"repair_needed": True, "findings": ["Improve headline"]},
         mock_mode=False,
     )
     assert rec.repair_succeeded is True and upd["self_check"] == repair_sc
     assert '"self_check"' in prompts[0]
 
-    orig_hl = "Enterprise AI Platform Leader | Governed Agentic Platforms | Distributed Cloud Infrastructure | Regulated Delivery Excellence"
+    orig_hl = "AI Platform Leader | Governed Agentic Platforms | Distributed Cloud Infrastructure"
     orig_ledger = _coerce_segment_claim_ledger_rows(orig_hl, ["bul_unify_001"])
-    stale_sc = {"word_count": headline_word_count(orig_hl), "segment_count": 4, "separator_count": 3}
+    stale_sc = {"word_count": headline_word_count(orig_hl), "segment_count": 3, "separator_count": 2}
     monkeypatch.setattr(
         evra,
         "repair_section_with_executive_voice_agent",

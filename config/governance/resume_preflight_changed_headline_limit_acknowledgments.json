@@ -1,0 +1,83 @@
+{
+  "schema": "resume_preflight_changed_headline_limit_acknowledgments.v1",
+  "policy": "Readiness stage 13 (tools/resume_model_free_preflight_gate.py). Each entry names one saved run whose headline was written to the limits the operator has since changed, so today's length and shape checks rightly refuse it. The gate accepts its rows only while the base defines 'old_limits' and the branch 'new_limits', the saved headline is 'saved_headline' word for word, keeps the old limits and breaks the new ones, and every failing check is listed and reads only a headline's length and shape. A check of what a headline claims can never be listed. An entry that lists a check which no longer fails on a replayed run fails the stage. No new run may be added without the operator's approval.",
+  "ruling": "The operator ruled on 12/25/2026 that a headline has three parts, 8 to 10 words and at most 85 characters, with no hyphenated words.",
+  "old_limits": {
+    "HEADLINE_SEGMENT_COUNT": 4,
+    "HEADLINE_WORD_MIN": 10,
+    "HEADLINE_WORD_MAX": 14,
+    "HEADLINE_MAX_CHARS": 140
+  },
+  "new_limits": {
+    "HEADLINE_SEGMENT_COUNT": 3,
+    "HEADLINE_WORD_MIN": 8,
+    "HEADLINE_WORD_MAX": 10,
+    "HEADLINE_MAX_CHARS": 85
+  },
+  "saved_headlines": [
+    {
+      "run_id": "full_resume_a7df330a02c9",
+      "saved_headline": "Enterprise AI Transformation Leader | Agentic Delivery Platforms | Regulated AI Governance | Runtime Reliability Architecture",
+      "gate_ids": [
+        "x2_headline_executive_length",
+        "x2_headline_pipe_segments",
+        "x2_headline_self_check_consistent",
+        "x2_headline_text_claim_coverage_integrity",
+        "x2_headline_word_count",
+        "x2_input_usage_accounting_consistent"
+      ]
+    },
+    {
+      "run_id": "full_resume_a894a5ae7cbc",
+      "saved_headline": "Enterprise AI Transformation Leader | Agentic Delivery Platforms | Decision Intelligence Systems | Regulated AI Governance",
+      "gate_ids": [
+        "x2_headline_executive_length",
+        "x2_headline_pipe_segments",
+        "x2_headline_self_check_consistent",
+        "x2_headline_text_claim_coverage_integrity",
+        "x2_headline_word_count",
+        "x2_input_usage_accounting_consistent"
+      ]
+    },
+    {
+      "run_id": "full_resume_519a2dfdd69d",
+      "saved_headline": "Enterprise AI Transformation Leader | Agentic Delivery Platforms | Human-in-the-Loop Decision Systems | Governed Knowledge Architecture",
+      "gate_ids": [
+        "x2_headline_executive_length",
+        "x2_headline_no_hyphenated_words",
+        "x2_headline_pipe_segments",
+        "x2_headline_self_check_consistent",
+        "x2_headline_text_claim_coverage_integrity",
+        "x2_headline_word_count",
+        "x2_input_usage_accounting_consistent"
+      ]
+    },
+    {
+      "run_id": "full_resume_a452a17305bc",
+      "saved_headline": "Enterprise AI Transformation Leader | Multi-Agent Orchestration Systems | Production Agentic Architecture | Governed Decision Systems",
+      "gate_ids": [
+        "prompt_drift:headline_max_chars:saved=140:check=85",
+        "prompt_drift:headline_word_band:saved=10-14:check=8-10",
+        "x2_headline_executive_length",
+        "x2_headline_no_hyphenated_words",
+        "x2_headline_pipe_segments",
+        "x2_headline_self_check_consistent",
+        "x2_headline_text_claim_coverage_integrity",
+        "x2_headline_word_count",
+        "x2_input_usage_accounting_consistent"
+      ]
+    },
+    {
+      "run_id": "full_resume_c8fc36874cb9",
+      "saved_headline": "Enterprise AI Transformation Leader | Agentic Delivery Platforms | Decision Intelligence Systems | Regulated AI Governance",
+      "gate_ids": [
+        "x2_headline_executive_length",
+        "x2_headline_pipe_segments",
+        "x2_headline_self_check_consistent",
+        "x2_headline_text_claim_coverage_integrity",
+        "x2_headline_word_count",
+        "x2_input_usage_accounting_consistent"
+      ]
+    }
+  ]
+}

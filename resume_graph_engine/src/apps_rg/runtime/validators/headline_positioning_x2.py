@@ -49,14 +49,14 @@ class HeadlinePositioningResult:
 
 
 def platform_or_runtime_signal_families_matched(headline_line: str) -> list[str]:
-    """Platform/runtime positioning families matched across all 4 capability segments."""
+    """Platform/runtime positioning families matched across every segment."""
     blob = " ".join(headline_line.split(" | ")).lower() if " | " in headline_line else headline_line.lower()
     tokens = set(blob.replace("|", " ").split())
     return _families_matched(blob, tokens, PLATFORM_RUNTIME_SIGNAL_FAMILIES)
 
 
 def governance_signal_families_matched(headline_line: str) -> list[str]:
-    """Governance/regulated-AI families matched across all 4 capability segments."""
+    """Governance/regulated-AI families matched across every segment."""
     blob = " ".join(headline_line.split(" | ")).lower() if " | " in headline_line else headline_line.lower()
     tokens = set(blob.replace("|", " ").split())
     return _families_matched(blob, tokens, GOVERNANCE_SIGNAL_FAMILIES)
@@ -271,7 +271,7 @@ def run_headline_positioning_x2_gates(
         sen0.failure_reason,
     )
 
-    # Platform OR runtime signal present across the 4 capability segments (HARD)
+    # Platform OR runtime signal present across the headline segments (HARD)
     pr_hit = platform_or_runtime_signal_families_matched(headline_line)
     add(
         "x2_headline_platform_or_runtime_signal_required",

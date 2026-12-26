@@ -25,7 +25,7 @@ HEADLINE_POSITIONING_EVIDENCE_PACK_MARKER = "HEADLINE_POSITIONING_EVIDENCE_PACK"
 
 # Capability-first executive value-proposition floor surfaced into C0 (zero inflated job titles).
 HEADLINE_SENIORITY_FLOOR = "Enterprise AI Platform Leader"
-HEADLINE_TECHNICAL_SPECIFICITY_FLOOR = 2  # >=2 positioning families across the 4 capability segments
+HEADLINE_TECHNICAL_SPECIFICITY_FLOOR = 2  # >=2 positioning families across the headline segments
 
 
 def derive_headline_title_anchor(target_title: str | None) -> str:
@@ -47,7 +47,7 @@ def derive_headline_title_anchor(target_title: str | None) -> str:
     if "agentic transformation" in t_low or "agentic ai" in t_low:
         return "Regulated Agentic AI Architect"
     if "insurance" in t_low or "risk" in t_low or "regulated" in t_low:
-        return "Enterprise AI & Risk Executive"
+        return "Enterprise AI Risk Executive"
     if "head of" in t_low and ("ai" in t_low or "artificial intelligence" in t_low):
         return "Enterprise AI Transformation Leader"
     if "ai transformation" in t_low or "transformation" in t_low:
@@ -303,13 +303,13 @@ def format_headline_positioning_evidence_pack(
 
     header_lines = [
         f"{HEADLINE_POSITIONING_EVIDENCE_PACK_MARKER} "
-        f"(proof substrate — compose <Value-Proposition Lead, e.g. {eff_prefix}> | X | Y | Z from positioning bundles):",
+        f"(proof substrate — compose <Value-Proposition Lead, e.g. {eff_prefix}> | X | Y from positioning bundles):",
         *_AUTHORITY_HEADER_LINES,
         f"- value_proposition_segment1: lead with what the candidate brings to the table (e.g. {eff_prefix}, "
-        "Regulated Agentic AI Architect, Production AI Platform Leader, or Enterprise AI & Risk Executive — "
-        "2-5 words, grounded in verified domains/capabilities; NEVER use inflated/unverified job titles such as "
+        "Regulated Agentic AI Architect, Production AI Platform Leader, or Enterprise AI Risk Executive — "
+        "2-4 words, grounded in verified domains/capabilities; NEVER use inflated/unverified job titles such as "
         "SVP Engineering, Senior Vice President, VP, Chief AI Officer, or CTO).",
-        f"- technical_specificity_floor: >= {packet['technical_specificity_floor']} positioning families across the 4 capability segments.",
+        f"- technical_specificity_floor: >= {packet['technical_specificity_floor']} positioning families across the headline segments.",
         "- governance_floor: at least one segment MUST carry a governance or regulated-AI signal "
         "(vocabulary: governance, governed, runtime, gates, policy, deterministic, regulated, "
         "regulatory, compliance) drawn from a bundle with governance_signal: true.",

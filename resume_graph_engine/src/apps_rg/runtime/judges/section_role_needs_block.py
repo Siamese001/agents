@@ -121,7 +121,7 @@ _NARRATIVE_WRITER_RULE = (
 )
 
 
-# A headline is four short labels: a need whose words are split between two of them is read in neither.
+# A headline is three short labels: a need whose words are split between two of them is read in neither.
 _HEADLINE_WRITER_RULE = (
     "- Show each need inside one segment: put the words of the part named (or a plain equivalent) together in that "
     "segment. A part split across two segments, one word here and one there, is read as missing."

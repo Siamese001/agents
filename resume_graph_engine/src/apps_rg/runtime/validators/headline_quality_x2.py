@@ -1,7 +1,7 @@
 """Headline quality floor X2 gate helpers (Headline/Competencies/Narrative Rigor plan).
 
 Implements deterministic proxy gates enforcing SVP Engineering positioning rigor:
-- x2_headline_positioning_family_preserved: ≥2 positioning family signals in X/Y/Z segments
+- x2_headline_positioning_family_preserved: ≥2 positioning family signals in X/Y segments
 - x2_headline_no_narrowing_it_labels: blocklist of demoting / juniorizing label phrases
 - x2_headline_e0_ngram_overlap: anti-leakage gate for E0 example text
 - x2_headline_base_ngram_overlap: anti-hydration gate for base resume headline
@@ -169,6 +169,8 @@ class HeadlineQualityResult:
 
 from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     APPROVED_HEADLINE_VALUE_PROP_ANCHORS,
+    HEADLINE_PIPE_SEPARATORS,
+    HEADLINE_SEGMENT_COUNT,
     validate_headline_value_prop_segment1,
 )
 from apps_rg.runtime.quality.text_units import tokenize_text as _tokenize
@@ -178,11 +180,11 @@ _ALLOWED_HEADLINE_PREFIXES: tuple[str, ...] = APPROVED_HEADLINE_VALUE_PROP_ANCHO
 
 
 def _segments_xyz(headline_line: str) -> list[str]:
-    """Return all 4 capability segments when pipe format is valid, else full text."""
+    """Return every capability segment when pipe format is valid, else full text."""
     h = (headline_line or "").strip()
-    if h.count(" | ") == 3:
+    if h.count(" | ") == HEADLINE_PIPE_SEPARATORS:
         parts = [p.strip() for p in h.split(" | ")]
-        if len(parts) == 4 and all(parts):
+        if len(parts) == HEADLINE_SEGMENT_COUNT and all(parts):
             return parts
     return [h]
 
@@ -196,7 +198,7 @@ def check_headline_positioning_families(
     headline_line: str,
     min_families: int = 2,
 ) -> HeadlineQualityResult:
-    """Require >=min_families positioning family signals across the 4 capability segments.
+    """Require >=min_families positioning family signals across the capability segments.
 
     Matches against both exact phrase patterns and single token signals.
     """
@@ -254,7 +256,7 @@ def check_headline_seniority_floor(headline_line: str) -> HeadlineQualityResult:
         gate_id="x2_headline_seniority_floor",
         passed=passed,
         observed_value=seg0,
-        threshold="Capability-first executive value proposition (2-5 words, zero inflated job titles)",
+        threshold="Capability-first executive value proposition (2-4 words, zero inflated job titles)",
         failure_reason=reason,
         signals=["value_prop_segment1_present"] if passed else [],
     )
@@ -288,55 +290,6 @@ def check_headline_no_narrowing_it_labels(headline_line: str) -> HeadlineQuality
             )
         ),
         signals=[f"narrowing_label:{f}" for f in found],
-    )
-
-
-HEADLINE_COMPACT_MAX_NON_SEP_CHARS = 115
-
-
-def check_headline_compact_four_segment_format(headline_line: str) -> HeadlineQualityResult:
-    """Enforce compact 4-segment pipe format: 4 segments, capability-first Segment 1 (2-5w), X/Y/Z (2-4w), <=14 words, <=115 non-sep chars, zero dollar metrics."""
-    h = (headline_line or "").strip()
-    parts = [p.strip() for p in h.split(" | ")] if " | " in h else ([h] if h else [])
-    seg_wcs = [len(p.split()) for p in parts]
-    total_wc = sum(seg_wcs)
-    char_len = len(re.sub(r"[\s|]+", "", h))
-    raw_len = len(h)
-    has_dollar = bool(re.search(r"\$\s*\d", h))
-    seg0 = parts[0] if parts else ""
-    seg0_ok, _ = validate_headline_value_prop_segment1(seg0)
-    passed = (
-        len(parts) == 4
-        and seg0_ok
-        and (2 <= seg_wcs[0] <= 5)
-        and all(2 <= wc <= 4 for wc in seg_wcs[1:])
-        and total_wc <= 14
-        and char_len <= HEADLINE_COMPACT_MAX_NON_SEP_CHARS
-        and raw_len <= 140
-        and not has_dollar
-    )
-    return HeadlineQualityResult(
-        gate_id="x2_headline_compact_four_segment_format",
-        passed=passed,
-        observed_value={
-            "segment_count": len(parts),
-            "segment_word_counts": seg_wcs,
-            "total_words": total_wc,
-            "char_length": char_len,
-            "raw_length": raw_len,
-            "has_dollar_metric": has_dollar,
-            "segment1_valid": seg0_ok,
-        },
-        threshold="4 segments, value-prop seg1 (2-5w), X/Y/Z 2-4w, <=14 words, <=115 non-sep chars, zero dollar metrics",
-        failure_reason=(
-            None
-            if passed
-            else (
-                f"Compact 4-segment format violated: segments={len(parts)}, seg1_valid={seg0_ok}, "
-                f"seg_words={seg_wcs}, total_words={total_wc}, chars={char_len}, raw_chars={raw_len}, dollar={has_dollar}"
-            )
-        ),
-        signals=["compact_4_segment_ok"] if passed else [],
     )
 
 
@@ -438,7 +391,6 @@ __all__ = [
     "NGRAM_SIZE",
     "POSITIONING_FAMILIES",
     "check_headline_base_ngram_overlap",
-    "check_headline_compact_four_segment_format",
     "check_headline_e0_ngram_overlap",
     "check_headline_no_narrowing_it_labels",
     "check_headline_positioning_families",

@@ -31,13 +31,13 @@ from apps_rg.runtime.sections.lane_perf_sync_helpers import execute_headline_jud
 from apps_rg.runtime.sections.prompt_trace_reasoning import attach_reasoning_to_prompt_trace
 from apps_rg.runtime.sections.resume_employment_bullets import collect_employment_bullets
 from apps_rg.runtime.sections.section_generation import build_section_request, merge_transport_context, tag_reasoning_lane
-from apps_rg.runtime.sections.section_product_shape_ssot import HEADLINE_MAX_CHARS, HEADLINE_WORD_MAX, HEADLINE_WORD_MIN
+from apps_rg.runtime.sections.section_product_shape_ssot import HEADLINE_WORD_MAX, HEADLINE_WORD_MIN
 from apps_rg.runtime.sections.upstream_evidence_block import wire_spine_c0_fec_or_block
 from apps_rg.runtime.shadow.headline_l6 import build_l6_shadow_package, emit_headline_l6_shadow_learning_outputs
 from apps_rg.runtime.shadow.l6_handoff_packet import repo_rel
 from apps_rg.runtime.spine.c0_fec_compose import merge_compiled_prompt_artifact_fec_fields
 from apps_rg.runtime.spine.section_x3_finalize import finalize_section_lane_x3
-from apps_rg.runtime.validators.headline_x2 import evaluate_headline_literal_grounding, has_valid_headline_prefix, headline_word_count, recite_canonical_segments_to_bundle_facts, repair_headline_segment_citations_for_grounding, run_headline_x2_gates, validate_raw_headline_claim_ledger
+from apps_rg.runtime.validators.headline_x2 import evaluate_headline_literal_grounding, has_valid_headline_prefix, headline_shape_issues, headline_word_count, recite_canonical_segments_to_bundle_facts, repair_headline_segment_citations_for_grounding, run_headline_x2_gates, validate_raw_headline_claim_ledger
 from apps_rg.runtime.validators.proof_pool_source_fact_validation import write_x2_source_fact_pool_receipt
 from .blind_judge_and_loop import apply_headline_content_signal_repair, headline_judge_packet, retry_headline_proof_shape, retry_headline_word_and_pipe, retry_provider_for_parse
 from .evidence_firewall import BRIEFING_DEFAULT, HEADLINE_JSON_OUTPUT_STATUSES, HEADLINE_MAX_OUTPUT_TOKENS, JD_TEXT_DEFAULT, LANE_KEY, PROMPT_ID, REPO_ROOT, TARGET_COMPANY_DEFAULT, TARGET_TITLE_DEFAULT, TRACE_RUNTIME_PATH_DEFAULT, build_headline_allowed_fact_packet, build_runtime_payload, coerce_segment_claim_ledger_rows, collect_employer_names_lower, extract_candidate_name_tokens, sha16, snapshot_raw_jd_alignment, sync_selected_fact_plan_required_ids, write_json
@@ -154,17 +154,16 @@ def run_headline_v2(args: SimpleNamespace, *, artifact_dir_override: Path | None
                 hl0 = str(parsed.get("headline_line", "")).strip()
                 snapshot_raw_jd_alignment(parsed)
                 parsed_raw_pre_normalize = attempt1
-                parsed = normalize_parsed_output(parsed, runtime_payload, allowed_fact_ids, hl0, companion_nonempty=companion_nonempty, employer_names_lower=employer_names, allow_prose_mutation=(runtime_generation_status != "REAL_LLM"))
+                parsed = normalize_parsed_output(parsed, runtime_payload, allowed_fact_ids, hl0, companion_nonempty=companion_nonempty, employer_names_lower=employer_names)
                 raw_output = json.dumps(parsed, sort_keys=True, separators=(",", ":"))
             hl = str(parsed.get("headline_line", "")).strip()
-            wc = headline_word_count(hl)
-            # Same shape the final X2 gates enforce (pipes, prefix, word range, character cap), so a draft
+            # Same shape the final X2 gates enforce (pipes, prefix, word range, character cap, hyphens), so a draft
             # that would fail x2_headline_executive_length is revised here instead of after the judges.
-            if hl.count(" | ") != 3 or not has_valid_headline_prefix(hl) or not (HEADLINE_WORD_MIN <= wc <= HEADLINE_WORD_MAX) or len(hl) > HEADLINE_MAX_CHARS:
+            if shape_issues := headline_shape_issues(hl):
                 repair_call_made = True
-                raw_output, parsed, rsnap = retry_headline_word_and_pipe(messages, provider_payload, raw_output, parsed, runtime_payload, allowed_fact_ids, f"word_count={wc} (allowed {HEADLINE_WORD_MIN}-{HEADLINE_WORD_MAX}), characters={len(hl)} (max {HEADLINE_MAX_CHARS}), or pipe_format invalid", companion_nonempty=companion_nonempty, employer_names_lower=employer_names, artifact_dir=artifact_dir, run_id=str(runtime_payload.get("run_id") or ""))
+                raw_output, parsed, rsnap = retry_headline_word_and_pipe(messages, provider_payload, raw_output, parsed, runtime_payload, allowed_fact_ids, "; ".join(shape_issues), companion_nonempty=companion_nonempty, employer_names_lower=employer_names, artifact_dir=artifact_dir, run_id=str(runtime_payload.get("run_id") or ""))
                 if rsnap is not None:
-                    record_regen_llm(artifact_dir, operation="headline_format_repair", reason=f"word_count={wc}, characters={len(hl)} or pipe_format invalid", replaced_l2=True)
+                    record_regen_llm(artifact_dir, operation="headline_format_repair", reason="; ".join(shape_issues), replaced_l2=True)
                     parsed_raw_pre_normalize, fmt_accepted = rsnap, True
                 if parsed is not None:
                     raw_output = json.dumps(parsed, sort_keys=True, separators=(",", ":"))

@@ -20,7 +20,11 @@ from apps_rg.runtime.bindings.section_prompt_adapter import SectionCompiledPromp
 from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     HEADLINE_TAUGHT_JUDGE_CHECKS,
     taught_judge_checks_rule,
-    HEADLINE_EXECUTIVE_ABSTRACTION_NOUNS,
+    HEADLINE_LEAD_MAX_WORDS,
+    HEADLINE_LEAD_MIN_WORDS,
+    HEADLINE_NO_HYPHEN_RULE,
+    HEADLINE_PIPE_SEPARATORS,
+    HEADLINE_SEGMENT_COUNT,
     HEADLINE_FORBIDDEN_PLUMBING_LABELS,
     HEADLINE_PILLAR_MAX_WORDS,
     HEADLINE_PILLAR_MIN_WORDS,
@@ -75,8 +79,8 @@ _HEADLINE_OUTPUT_SCHEMA_JSON = json.dumps(
             "headline_line": {
                 "type": "string",
                 "description": (
-                    "Single line: <Capability Value-Proposition Lead> | X | Y | Z — exactly three ' | ' separators, "
-                    f"four segments (2-5 words each), {HEADLINE_WORD_MIN}-{HEADLINE_WORD_MAX} words total, zero inflated job titles, no metrics, no employer or target company names"
+                    "Single line: <Capability Value-Proposition Lead> | X | Y — exactly two ' | ' separators, "
+                    f"three segments (Segment 1 {HEADLINE_LEAD_MIN_WORDS}-{HEADLINE_LEAD_MAX_WORDS} words, X and Y {HEADLINE_PILLAR_MIN_WORDS}-{HEADLINE_PILLAR_MAX_WORDS} words each), no hyphenated words, {HEADLINE_WORD_MIN}-{HEADLINE_WORD_MAX} words total, zero inflated job titles, no metrics, no employer or target company names"
                 ),
             },
             "selected_fact_plan": {"type": "object"},
@@ -95,7 +99,7 @@ _HEADLINE_OUTPUT_SCHEMA_JSON = json.dumps(
                         "claim_text": {"type": "string", "minLength": 1},
                         "statement_id": {
                             "type": "string",
-                            "description": "For an X, Y or Z row: the fact_id#n of the one verified statement the pillar names.",
+                            "description": "For an X or Y row: the fact_id#n of the one verified statement the pillar names.",
                         },
                         "source_fact_ids": {
                             "type": "array",
@@ -127,7 +131,7 @@ _HEADLINE_OUTPUT_SCHEMA_JSON = json.dumps(
             "self_check": {
                 "type": "object",
                 "description": (
-                    "Dispatch-normalized booleans/counts: fixed_prefix, segment_count 4, separator_count 3, "
+                    "Dispatch-normalized booleans/counts: fixed_prefix, segment_count 3, separator_count 2, "
                     "word_count, word_count_in_range, no_metrics, no_company_names, no_employer_names, "
                     "no_jd_phrase_lift, base_identity_preserved, jd_used_as_targeting_only"
                 ),
@@ -252,26 +256,25 @@ def _format_allocation_authority_block(
     )
     prefix_wc = len(prefix.split())
     forbidden_plumbing = ", ".join(f"'{lbl}'" for lbl in HEADLINE_FORBIDDEN_PLUMBING_LABELS)
-    abstraction_nouns = ", ".join(HEADLINE_EXECUTIVE_ABSTRACTION_NOUNS[:-1]) + f", or {HEADLINE_EXECUTIVE_ABSTRACTION_NOUNS[-1]}"
     platform_floor = ", ".join(f"'{tok}'" for tok in HEADLINE_SIGNAL_FLOOR_PLATFORM_TOKENS[:-1]) + f", or '{HEADLINE_SIGNAL_FLOOR_PLATFORM_TOKENS[-1]}'"
     governance_floor = ", ".join(f"'{tok}'" for tok in HEADLINE_SIGNAL_FLOOR_GOVERNANCE_TOKENS[:-1]) + f", or '{HEADLINE_SIGNAL_FLOOR_GOVERNANCE_TOKENS[-1]}'"
     return (
         "MANDATORY WHOLE-RESUME ALLOCATION BINDING: Every assigned headline allocation unit "
-        f"({', '.join(headline_allocs)}) MUST be represented 1-to-1 across X, Y, and Z and its root_id "
-        "MUST be cited in claim_ledger (set each claim_ledger row's claim_text to the exact X/Y/Z segment "
+        f"({', '.join(headline_allocs)}) MUST be represented 1-to-1 across X and Y and its root_id "
+        "MUST be cited in claim_ledger (set each claim_ledger row's claim_text to the exact X/Y segment "
         "and cite that segment's assigned root_id). Never exclude any assigned root_id to gap_notes, and "
-        "never spend two segments on one root_id while dropping another."
+        "never spend both segments on one root_id while dropping another."
         + rec_clause
         + f" FORBIDDEN BACK-OFFICE & PLUMBING LABELS: Never emit {forbidden_plumbing}; "
         "express governance/insurance roots as governance of the specific thing the root's statement names, "
         "and modernization/platform/delivery roots as the specific platform, architecture or delivery work it "
-        "names (for example 'Multi-Agent AI Delivery' or 'Cloud Data Modernization'). Every X/Y/Z segment MUST include an executive "
-        f"abstraction noun ({abstraction_nouns}). "
-        "Do NOT repeat 'AI' in more than 2 of the 4 segments and never invert English modifier order (e.g., never write 'Licensing AI Platform' or 'Partner AI Ecosystem'; write 'AI Partner Ecosystems' or 'Platform Commercialization'). "
+        "names (for example 'Autonomous Software Delivery' or 'Cloud Data Modernization'); an abstract noun "
+        "added for weight ('Systems', 'Governance') names no work. "
+        "Do NOT repeat 'AI' in more than 2 of the 3 segments and never invert English modifier order (e.g., never write 'Licensing AI Platform' or 'Partner AI Ecosystem'; write 'AI Partner Ecosystems' or 'Platform Commercialization'). "
         f"At least ONE segment MUST include {platform_floor}, AND at least ONE segment MUST include {governance_floor}. "
-        f"STRICT COMPACT 4-SEGMENT ARITHMETIC: Suggested capability-first Segment 1 '{prefix}' is {prefix_wc} words "
-        "(any verified 2-5 word capability/value-proposition lead is allowed; NEVER use job titles like SVP/VP/CTO/Chief Officer), "
-        f"and every X/Y/Z segment MUST be {HEADLINE_PILLAR_MIN_WORDS} to {HEADLINE_PILLAR_MAX_WORDS} words ({HEADLINE_WORD_MIN} to {HEADLINE_WORD_MAX} words total, <= {HEADLINE_MAX_CHARS} characters total, zero dollar metrics; "
+        f"STRICT COMPACT 3-SEGMENT ARITHMETIC: Suggested capability-first Segment 1 '{prefix}' is {prefix_wc} words "
+        "(any verified 2-4 word capability/value-proposition lead is allowed; NEVER use job titles like SVP/VP/CTO/Chief Officer), "
+        f"and every X/Y segment MUST be {HEADLINE_PILLAR_MIN_WORDS} to {HEADLINE_PILLAR_MAX_WORDS} words ({HEADLINE_WORD_MIN} to {HEADLINE_WORD_MAX} words total, <= {HEADLINE_MAX_CHARS} characters total, zero dollar metrics; {HEADLINE_NO_HYPHEN_RULE}; "
         "never stack redundant trailing nouns like 'Accelerators Platform' or "
         "'Infrastructure Systems', and never embed vendor names like 'Databricks' inside a segment).\n"
     )
@@ -366,18 +369,18 @@ def build_headline_assembly_input(
 
     u0_parts = [
         f"<role>You are writing one executive resume headline expressing what the candidate brings to the table: "
-        f"lead Segment 1 with a capability-first executive value proposition (e.g. {prefix}), then pick the three strongest fact-supported positioning themes for the target role; express them as <Value-Proposition Lead> | X | Y | Z.</role>\n",
-        f"North Star: headline_line MUST follow <Value-Proposition Lead> | X | Y | Z (e.g. {prefix} | X | Y | Z) — Segment 1 states the candidate's broad executive capabilities/value proposition matching the target mandate's primary axis (e.g. enterprise AI transformation, platform architecture, or applied AI delivery — NEVER an employer or target job title such as SVP Engineering, Senior Vice President, VP, Chief AI Officer, or CTO, and NEVER narrowed to a governance-only specialist label like 'Enterprise AI Governance Leader' when targeting a broad Head of AI / Enterprise AI mandate; place governance in X, Y, or Z); X/Y/Z are creative executive phrases from the fact ledger, ranked by JD/briefing relevance only (never proof).\n",
-        "Headline display policy: X/Y/Z MUST be executive positioning labels backed by grounded proof, not raw vendor/tool architecture. "
-        "Prefer abstractions such as Enterprise AI Platforms, Cloud Data Platforms, Runtime Governance Architecture, Partner AI Ecosystems, "
-        "Platform Commercialization, and Regulated AI Systems. Vendor/product names such as Databricks, AWS, Snowflake, Anthropic, or OpenAI "
+        f"lead Segment 1 with a capability-first executive value proposition (e.g. {prefix}), then pick the two strongest fact-supported positioning themes for the target role; express them as <Value-Proposition Lead> | X | Y.</role>\n",
+        f"North Star: headline_line MUST follow <Value-Proposition Lead> | X | Y (e.g. {prefix} | X | Y) — Segment 1 states the candidate's broad executive capabilities/value proposition matching the target mandate's primary axis (e.g. enterprise AI transformation, platform architecture, or applied AI delivery — NEVER an employer or target job title such as SVP Engineering, Senior Vice President, VP, Chief AI Officer, or CTO, and NEVER narrowed to a governance-only specialist label like 'Enterprise AI Governance Leader' when targeting a broad Head of AI / Enterprise AI mandate; place governance in X or Y); X/Y are creative executive phrases from the fact ledger, ranked by JD/briefing relevance only (never proof).\n",
+        "Headline display policy: X/Y MUST be executive positioning labels backed by grounded proof, not raw vendor/tool architecture. "
+        "Name the work itself, the way Enterprise AI Platforms, Cloud Data Platforms and Autonomous Software Delivery do. "
+        "Vendor/product names such as Databricks, AWS, Snowflake, Anthropic, or OpenAI "
         "belong in source facts/proof; do not use them as standalone headline segments unless the target explicitly requires vendor-specialist positioning "
-        "and the segment still contains an executive abstraction.\n",
+        "and the segment still names the work done with it.\n",
         "Produce exactly ONE resume headline JSON object per R0 schema.\n",
         "Return RAW JSON only: first character {, last character }. No markdown fences.\n",
         "Anti-copy: do not default-copy examples, identity-reference lines, JD title, JD phrases, briefing phrases, or the base resume headline verbatim — "
         "prefer fresh fact-led wording unless verbatim text is truly best and still compliant.\n",
-        f"headline_line MUST use a capability-first value-proposition Segment 1 (2-5 words, zero inflated job titles), exactly three ' | ' separators (four non-empty segments, 2-5 words per segment), {HEADLINE_WORD_MIN}-{HEADLINE_WORD_MAX} words total, ",
+        f"headline_line MUST use a capability-first value-proposition Segment 1 (2-4 words, zero inflated job titles), exactly two ' | ' separators (three non-empty segments, 2-3 words in each of X and Y), no hyphenated words, {HEADLINE_WORD_MIN}-{HEADLINE_WORD_MAX} words total, ",
         "no metrics, no employer or target company names, no candidate names, no inline source tags, no first person, no em dash.\n",
         "claim_ledger MUST be an array of OBJECT rows with claim_text (non-empty string) and ",
         "source_fact_ids (non-empty string array drawn exactly from ALLOWED_SOURCE_FACT_IDS; graph-era reb_* and skill_* IDs are valid when explicitly allowed). ",
@@ -400,7 +403,7 @@ def build_headline_assembly_input(
     u0_parts.append(
         "self_check counts MUST match deterministic headline_line metrics: strip headline_line; replace every '|' "
         "with one ASCII space; split on whitespace; word_count = token count (pipes are not tokens). "
-        "Then fill segment_count=4, separator_count=3, word_count from headline_line, "
+        f"Then fill segment_count={HEADLINE_SEGMENT_COUNT}, separator_count={HEADLINE_PIPE_SEPARATORS}, word_count from headline_line, "
         "word_count_in_range, booleans per R0.\n"
     )
     u0 = "".join(u0_parts)

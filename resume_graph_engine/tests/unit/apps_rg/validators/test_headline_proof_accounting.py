@@ -14,7 +14,7 @@ from apps_rg.runtime.validators.headline_x2 import (
 )
 
 CANONICAL_HL = (
-    "SVP Engineering | Agentic AI Platforms | Distributed AI Infrastructure | Governed Enterprise Systems"
+    "SVP Engineering | Agentic AI Platforms | Distributed AI Infrastructure"
 )
 
 
@@ -196,7 +196,7 @@ def test_x3_blocks_when_raw_schema_invalid_even_with_valid_normalized_parse() ->
 
 
 def test_self_check_word_count_11_vs_runtime_10_fails() -> None:
-    hl = "SVP Engineering | A B C D | E F | G H"
+    hl = "SVP Engineering | A B C D | E F G H"
     assert (
         headline_runtime_self_check_truth(hl, target_company="", employer_names_lower=["contoso", "fabrikam"])[
             "word_count"

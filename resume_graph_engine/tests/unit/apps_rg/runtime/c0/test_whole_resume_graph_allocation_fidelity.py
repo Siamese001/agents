@@ -40,9 +40,9 @@ def test_insurance_it_strategy_whole_resume_allocation_fidelity() -> None:
     assert all("required_root_id" not in row for row in plan["assignments"])
 
     # Headline and Executive Summary dynamically allocate insurance, core modernization & regulated cloud/AI roots
-    head_roots = {by_slot[f"headline:skill:{i:02d}"]["root_id"] for i in range(1, 4)}
+    head_roots = {by_slot[f"headline:skill:{i:02d}"]["root_id"] for i in range(1, 3)}
     exec_roots = {by_slot[f"executive_summary:claim:{i:02d}"]["root_id"] for i in range(1, 5)}
-    assert len(head_roots) == 3
+    assert len(head_roots) == 2
     assert len(exec_roots) == 4
     assert any(r.startswith(("reb_insurtech_", "reb_ey_insurance_")) for r in head_roots)
     assert any(r.startswith(("reb_insurtech_", "reb_unify_regulated_")) for r in exec_roots)

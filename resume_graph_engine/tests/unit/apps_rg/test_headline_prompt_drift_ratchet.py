@@ -118,5 +118,5 @@ def test_compiled_prompt_lists_x2_headline_gates_only_under_product_shape():
     i0_end = content.find("<!-- SLOT: C0 -->", i0_idx)
     i0_seg = content[i0_idx:i0_end] if i0_idx >= 0 and i0_end > i0_idx else ""
     assert not _X2_GATE_ID.search(i0_seg)
-    assert "x2_headline_pipe_four_segments" in content[ps_idx:]
+    assert "x2_headline_pipe_segments" in content[ps_idx:]
     deactivate_fixture_dev_bypass()

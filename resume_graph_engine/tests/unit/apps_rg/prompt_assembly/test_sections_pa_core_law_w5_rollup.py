@@ -107,7 +107,7 @@ def _w5_fixture_bypass():
 @pytest.mark.parametrize(
     ("section_id", "sample_gate_id", "x2_pattern"),
     [
-        ("headline", "x2_headline_pipe_four_segments", re.compile(r"\bx2_headline_[a-z0-9_]+\b")),
+        ("headline", "x2_headline_pipe_segments", re.compile(r"\bx2_headline_[a-z0-9_]+\b")),
         (
             "competencies",
             "x2_competencies_min_category_count",

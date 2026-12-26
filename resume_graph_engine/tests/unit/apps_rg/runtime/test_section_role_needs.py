@@ -92,14 +92,10 @@ def test_the_same_inputs_give_the_same_digest_and_a_changed_need_does_not() -> N
 
 
 def test_a_backed_need_left_off_a_section_is_recorded_with_its_reason() -> None:
-    crowd = [
-        ("r_a", "Ran cold storage audits for vaccines."),
-        ("r_b", "Designed pallet robotics cells."),
-        *(SHRINK, FREIGHT),
-    ]
-    jd = "Responsibilities\n- Cold storage audits.\n- Pallet robotics cells.\n- Warehouse inventory shrinkage.\n- Freight carrier contracts.\n"
+    crowd = [("r_a", "Ran cold storage audits for vaccines."), SHRINK, FREIGHT]
+    jd = "Responsibilities\n- Cold storage audits.\n- Warehouse inventory shrinkage.\n- Freight carrier contracts.\n"
     record = _build([_row("headline", *c) for c in crowd] + [_row("slalom_bullets", *FREIGHT)], jd=jd)
-    assert len(record["sections"]["headline"]) == 3
+    assert len(record["sections"]["headline"]) == 2
     left = [(o["section_id"], o["ask"], o["reason"]) for o in record["needs_left_off_a_section"]]
     assert left == [("headline", "Freight carrier contracts.", "section_list_is_full")]
 
@@ -190,9 +186,14 @@ def test_brief_facts_follow_the_posting_and_need_real_overlap() -> None:
         {"fact_id": "1", "text": "Depots reuse pallet robotics cells for chilled vaccines.", "url": "https://example.test"},
         {"fact_id": "2", "text": "The company opened an office last year.", "url": "https://example.test"},
     ]
-    rows = _assignments() + [_row("headline", "r_b", "Designed pallet robotics cells for chilled vaccines.")]
+    rows = [
+        _row("headline", *SHRINK),
+        _row("headline", "r_b", "Designed pallet robotics cells for chilled vaccines."),
+        _row("slalom_bullets", *FREIGHT),
+        _row("slalom_bullets", *DEMAND),
+    ]
     headline = _build(rows, brief_source_facts=facts)["sections"]["headline"]
-    assert [n["source"] for n in headline] == ["job_posting", "job_posting", "research_brief_source_fact"]
+    assert [n["source"] for n in headline] == ["job_posting", "research_brief_source_fact"]
 
 
 def test_an_ask_is_answered_by_delivered_work_never_by_the_setting() -> None:

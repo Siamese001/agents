@@ -177,10 +177,10 @@ def _causal_allocation(section: dict[str, Any]) -> dict[str, Any]:
                 _allocation_row(
                     domain="Claim ledger segment rebinding",
                     causal_role="CONTRIBUTING",
-                    root_cause_link="Headline segment rewrites must also update claim_text rows so visible X/Y/Z phrases remain the ledger authority.",
+                    root_cause_link="Headline segment rewrites must also update claim_text rows so visible X/Y phrases remain the ledger authority.",
                     work_share="25%",
                     evidence_refs=["claim_ledger.json", "parsed_output.json"],
-                    required_work="Rebuild the three segment claim-ledger rows after deterministic headline phrase repair.",
+                    required_work="Rebuild the per-segment claim-ledger rows after deterministic headline phrase repair.",
                 ),
                 _allocation_row(
                     domain="Validation / gate precision",

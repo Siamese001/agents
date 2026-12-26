@@ -10,6 +10,8 @@ import copy
 import json
 from typing import Any
 
+from apps_rg.runtime.assembly.full_resume_text import CONTACT_FIELDS
+
 
 def parse_static_profile_json(blob: str | None) -> dict[str, Any] | None:
     if not blob or not str(blob).strip():
@@ -25,9 +27,9 @@ def parse_static_profile_json(blob: str | None) -> dict[str, Any] | None:
 
 
 def contact_from_static_profile(profile: dict[str, Any]) -> dict[str, str]:
-    """Phone, email, linkedin, github, and location from the static profile."""
+    """The contact fields (``CONTACT_FIELDS``) from the static profile."""
     out: dict[str, str] = {}
-    for k in ("phone", "email", "linkedin", "github", "location"):
+    for k in CONTACT_FIELDS:
         raw = profile.get(k)
         if raw is None:
             continue

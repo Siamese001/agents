@@ -35,21 +35,23 @@ def build_headline_canonical_claim_ledger_v2(
 
 
 from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
+    HEADLINE_PIPE_SEPARATORS,
+    HEADLINE_SEGMENT_COUNT,
     validate_headline_value_prop_segment1,
 )
 
 
-def _headline_positioning_segments(headline_line: str) -> tuple[str, str, str] | None:
+def _headline_positioning_segments(headline_line: str) -> tuple[str, ...] | None:
     hl = (headline_line or "").strip()
-    if hl.count(_HEADLINE_SEP) != 3:
+    if hl.count(_HEADLINE_SEP) != HEADLINE_PIPE_SEPARATORS:
         return None
     parts = [p.strip() for p in hl.split(_HEADLINE_SEP)]
-    if len(parts) != 4 or not all(parts):
+    if len(parts) != HEADLINE_SEGMENT_COUNT or not all(parts):
         return None
     seg0_ok, _ = validate_headline_value_prop_segment1(parts[0])
     if not seg0_ok:
         return None
-    return parts[1], parts[2], parts[3]
+    return tuple(parts[1:])
 
 
 def build_headline_text_claim_coverage(
@@ -57,7 +59,7 @@ def build_headline_text_claim_coverage(
     claim_ledger: list[dict[str, Any]],
     allowed_fact_ids: set[str],
 ) -> dict[str, Any]:
-    """Map each X/Y/Z positioning segment to supporting claim_ledger rows (headline seam)."""
+    """Map each X/Y positioning segment to supporting claim_ledger rows (headline seam)."""
     segments = _headline_positioning_segments(headline_line)
     coverage_rows: list[dict[str, Any]] = []
     overall_pass = True
@@ -67,7 +69,7 @@ def build_headline_text_claim_coverage(
             "schema": "headline_text_claim_coverage_v1",
             "overall_pass": False,
             "segments": [],
-            "failure_reason": "headline_line_not_four_segment_pipe_shape",
+            "failure_reason": "headline_line_not_lead_and_pillars_pipe_shape",
         }
 
     for idx, segment in enumerate(segments, start=2):

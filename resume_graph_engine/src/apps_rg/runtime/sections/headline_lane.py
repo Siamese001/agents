@@ -40,12 +40,10 @@ from apps_rg.runtime.sections.headline_v2 import (
     build_prompt_messages,
     build_runtime_payload as _build_runtime_payload,
     build_selected_fact_plan,
-    candidate_3word_subsequences,
     coerce_segment_claim_ledger_rows as _coerce_segment_claim_ledger_rows,
     collect_employer_names_lower,
     content_signal_repair_enabled,
     content_signal_repair_env_state,
-    deterministic_headline_word_count_expand,
     ensure_claim_ledger,
     extract_candidate_name_tokens,
     headline_graph_binding_repair_state as _headline_graph_binding_repair_state,
@@ -61,7 +59,6 @@ from apps_rg.runtime.sections.headline_v2 import (
     retry_headline_proof_shape,
     retry_headline_word_and_pipe,
     retry_provider_for_parse,
-    rewrite_machine_headline_segments as _rewrite_machine_headline_segments,
     run_headline_v2,
     sha16,
     snapshot_needs_headline_proof_retry,
@@ -71,7 +68,6 @@ from apps_rg.runtime.sections.headline_v2 import (
     write_x2_gate_outputs,
 )
 from apps_rg.runtime.sections.headline_v2.blind_judge_and_loop import _compact_headline_repair_anchor
-from apps_rg.runtime.sections.headline_v2.prompt_and_generate import _rewrite_partner_enablement_segment
 from apps_rg.runtime.sections.lane_base_resume import load_base_resume
 from apps_rg.runtime.sections.resume_employment_bullets import collect_employment_bullets
 from apps_rg.runtime.sections.section_generation import build_section_request, generate_section, tag_reasoning_lane

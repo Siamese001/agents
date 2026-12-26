@@ -104,9 +104,9 @@ domain_threshold_owners:
       NARRATIVE_MAX_CHARS: 360
       NARRATIVE_PREFERRED_WORD_MIN: 34
       NARRATIVE_PREFERRED_WORD_MAX: 48
-      HEADLINE_WORD_MIN: 10
-      HEADLINE_WORD_MAX: 13
-      HEADLINE_MAX_CHARS: 140
+      HEADLINE_WORD_MIN: 8
+      HEADLINE_WORD_MAX: 10
+      HEADLINE_MAX_CHARS: 85
     governed_surfaces:
       - "resume_graph_engine/src/apps_rg/rg_output_schema.json"
       - "resume_graph_engine/src/apps_rg/prompt_assembly/templates/unify_position_narrative_v1.yaml"
@@ -198,7 +198,6 @@ domain_threshold_owners:
       IBM_BULLET_CAPSTONE_MAX_WORDS: 55
       COMPETENCY_CANDIDATE_PHRASE_MAX_CHARS: 56
       COMPETENCY_CATEGORY_LABEL_MAX_CHARS: 72
-      HEADLINE_COMPACT_MAX_NON_SEP_CHARS: 95
       COMPETENCY_SOURCE_FRAGMENT_MAX_CHARS: 96
     governed_surfaces:
       - "resume_graph_engine/src/apps_rg/runtime/sections/competencies_lane_runtime.py"
@@ -290,6 +289,7 @@ exempt_bound_literals:
   3: "Three-vote recurrence escalation floor for P1 findings severity classification."
   8: "Minimum non-trivial identifier/chunk token length floor (len(chunk) >= 8) in lexical tokenizers."
   12: "Truncated 12-hex deterministic ID prefix (stable_id length=12) and 12-slot review UI grid arity."
+  13: "Fixed W4 legacy embedding artifact inventory size (artifact_count != 13 in c03_legacy_embedding_retirement_wave5.py); structural arity, not a tunable threshold."
   14: "Fixed W5 RCA evidence artifact set size (len(rows) != 14 in runtime/single_run_rca_w4.py); structural arity, not a tunable threshold."
   16: "Truncated 64-bit SHA-256 hex digest prefix length (hexdigest()[:16], length=16)."
   20: "Generic low-water word/token floor and pagination split step (minimum_split_count=20)."
@@ -298,7 +298,9 @@ exempt_bound_literals:
   50: "Short contact-signature and section-stub line filter length (len(section) < 50)."
   64: "Standard 256-bit SHA-256 lowercase hexadecimal digest width (64 hex characters)."
   71: "Prefixed 'sha256:' + 64-hex cryptographic digest string length (7 + 64 = 71 chars)."
+  95: "Executive summary lower word floor of the parity probe (gate x2_word_band_95_to_145) in ops_scripts/generation_parity_probe.py."
   110: "Unify bullets lower word floor (110 <= words <= 240) in ops_scripts/generation_parity_probe.py."
+  140: "SEC filing company label truncation length (max_chars=140) in apps_research/integrations/public_web_sources.py."
   255: "Standard single-byte string identifier key length ceiling (len(key) > 255)."
   256: "Power-of-two diagnostic smoke max_tokens=256 in local LLM connectivity check."
   420: "HN Algolia API story_text preview truncation length (max_chars=420)."

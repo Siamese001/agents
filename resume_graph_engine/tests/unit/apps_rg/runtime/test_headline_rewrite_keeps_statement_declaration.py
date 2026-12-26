@@ -1,6 +1,6 @@
 """Every path that writes a headline carries the statement each pillar comes from.
 
-Run 47 blocked a headline both judges scored 1.00: "declares no statement_id" on all three pillars. The
+Run 47 blocked a headline both judges scored 1.00: "declares no statement_id" on every pillar. The
 fact-id clean-up rebuilt each claim row without the declaration, and the rewrite made after judging never
 asked for one. No model is called here; the writer's reply is a stub.
 """
@@ -29,15 +29,15 @@ FACTS = [
     {"fact_id": "reb_c", "claim_text": "Owned decision governance with human approval of escalated cases."},
 ]
 ALLOWED = {"reb_a", "reb_b", "reb_c"}
-DRAFT = "Enterprise AI Transformation Leader | Claims Orchestration Platform | Knowledge Retrieval Architecture | Escalated Decision Governance"
-REWRITE = "Enterprise AI Transformation Leader | Multi-Agent Orchestration Platform | Production Retrieval Architecture | Human Decision Governance"
+DRAFT = "AI Platform Architect | Claims Orchestration Platform | Knowledge Retrieval Service"
+REWRITE = "AI Platform Architect | Claims Teams Orchestration | Production Retrieval Service"
 PAYLOAD = {"selected_fact_plan": {"section_id": "headline", "facts": FACTS}, "jd_text": "Lead AI", "briefing": "", "target_company": ""}
 
 
 def _rows(line: str, *, declare: bool = True) -> list[dict[str, Any]]:
     first, *pillars = line.split(" | ")
     rows: list[dict[str, Any]] = [{"claim_text": first, "source_fact_ids": sorted(ALLOWED)}]
-    for seg, fact in zip(pillars, ("reb_a", "reb_b", "reb_c"), strict=True):
+    for seg, fact in zip(pillars, ("reb_a", "reb_b"), strict=True):
         rows.append({"claim_text": seg, "source_fact_ids": [fact], **({"statement_id": f"{fact}#1"} if declare else {})})
     return rows
 
@@ -53,7 +53,6 @@ def test_fact_id_clean_up_keeps_the_writers_declaration() -> None:
         {**PAYLOAD, "proof_pool_metadata": {"proof_pool_type": "augmented_skills_graph"}},
         ALLOWED,
         DRAFT,
-        allow_prose_mutation=False,
     )
     assert _gate(DRAFT, parsed["claim_ledger"]) == (True, None)
 
@@ -64,7 +63,6 @@ def test_fact_id_clean_up_never_invents_a_declaration() -> None:
         {**PAYLOAD, "proof_pool_metadata": {"proof_pool_type": "augmented_skills_graph"}},
         ALLOWED,
         DRAFT,
-        allow_prose_mutation=False,
     )
     assert not any("statement_id" in row for row in parsed["claim_ledger"])
     assert _gate(DRAFT, parsed["claim_ledger"])[0] is False
@@ -72,14 +70,14 @@ def test_fact_id_clean_up_never_invents_a_declaration() -> None:
 
 def test_row_coercion_keeps_rows_already_written_for_a_segment() -> None:
     kept = coerce_segment_claim_ledger_rows(DRAFT, sorted(ALLOWED), _rows(DRAFT)[1:3])
-    assert [r.get("statement_id") for r in kept] == ["reb_a#1", "reb_b#1", None]
+    assert [r.get("statement_id") for r in kept] == ["reb_a#1", "reb_b#1"]
 
 
 def test_re_citation_keeps_the_declared_statements_fact() -> None:
     facts = [*FACTS, {"fact_id": "reb_d", "claim_text": "Shipped quantum telemetry mesh networks."}]
     rows = [{"claim_text": "Quantum Telemetry Mesh", "source_fact_ids": ["reb_a"], "statement_id": "reb_a#1"}]
     out, receipt = repair_headline_segment_citations_for_grounding(
-        headline_line="Leader | Quantum Telemetry Mesh | X | Y", parsed_output={}, claim_ledger=rows, fallback_facts=facts
+        headline_line="Leader | Quantum Telemetry Mesh | X", parsed_output={}, claim_ledger=rows, fallback_facts=facts
     )
     assert receipt["any_changed"] is True
     assert next(r for r in out if r["claim_text"] == "Quantum Telemetry Mesh")["source_fact_ids"] == ["reb_d", "reb_a"]
@@ -137,17 +135,17 @@ def test_rewrite_after_judging_asks_for_and_carries_the_declaration(monkeypatch:
 
 def test_only_the_flagged_segment_changes_when_the_writer_replaces_them_all(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     line, rows, prompts, judged = _run_rewrite(
-        monkeypatch, tmp_path, [{"repaired_headline": REWRITE, "claim_ledger": _rows(REWRITE)}], flagged=["Knowledge Retrieval Architecture"]
+        monkeypatch, tmp_path, [{"repaired_headline": REWRITE, "claim_ledger": _rows(REWRITE)}], flagged=["Knowledge Retrieval Service"]
     )
-    expected = DRAFT.replace("Knowledge Retrieval Architecture", "Production Retrieval Architecture")
+    expected = DRAFT.replace("Knowledge Retrieval Service", "Production Retrieval Service")
     assert judged == [DRAFT, expected] and line == expected and _gate(line, rows) == (True, None)
     assert "ONLY THESE SEGMENTS MAY CHANGE" in prompts[0] and "- segment 3:" in prompts[0] and "- segment 2:" not in prompts[0]
 
 
 def test_a_reply_of_flagged_segments_alone_is_joined_to_the_judged_headline(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    entry = {"segment": 3, "text": "Production Retrieval Architecture", "source_fact_ids": ["reb_b"], "statement_id": "reb_b#1"}
-    line, rows, *_ = _run_rewrite(monkeypatch, tmp_path, [{"repaired_segments": [entry]}], flagged=["Knowledge Retrieval Architecture"])
-    assert line == DRAFT.replace("Knowledge Retrieval Architecture", entry["text"]) and _gate(line, rows) == (True, None)
+    entry = {"segment": 3, "text": "Production Retrieval Service", "source_fact_ids": ["reb_b"], "statement_id": "reb_b#1"}
+    line, rows, *_ = _run_rewrite(monkeypatch, tmp_path, [{"repaired_segments": [entry]}], flagged=["Knowledge Retrieval Service"])
+    assert line == DRAFT.replace("Knowledge Retrieval Service", entry["text"]) and _gate(line, rows) == (True, None)
 
 
 def test_rewrite_without_a_declaration_is_sent_back_and_never_accepted(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
@@ -200,10 +198,10 @@ NEEDS = [
     {"answered_part": ["orchestration"], "statement": FACTS[0]["claim_text"], "root_id": "reb_a", "source": "job_posting", "ask": "Lead orchestration"},
     {"answered_part": ["agents into production"], "statement": FACTS[1]["claim_text"], "root_id": "reb_b", "source": "job_posting", "ask": "Move agents into production"},
 ]
-FLAGGED = ["Knowledge Retrieval Architecture"]
+FLAGGED = ["Knowledge Retrieval Service"]
 
 
-def _segment(fact: str, text: str = "Production Retrieval Architecture") -> dict[str, Any]:
+def _segment(fact: str, text: str = "Production Retrieval Service") -> dict[str, Any]:
     return {"repaired_segments": [{"segment": 3, "text": text, "source_fact_ids": [fact], "statement_id": f"{fact}#1"}]}
 
 
@@ -219,7 +217,7 @@ def test_a_repair_citing_a_background_fact_is_told_so_and_the_second_try_can_suc
     assert 'CITABLE_FACT_IDS' in prompts[0] and '["reb_a", "reb_b", "reb_c"]' in prompts[0]
     assert "rests on fact_background, a fact this headline may not cite" in prompts[1]
     assert "declares no statement_id" not in prompts[1]
-    assert len(judged) == 2 and "Production Retrieval Architecture" in line and _gate(line, rows)[0]
+    assert len(judged) == 2 and "Production Retrieval Service" in line and _gate(line, rows)[0]
     assert [r["replaced_l2"] for r in _ledger(tmp_path)] == [False, True]
 
 
@@ -227,8 +225,8 @@ def test_a_repair_citing_a_background_fact_is_told_so_and_the_second_try_can_suc
     ("reply", "why"),
     [
         (None, "no usable reply"),
-        (_segment("reb_b", "Knowledge Retrieval Architecture"), "changed none of the listed segments"),
-        (_segment("reb_b", "Production Retrieval Architecture Serving Governed Enterprise Knowledge Teams"), "not a valid headline"),
+        (_segment("reb_b", "Knowledge Retrieval Service"), "changed none of the listed segments"),
+        (_segment("reb_b", "Production Retrieval Service Serving Governed Enterprise Knowledge Teams"), "not a valid headline"),
         (_segment("reb_x"), "may not cite"),
     ],
 )
@@ -258,8 +256,8 @@ def test_the_need_a_headline_splits_across_two_segments_is_seen_before_judging()
     from apps_rg.runtime.c0.allocation.section_role_needs import needs_not_shown
     from apps_rg.runtime.judges.section_role_needs_block import render_judge_role_needs_block, render_writer_role_needs_block
 
-    split = "Production AI Platform Leader | Decision Orchestration Systems | Agentic Software Delivery | Governed Knowledge Systems"
-    shown = "Enterprise AI Transformation Leader | Multi-Agent Orchestration Systems | Production Agentic Architecture | Governed Decision Systems"
+    split = "AI Platform Leader | Decision Orchestration Systems | Agentic Software Delivery"
+    shown = "AI Platform Architect | Claims Orchestration Platform | Production Agentic Systems"
     assert needs_not_shown(split.split(" | "), NEEDS) == [2]
     assert needs_not_shown(shown.split(" | "), NEEDS) == []
     assert "split across two segments" in render_writer_role_needs_block("headline", NEEDS)
@@ -291,8 +289,8 @@ def _need_round(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, revised: str) -
     return parsed or {}, accepted, asked
 
 
-NEED_MISSING = "Production AI Platform Leader | Decision Orchestration Systems | Agentic Software Delivery | Governed Knowledge Systems"
-NEED_SHOWN = "Enterprise AI Transformation Leader | Multi-Agent Orchestration Systems | Production Agentic Architecture | Runtime Governance Systems"
+NEED_MISSING = "Regulated AI Architect | Decision Orchestration Systems | Agentic Delivery"
+NEED_SHOWN = "Regulated AI Architect | Claims Orchestration Platform | Production Agentic Systems"
 
 
 def test_a_missing_need_gets_one_revision_before_judging(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
@@ -338,7 +336,7 @@ def test_a_recovery_round_repairs_the_judged_headline_and_records_it(monkeypatch
 
     init_ledger(lane, section_id="headline", run_id="recovery")
     line, rows, prompts, judged = _run_rewrite(monkeypatch, lane, [_segment("reb_b")], flagged=FLAGGED)
-    assert line == DRAFT.replace(FLAGGED[0], "Production Retrieval Architecture") and judged == [DRAFT, line]
+    assert line == DRAFT.replace(FLAGGED[0], "Production Retrieval Service") and judged == [DRAFT, line]
     assert len(prompts) == 1 and _gate(line, rows)[0]
     doc = load_ledger(lane) or {}
     assert [r["replaced_l2"] for r in doc["repairs"]] == [True]
@@ -346,8 +344,7 @@ def test_a_recovery_round_repairs_the_judged_headline_and_records_it(monkeypatch
 
 
 def test_a_need_no_pillar_has_room_for_is_given_to_segment_one() -> None:
-    """Run 48's need "agents into production" is all generic words: a pillar must add an operating noun and a
-    specific word, four words in all. A repair opened on a pillar could never show it."""
+    """A need made only of generic words needs a specific word beside it, and a pillar holds three words. A repair opened on a pillar could never show it."""
     from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import headline_pillar_can_hold
     from apps_rg.runtime.judges.section_role_needs_block import (
         headline_needs_by_segment,
@@ -356,15 +353,16 @@ def test_a_need_no_pillar_has_room_for_is_given_to_segment_one() -> None:
     )
     from apps_rg.runtime.quality.flagged_unit_repair import RepairUnit, omission_unit_id
 
-    assert not headline_pillar_can_hold("agents into production")
+    assert not headline_pillar_can_hold("enterprise agents into production")
     assert all(headline_pillar_can_hold(p) for p in ("orchestration", "claims software", "quality evaluation"))
     units = [RepairUnit("1", "Lead", ("reb_a", "reb_b")), RepairUnit("2", "X", ("reb_a",)), RepairUnit("3", "Y", ("reb_b",))]
-    needs = headline_needs_by_segment(NEEDS)
+    all_generic = [NEEDS[0], {**NEEDS[1], "answered_part": ["enterprise agents into production"]}]
+    needs = headline_needs_by_segment(all_generic)
     assert omission_unit_id(units, "OMISSION: need 1", needs) == "2"
     assert omission_unit_id(units, "OMISSION: need 2", needs) == "1"
-    writer = render_writer_role_needs_block("headline", NEEDS)
+    writer = render_writer_role_needs_block("headline", all_generic)
     assert "Need 2 goes in segment 1" in writer and "Need 1 goes in segment 1" not in writer
-    assert "goes in segment 1" not in render_judge_role_needs_block("headline", NEEDS)
+    assert "goes in segment 1" not in render_judge_role_needs_block("headline", all_generic)
 
 
 def test_a_repair_that_drops_an_allocated_fact_is_told_which_one(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:

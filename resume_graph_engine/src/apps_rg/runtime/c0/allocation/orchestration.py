@@ -27,6 +27,11 @@ from apps_rg.runtime.c0.allocation.contracts_and_validation import (
 )
 from apps_rg.runtime.c0.allocation.jd_relevance import annotate_jd_relevance
 from apps_rg.runtime.c0.allocation.jd_requirement_coverage import record_requirement_coverage_picks
+from apps_rg.runtime.c0.allocation.headline_role_need_coverage import (
+    HEADLINE_ROLE_NEED_COVERAGE_KEY,
+    HEADLINE_SECTION_ID,
+    cover_headline_role_need,
+)
 from apps_rg.runtime.c0.allocation.role_scope_coverage import (
     ROLE_SCOPE_COVERAGE_KEY,
     cover_role_scope_requirements,
@@ -205,8 +210,28 @@ def build_whole_resume_graph_allocation(
         # Externally bound embedding scores are attached to the ranked pools only.
         unranked_candidate_sets=annotated_candidates if embedding_skill_scores_by_section is None else None,
     )
+
+    def _headline_needs(rows: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
+        try:
+            record = build_section_role_needs(rows, jd_text=jd_text, brief_source_facts=brief_source_facts)
+        except ResumeGraphAllocationError:
+            return []  # the work answers no ask of the posting
+        return list(record["sections"].get(HEADLINE_SECTION_ID) or ())
+
+    # The headline is graded on the asks its work answers, so one of its proofs answers one where it can.
+    before_headline, before_plan = dict(solved_from), plan
+    plan, headline_role_need_coverage = cover_headline_role_need(
+        plan,
+        candidate_sets=candidates,
+        slot_specs=solved_from["specs"],
+        pools=solved_from["pools"],
+        solve=_solve,
+        headline_needs=_headline_needs,
+    )
+    if plan is before_plan:
+        solved_from.update(before_headline)  # a trial it did not keep is not what this plan was solved from
     # A bullet slot prefers work that states a result: the density check refuses a bullet without one.
-    # The pass above keeps its last solution, so ``solved_from`` holds what this plan was solved from.
+    # The passes above keep their last solution, so ``solved_from`` holds what this plan was solved from.
     plan, bullet_result_preference = prefer_bullets_with_results(
         plan,
         candidate_sets=candidates,
@@ -216,6 +241,7 @@ def build_whole_resume_graph_allocation(
         role_needs=lambda rows: build_section_role_needs(rows, jd_text=jd_text, brief_source_facts=brief_source_facts),
     )
     plan[ROLE_SCOPE_COVERAGE_KEY] = role_scope_coverage
+    plan[HEADLINE_ROLE_NEED_COVERAGE_KEY] = headline_role_need_coverage
     plan[BULLET_RESULT_PREFERENCE_KEY] = bullet_result_preference
     plan["selection_policy"] = policy.to_dict()
     plan["mandate_route"] = mandate_route_dict
