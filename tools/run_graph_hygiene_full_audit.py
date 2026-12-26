@@ -267,18 +267,67 @@ def _resolve_graph_db_sha(repo_root: Path, contract: Mapping[str, Any]) -> str:
     return ""
 
 
+LOCAL_STATE_DIRNAME = ".local"
+
+
+def _primary_checkout_root(repo_root: Path) -> Path | None:
+    """The primary checkout of the repository `repo_root` belongs to (`None` when git cannot say)."""
+    try:
+        proc = subprocess.run(
+            ["git", "-C", str(repo_root), "rev-parse", "--git-common-dir"],
+            capture_output=True,
+            text=True,
+            shell=False,
+            timeout=10,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    if proc.returncode != 0 or not proc.stdout.strip():
+        return None
+    common_dir = Path(proc.stdout.strip())
+    if not common_dir.is_absolute():
+        common_dir = (repo_root / common_dir).resolve()
+    return common_dir.resolve().parent if common_dir.name == ".git" else None
+
+
+def local_state_root(repo_root: Path) -> Path:
+    """The `.local` folder the audit's working files of this checkout go to.
+
+    `.local` is a tracked link, `../../.local`, which reaches the primary checkout's folder from
+    `<primary>/.worktrees/<slug>`. From a checkout that sits at another depth (`<primary>/.claude/worktrees/<slug>`)
+    the link points at nothing, and creating a folder through it fails. Then the primary checkout's `.local` is
+    used, which is where the run receipts already go. A checkout that is its own primary keeps its own `.local`
+    (through the link when it is one).
+    """
+    own = repo_root / LOCAL_STATE_DIRNAME
+    if own.is_dir():
+        return own
+    primary = _primary_checkout_root(repo_root)
+    if primary is not None and primary != repo_root.resolve():
+        return primary / LOCAL_STATE_DIRNAME
+    if own.is_symlink():
+        return Path(os.path.realpath(own))
+    return own
+
+
 def resolve_producer_paths(repo_root: Path, producer: str, contract: Mapping[str, Any]) -> tuple[Path, Path]:
     """Return `(out_dir, hygiene_output_path)` strictly isolated by producer."""
     if producer not in PRODUCER_CHOICES:
         raise ValueError(f"Unsupported producer '{producer}' (expected {PRODUCER_CHOICES}).")
-    base = repo_root / ".local" / "graph_hygiene"
+    state_root = local_state_root(repo_root)
+    base = state_root / "graph_hygiene"
     if producer == "button":
         out_dir = base / "full_audit"
         hygiene_out = out_dir / "hygiene_audit.json"
         return out_dir, hygiene_out
     out_dir = base / "agent_runs"
     audit_rel = str(contract.get("audit_artifact_relpath") or ".local/graph_hygiene/latest_agent_audit.json").strip()
-    hygiene_out = (repo_root / audit_rel).resolve()
+    local_prefix = LOCAL_STATE_DIRNAME + "/"
+    if audit_rel.startswith(local_prefix):
+        hygiene_out = (state_root / audit_rel[len(local_prefix):]).resolve()
+    else:
+        hygiene_out = (repo_root / audit_rel).resolve()
     return out_dir, hygiene_out
 
 
@@ -299,6 +348,132 @@ def _build_check_command(
     raise ValueError(f"Check '{check.id}' has neither script nor module.")
 
 
+QRELS_LABEL_SHORTFALL_FAILURE = "kappa_receipt_invalid:insufficient_or_mismatched_anchor_grades"
+QRELS_LABELS_NEED_DEFAULT = 200
+# A check that could not read a required input reports this status. It is neither a pass nor a code defect:
+# the run is blocked until the input exists in this checkout.
+NOT_CHECKED_STATUS = "NOT_CHECKED"
+NOT_CHECKED_PREFIX = "not_checked:"
+NOT_CHECKED_EXIT_CODE = 3
+MISSING_INPUT_REASON = "MISSING_INPUT"
+_FAILED_STATUSES = ("FAIL", "TIMEOUT", "ERROR")
+# Every status a check row can carry. A row with any other status did not pass (see `_row_status`).
+_KNOWN_ROW_STATUSES = frozenset({"PASS", "SKIPPED", "NEEDS_LABELS", "NOT_CHECKED", "RUNNING", "PENDING", *_FAILED_STATUSES})
+# What a check's own JSON report says when it did not pass, whatever its exit code.
+_REPORT_FAIL_STATUSES = frozenset({"FAIL", "FAILED", "FAILURE", "ERROR", "HARD_FAIL", "ACTION_REQUIRED", "X3_BLOCK"})
+
+
+def _as_count(value: Any, default: int = 0) -> int:
+    """A count from a report field, whatever was written there (`"n/a"`, `None`, `12.0`)."""
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return default
+    return int(number) if number == number and number not in (float("inf"), float("-inf")) else default
+
+
+def _report_says_not_passed(parsed: Mapping[str, Any]) -> str | None:
+    """What in a check's own report contradicts exit code 0 (`None` when nothing does)."""
+    for key in ("is_clean", "passed", "ok", "success"):
+        if parsed.get(key) is False:
+            return f"{key} is false"
+    for key in ("status", "overall_status", "gate_status"):
+        if str(parsed.get(key) or "").strip().upper() in _REPORT_FAIL_STATUSES:
+            return f"{key} is {parsed[key]}"
+    return None
+
+
+def _row_status(row: Mapping[str, Any]) -> str:
+    """A row's status, with anything outside the known set read as a failure (never as a pass by omission)."""
+    status = str(row.get("status") or "")
+    return status if status in _KNOWN_ROW_STATUSES else "ERROR"
+
+
+def _reported_missing_inputs(parsed: Mapping[str, Any]) -> list[dict[str, Any]]:
+    raw = parsed.get("missing_inputs")
+    if not isinstance(raw, list):
+        return []
+    return [dict(m) if isinstance(m, Mapping) else {"input": str(m)} for m in raw]
+
+
+def _reports_not_checked(parsed: Mapping[str, Any]) -> bool:
+    return any(parsed.get(key) == NOT_CHECKED_STATUS for key in ("status", "gate_status", "overall_status"))
+
+
+def _classify_qrels_outcome(returncode: int, parsed: Mapping[str, Any] | None) -> tuple[str, dict[str, Any]]:
+    """Classify the QRELS audit from its whole `failures` list, never from the kappa block alone.
+
+    Order: real failures first (`FAIL`), then inputs that were never read (`NOT_CHECKED`), and only then the
+    label shortfall. `NEEDS_LABELS` is returned only when the human-label shortfall is the sole reported
+    problem and every check ran. An exit code of 0 is a `PASS` only with a report that agrees with it.
+    """
+    if not isinstance(parsed, Mapping):
+        return "FAIL", {"reason": "unparseable_qrels_json"}
+
+    kappa_raw = parsed.get("kappa_calibration_audit")
+    kappa: Mapping[str, Any] = kappa_raw if isinstance(kappa_raw, Mapping) else {}
+    gap_raw = parsed.get("label_gap")
+    gap: Mapping[str, Any] = gap_raw if isinstance(gap_raw, Mapping) else {}
+    labels_have = _as_count(gap.get("labels_have") or kappa.get("total_human_passage_labels"))
+    labels_need = _as_count(gap.get("labels_need"), QRELS_LABELS_NEED_DEFAULT) or QRELS_LABELS_NEED_DEFAULT
+    details: dict[str, Any] = {"labels_have": labels_have, "labels_need": labels_need}
+    if isinstance(gap.get("agreement_warning"), Mapping):
+        # Low agreement on too few anchors for a verdict is carried along, never dropped.
+        details["agreement_warning"] = dict(gap["agreement_warning"])
+
+    raw_failures = parsed.get("failures")
+    missing_inputs = _reported_missing_inputs(parsed)
+    if returncode == 0:
+        clean = (
+            not raw_failures
+            and not missing_inputs
+            and parsed.get("gate_status") in (None, "PASS")
+            and not _reports_not_checked(parsed)
+        )
+        if clean:
+            return "PASS", details
+        if not isinstance(raw_failures, list):
+            raw_failures = []
+
+    if not isinstance(raw_failures, list):
+        # Without the failures list a label shortfall cannot be shown to be the only defect.
+        details["reason"] = "qrels_failures_list_missing"
+        return "FAIL", details
+
+    all_failures = [str(f) for f in raw_failures]
+    not_checked = [f for f in all_failures if f.startswith(NOT_CHECKED_PREFIX)]
+    failures = [f for f in all_failures if not f.startswith(NOT_CHECKED_PREFIX)]
+    is_shortfall = gap.get("is_label_shortfall") is True and QRELS_LABEL_SHORTFALL_FAILURE in failures
+    other_failures = [f for f in failures if not (is_shortfall and f == QRELS_LABEL_SHORTFALL_FAILURE)]
+    if is_shortfall:
+        details["label_gap"] = True
+        details["anchors_have"] = _as_count(gap.get("anchors_have"))
+        details["anchors_need"] = _as_count(gap.get("anchors_need"))
+        details["studio_target"] = "open_labeling_studio"
+    blocked = bool(not_checked or missing_inputs or _reports_not_checked(parsed))
+    if blocked:
+        details["missing_inputs"] = missing_inputs
+        details["not_checked"] = not_checked
+
+    if other_failures:
+        details["failures"] = other_failures
+        details["reason"] = other_failures[0]
+        return "FAIL", details
+
+    if blocked:
+        # Nothing that ran found a defect, but something did not run: no pass and no parking as a label gap.
+        details["reason"] = MISSING_INPUT_REASON
+        return NOT_CHECKED_STATUS, details
+
+    if is_shortfall and returncode == 1 and kappa.get("is_valid") is False and gap.get("is_only_failure") is not False:
+        details["reason"] = str(kappa.get("reason") or "")
+        return "NEEDS_LABELS", details
+
+    details["failures"] = other_failures
+    details["reason"] = str(kappa.get("reason") or "") or "qrels_audit_failed"
+    return "FAIL", details
+
+
 def _classify_check_outcome(
     check: FullAuditCheckSpec,
     *,
@@ -311,35 +486,26 @@ def _classify_check_outcome(
         return "TIMEOUT", {"timeout_s": check.timeout_s}
 
     if check.classifier == "qrels_label_gap":
-        parsed = _parse_json_object(stdout)
-        kappa_audit = parsed.get("kappa_calibration_audit") if isinstance(parsed, dict) else None
-        if isinstance(kappa_audit, Mapping):
-            labels_have = int(kappa_audit.get("total_human_passage_labels") or 0)
-            reason = str(kappa_audit.get("reason") or "")
-            if (
-                returncode == 1
-                and kappa_audit.get("is_valid") is False
-                and reason == "insufficient_or_mismatched_anchor_grades"
-            ):
-                return "NEEDS_LABELS", {
-                    "labels_have": labels_have,
-                    "labels_need": 200,
-                    "reason": reason,
-                    "studio_target": "open_labeling_studio",
-                }
-            if returncode == 0:
-                return "PASS", {"labels_have": labels_have, "labels_need": 200}
-            return "FAIL", {"labels_have": labels_have, "labels_need": 200, "reason": reason or "qrels_audit_failed"}
-        return ("PASS", {}) if returncode == 0 else ("FAIL", {"reason": "unparseable_qrels_json"})
+        return _classify_qrels_outcome(returncode, _parse_json_object(stdout))
+
+    parsed = _parse_json_object(stdout)
+    if isinstance(parsed, dict) and _reports_not_checked(parsed):
+        # The check itself says a required input was absent, whatever its exit code.
+        return NOT_CHECKED_STATUS, {"reason": MISSING_INPUT_REASON, "missing_inputs": _reported_missing_inputs(parsed)}
 
     if returncode == 0:
         details: dict[str, Any] = {}
         if check.id == "graph_hygiene":
-            parsed = _parse_json_object(stdout)
             if isinstance(parsed, dict):
-                details["total_clusters"] = int(parsed.get("total_clusters") or 0)
-                details["total_actionable_items"] = int(parsed.get("total_actionable_items") or 0)
+                details["total_clusters"] = _as_count(parsed.get("total_clusters"))
+                details["total_actionable_items"] = _as_count(parsed.get("total_actionable_items"))
                 details["is_clean"] = bool(parsed.get("is_clean", True))
+        # Exit code 0 is believed only when the check's own report agrees and something was printed at all.
+        contradiction = _report_says_not_passed(parsed) if isinstance(parsed, dict) else None
+        if contradiction:
+            return "FAIL", {**details, "reason": "REPORT_CONTRADICTS_EXIT_CODE", "report_says": contradiction}
+        if not (stdout or "").strip() and not (stderr or "").strip():
+            return "FAIL", {**details, "reason": "NO_OUTPUT", "report_says": "exit code 0 with no output at all"}
         return "PASS", details
 
     return "FAIL", {}
@@ -349,30 +515,83 @@ def _summarize_groups(checks: Sequence[Mapping[str, Any]], *, running: bool) -> 
     groups: dict[str, dict[str, Any]] = {}
     for gname in ("graph_hygiene", "retrieval_qrels"):
         g_rows = [c for c in checks if c.get("group") == gname]
-        statuses = [str(c.get("status") or "") for c in g_rows]
+        statuses = [_row_status(c) for c in g_rows]
         details: dict[str, Any] = {
             "total": len(g_rows),
             "passed": sum(1 for s in statuses if s == "PASS"),
-            "failed": sum(1 for s in statuses if s in ("FAIL", "TIMEOUT", "ERROR")),
+            "failed": sum(1 for s in statuses if s in _FAILED_STATUSES),
             "skipped": sum(1 for s in statuses if s == "SKIPPED"),
             "needs_labels": sum(1 for s in statuses if s == "NEEDS_LABELS"),
+            "not_checked": sum(1 for s in statuses if s == NOT_CHECKED_STATUS),
         }
-        if any(s in ("FAIL", "TIMEOUT", "ERROR") for s in statuses):
+        missing_inputs: list[dict[str, Any]] = []
+        for row in g_rows:
+            row_details = row.get("details")
+            if not isinstance(row_details, Mapping):
+                continue
+            # A failed check can also name inputs it could not read; those are listed too.
+            reported = list(row_details.get("missing_inputs") or [])
+            if not reported and row.get("status") == NOT_CHECKED_STATUS:
+                reported = [{"input": "unspecified"}]
+            for item in reported:
+                missing_inputs.append({"check": row.get("id"), **(item if isinstance(item, Mapping) else {"input": str(item)})})
+        if missing_inputs:
+            # Listed whatever the group status turns out to be: a failure elsewhere does not hide them.
+            details["missing_inputs"] = missing_inputs
+        if any(s in _FAILED_STATUSES for s in statuses):
             g_status = "FAIL"
+            for row in g_rows:
+                row_details = row.get("details")
+                if row.get("status") != "FAIL" or not isinstance(row_details, Mapping):
+                    continue
+                if row_details.get("failures"):
+                    details["qrels_failures"] = list(row_details["failures"])
+                if row_details.get("label_gap"):
+                    # Reported alongside the failures, never instead of them.
+                    details["label_gap"] = True
+                    details["labels_have"] = row_details.get("labels_have", 0)
+                    details["labels_need"] = row_details.get("labels_need", QRELS_LABELS_NEED_DEFAULT)
         elif running and any(s in ("RUNNING", "PENDING") for s in statuses):
             g_status = "RUNNING"
+        elif any(s == NOT_CHECKED_STATUS for s in statuses):
+            # Outranks NEEDS_LABELS: a label gap beside an unread input is not provably the only problem.
+            g_status = NOT_CHECKED_STATUS
+            details["reason"] = MISSING_INPUT_REASON
+            for row in g_rows:
+                row_details = row.get("details")
+                if isinstance(row_details, Mapping) and row_details.get("label_gap"):
+                    details["label_gap"] = True
+                    details["labels_have"] = row_details.get("labels_have", 0)
+                    details["labels_need"] = row_details.get("labels_need", QRELS_LABELS_NEED_DEFAULT)
         elif any(s == "NEEDS_LABELS" for s in statuses):
             g_status = "NEEDS_LABELS"
             for row in g_rows:
                 if row.get("status") == "NEEDS_LABELS" and isinstance(row.get("details"), Mapping):
                     details["labels_have"] = row["details"].get("labels_have", 0)
                     details["labels_need"] = row["details"].get("labels_need", 200)
+                    if row["details"].get("agreement_warning"):
+                        details["agreement_warning"] = row["details"]["agreement_warning"]
                     break
         else:
             g_status = "PASS"
         details["status"] = g_status
         groups[gname] = details
     return groups
+
+
+def _overall_status(groups: Mapping[str, Mapping[str, Any]]) -> str:
+    """Fold the two group statuses: a failure outranks an unread input, which outranks a label gap."""
+    g_status = str(groups["graph_hygiene"]["status"])
+    r_status = str(groups["retrieval_qrels"]["status"])
+    if "FAIL" in (g_status, r_status):
+        return "FAIL"
+    if NOT_CHECKED_STATUS in (g_status, r_status):
+        return NOT_CHECKED_STATUS
+    if g_status == "PASS" and r_status == "PASS":
+        return "PASS"
+    if g_status == "PASS" and r_status == "NEEDS_LABELS":
+        return "PASS_WITH_LABEL_GAP"
+    return "FAIL"
 
 
 def run_full_audit(
@@ -428,16 +647,8 @@ def run_full_audit(
         def _snapshot(state_status: str, finished_utc: str | None = None) -> dict[str, Any]:
             running_flag = state_status == "RUNNING"
             groups = _summarize_groups(rows, running=running_flag)
-            g_status = groups["graph_hygiene"]["status"]
-            r_status = groups["retrieval_qrels"]["status"]
-            if running_flag:
-                overall = "RUNNING"
-            elif g_status == "PASS" and r_status == "PASS":
-                overall = "PASS"
-            elif g_status == "PASS" and r_status == "NEEDS_LABELS":
-                overall = "PASS_WITH_LABEL_GAP"
-            else:
-                overall = "FAIL"
+            overall = "RUNNING" if running_flag else _overall_status(groups)
+            missing_inputs = [m for g in groups.values() for m in g.get("missing_inputs") or []]
             return {
                 "schema": RECEIPT_SCHEMA,
                 "run_id": run_id,
@@ -456,6 +667,7 @@ def run_full_audit(
                 "contract_sha256": contract_sha,
                 "checks": [dict(r) for r in rows],
                 "groups": groups,
+                "missing_inputs": missing_inputs,
             }
 
         _atomic_write_json(out_dir / "progress.json", _snapshot("RUNNING"))
@@ -566,7 +778,12 @@ def run_full_audit(
         if producer == "agent":
             _atomic_write_json(out_dir / f"{run_id}.json", final_receipt)
 
-    exit_code = 0 if final_receipt["overall_status"] in ("PASS", "PASS_WITH_LABEL_GAP") else 1
+    overall_final = final_receipt["overall_status"]
+    if overall_final in ("PASS", "PASS_WITH_LABEL_GAP"):
+        exit_code = 0
+    else:
+        # Blocked on a missing input exits with its own code so a caller never reads it as a code defect.
+        exit_code = NOT_CHECKED_EXIT_CODE if overall_final == NOT_CHECKED_STATUS else 1
     return exit_code, final_receipt
 
 

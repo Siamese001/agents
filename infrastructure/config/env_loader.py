@@ -81,6 +81,19 @@ def get_env_optional_path(name: str) -> Path | None:
     return Path(raw.strip()).resolve()
 
 
+LEARNING_RUNTIME_ROOT_ENV = "AGENTS_LEARNING_RUNTIME_ROOT"
+
+
+def get_learning_runtime_root_override() -> Path | None:
+    """Return the isolated learning-store directory when a caller redirected it, else None.
+
+    Read-only audit and smoke runs set ``AGENTS_LEARNING_RUNTIME_ROOT`` so every default
+    learning writer (run traces, online grades, feedback store, flywheel sync) lands in a
+    throwaway directory instead of the repository's real ``artifacts/learning`` ledger.
+    """
+    return get_env_optional_path(LEARNING_RUNTIME_ROOT_ENV)
+
+
 def snapshot_process_env() -> dict[str, str]:
     """Return a mutable copy of the current process environment dictionary."""
     return dict(os.environ)

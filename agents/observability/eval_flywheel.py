@@ -123,11 +123,28 @@ class EvalFlywheelEngine:
         graduation_state_path: str | Path | None = None,
         triage_root: str | Path | None = None,
     ) -> None:
-        self.learning_db_path = Path(learning_db_path or DEFAULT_LEARNING_STORE_PATH)
-        self.trajectory_store_path = Path(trajectory_store_path or DEFAULT_TRAJECTORY_STORE_PATH)
-        self.calibration_history_path = Path(calibration_history_path or DEFAULT_CALIBRATION_HISTORY_PATH)
-        self.graduation_state_path = Path(graduation_state_path or DEFAULT_GRADUATION_STATE_PATH)
-        self.triage_root = Path(triage_root or DEFAULT_TRIAGE_ROOT)
+        from infrastructure.config.env_loader import get_learning_runtime_root_override
+
+        # A read-only audit/smoke run redirects every default learning writer into a throwaway
+        # directory so its synthetic PASS rows never enter the real learning ledger.
+        isolated_root = get_learning_runtime_root_override()
+        if isolated_root is not None:
+            default_learning_db = isolated_root / DEFAULT_LEARNING_STORE_PATH.name
+            default_trajectory = isolated_root / DEFAULT_TRAJECTORY_STORE_PATH.name
+            default_calibration = isolated_root / DEFAULT_CALIBRATION_HISTORY_PATH.name
+            default_graduation = isolated_root / DEFAULT_GRADUATION_STATE_PATH.name
+            default_triage = isolated_root / "triage"
+        else:
+            default_learning_db = DEFAULT_LEARNING_STORE_PATH
+            default_trajectory = DEFAULT_TRAJECTORY_STORE_PATH
+            default_calibration = DEFAULT_CALIBRATION_HISTORY_PATH
+            default_graduation = DEFAULT_GRADUATION_STATE_PATH
+            default_triage = DEFAULT_TRIAGE_ROOT
+        self.learning_db_path = Path(learning_db_path or default_learning_db)
+        self.trajectory_store_path = Path(trajectory_store_path or default_trajectory)
+        self.calibration_history_path = Path(calibration_history_path or default_calibration)
+        self.graduation_state_path = Path(graduation_state_path or default_graduation)
+        self.triage_root = Path(triage_root or default_triage)
 
     def _open_feedback_store(self) -> FeedbackLearningStore:
         return FeedbackLearningStore(self.learning_db_path)

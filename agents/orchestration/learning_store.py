@@ -18,7 +18,7 @@ import time
 from typing import Any
 
 from agents.orchestration.failure_taxonomy import FailureKind
-from infrastructure.config.env_loader import get_env_str
+from infrastructure.config.env_loader import get_env_str, get_learning_runtime_root_override
 
 
 def resolve_primary_repo_root(anchor: Path | None = None) -> Path:
@@ -57,7 +57,13 @@ class FeedbackLearningStore:
     """Thread-safe SQLite store for failure signatures and empirical repair hints."""
 
     def __init__(self, db_path: str | Path | None = None) -> None:
-        raw_path = db_path or get_env_str("AGENTS_LEARNING_STORE_PATH") or DEFAULT_LEARNING_STORE_PATH
+        isolated_root = get_learning_runtime_root_override()
+        raw_path = (
+            db_path
+            or get_env_str("AGENTS_LEARNING_STORE_PATH")
+            or (isolated_root / "feedback_learning.sqlite" if isolated_root is not None else None)
+            or DEFAULT_LEARNING_STORE_PATH
+        )
         self.is_memory = str(raw_path) == ":memory:"
         if self.is_memory:
             self.db_path = Path(":memory:")

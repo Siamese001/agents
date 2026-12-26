@@ -410,6 +410,127 @@ def test_all_6_agent_pairs_strictly_mece_disjoint_and_paths_exist() -> None:
     assert validate_stage_full_repo_coverage(REPO_ROOT, stage_paths=partial) == []
 
 
+def test_tracked_production_code_has_an_owning_stage_and_an_unowned_file_fails() -> None:
+    """The narrow guard that replaced full-repo coverage: production code needs an owner or a reviewed exclusion."""
+    from tools.prompt_scope_isolation import (
+        PRODUCTION_CODE_OWNERSHIP_EXCLUSIONS,
+        is_production_code_path,
+        list_tracked_files,
+        validate_production_code_ownership,
+    )
+
+    tracked = list_tracked_files(REPO_ROOT)
+    assert tracked is not None and len(tracked) > 1000
+    assert validate_production_code_ownership(tracked) == []
+    # Files reviewers found unowned are now owned by a stage, and the guard really looks at them.
+    for rel in (
+        "tools/run_hook_gates.py",
+        "tools/atomic_concurrency.py",
+        "ops_scripts/openai_cli_smoke.py",
+        "ops_scripts/resume_judge_rehearsal.py",
+        "ops_scripts/resume_model_free_preflight.py",
+        "ops_scripts/resume_plan_only_corpus.py",
+        "ops_scripts/resume_voice_signoff.py",
+        "ops_scripts/resume_writer_judge_evidence_parity.py",
+        ".github/workflows/governance.yml",
+        ".github/workflows/main-audit.yml",
+    ):
+        assert rel in tracked and is_production_code_path(rel), rel
+        owners = [a for a, prefixes in PROMPT_STAGE_ALLOWED_WRITE_PATHS.items() if any(paths_overlap(rel, p) for p in prefixes)]
+        assert len(owners) == 1, (rel, owners)
+        assert rel not in PRODUCTION_CODE_OWNERSHIP_EXCLUSIONS
+
+    # Scope is narrow on purpose: docs, data and tests are not production code for this guard.
+    assert is_production_code_path(".githooks/pre-commit") and is_production_code_path("scripts/serve.sh")
+    for rel in ("docs/guide.md", "tests/unit/test_x.py", "data/qrels/labels.jsonl", "tools/README.md", "resume_graph_engine/config/x.yaml"):
+        assert not is_production_code_path(rel), rel
+
+    # Counterfactual: a new unowned tool, hook-surface file and workflow fail; unowned docs do not.
+    planted = [*tracked, "tools/brand_new_unowned_tool.py", "ops_scripts/brand_new_job.sh", "docs/brand_new.md"]
+    assert validate_production_code_ownership(planted) == [
+        "UNOWNED_PRODUCTION_CODE: 'ops_scripts/brand_new_job.sh' matches no stage in PROMPT_STAGE_ALLOWED_WRITE_PATHS "
+        "and is not in PRODUCTION_CODE_OWNERSHIP_EXCLUSIONS",
+        "UNOWNED_PRODUCTION_CODE: 'tools/brand_new_unowned_tool.py' matches no stage in PROMPT_STAGE_ALLOWED_WRITE_PATHS "
+        "and is not in PRODUCTION_CODE_OWNERSHIP_EXCLUSIONS",
+    ]
+    no_ci_owner = {
+        agent: tuple(p for p in prefixes if p != ".github/") for agent, prefixes in PROMPT_STAGE_ALLOWED_WRITE_PATHS.items()
+    }
+    ci_findings = validate_production_code_ownership(tracked, stage_paths=no_ci_owner)
+    assert [f.split("'")[1] for f in ci_findings] == [".github/workflows/governance.yml", ".github/workflows/main-audit.yml"]
+
+    # A reviewed exclusion silences exactly its file; a stale, redundant or unexplained one is itself a finding.
+    assert validate_production_code_ownership(planted, exclusions={
+        "tools/brand_new_unowned_tool.py": "one-off migration, reviewed",
+        "ops_scripts/brand_new_job.sh": "one-off job, reviewed",
+    }) == []
+    bad = validate_production_code_ownership(tracked, exclusions={
+        "tools/deleted_long_ago.py": "was a one-off",
+        "tools/run_hook_gates.py": "",
+    })
+    assert "STALE_OWNERSHIP_EXCLUSION: 'tools/deleted_long_ago.py' is not a tracked file" in bad
+    assert "OWNERSHIP_EXCLUSION_WITHOUT_REASON: 'tools/run_hook_gates.py' needs a stated reason" in bad
+    assert any(f.startswith("REDUNDANT_OWNERSHIP_EXCLUSION: 'tools/run_hook_gates.py'") for f in bad)
+
+
+def test_files_the_parallel_build_adds_are_owned_before_they_land_and_a_scope_entry_may_precede_its_file() -> None:
+    """The ownership guard must not fail when the new gate files are committed, and must not need them to exist."""
+    from tools.prompt_scope_isolation import (
+        list_tracked_files,
+        validate_production_code_ownership,
+        validate_stage_ownership_disjointness,
+    )
+
+    expected_owner = {
+        "tools/career_fact_freeze.sh": "agents-graph-retrieval-qrels-assurance",
+        "tools/career_fact_freeze_admin.py": "agents-graph-retrieval-qrels-assurance",
+        "tools/career_fact_frozen_paths.py": "agents-graph-retrieval-qrels-assurance",
+        "tools/changed_path_tests_gate.py": "agents-architecture-cost-governance",
+        "tools/assurance_run.py": "agents-architecture-cost-governance",
+        "tools/bounded_child_rule.py": "agents-architecture-cost-governance",
+    }
+    new_tests = [
+        "tests/unit/test_career_fact_freeze.py",
+        "tests/unit/test_changed_path_tests_gate.py",
+        "tests/unit/test_assurance_run.py",
+        "tests/unit/test_bounded_child_rule.py",
+    ]
+    for rel, owner in expected_owner.items():
+        owners = [a for a, prefixes in PROMPT_STAGE_ALLOWED_WRITE_PATHS.items() if any(paths_overlap(rel, p) for p in prefixes)]
+        assert owners == [owner], (rel, owners)
+    for rel in new_tests:  # tests/unit/ is one stage's folder already; a test file never needs its own entry
+        owners = [a for a, prefixes in PROMPT_STAGE_ALLOWED_WRITE_PATHS.items() if any(paths_overlap(rel, p) for p in prefixes)]
+        assert owners == ["agents-architecture-cost-governance"], (rel, owners)
+
+    tracked = list_tracked_files(REPO_ROOT)
+    assert tracked is not None
+    # Whether or not the files exist yet, the guard is clean now and stays clean once they are tracked.
+    assert validate_production_code_ownership(tracked) == []
+    assert validate_production_code_ownership([*tracked, *expected_owner, *new_tests]) == []
+    assert validate_stage_ownership_disjointness(REPO_ROOT) == []
+
+    # Counterfactual: without those six entries the guard fails on exactly the six files once they are tracked.
+    without = {
+        agent: tuple(p for p in prefixes if p not in expected_owner) for agent, prefixes in PROMPT_STAGE_ALLOWED_WRITE_PATHS.items()
+    }
+    findings = validate_production_code_ownership([*tracked, *expected_owner], stage_paths=without)
+    assert sorted(f.split("'")[1] for f in findings) == sorted(expected_owner)
+    assert all(f.startswith("UNOWNED_PRODUCTION_CODE: ") for f in findings)
+
+    # A scope entry whose file is not tracked (or not on disk) is never itself a finding.
+    ahead = dict(PROMPT_STAGE_ALLOWED_WRITE_PATHS)
+    ahead["agents-research-intelligence-handoff"] = (*ahead["agents-research-intelligence-handoff"], "tools/not_landed_yet_gate.py")
+    assert not (REPO_ROOT / "tools" / "not_landed_yet_gate.py").exists()
+    assert validate_production_code_ownership(tracked, stage_paths=ahead) == []
+    assert validate_stage_ownership_disjointness(REPO_ROOT, stage_paths=ahead) == []
+
+
+def test_ownership_guard_reports_nothing_listed_outside_a_git_checkout(tmp_path: Path) -> None:
+    from tools.prompt_scope_isolation import list_tracked_files
+
+    assert list_tracked_files(tmp_path / "not-a-repo") is None
+
+
 def test_parallel_active_stage_leases_block_peer_code_stepping_while_solo_allows_root_cause(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

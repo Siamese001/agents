@@ -153,6 +153,33 @@ PROMPT_STAGE_ALLOWED_WRITE_PATHS: dict[str, tuple[str, ...]] = {
         "tools/verify_post_merge.py",
         "tools/zero_bugfix_constraint_gate.py",
         "uv.lock",
+        ".github/",
+        "tools/_standalone_atomic_concurrency.py",
+        "tools/_standalone_bounded_execution.py",
+        "tools/_standalone_dsse_merge_authority.py",
+        "tools/_standalone_nine_layer_five_layer.py",
+        "tools/_standalone_nine_layer_four_layer.py",
+        "tools/_standalone_nine_layer_hydrator.py",
+        "tools/_standalone_nine_layer_permissions.py",
+        "tools/_standalone_post_fork_rebinding.py",
+        "tools/_standalone_pr_queue_solver.py",
+        "tools/_standalone_pr_queue_verifier.py",
+        "tools/_standalone_pr_worktree.py",
+        "tools/_standalone_prompt_lease_linters.py",
+        "tools/_standalone_test_ratchet.py",
+        "tools/ast_nodes.py",
+        "tools/atomic_concurrency.py",
+        "tools/audit_model_provenance.py",
+        "tools/audit_nine_layer_governance.py",
+        "tools/audit_sidecar_receipts.py",
+        "tools/bounded_execution.py",
+        "tools/run_hook_gates.py",
+        "tools/worktree_run_archive.py",
+        # Commit/assurance gates and the bounded-subprocess rule: owned here before the files land, so the
+        # production-code ownership guard never fails on them (an entry for a path that does not exist yet is valid).
+        "tools/assurance_run.py",
+        "tools/bounded_child_rule.py",
+        "tools/changed_path_tests_gate.py",
     ),
     "agents-core-runtime-orchestration": (
         "agents/__init__.py",
@@ -184,6 +211,7 @@ PROMPT_STAGE_ALLOWED_WRITE_PATHS: dict[str, tuple[str, ...]] = {
         "tools/hook_dispatch.py",
         "tools/snapshot_agent_learning_registry.py",
         "tools/unified_agent_architecture.py",
+        "ops_scripts/openai_cli_smoke.py",
     ),
     "agents-graph-retrieval-qrels-assurance": (
         "agents/context/precedent_bridge.py",
@@ -217,6 +245,13 @@ PROMPT_STAGE_ALLOWED_WRITE_PATHS: dict[str, tuple[str, ...]] = {
         "tools/run_resume_graph_traversal_probe.py",
         "tools/verify_graph_integrity_and_embeddings.py",
         "tools/verify_pipeline_latency_caching.py",
+        "tools/_standalone_qrels_taxonomy.py",
+        "tools/apply_fact_inventory_wave_20261208.py",
+        "tools/vector_store_location.py",
+        # Career-fact freeze guard (protects the fact inventory this stage owns); pre-assigned like the gates above.
+        "tools/career_fact_freeze.sh",
+        "tools/career_fact_freeze_admin.py",
+        "tools/career_fact_frozen_paths.py",
     ),
     "agents-research-intelligence-handoff": (
         "apps_research/",
@@ -341,6 +376,14 @@ PROMPT_STAGE_ALLOWED_WRITE_PATHS: dict[str, tuple[str, ...]] = {
         "tools/lint_apps_rg_domain_literals.py",
         "tools/lint_no_jd_overfitting.py",
         "tools/lint_prompt_validator_vocab_symmetry.py",
+        "ops_scripts/resume_model_free_preflight.py",
+        "ops_scripts/resume_plan_only_corpus.py",
+        "ops_scripts/resume_voice_signoff.py",
+        "outreach_engine/CLAUDE.md",
+        "resume_graph_engine/CLAUDE.md",
+        "resume_graph_engine/src/apps_rg/CLAUDE.md",
+        "tools/resume_model_free_preflight_gate.py",
+        "tools/resume_regression_tests_gate.py",
     ),
     "agents-evals-flywheel-assurance": (
         "agents/eval_flywheel_cli.py",
@@ -424,6 +467,11 @@ PROMPT_STAGE_ALLOWED_WRITE_PATHS: dict[str, tuple[str, ...]] = {
         "tools/validate_eval_rubrics.py",
         "tools/validate_judge_rubrics_v3.py",
         "tools/verify_fix_eval_pinning.py",
+        "ops_scripts/resume_judge_rehearsal.py",
+        "ops_scripts/resume_writer_judge_evidence_parity.py",
+        "tools/harvest_outreach_judge_calibration_pool.py",
+        "tools/harvest_resume_judge_calibration_pool.py",
+        "tools/resume_calibration_card_evidence.py",
     ),
 }
 
@@ -484,9 +532,101 @@ def validate_stage_full_repo_coverage(
     repo_root: Path,
     stage_paths: dict[str, tuple[str, ...]] | None = None,
 ) -> list[str]:
-    """Retired per Wave 7 (Decision 29): interactive worktrees use active file leases, not repo-wide file lists."""
+    """Retired no-op (Wave 7, Decision 29): never evidence of coverage.
+
+    The repo-wide rule (every tracked file, docs and data included, in exactly one stage list) was dropped when
+    write safety moved to active file leases. The narrow rule that is still enforced is
+    `validate_production_code_ownership`: tracked production code must have an owning stage.
+    """
     _ = (repo_root, stage_paths)
     return []
+
+
+# The executable package roots (root AGENTS.md "Subsystems vs Infrastructure") plus the hook and CI surfaces.
+PRODUCTION_CODE_ROOTS: tuple[str, ...] = (
+    "agents/",
+    "apps_eval/",
+    "apps_model_telemetry/",
+    "apps_research/",
+    "infrastructure/",
+    "ops_scripts/",
+    "outreach_engine/",
+    "resume_engine/",
+    "resume_graph_engine/",
+    "scripts/",
+    "tools/",
+)
+# Every tracked file under these is production code, whatever its suffix (hooks have none, workflows are YAML).
+PRODUCTION_CODE_SURFACES: tuple[str, ...] = (".githooks/", ".github/workflows/")
+PRODUCTION_CODE_SUFFIXES: frozenset[str] = frozenset({".py", ".sh"})
+# Reviewed exclusions: tracked production code that deliberately has no owning stage, path -> reason.
+# An entry whose file is gone, or that a stage now owns, is itself a finding, so the list cannot rot.
+PRODUCTION_CODE_OWNERSHIP_EXCLUSIONS: dict[str, str] = {}
+
+
+def is_production_code_path(rel_path: str) -> bool:
+    """True for a tracked path the ownership guard covers: code under a package root, or any hook/CI file."""
+    rel = _normalize_token(rel_path)
+    if any(rel.startswith(surface) for surface in PRODUCTION_CODE_SURFACES):
+        return True
+    return rel.startswith(PRODUCTION_CODE_ROOTS) and Path(rel).suffix in PRODUCTION_CODE_SUFFIXES
+
+
+def list_tracked_files(repo_root: Path) -> list[str] | None:
+    """Tracked paths of the checkout at `repo_root`, or None when git cannot list them (then nothing is checked)."""
+    try:
+        proc = subprocess.run(
+            ["git", "-C", str(repo_root), "ls-files", "-z"],
+            shell=False,
+            capture_output=True,
+            text=True,
+            timeout=30,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if proc.returncode != 0:
+        return None
+    return [entry for entry in proc.stdout.split("\0") if entry]
+
+
+def validate_production_code_ownership(
+    tracked_files: list[str],
+    stage_paths: dict[str, tuple[str, ...]] | None = None,
+    exclusions: dict[str, str] | None = None,
+) -> list[str]:
+    """Findings for tracked production code that no stage owns and no reviewed exclusion covers.
+
+    Scope is deliberately narrow: `.py`/`.sh` under the package roots plus every file under `.githooks/` and
+    `.github/workflows/`. Docs, data, configs and tests are not covered; this is not full tracked-file coverage.
+    """
+    mapping = stage_paths if stage_paths is not None else PROMPT_STAGE_ALLOWED_WRITE_PATHS
+    excluded = exclusions if exclusions is not None else PRODUCTION_CODE_OWNERSHIP_EXCLUSIONS
+    tracked = {_normalize_token(f) for f in tracked_files}
+    findings: list[str] = []
+
+    def _owner(rel: str) -> str | None:
+        for agent, prefixes in mapping.items():
+            if any(paths_overlap(rel, prefix) for prefix in prefixes):
+                return agent
+        return None
+
+    for rel in sorted(tracked):
+        if not is_production_code_path(rel) or rel in excluded:
+            continue
+        if _owner(rel) is None:
+            findings.append(
+                f"UNOWNED_PRODUCTION_CODE: '{rel}' matches no stage in PROMPT_STAGE_ALLOWED_WRITE_PATHS "
+                f"and is not in PRODUCTION_CODE_OWNERSHIP_EXCLUSIONS"
+            )
+    for rel, reason in sorted(excluded.items()):
+        if not str(reason).strip():
+            findings.append(f"OWNERSHIP_EXCLUSION_WITHOUT_REASON: '{rel}' needs a stated reason")
+        if _normalize_token(rel) not in tracked:
+            findings.append(f"STALE_OWNERSHIP_EXCLUSION: '{rel}' is not a tracked file")
+        elif (owner := _owner(_normalize_token(rel))) is not None:
+            findings.append(f"REDUNDANT_OWNERSHIP_EXCLUSION: '{rel}' is already owned by stage '{owner}'")
+    return findings
 
 
 def validate_stage_ownership_disjointness(

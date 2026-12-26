@@ -273,9 +273,18 @@ class RunTraceCollector:
         cursor_path: Path | None = None,
         repo_root: Path | None = None,
     ) -> None:
+        from infrastructure.config.env_loader import get_learning_runtime_root_override
+
         base = Path(repo_root).resolve() if repo_root is not None else Path(__file__).resolve().parents[2]
-        self.traces_path = Path(traces_path).resolve() if traces_path is not None else (base / DEFAULT_TRACES_REL_PATH)
-        self.cursor_path = Path(cursor_path).resolve() if cursor_path is not None else (base / DEFAULT_CURSOR_REL_PATH)
+        isolated_root = get_learning_runtime_root_override()
+        default_traces = (
+            isolated_root / DEFAULT_TRACES_REL_PATH.name if isolated_root is not None else base / DEFAULT_TRACES_REL_PATH
+        )
+        default_cursor = (
+            isolated_root / DEFAULT_CURSOR_REL_PATH.name if isolated_root is not None else base / DEFAULT_CURSOR_REL_PATH
+        )
+        self.traces_path = Path(traces_path).resolve() if traces_path is not None else default_traces
+        self.cursor_path = Path(cursor_path).resolve() if cursor_path is not None else default_cursor
         self._lock = threading.Lock()
 
     def emit(self, trace: RunTrace) -> Path:

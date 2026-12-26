@@ -197,8 +197,14 @@ _BANNED_GIT_ENV_VARS = frozenset(
 
 
 def sanitized_git_env(extra: dict[str, str] | None = None) -> dict[str, str]:
-    """Returns a copy of os.environ with worktree-polluting GIT_* variables removed."""
-    env = {k: v for k, v in os.environ.items() if k not in _BANNED_GIT_ENV_VARS}
+    """Returns a copy of os.environ with worktree-polluting GIT_* variables removed.
+
+    Inherited ``GIT_CONFIG_*`` (COUNT / KEY_n / VALUE_n / GLOBAL / SYSTEM) are dropped too: they can inject
+    ``core.worktree`` or ``core.hooksPath`` and point git somewhere else.
+    """
+    env = {
+        k: v for k, v in os.environ.items() if k not in _BANNED_GIT_ENV_VARS and not k.startswith("GIT_CONFIG_")
+    }
     env["GIT_TERMINAL_PROMPT"] = "0"
     env.setdefault("PYTHONDONTWRITEBYTECODE", "1")
     if extra:

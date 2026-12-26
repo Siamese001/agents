@@ -42,6 +42,69 @@ from tools._retrieval_surface_helpers import (  # noqa: E402
 )
 from tools.vector_store_location import canonical_chroma_dir  # noqa: E402
 
+GRAPH_DB_RELPATH = "resume_graph_engine/artifacts/apps_rg/fact_inventory/augmented_skills_graph.sqlite"
+
+
+NOT_CHECKED_STATUS = "NOT_CHECKED"
+NOT_CHECKED_EXIT_CODE = 3
+
+
+def _missing_input(name: str, path: Path, reason: str = "file_missing") -> dict[str, str]:
+    """One required input this checkout does not hold: machine-readable, and never a verified result."""
+    return {"input": name, "path": str(path), "reason": reason}
+
+
+def _missing_input_gap(item: dict[str, str]) -> str:
+    return f"not checked: input {item['input']} unavailable ({item['reason']}) at {item['path']}"
+
+
+def _qrels_missing_inputs(qrels_report: dict[str, Any]) -> list[dict[str, str]]:
+    """Inputs a QRELS coverage report says it could not read (empty when the audit really ran)."""
+    if qrels_report.get("gate_status") != NOT_CHECKED_STATUS:
+        return []
+    return [
+        _missing_input(f"qrels_{m.get('input')}", Path(str(m.get("path") or "")), str(m.get("reason") or "file_missing"))
+        for m in qrels_report.get("missing_inputs") or []
+    ]
+
+
+def summarize_pillars(pillars: dict[str, dict[str, Any]]) -> dict[str, Any]:
+    """Fold pillar results into the audit verdict.
+
+    `PASS` needs every pillar clean. A defect anywhere is `FAIL`. `NOT_CHECKED` is returned only when no pillar
+    reports a defect and at least one required input is absent, so an absent input never hides a real gap and
+    never reads as verified. `gaps` keeps every line (defects and missing inputs) for readers of that field.
+    """
+    defect_gaps = [f"[{name}] {g}" for name, res in pillars.items() for g in res.get("gaps", [])]
+    missing_inputs = [{"pillar": name, **m} for name, res in pillars.items() for m in res.get("missing_inputs", [])]
+    missing_gaps = [f"[{m['pillar']}] {_missing_input_gap(m)}" for m in missing_inputs]
+    passing_count = sum(1 for res in pillars.values() if res["passed"])
+    # A pillar that says it failed without naming a gap is still a defect.
+    silent_failures = [
+        f"[{name}] pillar reported passed=false without a gap"
+        for name, res in pillars.items()
+        if not res["passed"] and not res.get("gaps") and not res.get("missing_inputs")
+    ]
+    defect_gaps.extend(silent_failures)
+    is_clean = passing_count == len(pillars) and not defect_gaps and not missing_inputs
+    if is_clean:
+        status = "PASS"
+    elif defect_gaps:
+        status = "FAIL"
+    else:
+        status = NOT_CHECKED_STATUS
+    all_gaps = [*defect_gaps, *missing_gaps]
+    return {
+        "status": status,
+        "is_clean": is_clean,
+        "passing_pillars": passing_count,
+        "total_pillars": len(pillars),
+        "total_gaps": len(all_gaps),
+        "gaps": all_gaps,
+        "defect_gaps": defect_gaps,
+        "missing_inputs": missing_inputs,
+    }
+
 
 def _probe_graph_and_embeddings(repo_root: Path, *, read_only: bool = True) -> dict[str, Any]:
     from infrastructure.config.env_loader import get_main_repo_root
@@ -73,6 +136,7 @@ def _probe_graph_and_embeddings(repo_root: Path, *, read_only: bool = True) -> d
     ]
 
     gaps: list[str] = []
+    missing_inputs: list[dict[str, str]] = []
     graph_res: dict[str, Any] = {}
     emb_res: dict[str, Any] = {}
     stage2_res: dict[str, Any] = {}
@@ -218,19 +282,24 @@ def _probe_graph_and_embeddings(repo_root: Path, *, read_only: bool = True) -> d
             gaps.append("run_resume_graph_traversal_probe did not return PASS")
 
         qrels_dir = repo_root / "data" / "qrels"
-        qrels_coverage_passed = True
+        qrels_coverage_passed = False
         qrels_weight_verdict = "NOT_CONFIGURED"
-        if (qrels_dir / "qrels_partitions.v1.json").is_file():
-            from tools.audit_qrels_coverage import audit_qrels_coverage
+        from tools.audit_qrels_coverage import audit_qrels_coverage
 
-            qcov = audit_qrels_coverage(
-                qrels_dir / "qrels_partitions.v1.json",
-                qrels_dir / "qrels_independent_ground_truth.v1.json",
-                qrels_dir / "qrels_authentic_candidate_pool.v1.json",
-            )
-            qrels_coverage_passed = qcov.get("gate_status") == "PASS"
-            if not qrels_coverage_passed:
-                gaps.append(f"QRELS coverage gate failed: {qcov.get('failures')}")
+        # The audit names every input it could not read; an absent file is "not checked", not a failed gate.
+        qcov = audit_qrels_coverage(
+            qrels_dir / "qrels_partitions.v1.json",
+            qrels_dir / "qrels_independent_ground_truth.v1.json",
+            qrels_dir / "qrels_authentic_candidate_pool.v1.json",
+        )
+        qrels_coverage_passed = qcov.get("gate_status") == "PASS"
+        qcov_missing = _qrels_missing_inputs(qcov)
+        missing_inputs.extend(qcov_missing)
+        if not qrels_coverage_passed and not qcov_missing:
+            gaps.append(f"QRELS coverage gate failed: {qcov.get('failures')}")
+        if qcov_missing:
+            qrels_weight_verdict = NOT_CHECKED_STATUS
+        else:
             wt_file = qrels_dir / "qrels_weight_calibration_results.v1.json"
             if wt_file.is_file():
                 wt_data = json.loads(wt_file.read_text(encoding="utf-8"))
@@ -246,8 +315,9 @@ def _probe_graph_and_embeddings(repo_root: Path, *, read_only: bool = True) -> d
         qrels_weight_verdict = "ERROR"
 
     return {
-        "passed": len(gaps) == 0,
+        "passed": len(gaps) == 0 and not missing_inputs,
         "gaps": gaps,
+        "missing_inputs": missing_inputs,
         "three_hop_paths": graph_res.get("three_hop_traversal_paths", 0),
         "verified_vectors": emb_res.get("verified_vectors_count", 0),
         "mean_cosine": emb_res.get("mean_cosine", 0.0),
@@ -427,10 +497,17 @@ def _probe_latency_and_live_caching(repo_root: Path) -> dict[str, Any]:
 
 
 def _probe_fact_provenance_and_qrels_calibration(repo_root: Path) -> dict[str, Any]:
-    """Pillar 8: Verify candidate fact provenance (0 approved_by_graph_presence, 129 metric_outcome nodes) and QRELS Kappa calibration."""
+    """Pillar 8: Verify candidate fact provenance (0 approved_by_graph_presence, 129 metric_outcome nodes) and QRELS Kappa calibration.
+
+    An input this checkout does not hold goes to `missing_inputs`: it fails the pillar and never reads as
+    verified, and it is kept apart from `gaps`, which holds defects found in inputs that were read.
+    """
     gaps: list[str] = []
-    provenance_verified = True
-    qrels_verified = True
+    missing_inputs: list[dict[str, str]] = []
+    provenance_checked = False
+    provenance_verified = False
+    qrels_checked = False
+    qrels_verified = False
     cohens_kappa = 0.0
 
     inv_dir = repo_root / "resume_graph_engine" / "src" / "apps_rg" / "fact_inventory"
@@ -438,30 +515,51 @@ def _probe_fact_provenance_and_qrels_calibration(repo_root: Path) -> dict[str, A
         from tools.audit_resume_fact_provenance import audit_fact_provenance
 
         prov_rep = audit_fact_provenance(repo_root)
-        if prov_rep.get("status") != "PASS" or int(prov_rep.get("graph_presence_count", 0)) > 0:
+        sqlite_prov = prov_rep.get("sqlite_provenance") or {}
+        provenance_checked = bool(sqlite_prov.get("checked"))
+        provenance_verified = provenance_checked
+        if not provenance_checked:
+            reason = str(sqlite_prov.get("not_checked_reason") or "graph_db_not_checked")
+            db_path = Path(str(sqlite_prov.get("db_path") or (repo_root / GRAPH_DB_RELPATH)))
+            if reason == "graph_db_missing":
+                missing_inputs.append(_missing_input("fact_provenance_graph_db", db_path, reason))
+            else:
+                # The file is there but cannot be audited (wrong tables): a defect in an input that exists.
+                gaps.append(f"fact provenance not checked against the graph DB: {reason}")
+        if prov_rep.get("status") not in ("PASS", NOT_CHECKED_STATUS) or int(prov_rep.get("graph_presence_count", 0)) > 0:
             provenance_verified = False
             gaps.append(
                 f"audit_fact_provenance failed: status={prov_rep.get('status')}, "
                 f"graph_presence={prov_rep.get('graph_presence_count')}, violations={len(prov_rep.get('violations') or [])}"
             )
+    else:
+        missing_inputs.append(_missing_input("fact_inventory_role_episode_bundles", inv_dir, "no_role_episode_bundles"))
 
     qrels_dir = repo_root / "data" / "qrels"
-    part_p = qrels_dir / "qrels_partitions.v1.json"
-    gt_p = qrels_dir / "qrels_independent_ground_truth.v1.json"
-    pool_p = qrels_dir / "qrels_authentic_candidate_pool.v1.json"
-    if part_p.is_file() and gt_p.is_file() and pool_p.is_file():
-        from tools.audit_qrels_coverage import audit_qrels_coverage
+    from tools.audit_qrels_coverage import audit_qrels_coverage
 
-        q_rep = audit_qrels_coverage(part_p, gt_p, pool_p)
+    q_rep = audit_qrels_coverage(
+        qrels_dir / "qrels_partitions.v1.json",
+        qrels_dir / "qrels_independent_ground_truth.v1.json",
+        qrels_dir / "qrels_authentic_candidate_pool.v1.json",
+    )
+    q_missing = _qrels_missing_inputs(q_rep)
+    if q_missing:
+        missing_inputs.extend(q_missing)
+    else:
+        qrels_checked = True
+        qrels_verified = q_rep.get("gate_status") == "PASS"
         cohens_kappa = float((q_rep.get("kappa_calibration_audit") or {}).get("cohens_kappa") or 0.0)
-        if q_rep.get("gate_status") != "PASS":
-            qrels_verified = False
+        if not qrels_verified:
             gaps.append(f"audit_qrels_coverage failed: {q_rep.get('failures')}")
 
     return {
-        "passed": len(gaps) == 0,
+        "passed": len(gaps) == 0 and not missing_inputs,
         "gaps": gaps,
+        "missing_inputs": missing_inputs,
+        "provenance_checked": provenance_checked,
         "provenance_verified": provenance_verified,
+        "qrels_checked": qrels_checked,
         "qrels_verified": qrels_verified,
         "cohens_kappa": cohens_kappa,
     }
@@ -485,16 +583,12 @@ def run_retrieval_surface_audit(repo_root: Path | None = None, *, read_only: boo
         },
         "pillar_8_fact_provenance_and_qrels_calibration": _probe_fact_provenance_and_qrels_calibration(root),
     }
-    all_gaps = [f"[{name}] {g}" for name, res in pillars.items() for g in res.get("gaps", [])]
-    passing_count = sum(1 for res in pillars.values() if res["passed"])
-    is_clean = passing_count == len(pillars) and len(all_gaps) == 0
     return {
         "schema_version": "agents.retrieval_surface_audit.v1",
         "timestamp_utc": datetime.now(timezone.utc).isoformat(),
         "repo_root": str(root), "read_only": read_only,
-        "status": "PASS" if is_clean else "FAIL", "is_clean": is_clean,
-        "passing_pillars": passing_count, "total_pillars": len(pillars),
-        "total_gaps": len(all_gaps), "gaps": all_gaps, "pillars": pillars,
+        **summarize_pillars(pillars),
+        "pillars": pillars,
     }
 
 
@@ -515,7 +609,10 @@ def main(argv: list[str] | None = None) -> int:
         print(f"[{report['status']}] Retrieval Surface Audit: {report['passing_pillars']}/{report['total_pillars']} pillars passing (gaps={report['total_gaps']})")
         for gap in report["gaps"]:
             print(f"  - {gap}")
-    return 0 if report["is_clean"] else 1
+    if report["is_clean"]:
+        return 0
+    # No defect found but an input is absent: its own exit code, so the caller routes it as blocked.
+    return NOT_CHECKED_EXIT_CODE if report["status"] == NOT_CHECKED_STATUS else 1
 
 
 if __name__ == "__main__":

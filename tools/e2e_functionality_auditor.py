@@ -588,7 +588,22 @@ def _probe_vocab_symmetry_overlap_and_v2_sealing(repo_root: Path) -> dict[str, A
 def run_e2e_functionality_audit(repo_root: Path | None = None, *, read_only: bool = True) -> dict[str, Any]:
     root = (repo_root or DEFAULT_REPO_ROOT).resolve()
     _ensure_paths(root)
+    if not read_only:
+        return _run_audit_pillars(root, read_only=False)
 
+    # Read-only means the audit leaves no trace in the real learning ledger. The demo run it
+    # drives ends in a synthetic PASS, so every learning writer (in this process and in the
+    # child processes that inherit the environment) is pointed at a throwaway directory.
+    from infrastructure.config.env_loader import LEARNING_RUNTIME_ROOT_ENV, temporary_env_override
+
+    with tempfile.TemporaryDirectory(prefix="e2e_aud_learning_") as isolated_learning:
+        with temporary_env_override(
+            {LEARNING_RUNTIME_ROOT_ENV: isolated_learning, "AGENTS_LEARNING_STORE_PATH": None}
+        ):
+            return _run_audit_pillars(root, read_only=True)
+
+
+def _run_audit_pillars(root: Path, *, read_only: bool) -> dict[str, Any]:
     p1 = _probe_research_to_outreach_handoff(root)
     p2 = _probe_research_to_resume_handoff(root)
 

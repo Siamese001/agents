@@ -149,6 +149,7 @@ def run_testing_gaps_audit(
                                 zero_assertion_tests.append({"file": rel, "line": m.lineno, "test": f"{node.name}.{m.name}"})
 
     package_coverage: dict[str, dict[str, Any]] = {}
+    uncovered_modules_by_package: dict[str, list[str]] = {}
     uncovered_packages: list[str] = []
     under_covered_packages: list[str] = []
     facade_search_roots = tuple(
@@ -247,6 +248,8 @@ def run_testing_gaps_audit(
             "module_coverage_ratio": mod_ratio,
             "uncovered_module_count": len(uncovered_mod_paths),
         }
+        if uncovered_mod_paths:
+            uncovered_modules_by_package[pkg_name] = sorted(Path(p).as_posix() for p in uncovered_mod_paths)
         if total_pub > 0 and covered_pub == 0:
             uncovered_packages.append(pkg_name)
         elif total_pub >= MIN_SYMBOLS_FOR_RATIO_GATE and (
@@ -319,10 +322,20 @@ def run_testing_gaps_audit(
     handoff_union = sorted({*outreach_handoff_tests, *resume_handoff_tests})
     total_uncovered_modules = sum(v["uncovered_module_count"] for v in package_coverage.values())
     strict_clean = all(v == "PASS" for v in pillar_status.values())
+    failing_conditions: list[str] = [
+        f"{name} is FAIL" for name, verdict in pillar_status.items() if verdict != "PASS"
+    ]
+    backlog_blocks = include_uncovered_backlog and total_uncovered_modules > 0
+    if backlog_blocks:
+        failing_conditions.append(
+            f"uncovered-module backlog is {total_uncovered_modules}, and --include-uncovered-backlog requires 0: "
+            f"{total_uncovered_modules} production module(s) expose public symbols that no test references "
+            "(the six pillars do not measure this, so they can all pass while this fails)"
+        )
     if not strict_clean:
         status = "FAIL"
         is_clean = False
-    elif include_uncovered_backlog and total_uncovered_modules > 0:
+    elif backlog_blocks:
         status = "BACKLOG_ACTION_REQUIRED"
         is_clean = False
     else:
@@ -331,6 +344,7 @@ def run_testing_gaps_audit(
     return {
         "status": status,
         "is_clean": is_clean,
+        "failing_conditions": failing_conditions,
         "repo_root": str(root),
         "pillar_status": pillar_status,
         "test_root_file_counts": root_counts,
@@ -338,6 +352,9 @@ def run_testing_gaps_audit(
         "package_coverage": package_coverage,
         "uncovered_backlog": {
             "total_uncovered_modules": total_uncovered_modules,
+            "blocks_exit_code": backlog_blocks,
+            "uncovered_modules": sorted(m for mods in uncovered_modules_by_package.values() for m in mods),
+            "uncovered_modules_by_package": uncovered_modules_by_package,
             "quarantined_ignore_count": len(quarantined_ignores),
         },
         "pytest_smoke_executed": execute_pytest_smoke,
@@ -357,6 +374,34 @@ def run_testing_gaps_audit(
     }
 
 
+def render_text_report(rep: dict[str, Any]) -> str:
+    """Render the human-readable verdict so the printed result always explains the exit code."""
+    passing = sum(1 for v in rep["pillar_status"].values() if v == "PASS")
+    backlog = rep["uncovered_backlog"]
+    exit_code = 0 if rep["is_clean"] else 1
+    lines = [
+        f"[{rep['status']}] Testing Gaps Audit: {passing}/{len(rep['pillar_status'])} pillars passing "
+        f"(scanned={rep['total_test_files_scanned']} test files, "
+        f"zero_assert={len(rep['zero_assertion_tests'])}, "
+        f"mock_violations={len(rep['mock_reachability_violations'])}, "
+        f"uncovered_modules={backlog['total_uncovered_modules']})",
+        f"Verdict: {'CLEAN' if rep['is_clean'] else 'NOT CLEAN'} (exit code {exit_code})",
+    ]
+    for cond in rep["failing_conditions"]:
+        lines.append(f"Failing condition: {cond}")
+    if backlog["blocks_exit_code"]:
+        lines.append(f"Uncovered modules ({backlog['total_uncovered_modules']}):")
+        for pkg_name, mods in backlog["uncovered_modules_by_package"].items():
+            lines.append(f"  {pkg_name} ({len(mods)}):")
+            lines.extend(f"    - {mod}" for mod in mods)
+    elif backlog["total_uncovered_modules"] > 0:
+        lines.append(
+            f"Note: {backlog['total_uncovered_modules']} uncovered module(s) are not gated in this run; "
+            "pass --include-uncovered-backlog to list them and fail on them."
+        )
+    return "\n".join(lines)
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Run 6-pillar testing gaps and assertion strength audit.")
     parser.add_argument("--repo-root", type=Path, default=REPO_ROOT)
@@ -365,7 +410,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument(
         "--include-uncovered-backlog",
         action="store_true",
-        help="Return BACKLOG_ACTION_REQUIRED when uncovered modules remain > 0.",
+        help="List every uncovered module and exit 1 (BACKLOG_ACTION_REQUIRED) when any remain.",
     )
     parser.add_argument(
         "--execute-pytest-smoke",
@@ -385,13 +430,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.json:
         print(json.dumps(rep, indent=2))
     else:
-        passing = sum(1 for v in rep["pillar_status"].values() if v == "PASS")
-        print(
-            f"[{rep['status']}] Testing Gaps Audit: {passing}/6 pillars passing "
-            f"(scanned={rep['total_test_files_scanned']} test files, "
-            f"zero_assert={len(rep['zero_assertion_tests'])}, "
-            f"mock_violations={len(rep['mock_reachability_violations'])})"
-        )
+        print(render_text_report(rep))
     return 0 if rep["is_clean"] else 1
 
 
@@ -413,6 +452,7 @@ __all__ = [
     "_resolve_facade_targets",
     "_test_fn_has_assertion",
     "main",
+    "render_text_report",
     "run_testing_gaps_audit",
 ]
 
