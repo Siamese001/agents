@@ -211,6 +211,11 @@ def check_file_production_purity(
         if (ln, sym) not in seen:
             seen.add((ln, sym))
             combined.append((ln, sym, msg))
+    if tree is None:
+        # tree_nodes() stores its listing on the tree, a reference cycle that only a full garbage collection
+        # can free. This tree was parsed here and nobody else holds it, so drop the listing and let it go now.
+        for listing in ("_all_nodes", "_nodes_by_type"):
+            parsed.__dict__.pop(listing, None)
     return combined
 
 

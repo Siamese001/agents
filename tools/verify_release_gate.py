@@ -29,7 +29,10 @@ from typing import Any, Mapping, Sequence
 # hung test fails inside pytest (with its own traceback) instead of being killed with the whole suite.
 RELEASE_GATE_BUDGETS_S: dict[str, int] = {
     "git_metadata": 10,
-    "tier1_precommit": 120,
+    # Same full-repository scan, same cap as VERIFY_COMMIT_ALL_TIMEOUT_S in tools/verify_main_readiness.py. The number
+    # is repeated here because an import of `tools` at the top of this file can resolve to another checkout when it
+    # runs as a script; tests/governance/test_timeout_nesting_invariants.py fails if the two ever differ.
+    "tier1_precommit": 300,
     "architecture_linter": 60,
     "wave_suite": 120,
     "full_unit_suite": 180,
@@ -51,7 +54,8 @@ def release_gate_inner_sum_s(*, n_wave_suites: int | None = None, full_suite: bo
     """Worst-case wall clock of `execute_release_gate` if every bounded subprocess runs to its cap."""
     b = RELEASE_GATE_BUDGETS_S
     n = len(WAVE_TEST_FILES) if n_wave_suites is None else int(n_wave_suites)
-    total = 2 * b["git_metadata"] + b["tier1_precommit"] + b["architecture_linter"] + n * b["wave_suite"]
+    # Four git calls: the commit about to be scanned, the delegation check, and the two metadata reads.
+    total = 4 * b["git_metadata"] + b["tier1_precommit"] + b["architecture_linter"] + n * b["wave_suite"]
     return total + (b["full_unit_suite"] if full_suite else 0)
 
 
@@ -64,12 +68,14 @@ class CheckResult:
     violations: list[str]
 
 
-def run_command_buffered(cmd: list[str], cwd: Path, timeout: int = 180) -> tuple[int, str, str, float]:
+def run_command_buffered(
+    cmd: list[str], cwd: Path, timeout: int = 180, *, extra_env: Mapping[str, str] | None = None
+) -> tuple[int, str, str, float]:
     """Run one gate step under `run_bounded`; on expiry return rc 124 with the stack-dump tail as stderr."""
     from tools.bounded_execution import failure_tail, remaining_budget, run_bounded
 
     start = time.perf_counter()
-    env = dict(os.environ)
+    env = {**os.environ, **(extra_env or {})}
     existing_pythonpath = env.get("PYTHONPATH", "")
     env["PYTHONPATH"] = f"outreach_engine/src:resume_graph_engine/src:.{':' + existing_pythonpath if existing_pythonpath else ''}"
     budget = remaining_budget(float(timeout), margin_s=RELEASE_GATE_MARGIN_S)
@@ -127,13 +133,28 @@ def _resolve_pytest(repo_root: Path) -> str:
 TIER1_VERIFIED_HEAD_ENV = "AGENTS_TIER1_VERIFIED_HEAD"
 
 
+def _head_commit(repo_root: Path) -> str:
+    """The checked-out commit id, or an empty string when git cannot say."""
+    rc, out, _err, _dur = run_command_buffered(["git", "rev-parse", "HEAD"], repo_root, RELEASE_GATE_BUDGETS_S["git_metadata"])
+    return out.strip() if rc == 0 else ""
+
+
 def _tier1_covered_by_readiness(repo_root: Path) -> bool:
-    """True when verify_main_readiness stage 1 owns Tier 1 for this exact HEAD (avoids a second full-repo scan)."""
+    """True when a parent run (readiness stage 1, or an outer release gate) owns Tier 1 for this exact HEAD."""
     claimed = os.environ.get(TIER1_VERIFIED_HEAD_ENV, "").strip()
     if not claimed:
         return False
-    rc, out, _err, _dur = run_command_buffered(["git", "rev-parse", "HEAD"], repo_root, RELEASE_GATE_BUDGETS_S["git_metadata"])
-    return rc == 0 and out.strip() == claimed
+    return _head_commit(repo_root) == claimed
+
+
+def _tier1_env_for_children(tier1: CheckResult, scanned_head: str) -> dict[str, str]:
+    """Tell pytest children which HEAD this gate's own Tier 1 scan just passed, as readiness tells its stages.
+
+    The wave 6 suite runs this gate again. Without the claim it repeats the full scan (65 to 105s on a busy Mac)
+    inside a 60s per-test limit. A failed scan makes no claim, so nothing is delegated to it. `scanned_head` is read
+    before the scan starts: if a commit lands meanwhile, the claim no longer matches and the child scans again.
+    """
+    return {TIER1_VERIFIED_HEAD_ENV: scanned_head} if tier1.status == "PASSED" and scanned_head else {}
 
 
 def run_tier1_precommit(repo_root: Path) -> CheckResult:
@@ -142,7 +163,7 @@ def run_tier1_precommit(repo_root: Path) -> CheckResult:
             check_name="Tier 1 Pre-Commit Quality Gate",
             status="PASSED",
             duration_seconds=0.0,
-            details="Delegated to verify_main_readiness stage 1 for the same HEAD; readiness fails if that stage fails.",
+            details="Delegated to the parent run's Tier 1 scan of the same HEAD; the parent fails if that scan fails.",
             violations=[],
         )
     python_cmd = _resolve_python(repo_root)
@@ -188,7 +209,9 @@ def run_architecture_boundary_linter(repo_root: Path) -> CheckResult:
     )
 
 
-def run_antipattern_wave_suites(repo_root: Path, target_suites: list[str] | None = None) -> list[CheckResult]:
+def run_antipattern_wave_suites(
+    repo_root: Path, target_suites: list[str] | None = None, *, extra_env: Mapping[str, str] | None = None
+) -> list[CheckResult]:
     pytest_cmd = _resolve_pytest(repo_root)
 
     results: list[CheckResult] = []
@@ -212,6 +235,7 @@ def run_antipattern_wave_suites(repo_root: Path, target_suites: list[str] | None
             [pytest_cmd, "-q", str(w_path), f"--timeout={RELEASE_GATE_PER_TEST_TIMEOUT_S}"],
             cwd=repo_root,
             timeout=RELEASE_GATE_BUDGETS_S["wave_suite"],
+            extra_env=extra_env,
         )
         violations = []
         if code != 0:
@@ -292,7 +316,8 @@ def run_outreach_rigor_parity_gate(repo_root: Path) -> CheckResult:
         else:
             anchor_fact = candidate.grounded_facts[0]
 
-        orchestrator = OutreachOrchestrator()
+        # Offline mode is explicit: without it a run outside pytest drafts with the signed-in CLI.
+        orchestrator = OutreachOrchestrator(offline_smoke=True)
         GovernedBriefingResolver.clear_cache()
 
         with tempfile.TemporaryDirectory(prefix="release_gate_lic_export_") as td:
@@ -455,13 +480,16 @@ def execute_release_gate(
     checks: list[CheckResult] = []
 
     # 1. Tier 1 Pre-Commit Gate
-    checks.append(run_tier1_precommit(repo_root))
+    scanned_head = _head_commit(repo_root)
+    tier1 = run_tier1_precommit(repo_root)
+    checks.append(tier1)
 
     # 2. Architecture boundary linter
     checks.append(run_architecture_boundary_linter(repo_root))
 
     # 3. Anti-pattern wave test suites
-    wave_results = run_antipattern_wave_suites(repo_root, target_suites=wave_suites)
+    child_env = _tier1_env_for_children(tier1, scanned_head)
+    wave_results = run_antipattern_wave_suites(repo_root, target_suites=wave_suites, extra_env=child_env)
     checks.extend(wave_results)
 
     # 4. Outreach engine rigor parity gate
@@ -475,6 +503,7 @@ def execute_release_gate(
             [pytest_cmd, "-q", "tests/unit/", f"--timeout={RELEASE_GATE_PER_TEST_TIMEOUT_S}"],
             cwd=repo_root,
             timeout=RELEASE_GATE_BUDGETS_S["full_unit_suite"],
+            extra_env=child_env,
         )
         checks.append(
             CheckResult(

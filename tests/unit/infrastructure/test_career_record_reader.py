@@ -17,16 +17,36 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 
 
 def test_both_engines_offer_the_same_records_and_results(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(sys, "path", [str(REPO_ROOT / "resume_graph_engine" / "src"), *sys.path])
-    from apps_rg.runtime.candidate_record import build_candidate_record
+    """Every career record matches; only the early career job differs in the finished resume record.
 
-    resume = build_candidate_record(json.loads(active_base_resume_path().read_text(encoding="utf-8")))
-    theirs = {
-        row["fact_id"]: (job["fact_id"], row["text"], tuple(row["approved_results"]))
-        for job in resume["facts"]["employment"] for row in job["bullets"]
-    }
+    The operator ruled on 12/25/2026 that the resume states the Ernst & Young / early career job with the base
+    resume's own bullets. Outreach still offers that job's career records and never a base resume bullet.
+    """
+    monkeypatch.setattr(sys, "path", [str(REPO_ROOT / "resume_graph_engine" / "src"), *sys.path])
+    from apps_rg.runtime.candidate_record import _accomplishments_by_employment, build_candidate_record
+    from apps_rg.runtime.resume_resolution import EARLY_CAREER_EMPLOYMENT_ID
+
     ours = {r.record_id: (r.job.job_id, r.statement, r.results) for r in load_career_records().records}
+    theirs = {
+        row["fact_id"]: (job_id, row["text"], tuple(row["approved_results"]))
+        for job_id, rows in _accomplishments_by_employment().items() for row in rows
+    }
     assert ours == theirs and ours
+
+    base = json.loads(active_base_resume_path().read_text(encoding="utf-8"))
+    finished = {
+        row["fact_id"]: (job["fact_id"], row["text"], tuple(row["approved_results"]))
+        for job in build_candidate_record(base)["facts"]["employment"] for row in job["bullets"]
+    }
+    base_early_career = {
+        row["bullet_id"]: (EARLY_CAREER_EMPLOYMENT_ID, row["text"], ())
+        for job in base["facts"]["employment"] if job["fact_id"] == EARLY_CAREER_EMPLOYMENT_ID
+        for row in job["bullets"]
+    }
+    other_jobs = {key: value for key, value in ours.items() if value[0] != EARLY_CAREER_EMPLOYMENT_ID}
+    assert base_early_career and other_jobs and len(other_jobs) < len(ours)
+    assert finished == {**other_jobs, **base_early_career}
+    assert not ours.keys() & {row["bullet_id"] for job in base["facts"]["employment"] for row in job["bullets"]}
 
 
 def _use(monkeypatch: pytest.MonkeyPatch, folder: Path, *bundles: dict[str, Any], results: dict[str, Any] | None = None) -> None:

@@ -8,8 +8,12 @@ import subprocess
 import sys
 
 from infrastructure.runtime.bytecode_hygiene import reap_bootstrap_pycache
+from tools.run_diff_scoped_eval_shield import PER_DOMAIN_SLA_SECONDS, WALL_BACKSTOP_SLA_MULTIPLE
 
 _WORKTREE_ROOT = Path(__file__).resolve().parents[2]
+# Hang guard for one whole shield call, taken from the shield's own policy numbers. The real budget is CPU time per
+# domain, which the shield enforces itself: a domain over it makes the return code below fail.
+_SHIELD_CALL_HANG_LIMIT_SECONDS = PER_DOMAIN_SLA_SECONDS * WALL_BACKSTOP_SLA_MULTIPLE
 
 
 def test_reap_bootstrap_pycache_removes_only_matching_bootstrap_pyc(tmp_path: Path) -> None:
@@ -70,7 +74,7 @@ def test_unflagged_python_cli_and_package_imports_leave_zero_pycache() -> None:
         env=clean_env,
         capture_output=True,
         text=True,
-        timeout=30,
+        timeout=_SHIELD_CALL_HANG_LIMIT_SECONDS,
         shell=False,
     )
     assert shield_proc.returncode == 0, shield_proc.stderr or shield_proc.stdout

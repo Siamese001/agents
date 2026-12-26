@@ -519,6 +519,8 @@ def _suite_args(repo: Path, receipts: Path, *extra: str) -> list[str]:
             "--skip-graph-build", *extra]
 
 
+# The waits inside allow 420s for shard 1 and 180s for the stop. The 180s default would end the test before either did.
+@pytest.mark.timeout(900)
 def test_suite_interrupted_mid_run_resumes_from_the_next_shard(ruled: Path, tmp_path: Path) -> None:
     repo, receipts = _make_repo(tmp_path), tmp_path / "receipts"
     commit = _git(repo, "rev-parse", "HEAD")

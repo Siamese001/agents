@@ -17,6 +17,7 @@ import argparse
 import ast
 from concurrent.futures import ThreadPoolExecutor
 import contextlib
+import gc
 import io
 import json
 import re
@@ -586,6 +587,21 @@ def _probe_vocab_symmetry_overlap_and_v2_sealing(repo_root: Path) -> dict[str, A
 
 
 def run_e2e_functionality_audit(repo_root: Path | None = None, *, read_only: bool = True) -> dict[str, Any]:
+    """Run every pillar and report the gaps.
+
+    Cyclic garbage collection is paused while it runs: the scans parse thousands of files in a process that may
+    already hold a loaded model, so each full collection rescans millions of live objects and frees little.
+    """
+    gc_was_enabled = gc.isenabled()
+    gc.disable()
+    try:
+        return _run_e2e_functionality_audit(repo_root, read_only=read_only)
+    finally:
+        if gc_was_enabled:
+            gc.enable()
+
+
+def _run_e2e_functionality_audit(repo_root: Path | None, *, read_only: bool) -> dict[str, Any]:
     root = (repo_root or DEFAULT_REPO_ROOT).resolve()
     _ensure_paths(root)
     if not read_only:

@@ -96,7 +96,6 @@ def _write_qrels_fixture(
         json.dumps({"corpus_digest": "fixture", "evaluated_queries": evaluated_queries, "kappa_calibration_receipt": receipt}),
         encoding="utf-8",
     )
-    paths["pool"].write_text(json.dumps({"corpus_digest": "fixture"}), encoding="utf-8")
     # A small clean label queue: two four-passage panels, one surface, no shared wording. The `resume_` name selects the surface.
     paths["queue"] = out_dir / "resume_fixture_queue.json"
     paths["queue"].write_text(
@@ -130,6 +129,10 @@ def _write_qrels_fixture(
         ),
         encoding="utf-8",
     )
+    # The pool lists every judged record and every passage on the queue, as a real pool does.
+    pool_queries = [{"query_id": q["query_id"], "candidates": q["judged_candidates"]} for q in evaluated_queries]
+    pool_queries += json.loads(paths["queue"].read_text(encoding="utf-8"))
+    paths["pool"].write_text(json.dumps({"corpus_digest": "fixture", "queries": pool_queries}), encoding="utf-8")
     return paths
 
 
@@ -388,6 +391,7 @@ def test_missing_queue_is_not_checked_and_never_a_pass_or_a_label_gap(tmp_path: 
         "family_repeats",
         "surface_isolation",
         "mutual_exclusivity",
+        "pool_coverage",
     ]
     full_report = _audit(full, queue_path=absent)
     assert full_report["gate_status"] == "NOT_CHECKED"

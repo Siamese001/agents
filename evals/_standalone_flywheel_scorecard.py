@@ -11,7 +11,7 @@ import tempfile
 from typing import Any
 from evals._standalone_flywheel_core import UNIVERSAL_FLYWHEEL_POLICY, canonical_sha256, utc_now_iso
 
-CORE_GOVERNANCE_BUNDLE_SHA256 = "5029fd3988235185e627ab806a011612e3782a13285b4716c8ec15364acaeae2"
+CORE_GOVERNANCE_BUNDLE_SHA256 = "1efb28c8887467c6300c264529712895e9d5c44edb0cea494f693f4abdac9ea1"
 SCORECARD_SUITE_NAME = 'Human_Labeling_Flywheel_Scorecard'
 _HEX64_RE = re.compile(r'^[0-9a-fA-F]{64}$')
 DEFAULT_HITL_OVERRIDE_THRESHOLD: float = float(UNIVERSAL_FLYWHEEL_POLICY["hitl_override_rate_threshold"])

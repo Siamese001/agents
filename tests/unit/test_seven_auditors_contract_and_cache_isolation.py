@@ -19,6 +19,7 @@ from apps_rg.config.runtime_env import (  # noqa: E402
     get_runtime_env_str,
     get_runtime_environ,
 )
+from tools.retrieval_surface_auditor import summarize_pillars  # noqa: E402
 from tools.ssot_boundary_auditor import run_ssot_boundary_audit  # noqa: E402
 from tools.ssot_hardcoding_scanner import run_hardcoding_scan  # noqa: E402
 from tools.ssot_sprawl_scanner import run_sprawl_scan  # noqa: E402
@@ -111,6 +112,14 @@ def test_eval_rubrics_and_auditor_status_key_parity() -> None:
     assert eval_report["status"] == "PASS", f"Eval rubrics failed: {eval_report['violations']}"
     assert eval_report["is_clean"] is True
 
-    for rel_tool in ("tools/e2e_functionality_auditor.py", "tools/retrieval_surface_auditor.py"):
-        src = (REPO_ROOT / rel_tool).read_text(encoding="utf-8")
-        assert '"status": "PASS" if is_clean else "FAIL"' in src
+    src = (REPO_ROOT / "tools/e2e_functionality_auditor.py").read_text(encoding="utf-8")
+    assert '"status": "PASS" if is_clean else "FAIL"' in src
+
+    # The retrieval audit builds its verdict in one function, which the report spreads at the top level.
+    retrieval_src = (REPO_ROOT / "tools/retrieval_surface_auditor.py").read_text(encoding="utf-8")
+    assert "**summarize_pillars(pillars)," in retrieval_src
+    clean = {"passed": True, "gaps": []}
+    assert summarize_pillars({"p": clean})["status"] == "PASS"
+    assert summarize_pillars({"p": clean, "q": {"passed": False, "gaps": ["defect"]}})["status"] == "FAIL"
+    absent = {"passed": False, "gaps": [], "missing_inputs": [{"input": "pool", "path": "x", "reason": "file_missing"}]}
+    assert summarize_pillars({"p": clean, "q": absent})["status"] == "NOT_CHECKED"

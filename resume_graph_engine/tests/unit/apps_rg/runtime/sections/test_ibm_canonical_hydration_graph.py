@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import json
 
+import pytest
+
 from apps_rg.runtime.sections.ibm_bullets import should_hydrate_ibm_bullets_from_canonical
 from apps_rg.runtime.sections.ibm_narrative_lane import (
     bind_missing_ibm_narrative_theme_citations,
@@ -11,8 +13,10 @@ from apps_rg.runtime.sections.ibm_narrative_lane import (
     redact_banned_lexicon_from_attestation_metadata,
     remap_ibm_narrative_claim_ledger_to_fact_pool,
 )
+from apps_rg.runtime.sections.role_narrative_v2.contract_emitter import intro_allowed_fact_ids
 from apps_rg.runtime.validators.ibm_narrative_x2 import (
     check_ibm_narrative_claim_ledger_clause_decomposition,
+    ibm_narrative_mechanism_fact_ids_for_sentence,
     ibm_narrative_mechanism_support_observation,
     ibm_narrative_material_fact_ids_for_sentence,
 )
@@ -265,7 +269,8 @@ def test_align_narrative_ledger_replaces_fact_ids_with_bul_ibm() -> None:
     assert themes.issubset(set(src)) or src
 
 
-def test_retry17_companion_remap_allows_actual_aws_bi_pipeline_support_roots() -> None:
+def test_retry17_finished_bullets_support_the_intro_and_the_remap_allows_no_more_ids() -> None:
+    """Finished bullets arrive with their text and may be cited; the remap itself never adds an allowed id."""
     sentence = (
         "Championed enterprise solution governance at IBM through AWS partnership and "
         "BI-backed decision support, establishing a pipeline-informed architecture "
@@ -291,16 +296,20 @@ def test_retry17_companion_remap_allows_actual_aws_bi_pipeline_support_roots() -
         "proof_pool_metadata": {
             "claim_evidence_source_type": "augmented_skills_graph"
         },
-        "allowed_fact_ids": ["fact_revenue_ops_001"],
+        # Production adds the finished bullets' ids here, before the remap runs.
+        "allowed_fact_ids": sorted(
+            intro_allowed_fact_ids(["fact_revenue_ops_001"], {"bullet_ids": sorted(ALL_IBM_POOL)})
+        ),
     }
+    allowed_before = list(runtime_payload["allowed_fact_ids"])
 
     remap_ibm_narrative_claim_ledger_to_fact_pool(
         parsed,
         runtime_payload,
         companion,
     )
-    allowed = set(runtime_payload["allowed_fact_ids"])
-    assert {"bul_ibm_001", "bul_ibm_002", "bul_ibm_003"} <= allowed
+    assert runtime_payload["allowed_fact_ids"] == allowed_before
+    allowed = set(allowed_before)
     decompose_ibm_narrative_claim_ledger_by_clause(
         parsed,
         narrative_sentence=sentence,
@@ -319,8 +328,55 @@ def test_retry17_companion_remap_allows_actual_aws_bi_pipeline_support_roots() -
         parsed["claim_ledger"],
         companion,
     )
+    assert {"bul_ibm_001", "bul_ibm_002", "bul_ibm_003"} <= cited <= allowed
     assert themes <= cited
     assert observation["unsupported_mechanisms"] == []
+
+
+@pytest.mark.parametrize(
+    ("allowed", "expected_ids"),
+    [
+        # No finished bullet is allowed, so the row keeps the id the writer gave it.
+        (["fact_revenue_ops_001"], ["fact_revenue_ops_001"]),
+        # The wording matches bullets 001 and 003, but only 001 is allowed, so only 001 is cited.
+        (["bul_ibm_001", "fact_revenue_ops_001"], ["bul_ibm_001"]),
+    ],
+    ids=["no_bullet_allowed", "one_of_two_matching_bullets_allowed"],
+)
+def test_companion_wording_never_makes_an_unlisted_bullet_citable(allowed: list[str], expected_ids: list[str]) -> None:
+    """A bullet id that is not in the allowed list has no text for the judges, however well its wording matches."""
+    claim = "Led AWS partnership and BI-backed decision support at IBM"
+    sentence = f"{claim}."
+    companion = (
+        "- bul_ibm_001: Led IBM-AWS alliance co-sell motions.\n"
+        "- bul_ibm_003: Built decision-support data models and BI views."
+    )
+    # Without this match the test would pass for the wrong reason.
+    assert {"bul_ibm_001", "bul_ibm_003"} <= (
+        set(ibm_narrative_material_fact_ids_for_sentence(sentence, companion))
+        | set(ibm_narrative_mechanism_fact_ids_for_sentence(sentence, companion))
+    )
+    parsed = {
+        "narrative_sentence": sentence,
+        "claim_ledger": [{"claim_text": claim, "source_fact_ids": ["fact_revenue_ops_001"]}],
+    }
+    runtime_payload = {
+        "proof_pool_metadata": {"claim_evidence_source_type": "augmented_skills_graph"},
+        "allowed_fact_ids": list(allowed),
+    }
+    expected_ledger = [{"claim_text": claim, "source_fact_ids": expected_ids}]
+
+    remap_ibm_narrative_claim_ledger_to_fact_pool(parsed, runtime_payload, companion)
+    assert runtime_payload["allowed_fact_ids"] == allowed
+    assert parsed["claim_ledger"] == expected_ledger
+
+    decompose_ibm_narrative_claim_ledger_by_clause(
+        parsed,
+        narrative_sentence=sentence,
+        allowed_fact_ids=set(runtime_payload["allowed_fact_ids"]),
+        companion_bullet_texts=companion,
+    )
+    assert parsed["claim_ledger"] == expected_ledger
 
 
 def test_decompose_overflow_row_covers_third_theme_in_one_clause() -> None:

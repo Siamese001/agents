@@ -8,6 +8,9 @@ import os
 import subprocess
 from pathlib import Path
 
+import pytest
+
+from tools.bounded_execution import HOLDER_PID_ENV, HOST_GATE_DIR_ENV, LEASE_ID_ENV
 from tools.pr_governance import CONVENTIONAL_BRANCH_RE, build_parser
 from tools.pr_governance_core.promotion import (
     cmd_submit,
@@ -41,9 +44,64 @@ def _init_temp_repo(base_dir: Path) -> Path:
     return repo
 
 
+_READINESS_STUB = """\
+import argparse
+import subprocess
+import sys
+from pathlib import Path
+
+parser = argparse.ArgumentParser()
+parser.add_argument("--repo-root", required=True)
+parser.add_argument("--branch", required=True)
+args, _ = parser.parse_known_args()
+
+
+def git(*argv):
+    return subprocess.run(
+        ["git", *argv], cwd=args.repo_root, capture_output=True, text=True, check=True, timeout=20
+    ).stdout.strip()
+
+
+common = Path(git("rev-parse", "--path-format=absolute", "--git-common-dir"))
+(common / "readiness_ran_on.txt").write_text(git("rev-parse", args.branch), encoding="utf-8")
+sys.exit({exit_code})
+"""
+
+
+def _commit_readiness_stub(repo: Path, exit_code: int) -> None:
+    """Give the temp repo a readiness script; without one, review runs nothing and still records a pass."""
+    script = repo / "tools" / "verify_main_readiness.py"
+    script.parent.mkdir(parents=True, exist_ok=True)
+    script.write_text(_READINESS_STUB.format(exit_code=exit_code), encoding="utf-8")
+    _git(["add", "tools/verify_main_readiness.py"], cwd=repo)
+    _git(["commit", "-m", "chore(tools): add readiness stub"], cwd=repo)
+
+
+def _readiness_ran_on(repo: Path) -> str | None:
+    """The commit the readiness stub was run on, or None when it never ran."""
+    marker = repo / ".git" / "readiness_ran_on.txt"
+    return marker.read_text(encoding="utf-8") if marker.is_file() else None
+
+
+def _write_readiness_receipt(repo: Path, slug: str, head_sha: str, outcome: str = "PASS") -> None:
+    receipt = repo / "reports" / "readiness" / f"local_main_readiness_{slug}_receipt.json"
+    receipt.parent.mkdir(parents=True, exist_ok=True)
+    receipt.write_text(json.dumps({"terminal_outcome": outcome, "head_sha": head_sha}), encoding="utf-8")
+
+
+@pytest.fixture
+def own_gate_queue(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Keep the test out of the real queue for heavy gates, and from inheriting a real gate's place in it."""
+    monkeypatch.setenv(HOST_GATE_DIR_ENV, str(tmp_path / "lease"))
+    monkeypatch.delenv(LEASE_ID_ENV, raising=False)
+    monkeypatch.delenv(HOLDER_PID_ENV, raising=False)
+
+
+@pytest.mark.usefixtures("own_gate_queue")
 def test_submit_stage_only_rebases_behind_main_without_mutating_main(tmp_path: Path) -> None:
     """Verify --stage-only rebases a behind-main branch, writes review + morning manifest, and leaves main untouched."""
     repo = _init_temp_repo(tmp_path)
+    _commit_readiness_stub(repo, exit_code=0)
     wt_dir = repo / ".worktrees" / "fix_sample_bug"
     wt_dir.parent.mkdir(parents=True, exist_ok=True)
     _git(["worktree", "add", str(wt_dir), "-b", "fix/sample-bug", "main"], cwd=repo)
@@ -51,6 +109,7 @@ def test_submit_stage_only_rebases_behind_main_without_mutating_main(tmp_path: P
     (wt_dir / "feature_fix.py").write_text("VALUE = 42\n", encoding="utf-8")
     _git(["add", "feature_fix.py"], cwd=wt_dir)
     _git(["commit", "-m", "fix(outreach): harden empty payload handling"], cwd=wt_dir)
+    submitted_sha = _git(["rev-parse", "fix/sample-bug"], cwd=repo).stdout.strip()
 
     # Advance main independently so fix/sample-bug is 1 commit behind main
     (repo / "main_advance.txt").write_text("main moved\n", encoding="utf-8")
@@ -63,7 +122,7 @@ def test_submit_stage_only_rebases_behind_main_without_mutating_main(tmp_path: P
         title=None,
         stage_only=True,
         delete_branch=True,
-        skip_readiness_run=True,
+        skip_readiness_run=False,
         fail_fast=False,
         recheck_failed_only=False,
         full=False,
@@ -84,10 +143,16 @@ def test_submit_stage_only_rebases_behind_main_without_mutating_main(tmp_path: P
     assert manifest["base_commit_sha"] == main_sha_before
     assert manifest["title"] == "fix(outreach): harden empty payload handling"
 
+    # Readiness ran on the rebased commit that was staged, not on the commit that was submitted.
+    assert manifest["head_sha"] == _git(["rev-parse", "fix/sample-bug"], cwd=repo).stdout.strip() != submitted_sha
+    assert _readiness_ran_on(repo) == manifest["head_sha"]
 
+
+@pytest.mark.usefixtures("own_gate_queue")
 def test_submit_interactive_rebases_merges_and_tears_down_worktree(tmp_path: Path) -> None:
     """Verify interactive submit auto-derives title, rebases behind-main branch, merges --no-ff, and prunes worktree."""
     repo = _init_temp_repo(tmp_path)
+    _commit_readiness_stub(repo, exit_code=0)
     wt_dir = repo / ".worktrees" / "chore_agents_hygiene"
     wt_dir.parent.mkdir(parents=True, exist_ok=True)
     _git(["worktree", "add", str(wt_dir), "-b", "chore/agents-hygiene", "main"], cwd=repo)
@@ -95,6 +160,7 @@ def test_submit_interactive_rebases_merges_and_tears_down_worktree(tmp_path: Pat
     (wt_dir / "hygiene_note.txt").write_text("cleaned\n", encoding="utf-8")
     _git(["add", "hygiene_note.txt"], cwd=wt_dir)
     _git(["commit", "-m", "chore(hygiene): checkpoint sqlite journals"], cwd=wt_dir)
+    submitted_sha = _git(["rev-parse", "chore/agents-hygiene"], cwd=repo).stdout.strip()
 
     (repo / "other.txt").write_text("other\n", encoding="utf-8")
     _git(["add", "other.txt"], cwd=repo)
@@ -105,7 +171,7 @@ def test_submit_interactive_rebases_merges_and_tears_down_worktree(tmp_path: Pat
         title=None,
         stage_only=False,
         delete_branch=True,
-        skip_readiness_run=True,
+        skip_readiness_run=False,
         fail_fast=False,
         recheck_failed_only=False,
         full=False,
@@ -118,6 +184,95 @@ def test_submit_interactive_rebases_merges_and_tears_down_worktree(tmp_path: Pat
     assert not wt_dir.exists()
     log_subject = _git(["log", "-1", "--format=%s", "main"], cwd=repo).stdout.strip()
     assert "Merge branch 'chore/agents-hygiene' into main" in log_subject
+
+    # The commit that was merged is the rebased one that readiness ran on.
+    merged_sha = _git(["rev-parse", "main^2"], cwd=repo).stdout.strip()
+    assert _readiness_ran_on(repo) == merged_sha != submitted_sha
+
+
+@pytest.mark.usefixtures("own_gate_queue")
+@pytest.mark.parametrize("stage_only", [True, False], ids=["stage_only", "merge"])
+@pytest.mark.parametrize("refusal", ["readiness_fails", "skip_without_receipt", "skip_with_receipt_from_before_rebase"])
+def test_submit_refuses_a_branch_that_readiness_did_not_pass(tmp_path: Path, refusal: str, stage_only: bool) -> None:
+    """A failed readiness run, or a skip with no passing receipt for the rebased commit, stops the submit."""
+    repo = _init_temp_repo(tmp_path)
+    _commit_readiness_stub(repo, exit_code=1 if refusal == "readiness_fails" else 0)
+    wt_dir = repo / ".worktrees" / "fix_sample_bug"
+    _git(["worktree", "add", str(wt_dir), "-b", "fix/sample-bug", "main"], cwd=repo)
+    (wt_dir / "feature_fix.py").write_text("VALUE = 42\n", encoding="utf-8")
+    _git(["add", "feature_fix.py"], cwd=wt_dir)
+    _git(["commit", "-m", "fix(outreach): harden empty payload handling"], cwd=wt_dir)
+    submitted_sha = _git(["rev-parse", "fix/sample-bug"], cwd=repo).stdout.strip()
+    (repo / "main_advance.txt").write_text("main moved\n", encoding="utf-8")
+    _git(["add", "main_advance.txt"], cwd=repo)
+    _git(["commit", "-m", "chore(main): advance trunk"], cwd=repo)
+    main_before = _git(["rev-parse", "main"], cwd=repo).stdout.strip()
+    if refusal == "skip_with_receipt_from_before_rebase":
+        _write_readiness_receipt(repo, "fix_sample_bug", submitted_sha)
+
+    rc = cmd_submit(
+        argparse.Namespace(
+            branch="fix/sample-bug",
+            title=None,
+            stage_only=stage_only,
+            delete_branch=True,
+            skip_readiness_run=refusal != "readiness_fails",
+            fail_fast=False,
+            recheck_failed_only=False,
+            full=False,
+            worktree=str(wt_dir),
+            repo_root=str(repo),
+        )
+    )
+
+    assert rc == 1
+    assert _git(["rev-parse", "main"], cwd=repo).stdout.strip() == main_before
+    assert (wt_dir / "feature_fix.py").is_file()
+    assert not (repo / ".local" / "merge_queue" / "staged_morning_approvals" / "fix_sample_bug.json").exists()
+    # The submit got as far as readiness: the branch was rebased, and only the failing case ran the script.
+    rebased_sha = _git(["rev-parse", "fix/sample-bug"], cwd=repo).stdout.strip()
+    assert rebased_sha != submitted_sha
+    assert _readiness_ran_on(repo) == (rebased_sha if refusal == "readiness_fails" else None)
+
+
+@pytest.mark.usefixtures("own_gate_queue")
+@pytest.mark.parametrize("outcome", ["PASS", "FAIL"])
+def test_submit_skip_flag_works_only_with_a_passing_receipt_for_the_same_commit(tmp_path: Path, outcome: str) -> None:
+    """On a branch level with main, only a passing receipt for its exact commit replaces the readiness run."""
+    repo = _init_temp_repo(tmp_path)
+    _commit_readiness_stub(repo, exit_code=1)  # A run would fail, so only the receipt can let this through.
+    wt_dir = repo / ".worktrees" / "fix_sample_bug"
+    _git(["worktree", "add", str(wt_dir), "-b", "fix/sample-bug", "main"], cwd=repo)
+    (wt_dir / "feature_fix.py").write_text("VALUE = 42\n", encoding="utf-8")
+    _git(["add", "feature_fix.py"], cwd=wt_dir)
+    _git(["commit", "-m", "fix(outreach): harden empty payload handling"], cwd=wt_dir)
+    head_sha = _git(["rev-parse", "fix/sample-bug"], cwd=repo).stdout.strip()
+    _write_readiness_receipt(repo, "fix_sample_bug", head_sha, outcome)
+
+    rc = cmd_submit(
+        argparse.Namespace(
+            branch="fix/sample-bug",
+            title=None,
+            stage_only=True,
+            delete_branch=True,
+            skip_readiness_run=True,
+            fail_fast=False,
+            recheck_failed_only=False,
+            full=False,
+            worktree=str(wt_dir),
+            repo_root=str(repo),
+        )
+    )
+
+    manifest_file = repo / ".local" / "merge_queue" / "staged_morning_approvals" / "fix_sample_bug.json"
+    assert _git(["rev-parse", "fix/sample-bug"], cwd=repo).stdout.strip() == head_sha
+    assert _readiness_ran_on(repo) is None
+    if outcome == "PASS":
+        assert rc == 0
+        assert json.loads(manifest_file.read_text(encoding="utf-8"))["head_sha"] == head_sha
+    else:
+        assert rc == 1
+        assert not manifest_file.exists()
 
 
 def test_submit_zero_commit_clean_branch_auto_prunes_noop(tmp_path: Path) -> None:

@@ -290,12 +290,17 @@ def test_ensure_50_query_cohort_preserving_ledger_keeps_5x10_parity() -> None:
     import json
     from collections import Counter
     from ops_scripts.build_qrels_benchmark import ensure_50_query_cohort_preserving_ledger
+    from tools.audit_qrels_coverage import audit_pool_coverage
 
     repo_root = Path(__file__).resolve().parents[3]
     qdir = repo_root / "data" / "qrels"
     queue = json.loads((qdir / "hitl_qrels_queue.v1.json").read_text(encoding="utf-8"))
     ledger = json.loads((qdir / "qrels_human_label_ledger.v1.json").read_text(encoding="utf-8"))
     pool = json.loads((qdir / "qrels_authentic_candidate_pool.v1.json").read_text(encoding="utf-8"))
+
+    # The pool is a local file. When it is older than the committed queue, say so before any gate reads it.
+    stale = audit_pool_coverage(pool, queue=queue)["failures"]
+    assert stale == [], "Old pool: run python ops_scripts/build_qrels_benchmark.py --pools-only"
 
     assert len(queue) == 50
     assert Counter(item["batch_index"] for item in queue) == {1: 10, 2: 10, 3: 10, 4: 10, 5: 10}

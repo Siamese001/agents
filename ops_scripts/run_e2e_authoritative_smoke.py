@@ -181,7 +181,8 @@ def _verify_outreach_rigor_parity(repo_root: Path, sandbox_root: Path) -> dict[s
         from apps_lic.pipeline.orchestrator import OutreachOrchestrator
 
         candidate = CandidateProfileLoader.load_default()
-        orchestrator = OutreachOrchestrator()
+        # Offline mode is explicit: without it a run outside pytest drafts with the signed-in CLI.
+        orchestrator = OutreachOrchestrator(offline_smoke=True)
         verified_exports: dict[str, dict[str, Any]] = {}
         for slug, company, role, brief_fname in targets:
             brief_path = repo_root / "outreach_engine" / "config" / "targeting" / brief_fname

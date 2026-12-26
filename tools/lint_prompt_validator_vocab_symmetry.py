@@ -331,9 +331,9 @@ _WORD_BAND_LITERAL_RE = re.compile(r"\b\d{2}\s*(?:-|–|to)\s*\d{2}\s*words\b", 
 _GERUND_CAP_LITERAL_RE = re.compile(r"\b\d+\s*participial|\b\d+\+\s*'-ing'", re.IGNORECASE)
 
 
-def _docstring_constant_ids(tree: ast.AST) -> set[int]:
+def _docstring_constant_ids(nodes: Sequence[ast.AST]) -> set[int]:
     ids: set[int] = set()
-    for node in ast.walk(tree):
+    for node in nodes:
         if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)) and node.body:
             first = node.body[0]
             if isinstance(first, ast.Expr) and isinstance(first.value, ast.Constant) and isinstance(first.value.value, str):
@@ -360,9 +360,10 @@ def audit_writer_limit_literals(repo_root: Path) -> list[str]:
         except (OSError, SyntaxError, UnicodeDecodeError) as exc:
             violations.append(f"[Vocab Symmetry] {RUNTIME_REL_PATH}/{rel}: unreadable for the numeric drift scan ({exc}).")
             continue
-        docstrings = _docstring_constant_ids(tree)
+        nodes = list(ast.walk(tree))  # one walk, read twice
+        docstrings = _docstring_constant_ids(nodes)
         where = f"{RUNTIME_REL_PATH}/{rel}"
-        for node in ast.walk(tree):
+        for node in nodes:
             if isinstance(node, ast.Constant) and isinstance(node.value, str) and id(node) not in docstrings:
                 for regex, kind in (
                     (_COSINE_CEILING_LITERAL_RE, "cosine ceiling"),
