@@ -15,6 +15,7 @@ import json
 from pathlib import Path
 import pytest
 
+from tools.bounded_execution import remaining_budget
 from tools.lint_architecture_boundaries import (
     FORBIDDEN_STORAGE_MODULES,
     check_domain_storage_isolation,
@@ -23,11 +24,76 @@ from tools.lint_architecture_boundaries import (
     run_architecture_linter,
 )
 from tools.verify_release_gate import (
+    RELEASE_GATE_MARGIN_S,
     WAVE_TEST_FILES,
     execute_release_gate,
     get_git_metadata,
+    release_gate_inner_sum_s,
     run_antipattern_wave_suites,
 )
+
+
+# The outreach parity check runs inside this process, so no subprocess cap bounds it (about 5s on a quiet host).
+PARITY_CHECK_ALLOWANCE_S = 60
+
+
+def _release_gate_test_limit_s() -> float:
+    """Time limit for the test that runs the whole gate: above the sum of the gate's own caps, inside any parent's.
+
+    Alone, the limit must hold the gate's Tier 1 and linter caps, or pytest kills the test before a slow step can
+    report itself. Under a parent that set a deadline (the release gate runs this file as a wave suite) the limit
+    is what is left of that deadline, so a hang still fails here, with a traceback, and not as a killed suite.
+    """
+    alone = release_gate_inner_sum_s(n_wave_suites=0) + PARITY_CHECK_ALLOWANCE_S
+    return max(1.0, remaining_budget(alone, margin_s=RELEASE_GATE_MARGIN_S))
+
+
+@pytest.mark.timeout(_release_gate_test_limit_s())
+def test_release_gate_receipt_and_manifest_generation(tmp_path: Path) -> None:
+    """Verify release gate generates valid, cryptographically attested receipt and manifest.
+
+    No wave suite is nested here: this file is itself one of the release gate's wave suites, so a nested pytest
+    child repeated a suite the enclosing gate already runs, and its start-up and run (10.5s at load 11 on 12/18)
+    were charged to this test's 60s per-test limit inside readiness stage 11 (it timed out there on 12/17).
+
+    This test must stay first in the file: its limit is computed at collection from the time then left.
+    """
+    repo_root = Path(__file__).resolve().parent.parent.parent
+    receipt = execute_release_gate(
+        repo_root,
+        output_dir=tmp_path,
+        keep_going=True,
+        wave_suites=[],
+        run_full_suite=False,
+    )
+
+    failed = [(c["check_name"], c["duration_seconds"], c["violations"]) for c in receipt["checks"] if c["status"] != "PASSED"]
+    assert receipt["gate_name"] == "SOVEREIGN_PLATFORM_RELEASE_GATE"
+    assert receipt["wave"] == 6
+    assert receipt["status"] == "PASSED", failed
+    assert receipt["all_passed"] is True, failed
+    assert "receipt_digest" in receipt
+    assert len(receipt["receipt_digest"]) == 64
+    check_names = [c["check_name"] for c in receipt["checks"]]
+    assert check_names[0] == "Tier 1 Pre-Commit Quality Gate"
+    assert any(name.startswith("Architectural Boundaries Linter") for name in check_names)
+    assert any(name.startswith("Outreach Engine Rigor Parity Gate") for name in check_names)
+    assert not any(name.startswith("Anti-Pattern Unit Suite") for name in check_names)
+
+    # Verify receipt file on disk
+    receipt_file = tmp_path / "release_receipt.json"
+    assert receipt_file.exists()
+    loaded_receipt = json.loads(receipt_file.read_text(encoding="utf-8"))
+    assert loaded_receipt["receipt_digest"] == receipt["receipt_digest"]
+
+    # Verify manifest file on disk
+    manifest_file = tmp_path / "release_manifest.json"
+    assert manifest_file.exists()
+    manifest = json.loads(manifest_file.read_text(encoding="utf-8"))
+    assert manifest["manifest_type"] == "RELEASE_MANIFEST"
+    assert manifest["receipt_sha256"] == receipt["receipt_digest"]
+    assert manifest["status"] == "PASSED", failed
+    assert manifest["checks_total"] == len(receipt["checks"]) == manifest["checks_passed"]
 
 
 def test_wave_test_files_presence() -> None:
@@ -111,50 +177,6 @@ def test_lint_sys_path_purity_catches_mutations(tmp_path: Path) -> None:
     assert len(violations) == 2
     assert any("Forbidden sys.path.insert() call" in v for v in violations)
     assert any("Forbidden sys.path.append() call" in v for v in violations)
-
-
-def test_release_gate_receipt_and_manifest_generation(tmp_path: Path) -> None:
-    """Verify release gate generates valid, cryptographically attested receipt and manifest.
-
-    No wave suite is nested here: this file is itself one of the release gate's wave suites, so a nested pytest
-    child repeated a suite the enclosing gate already runs, and its start-up and run (10.5s at load 11 on 12/18)
-    were charged to this test's 60s per-test limit inside readiness stage 11 (it timed out there on 12/17).
-    """
-    repo_root = Path(__file__).resolve().parent.parent.parent
-    receipt = execute_release_gate(
-        repo_root,
-        output_dir=tmp_path,
-        keep_going=True,
-        wave_suites=[],
-        run_full_suite=False,
-    )
-
-    assert receipt["gate_name"] == "SOVEREIGN_PLATFORM_RELEASE_GATE"
-    assert receipt["wave"] == 6
-    assert receipt["status"] == "PASSED"
-    assert receipt["all_passed"] is True
-    assert "receipt_digest" in receipt
-    assert len(receipt["receipt_digest"]) == 64
-    check_names = [c["check_name"] for c in receipt["checks"]]
-    assert check_names[0] == "Tier 1 Pre-Commit Quality Gate"
-    assert any(name.startswith("Architectural Boundaries Linter") for name in check_names)
-    assert any(name.startswith("Outreach Engine Rigor Parity Gate") for name in check_names)
-    assert not any(name.startswith("Anti-Pattern Unit Suite") for name in check_names)
-
-    # Verify receipt file on disk
-    receipt_file = tmp_path / "release_receipt.json"
-    assert receipt_file.exists()
-    loaded_receipt = json.loads(receipt_file.read_text(encoding="utf-8"))
-    assert loaded_receipt["receipt_digest"] == receipt["receipt_digest"]
-
-    # Verify manifest file on disk
-    manifest_file = tmp_path / "release_manifest.json"
-    assert manifest_file.exists()
-    manifest = json.loads(manifest_file.read_text(encoding="utf-8"))
-    assert manifest["manifest_type"] == "RELEASE_MANIFEST"
-    assert manifest["receipt_sha256"] == receipt["receipt_digest"]
-    assert manifest["status"] == "PASSED"
-    assert manifest["checks_total"] == len(receipt["checks"]) == manifest["checks_passed"]
 
 
 def test_wave_suite_runner_fails_closed_on_a_missing_suite() -> None:

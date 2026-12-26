@@ -121,8 +121,33 @@ def _build_synthetic_benchmark_fixture() -> tuple[dict[str, Any], dict[str, Any]
         },
         "evaluated_queries": evaluated_queries,
     }
-    pool = {"corpus_digest": "b" * 64, "queries": evaluated_queries}
+    # A real pool lists the same records under `candidates`; the judged list is made from them.
+    pool_queries = [{**q, "candidates": q["judged_candidates"]} for q in evaluated_queries]
+    pool = {"corpus_digest": "b" * 64, "queries": pool_queries}
     return partitions, gt, pool
+
+
+def _build_fixture_queue() -> list[dict[str, Any]]:
+    """Two label pages whose passages all come from the synthetic pool."""
+    pages = (
+        ("harbor crane scheduling", ("alpha bravo charlie", "delta echo foxtrot", "golf hotel india", "juliet kilo lima")),
+        ("orchard irrigation timing", ("mike november oscar", "papa quebec romeo", "sierra tango uniform", "victor whiskey xray")),
+    )
+    return [
+        {
+            "qrel_id": f"anchor-{idx + 1:02d}",
+            "query_id": f"q_{idx + 1:02d}",
+            "query_text": query_text,
+            "surface": "resume_graph_engine",
+            "answerable": True,
+            "target_record_id": None,
+            "candidates": [
+                {"record_id": f"fact_{idx:02d}_{rank:02d}", "core_statement": text, "relevance_label": None}
+                for rank, text in enumerate(texts, start=1)
+            ],
+        }
+        for idx, (query_text, texts) in enumerate(pages)
+    ]
 
 
 def test_kappa_alpha_metrics_and_bootstrap_ci() -> None:
@@ -180,10 +205,28 @@ def test_audit_qrels_coverage_passes_valid_and_fails_closed_on_tamper_or_low_kap
     p_path.write_text(json.dumps(partitions), encoding="utf-8")
     gt_path.write_text(json.dumps(gt), encoding="utf-8")
     pool_path.write_text(json.dumps(pool), encoding="utf-8")
+    queue_path = tmp_path / "resume_fixture_queue.json"
+    queue_path.write_text(json.dumps(_build_fixture_queue()), encoding="utf-8")
+
+    def _audit_cli(ground_truth: Path, candidate_pool: Path = pool_path) -> int:
+        return audit_main([
+            "--partitions", str(p_path), "--ground-truth", str(ground_truth),
+            "--pool", str(candidate_pool), "--queue", str(queue_path),
+        ])
 
     rep = audit_qrels_coverage(p_path, gt_path, pool_path)
     assert rep["gate_status"] == "PASS", rep["failures"]
-    assert audit_main(["--partitions", str(p_path), "--ground-truth", str(gt_path), "--pool", str(pool_path)]) == 0
+    assert _audit_cli(gt_path) == 0
+
+    # A pool that lost one judged record -> fail closed, and that record is the only failure.
+    stale = json.loads(pool_path.read_text(encoding="utf-8"))
+    stale["queries"][7]["candidates"].pop()
+    stale_pool = tmp_path / "stale_pool.json"
+    stale_pool.write_text(json.dumps(stale), encoding="utf-8")
+    assert audit_qrels_coverage(p_path, gt_path, stale_pool)["failures"] == [
+        "candidate_pool_stale:ground_truth_records_missing=1/1050"
+    ]
+    assert _audit_cli(gt_path, stale_pool) == 1
 
     # Tamper single grade byte -> fail closed (exit 1)
     tampered = json.loads(gt_path.read_text(encoding="utf-8"))
@@ -191,7 +234,7 @@ def test_audit_qrels_coverage_passes_valid_and_fails_closed_on_tamper_or_low_kap
     bad_gt = tmp_path / "bad_gt.json"
     bad_gt.write_text(json.dumps(tampered), encoding="utf-8")
     assert verify_kappa_calibration_receipt(tampered)["reason"] == "hash_tamper_detected"
-    assert audit_main(["--partitions", str(p_path), "--ground-truth", str(bad_gt), "--pool", str(pool_path)]) == 1
+    assert _audit_cli(bad_gt) == 1
 
     # Sub-0.80 kappa -> fail closed
     low_k = json.loads(gt_path.read_text(encoding="utf-8"))
@@ -213,7 +256,7 @@ def test_audit_qrels_coverage_passes_valid_and_fails_closed_on_tamper_or_low_kap
     low_gt = tmp_path / "low_k_gt.json"
     low_gt.write_text(json.dumps(low_k), encoding="utf-8")
     assert verify_kappa_calibration_receipt(low_k)["reason"] == "kappa_below_threshold"
-    assert audit_main(["--partitions", str(p_path), "--ground-truth", str(low_gt), "--pool", str(pool_path)]) == 1
+    assert _audit_cli(low_gt) == 1
 
 
 def _scored_query(query_id: str, score: float, *, answerable: bool) -> dict[str, object]:

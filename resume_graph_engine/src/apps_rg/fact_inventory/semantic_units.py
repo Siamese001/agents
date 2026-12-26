@@ -13,7 +13,7 @@ import math
 import re
 import sqlite3
 import struct
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from typing import Any
 
 from apps_rg.fact_inventory.skills_graph.topology_normalization import (
@@ -122,9 +122,13 @@ def _job_ids_by_employer() -> dict[str, str]:
     return {str(meta["employer"]): job for job, meta in EMPLOYMENT_DATES_AND_TITLES.items() if meta.get("employer")}
 
 
-def _career_evidence(rows: Sequence[tuple[str, str, str | None, str | None, str | None]]) -> list[_Proof]:
-    """Return the ``(node_id, node_type, label, description, employer)`` rows that can prove career work, in order."""
-    job_ids = _job_ids_by_employer()
+def _career_evidence(
+    rows: Sequence[tuple[str, str, str | None, str | None, str | None]], job_ids: Mapping[str, str]
+) -> list[_Proof]:
+    """Return the ``(node_id, node_type, label, description, employer)`` rows that can prove career work, in order.
+
+    ``job_ids`` is the caller's one ``_job_ids_by_employer()`` read, so every unit of a build uses the same jobs.
+    """
     proofs = []
     for node_id, node_type, label, desc, employer in rows:
         text = desc or label or ""
@@ -279,6 +283,7 @@ def build_skill_evidence_clusters(
     )
     skills = cursor.fetchall()
     units: list[SemanticUnit] = []
+    job_ids = _job_ids_by_employer()
 
     for s_row in skills:
         skill_id, label, desc, conf_tier, conf_score, epoch, employer, s_date, e_date = s_row
@@ -332,8 +337,8 @@ def build_skill_evidence_clusters(
         for edge_id, m_id, _, _, _ in metric_edges:
             members.append(SemanticUnitMember(unit_id, "node", m_id, "outcome"))
             members.append(SemanticUnitMember(unit_id, "edge", edge_id, "outcome"))
-        proofs = _career_evidence([(f[1], f[5], f[2], f[3], f[6]) for f in fact_edges])
-        job = _job_ids_by_employer().get(employer or "", "")
+        proofs = _career_evidence([(f[1], f[5], f[2], f[3], f[6]) for f in fact_edges], job_ids)
+        job = job_ids.get(employer or "", "")
         if job:
             members.append(SemanticUnitMember(unit_id, "node", job, "context"))
         outcomes = _outcomes_of_job(cursor, job, [m[1:4] for m in metric_edges])
@@ -390,6 +395,7 @@ def build_engagement_episodes(
     )
     engagements = cursor.fetchall()
     units: list[SemanticUnit] = []
+    job_ids = _job_ids_by_employer()
 
     for eng in engagements:
         eng_id, label, desc, employer, s_date, e_date, conf_tier, conf_score = eng
@@ -474,7 +480,7 @@ def build_engagement_episodes(
             capabilities=_capabilities([s[2:4] for s in skills]),
             evidence=_shown_proof(
                 job,
-                _career_evidence([(f[1], f[4], f[2], f[3], f[5]) for f in facts]),
+                _career_evidence([(f[1], f[4], f[2], f[3], f[5]) for f in facts], job_ids),
                 _backing_facts(cursor, [m_id for m_id, _ in outcomes]),
             ),
             domain="Executive Delivery",
@@ -520,6 +526,7 @@ def build_metric_outcome_stories(
     )
     metric_nodes = cursor.fetchall()
     units: list[SemanticUnit] = []
+    job_ids = _job_ids_by_employer()
 
     for m in metric_nodes:
         m_id, label, desc, employer, conf_tier, conf_score = m
@@ -585,7 +592,7 @@ def build_metric_outcome_stories(
             capabilities=_capabilities([s[2:4] for s in skills]),
             evidence=_shown_proof(
                 emp_rows[0][1] if emp_rows else "",
-                _career_evidence([(f[1], f[4], f[2], f[3], f[5]) for f in facts]),
+                _career_evidence([(f[1], f[4], f[2], f[3], f[5]) for f in facts], job_ids),
                 _backing_facts(cursor, [m_id]),
             ),
             confidence_tier=conf_tier or "HIGH",

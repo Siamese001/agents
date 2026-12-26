@@ -6,6 +6,8 @@ Executes authentic 4-channel retrieval (`Dense` 1024-d `unit_vectors`, neural `L
 via `QuadGraphHybridRetriever` across all `external_eligible=1` `semantic_unit` records in
 `augmented_skills_graph.sqlite`, forms unweighted TREC Depth-10 union pools, migrates verified
 human labels via `core-governance` `qrels_rigor_engine`, and runs holdout-isolated calibration.
+
+`--pools-only` refreshes just the two untracked candidate pools and writes no tracked file.
 """
 
 from __future__ import annotations
@@ -20,7 +22,7 @@ import re
 import sqlite3
 import sys
 import time
-from typing import Any
+from typing import Any, NamedTuple
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 RG_SRC = REPO_ROOT / "resume_graph_engine" / "src"
@@ -82,8 +84,10 @@ from qrels_rigor_engine import (  # noqa: E402
 )
 from tools.audit_qrels_coverage import (  # noqa: E402
     assert_single_surface_queue,
+    audit_pool_coverage,
     audit_qrels_coverage,
 )
+from tools.atomic_concurrency import atomic_write_text  # noqa: E402
 
 # Tier 4: Realistic near-domain unanswerable probes (5 in dev+calibration for 50-query HITL queue,
 # plus 2 in untouched final_holdout; zero numeric giveaways, zero grounded corpus evidence).
@@ -1123,12 +1127,22 @@ def _build_resume_partitions_payload(
     return parts
 
 
-def _run_unified_qrels_build(repo_root: Path, *, write_ground_truth: bool) -> dict[str, Any]:
+class _PooledGraph(NamedTuple):
+    """One pooling run over the current career graph. Nothing in it has been written to disk."""
+
+    corpus_digest: str
+    catalog: dict[str, dict[str, Any]]
+    query_set: list[dict[str, Any]]
+    query_embeddings: dict[str, tuple[float, ...]]
+    partitions: dict[str, Any]
+    pooled_queries: list[dict[str, Any]]
+    pool_payload: dict[str, Any]
+
+
+def _pool_current_career_graph(repo_root: Path) -> _PooledGraph:
+    """Encode every benchmark question locally and rank it against the current career graph."""
     db_path = _resolve_sqlite_path(repo_root)
     corpus_digest = hashlib.sha256(db_path.read_bytes()).hexdigest()
-    grader_sha = compute_grader_source_sha256()
-    now_utc = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    prior_ledger, prior_queue = _load_prior_human_sources(repo_root)
 
     model_dir = resolve_local_bge_m3_model_dir()
     if model_dir is None:
@@ -1210,7 +1224,6 @@ def _run_unified_qrels_build(repo_root: Path, *, write_ground_truth: bool) -> di
     finally:
         conn.close()
 
-    strat_summary = audit_cosine_stratification(query_embeddings, query_set)
     dominance = compute_pre_grading_dominance_audit(pooled_queries)
     sorted_ms = sorted(per_query_ms)
     latency_stats = {
@@ -1224,30 +1237,11 @@ def _run_unified_qrels_build(repo_root: Path, *, write_ground_truth: bool) -> di
         "stage1_mean_ms": round(sum(per_query_ms) / max(len(per_query_ms), 1), 3),
     }
 
-    out_dir = repo_root / "data/qrels"
-    out_dir.mkdir(parents=True, exist_ok=True)
-    qs_path = out_dir / "qrels_query_set.v1.json"
-    part_path = out_dir / "qrels_partitions.v1.json"
-    pool_path = out_dir / "qrels_authentic_candidate_pool.v1.json"
-    ledger_path = out_dir / "qrels_human_label_ledger.v1.json"
-    queue_path = out_dir / "hitl_qrels_queue.v1.json"
-    gt_path = out_dir / "qrels_independent_ground_truth.v1.json"
-    wt_path = out_dir / "qrels_weight_calibration_results.v1.json"
-
     partitions["summary"] = {
         "total_queries": len(query_set),
         "dev_queries": len(partitions["query_partitions"]["dev"]),
         "calibration_queries": len(partitions["query_partitions"]["calibration"]),
         "final_holdout_queries": len(partitions["query_partitions"]["final_holdout"]),
-    }
-    qs_payload = {
-        "schema_version": "2.0.0",
-        "corpus_digest": corpus_digest,
-        "total_queries": len(query_set),
-        "answerable_count": sum(1 for q in query_set if q["answerable"]),
-        "unanswerable_count": sum(1 for q in query_set if not q["answerable"]),
-        "stratification_audit": strat_summary,
-        "queries": query_set,
     }
     pool_payload = {
         "schema_version": "2.0.0",
@@ -1264,6 +1258,125 @@ def _run_unified_qrels_build(repo_root: Path, *, write_ground_truth: bool) -> di
     _pool_dump = os.environ.get("QRELS_POOL_DUMP_PATH")
     if _pool_dump:
         Path(_pool_dump).write_text(json.dumps(pool_payload), encoding="utf-8")
+    return _PooledGraph(corpus_digest, catalog, query_set, query_embeddings, partitions, pooled_queries, pool_payload)
+
+
+def _resume_pool_payload(pool_payload: Mapping[str, Any]) -> dict[str, Any]:
+    """The resume-only share of a pool, with its own totals and dominance audit."""
+    resume_pooled = [pq for pq in pool_payload["queries"] if pq["surface"] == "resume_graph_engine"]
+    assert_single_surface_queue(resume_pooled, expected_surface="resume_graph_engine")
+    return {
+        **pool_payload,
+        "surface": "resume_graph_engine",
+        "total_queries": len(resume_pooled),
+        "total_candidates": sum(q["candidate_count"] for q in resume_pooled),
+        "pre_grading_dominance_audit": compute_pre_grading_dominance_audit(resume_pooled),
+        "queries": resume_pooled,
+    }
+
+
+POOL_FILENAMES = ("qrels_authentic_candidate_pool.v1.json", "resume_qrels_authentic_candidate_pool.v1.json")
+
+
+def _check_committed_files_against_pool(
+    label: str,
+    pool: Mapping[str, Any],
+    queue: Sequence[Mapping[str, Any]],
+    ledger: Mapping[str, Any],
+    evaluated_queries: Sequence[Mapping[str, Any]],
+) -> dict[str, Any]:
+    """Run every queue gate of the full build on a committed queue; raise when the new pool does not fit it."""
+    coverage = audit_pool_coverage(pool, evaluated_queries=evaluated_queries, queue=queue)
+    if coverage["failures"]:
+        raise ValueError(f"QRELS_POOL_DOES_NOT_MATCH_COMMITTED_FILES ({label}): {'; '.join(coverage['failures'])}")
+    exclusivity = cg_verify_qrels_mutual_exclusivity(
+        queue,
+        ledger,
+        max_intra_panel_jaccard=0.28,
+        max_cross_panel_passage_jaccard=0.60,
+        max_record_reuse=QRELS_MAX_RECORD_REUSE,
+        exempt_targets=True,
+        pool=pool,
+    )
+    gates = validate_leverage_gates(panel_leverage_report(queue, pool), pool=pool, fail_closed=True)
+    return {
+        "queue_queries": len(queue),
+        "pool_coverage": coverage,
+        "is_mutually_exclusive": exclusivity["is_mutually_exclusive"],
+        "leverage_gates": gates,
+    }
+
+
+def refresh_candidate_pools(repo_root: Path = REPO_ROOT) -> dict[str, Any]:
+    """Rebuild only the two untracked pool files, after checking them against the committed label files.
+
+    The committed queues, ledgers and ground truth are read and never written. If they do not fit the new pools,
+    this raises and leaves the old pools in place: that needs a decision about the queues, not a new pool.
+    """
+    qdir = repo_root / "data/qrels"
+
+    def _committed(name: str) -> Any:
+        return json.loads((qdir / name).read_text(encoding="utf-8"))
+
+    pool_payload = _pool_current_career_graph(repo_root).pool_payload
+    resume_pool = _resume_pool_payload(pool_payload)
+    judged = _committed("qrels_independent_ground_truth.v1.json")["evaluated_queries"]
+    resume_judged = [q for q in judged if q["surface"] == "resume_graph_engine"]
+    checks: dict[str, Any] = {}
+    for label, prefix, pool, rows in (
+        ("all_surfaces", "", pool_payload, judged),
+        ("resume", "resume_", resume_pool, resume_judged),
+    ):
+        queue = _committed(f"{prefix}hitl_qrels_queue.v1.json")
+        ledger = _committed(f"{prefix}qrels_human_label_ledger.v1.json")
+        if label == "resume":
+            assert_single_surface_queue(queue, expected_surface="resume_graph_engine")
+        checks[label] = _check_committed_files_against_pool(label, pool, queue, ledger, rows)
+
+    # Both are turned into text first, so a pool that cannot be saved never leaves a new one beside an old one.
+    texts = [json.dumps(pool, indent=2) + "\n" for pool in (pool_payload, resume_pool)]
+    for name, text in zip(POOL_FILENAMES, texts, strict=True):
+        atomic_write_text(qdir / name, text)
+    return {
+        "status": "PASS",
+        "corpus_digest": pool_payload["corpus_digest"],
+        "total_queries": pool_payload["total_queries"],
+        "total_candidates": pool_payload["total_candidates"],
+        "pools_written": {
+            name: hashlib.sha256(text.encode("utf-8")).hexdigest() for name, text in zip(POOL_FILENAMES, texts, strict=True)
+        },
+        "checks": checks,
+    }
+
+
+def _run_unified_qrels_build(repo_root: Path, *, write_ground_truth: bool) -> dict[str, Any]:
+    grader_sha = compute_grader_source_sha256()
+    now_utc = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    prior_ledger, prior_queue = _load_prior_human_sources(repo_root)
+    corpus_digest, catalog, query_set, query_embeddings, partitions, pooled_queries, pool_payload = (
+        _pool_current_career_graph(repo_root)
+    )
+    strat_summary = audit_cosine_stratification(query_embeddings, query_set)
+
+    out_dir = repo_root / "data/qrels"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    qs_path = out_dir / "qrels_query_set.v1.json"
+    part_path = out_dir / "qrels_partitions.v1.json"
+    pool_path = out_dir / "qrels_authentic_candidate_pool.v1.json"
+    ledger_path = out_dir / "qrels_human_label_ledger.v1.json"
+    queue_path = out_dir / "hitl_qrels_queue.v1.json"
+    gt_path = out_dir / "qrels_independent_ground_truth.v1.json"
+    wt_path = out_dir / "qrels_weight_calibration_results.v1.json"
+
+    qs_payload = {
+        "schema_version": "2.0.0",
+        "corpus_digest": corpus_digest,
+        "total_queries": len(query_set),
+        "answerable_count": sum(1 for q in query_set if q["answerable"]),
+        "unanswerable_count": sum(1 for q in query_set if not q["answerable"]),
+        "stratification_audit": strat_summary,
+        "queries": query_set,
+    }
     prior_label_count = _count_ledger_labels(prior_ledger)
     tuning_only_pool = {
         **pool_payload,
@@ -1315,9 +1428,7 @@ def _run_unified_qrels_build(repo_root: Path, *, write_ground_truth: bool) -> di
 
     # --- Dedicated `resume_graph_engine` single-surface suite ---
     resume_specs = [q for q in query_set if q["surface"] == "resume_graph_engine"]
-    resume_pooled = [pq for pq in pooled_queries if pq["surface"] == "resume_graph_engine"]
     assert_single_surface_queue(resume_specs, expected_surface="resume_graph_engine")
-    assert_single_surface_queue(resume_pooled, expected_surface="resume_graph_engine")
     resume_rigor = validate_query_set_rigor(resume_specs)
     if resume_rigor["status"] != "PASS":
         raise ValueError(f"Resume-scoped QRELS rigor check failed: {resume_rigor['issues']}")
@@ -1325,7 +1436,6 @@ def _run_unified_qrels_build(repo_root: Path, *, write_ground_truth: bool) -> di
 
     resume_embeddings = {q["query_id"]: query_embeddings[q["query_id"]] for q in resume_specs}
     resume_strat_summary = audit_cosine_stratification(resume_embeddings, resume_specs)
-    resume_dominance = compute_pre_grading_dominance_audit(resume_pooled)
     resume_partitions = _build_resume_partitions_payload(resume_specs, corpus_digest)
     resume_qs_payload = {
         "schema_version": "2.0.0",
@@ -1337,17 +1447,8 @@ def _run_unified_qrels_build(repo_root: Path, *, write_ground_truth: bool) -> di
         "stratification_audit": resume_strat_summary,
         "queries": resume_specs,
     }
-    resume_pool_payload = {
-        "schema_version": "2.0.0",
-        "surface": "resume_graph_engine",
-        "corpus_digest": corpus_digest,
-        "presentation_seed": 42,
-        "total_queries": len(resume_pooled),
-        "total_candidates": sum(q["candidate_count"] for q in resume_pooled),
-        "live_latency_measurement": latency_stats,
-        "pre_grading_dominance_audit": resume_dominance,
-        "queries": resume_pooled,
-    }
+    resume_pool_payload = _resume_pool_payload(pool_payload)
+    resume_pooled = resume_pool_payload["queries"]
     resume_tuning_only_pool = {
         **resume_pool_payload,
         "queries": [q for q in resume_pooled if q["partition"] != "final_holdout"],
@@ -1522,7 +1623,7 @@ def _run_unified_qrels_build(repo_root: Path, *, write_ground_truth: bool) -> di
         "leverage_report": resume_lev_report,
         "cohens_kappa": resume_kappa_receipt["cohens_kappa"],
         "quadratic_weighted_kappa": resume_kappa_receipt["quadratic_weighted_kappa"],
-        "dominance": resume_dominance,
+        "dominance": resume_pool_payload["pre_grading_dominance_audit"],
         "weight_verdict": resume_weight_report["verdict"],
         "delta_ndcg_10": resume_weight_report["delta_ndcg_10"],
         "optimal_weights": resume_weight_report["optimal_configuration"]["weights"],
@@ -1545,6 +1646,14 @@ def build_and_materialize_qrels_benchmark(repo_root: Path = REPO_ROOT) -> dict[s
 
 
 def main() -> int:
+    if "--pools-only" in sys.argv:
+        try:
+            receipt = refresh_candidate_pools(REPO_ROOT)
+        except ValueError as exc:
+            print(json.dumps({"status": "FAIL", "pools_written": {}, "reason": str(exc)}, indent=2))
+            return 1
+        print(json.dumps(receipt, indent=2))
+        return 0
     if "--wave1-only" in sys.argv:
         receipt = build_wave1_pool_and_queue(REPO_ROOT)
         print(json.dumps(receipt, indent=2))

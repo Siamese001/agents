@@ -541,11 +541,60 @@ def audit_family_repeats(
     }
 
 
+POOL_STALE_PREFIX = "candidate_pool_stale:"
+
+
+def _query_record_pairs(rows: Any, *keys: str) -> set[tuple[str, str]]:
+    """Every (query id, record id) listed under any of `keys`; a row that is not a mapping lists nothing."""
+    return {
+        (str(row.get("query_id") or ""), str(cand.get("record_id") or ""))
+        for row in rows or ()
+        if isinstance(row, Mapping)
+        for key in keys
+        for cand in row.get(key) or ()
+        if isinstance(cand, Mapping)
+    }
+
+
+def audit_pool_coverage(
+    pool_data: Any,
+    *,
+    evaluated_queries: Sequence[Mapping[str, Any]] = (),
+    queue: Sequence[Mapping[str, Any]] = (),
+) -> dict[str, Any]:
+    """Tell whether the candidate pool on disk is the one the judged records and the label queue came from.
+
+    The pool is a local, untracked file, so it can be older than the tracked files built from it. Records are
+    compared instead of file digests, because rebuilding the same career graph changes its bytes. Judged records
+    are copied from a question's `candidates`, so each one must be there. A queue page may also show a passage
+    from `reserve_candidates`.
+    """
+    pool_queries = pool_data.get("queries") if isinstance(pool_data, Mapping) else None
+    primary = _query_record_pairs(pool_queries, "candidates")
+    pooled = primary | _query_record_pairs(pool_queries, "reserve_candidates")
+    failures: list[str] = []
+    report: dict[str, Any] = {"failures": failures, "pool_records": len(primary)}
+    for name, wanted, available in (
+        ("ground_truth_records", _query_record_pairs(evaluated_queries, "judged_candidates"), primary),
+        ("queue_passages", _query_record_pairs(queue, "candidates"), pooled),
+    ):
+        missing = sorted(wanted - available)
+        report[name] = {
+            "checked": len(wanted),
+            "missing": len(missing),
+            "sample_missing": [f"{qid}:{rid}" for qid, rid in missing[:5]],
+        }
+        if missing:
+            failures.append(f"{POOL_STALE_PREFIX}{name}_missing={len(missing)}/{len(wanted)}")
+    return report
+
+
 def _run_queue_checks(
     queue_path: Path | None,
     expected_queue_surface: str | None,
+    pool_data: Any,
 ) -> tuple[dict[str, Any] | None, dict[str, Any], list[str], list[dict[str, str]]]:
-    """Cross-panel, family, surface-isolation and mutual-exclusivity checks over the label queue.
+    """Cross-panel, family, surface-isolation, mutual-exclusivity and pool-coverage checks over the label queue.
 
     Returns `(cross_panel, queue_checks, failures, missing_inputs)`. A queue the caller named but that is not
     on disk is `NOT_CHECKED` with a missing input; it never reads as a pass. `queue_path=None` is a caller that
@@ -603,6 +652,10 @@ def _run_queue_checks(
         failures.append(f"outcome_family_repeats:{family['families_over_cap']}")
     if cross_panel["cross_panel_near_duplicate_pairs"] > 0:
         failures.append(f"cross_panel_near_duplicate_passages:{cross_panel['cross_panel_near_duplicate_pairs']}")
+    ran.append("pool_coverage")
+    pool_coverage = audit_pool_coverage(pool_data, queue=queue_data)
+    cross_panel["pool_coverage"] = pool_coverage["queue_passages"]
+    failures.extend(pool_coverage["failures"])
     queue_checks = {"status": "CHECKED", "path": str(queue_path), "checks_run": ran, "checks_not_run": skipped}
     return cross_panel, queue_checks, failures, []
 
@@ -625,6 +678,9 @@ def audit_qrels_coverage(
     expected_queue_surface: str | None = None,
 ) -> dict[str, Any]:
     """Audit QRELS family leakage, 0-3 grade distribution, synthetic IDs, and SHA-256 Kappa receipt.
+
+    A pool that lacks a judged record, or a passage on the queue given in `queue_path`, fails as
+    `candidate_pool_stale`: refresh it with `ops_scripts/build_qrels_benchmark.py --pools-only`.
 
     Order matters: every condition that does not need the full label count runs first (partitions, coverage,
     the whole receipt check list, the queue checks), and the label shortfall is classified last. `label_gap.
@@ -669,11 +725,15 @@ def audit_qrels_coverage(
 
     # 1. Queue checks (or the record that they could not run).
     failures: list[str] = []
-    cross_panel, queue_checks, queue_failures, queue_missing = _run_queue_checks(queue_path, expected_queue_surface)
+    cross_panel, queue_checks, queue_failures, queue_missing = _run_queue_checks(
+        queue_path, expected_queue_surface, pool_data
+    )
     failures.extend(queue_failures)
     missing_inputs.extend(queue_missing)
 
-    # 2. Partition and coverage conditions.
+    # 2. Partition and coverage conditions, and whether the pool is the one the judged records came from.
+    pool_coverage = audit_pool_coverage(pool_data, evaluated_queries=evaluated_queries)
+    failures.extend(pool_coverage["failures"])
     if leakage["has_leakage"]:
         failures.append("topic_or_query_partition_leakage")
     if scan["has_synthetic_ids"]:
@@ -777,6 +837,7 @@ def audit_qrels_coverage(
             "relevant_grade_2_plus_ratio": round((grade_counts.get(3, 0) + grade_counts.get(2, 0)) / denom, 4),
             "marginal_grade_1_ratio": round(grade_counts.get(1, 0) / denom, 4),
             "irrelevant_grade_0_ratio": round(grade_counts.get(0, 0) / denom, 4),
+            "pool_coverage": pool_coverage["ground_truth_records"],
         },
         "kappa_calibration_audit": kappa_audit,
         "label_gap": label_gap,

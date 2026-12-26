@@ -126,11 +126,12 @@ def test_stage_write_paths_cover_100_percent_of_tracked_files() -> None:
 
 
 def test_ssot_boundary_audit_passes_all_ten_dimensions() -> None:
-    t1 = time.perf_counter()
+    """The budget is CPU time of this process and its children: waiting for other programs does not count."""
+    t1 = sum(os.times()[:4])
     ssot_rep = run_ssot_boundary_audit(repo_root=REPO_ROOT)
-    ssot_elapsed = time.perf_counter() - t1
+    ssot_elapsed = sum(os.times()[:4]) - t1
     assert ssot_rep["is_clean"] is True, f"SSOT boundary issues: {ssot_rep}"
-    assert ssot_elapsed < 55.0, f"ssot_boundary_auditor exceeded 55s budget: {ssot_elapsed:.2f}s"
+    assert ssot_elapsed < 15.0, f"ssot_boundary_auditor exceeded 15s CPU budget: {ssot_elapsed:.2f}s"
 
 
 def _is_git_ignored(path: Path) -> bool:

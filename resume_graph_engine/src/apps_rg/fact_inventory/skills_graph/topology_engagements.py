@@ -35,6 +35,7 @@ def build_engagement_nodes_and_edges(
     )
     bundle_files = sorted(resolved_bundles_dir.glob("*_role_episode_bundles.json"))
 
+    employment_table = dict(EMPLOYMENT_DATES_AND_TITLES.items())  # one read of the resume for this step
     engagement_nodes: dict[str, dict[str, Any]] = {}
     engagement_edges: list[dict[str, Any]] = []
 
@@ -61,7 +62,7 @@ def build_engagement_nodes_and_edges(
             epoch = CANONICAL_EMPLOYMENT_EPOCHS.get(emp_id, "")
             emp_phases = EMPLOYMENT_PHASES.get(emp_id)
             emp_phase_ord = emp_phases[-1] if emp_phases else None
-            emp_meta = EMPLOYMENT_DATES_AND_TITLES.get(emp_id) or {}
+            emp_meta = employment_table.get(emp_id) or {}
 
             engagement_nodes[reb_id] = {
                 "node_id": reb_id,

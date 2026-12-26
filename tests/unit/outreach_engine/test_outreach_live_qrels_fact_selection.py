@@ -1,7 +1,7 @@
 """Unmocked tests proving live Outreach QRELS calibration shifts PromptCompiler lead-fact selection.
 
 Verifies:
-1. Default-profile Outreach draft composition ranks the candidate's own base resume facts with
+1. Default-profile Outreach draft composition ranks the candidate's own career records with
    ``augmented_skills_graph.sqlite``, read via ``QuadHybridCandidateRetriever(surface="outreach_engine")``.
 2. Shifting ``outreach_calibration_bundle.v2.json`` weights (BM25-heavy vs Dense/ColBERT-heavy)
    changes the selected lead ``CandidateFact`` in ``PromptCompiler.render_draft_message`` AND
@@ -75,14 +75,16 @@ def test_outreach_qrels_bundle_override_shifts_rendered_lead_fact_and_stays_surf
         {"dense": 0.48, "sparse": 0.02, "bm25": 0.02, "colbert": 0.48},
     )
 
+    # This opportunity was picked because the two weightings choose different leads for it; many others keep the
+    # same lead under both. Pick a new one if the profile's career_record_ids or the records' wording change.
     opp = TargetOpportunity(
         opportunity_id="opp_qrels_shift_01",
         company_name="Hyperscale Partner Co",
-        role_title="Chief Risk Officer",
+        role_title="Chief Actuary",
         industry="Insurance",
         recipient_name="Marcus Vance",
         recipient_title="VP Alliances",
-        strategic_priorities=["capital reserves and solvency", "model risk controls"],
+        strategic_priorities=["variable annuity hedging", "capital stress testing"],
     )
     compiler = PromptCompiler()
     judge = ExecutiveOutreachJudgePanel()
@@ -134,7 +136,7 @@ def test_outreach_qrels_bundle_override_shifts_rendered_lead_fact_and_stays_surf
     assert len(facts_neural) == 1
     assert facts_bm25 != facts_neural
     assert body_bm25 != body_neural
-    # The graph only ranks: both leads are base resume bullets, and no graph fact joins the verified facts.
+    # The graph only ranks: both leads are the profile's career records, and no graph fact joins the verified facts.
     own_facts = CandidateProfileLoader.load_default().verified_facts
     assert {facts_bm25[0], facts_neural[0]} <= {f.fact_id for f in own_facts}
     assert cand_bm25.verified_facts == cand_neural.verified_facts == own_facts

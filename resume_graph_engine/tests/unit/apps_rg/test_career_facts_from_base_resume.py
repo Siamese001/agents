@@ -214,6 +214,71 @@ def test_topology_employment_table_is_derived_from_the_base_resume() -> None:
     assert "employment_exp_ey_001" not in set(FACT_TO_EMPLOYMENT_MAP.values())
 
 
+def _count_resume_reads(monkeypatch: pytest.MonkeyPatch, **changed_ibm_fields: str) -> list[int]:
+    """Count reads of the job list; with fields given, the IBM job reads back with those values changed."""
+    import apps_rg.runtime.base_resume_employment as reader
+
+    reads: list[int] = []
+
+    def read(*, repo_root: Path | None = None) -> tuple[dict, ...]:
+        reads.append(1)
+        rows = base_resume_employment(repo_root=repo_root)
+        return tuple(row | changed_ibm_fields if row["fact_id"] == "exp_ibm_001" else row for row in rows)
+
+    monkeypatch.setattr(reader, "base_resume_employment", read)
+    return reads
+
+
+def test_looping_over_the_employment_table_reads_the_resume_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    from apps_rg.fact_inventory.skills_graph.topology_normalization import EMPLOYMENT_DATES_AND_TITLES
+
+    expected = {job: EMPLOYMENT_DATES_AND_TITLES[job] for job in EMPLOYMENT_DATES_AND_TITLES}
+    reads = _count_resume_reads(monkeypatch)
+    assert dict(EMPLOYMENT_DATES_AND_TITLES.items()) == expected
+    assert len(reads) == 1
+    assert list(EMPLOYMENT_DATES_AND_TITLES.values()) == list(expected.values())
+    assert len(reads) == 2
+
+
+def test_graph_build_reads_the_resume_once_per_step_and_the_next_build_sees_a_change(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """One read per build step, never one per skill, episode or metric, and nothing kept between builds."""
+    import sqlite3
+
+    from apps_rg.fact_inventory import semantic_units
+    from apps_rg.fact_inventory.augmented_skills_graph_sqlite import materialize_augmented_skills_graph_sqlite
+    from apps_rg.fact_inventory.skills_graph.topology_engagements import build_engagement_nodes_and_edges
+
+    db_path = tmp_path / "graph.sqlite"
+    reads = _count_resume_reads(monkeypatch)
+    materialize_augmented_skills_graph_sqlite(db_path=db_path)
+    assert 0 < len(reads) <= 10, f"one graph build read the resume {len(reads)} times"
+
+    ibm = employment_node_id("exp_ibm_001")
+
+    def ibm_skill_units(conn: sqlite3.Connection) -> int:
+        units = semantic_units.build_skill_evidence_clusters(conn, "run", "digest")
+        assert len(units) > 100
+        return sum(any(m.member_id == ibm and m.role == "context" for m in unit.members) for unit in units)
+
+    def ibm_episode_starts() -> set[str]:
+        nodes, _edges = build_engagement_nodes_and_edges(repo_root=REPO, ts="", build_run_id="run", bundles_dir=FACT_INVENTORY)
+        return {n["start_date"] for n in nodes.values() if n["employer"] == "IBM"}
+
+    conn = sqlite3.connect(db_path)
+    try:
+        assert ibm_skill_units(conn) > 0
+        assert ibm_episode_starts() == {_base_rows()["exp_ibm_001"]["start_date"]}
+
+        reads = _count_resume_reads(monkeypatch, employer="A Renamed Employer", start_date="1999-01")
+        assert ibm_skill_units(conn) == 0  # the graph still says IBM, which the changed resume no longer names
+        assert ibm_episode_starts() == {"1999-01"}
+        assert len(reads) == 2
+    finally:
+        conn.close()
+
+
 def test_final_resume_renders_no_separate_ernst_and_young_job() -> None:
     from apps_rg.runtime.assembly.full_resume_text import BASE_ROLE_HEADER_KEYS
 

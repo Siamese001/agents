@@ -15,6 +15,7 @@ fail-closed behavioral verification across:
 from __future__ import annotations
 
 import argparse
+import gc
 import json
 import os
 import sys
@@ -509,6 +510,7 @@ def _probe_fact_provenance_and_qrels_calibration(repo_root: Path) -> dict[str, A
     qrels_checked = False
     qrels_verified = False
     cohens_kappa = 0.0
+    kappa_audit: dict[str, Any] = {}
 
     inv_dir = repo_root / "resume_graph_engine" / "src" / "apps_rg" / "fact_inventory"
     if inv_dir.is_dir() and any(inv_dir.glob("*_role_episode_bundles.json")):
@@ -549,7 +551,8 @@ def _probe_fact_provenance_and_qrels_calibration(repo_root: Path) -> dict[str, A
     else:
         qrels_checked = True
         qrels_verified = q_rep.get("gate_status") == "PASS"
-        cohens_kappa = float((q_rep.get("kappa_calibration_audit") or {}).get("cohens_kappa") or 0.0)
+        kappa_audit = q_rep.get("kappa_calibration_audit") or {}
+        cohens_kappa = float(kappa_audit.get("cohens_kappa") or 0.0)
         if not qrels_verified:
             gaps.append(f"audit_qrels_coverage failed: {q_rep.get('failures')}")
 
@@ -562,10 +565,28 @@ def _probe_fact_provenance_and_qrels_calibration(repo_root: Path) -> dict[str, A
         "qrels_checked": qrels_checked,
         "qrels_verified": qrels_verified,
         "cohens_kappa": cohens_kappa,
+        "kappa_receipt_valid": kappa_audit.get("is_valid") is True,
+        "human_label_collection_status": str(kappa_audit.get("collection_status") or ""),
+        "total_human_passage_labels": int(kappa_audit.get("total_human_passage_labels") or 0),
     }
 
 
 def run_retrieval_surface_audit(repo_root: Path | None = None, *, read_only: bool = True) -> dict[str, Any]:
+    """Run every pillar and report the gaps.
+
+    Cyclic garbage collection is paused while it runs: the audit builds the graph and holds the embedding model,
+    so each full collection rescans millions of live objects and frees little.
+    """
+    gc_was_enabled = gc.isenabled()
+    gc.disable()
+    try:
+        return _run_retrieval_surface_audit(repo_root, read_only=read_only)
+    finally:
+        if gc_was_enabled:
+            gc.enable()
+
+
+def _run_retrieval_surface_audit(repo_root: Path | None, *, read_only: bool) -> dict[str, Any]:
     root = (repo_root or DEFAULT_REPO_ROOT).resolve()
     _ensure_paths(root)
     untyped = scan_untyped_public_retrieval_callables(root)

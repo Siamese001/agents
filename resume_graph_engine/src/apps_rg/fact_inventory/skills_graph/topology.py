@@ -56,6 +56,7 @@ def apply_topology_enhancements(
     bundles_dir: Path | None = None,
 ) -> None:
     """Enrich node_rows, edge_rows, section_by_key, skill_fact_rows with Wave 3 topology invariants."""
+    employment_table = dict(EMPLOYMENT_DATES_AND_TITLES.items())  # one read of the resume for this step
     archived_ids: set[str] = set()
     for _item in payload.get("_retired_archived_nodes") or []:
         if isinstance(_item, str) and _item.strip():
@@ -85,7 +86,7 @@ def apply_topology_enhancements(
     for fid in fact_ids:
         fnode = node_rows[fid]
         emp_id = FACT_TO_EMPLOYMENT_MAP.get(fid, "")
-        emp_meta = EMPLOYMENT_DATES_AND_TITLES.get(emp_id) or {}
+        emp_meta = employment_table.get(emp_id) or {}
         if not fnode.get("employer") and emp_meta.get("employer"):
             fnode["employer"] = emp_meta["employer"]
         if not fnode.get("career_epoch") and emp_id in CANONICAL_EMPLOYMENT_EPOCHS:
@@ -99,7 +100,7 @@ def apply_topology_enhancements(
             fnode["external_eligible"] = 1
 
     # 3. Employment metadata and hierarchy edges (AC3.3, I5)
-    for emp_id, emp_meta in EMPLOYMENT_DATES_AND_TITLES.items():
+    for emp_id, emp_meta in employment_table.items():
         emp_phases = EMPLOYMENT_PHASES.get(emp_id)
         emp_phase_ord = emp_phases[-1] if emp_phases else None
         if emp_id in node_rows:
@@ -468,9 +469,9 @@ def apply_topology_enhancements(
     epoch_to_employer = {
         epoch: meta["employer"]
         for emp_id, epoch in CANONICAL_EMPLOYMENT_EPOCHS.items()
-        if (meta := EMPLOYMENT_DATES_AND_TITLES.get(emp_id)) and meta.get("employer")
+        if (meta := employment_table.get(emp_id)) and meta.get("employer")
     }
-    employer_names = {emp_id: str(meta.get("employer") or "") for emp_id, meta in EMPLOYMENT_DATES_AND_TITLES.items()}
+    employer_names = {emp_id: str(meta.get("employer") or "") for emp_id, meta in employment_table.items()}
     jobs_by_employer = {name: emp_id for emp_id, name in employer_names.items() if name}
 
     def _proof_jobs(proof_id: str) -> tuple[str, ...]:
@@ -522,11 +523,11 @@ def apply_topology_enhancements(
         src = str(e.get("source_node_id") or "")
         tgt = str(e.get("target_node_id") or "")
         if et == "engagement_at_employment" and src and tgt:
-            emp_name = str((EMPLOYMENT_DATES_AND_TITLES.get(tgt) or {}).get("employer") or "")
+            emp_name = str((employment_table.get(tgt) or {}).get("employer") or "")
             if emp_name:
                 engagement_to_employer[src] = emp_name
         elif et == "metric_outcome_bound_to_employer" and src and tgt:
-            emp_name = str((EMPLOYMENT_DATES_AND_TITLES.get(tgt) or {}).get("employer") or "")
+            emp_name = str((employment_table.get(tgt) or {}).get("employer") or "")
             if emp_name:
                 metric_to_employer[src] = emp_name
     for e in edge_rows:
@@ -539,7 +540,7 @@ def apply_topology_enhancements(
             metric_to_employer[src] = engagement_to_employer[tgt]
     employer_to_emp_id = {
         str(meta.get("employer") or "").strip(): emp_id
-        for emp_id, meta in EMPLOYMENT_DATES_AND_TITLES.items()
+        for emp_id, meta in employment_table.items()
         if meta.get("employer")
     }
     metric_to_emp_id: dict[str, str] = {}

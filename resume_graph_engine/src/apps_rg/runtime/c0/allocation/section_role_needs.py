@@ -45,6 +45,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from functools import lru_cache
 from typing import Any, Mapping, Sequence
 
 from apps_rg.runtime.c0.allocation.contracts_and_validation import ResumeGraphAllocationError, stable_digest
@@ -113,6 +114,7 @@ _PRONOUNS = frozenset("our ours you your yours their theirs them they who whom i
 _GROUP_WORDS = frozenset("team teams organization organizations talent staff people workforce engineers".split())
 
 
+@lru_cache(maxsize=None)  # depends on the word and constants only; one plan asks for the same words over and over
 def _stem(word: str) -> str:
     word = _IRREGULAR.get(word, word)
     while True:

@@ -1,7 +1,7 @@
 """Topology ID normalization and polymorphic edge splitting (Wave 3)."""
 from __future__ import annotations
 
-from collections.abc import Collection, Iterator, Mapping, Sequence
+from collections.abc import Collection, ItemsView, Iterator, Mapping, Sequence, ValuesView
 from typing import Any
 
 EMPLOYMENT_ALIAS_MAP: dict[str, str] = {
@@ -47,6 +47,9 @@ class _BaseResumeEmploymentTable(Mapping[str, dict[str, Any]]):
     Employer, title and dates come from the base resume's ``facts.employment[]`` through
     ``apps_rg.runtime.base_resume_employment`` (the one loader), oldest role first. A current role
     has ``end_date`` ``""`` and ``is_current`` ``1``. Nothing here restates the candidate's history.
+
+    Every access reads the resume again, so a changed resume is seen at once. Code that looks up jobs in a
+    loop takes one ``dict(table.items())`` at the start and reads from that.
     """
 
     def _rows(self) -> dict[str, dict[str, Any]]:
@@ -78,6 +81,14 @@ class _BaseResumeEmploymentTable(Mapping[str, dict[str, Any]]):
 
     def __len__(self) -> int:
         return len(self._rows())
+
+    def items(self) -> ItemsView[str, dict[str, Any]]:
+        """One read of the resume; the inherited version reads it again for every job."""
+        return self._rows().items()
+
+    def values(self) -> ValuesView[dict[str, Any]]:
+        """One read of the resume; the inherited version reads it again for every job."""
+        return self._rows().values()
 
 
 EMPLOYMENT_DATES_AND_TITLES: Mapping[str, dict[str, Any]] = _BaseResumeEmploymentTable()

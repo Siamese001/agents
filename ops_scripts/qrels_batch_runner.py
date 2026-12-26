@@ -43,7 +43,7 @@ from infrastructure.candidate_evidence.qrels_runtime_loader import (  # noqa: E4
     SEALED_CALIBRATION_BUNDLE_SCHEMA,
     seal_qrels_calibration_bundle_v2,
 )
-from tools.audit_qrels_coverage import audit_qrels_coverage  # noqa: E402
+from tools.audit_qrels_coverage import audit_pool_coverage, audit_qrels_coverage  # noqa: E402
 
 
 _BATCH_FP_RE = re.compile(r"^batch\s*(\d+)\s*#\s*([0-9a-f]{8})$", re.IGNORECASE)
@@ -205,6 +205,33 @@ def _write_sealed_v2_bundle_on_pass(
     )
 
 
+def _refuse_stale_pool(qdir: Path, pool_data: Mapping[str, Any]) -> None:
+    """Stop before any write when the local pool is not the one the tracked label files were built from.
+
+    `finalize` replaces the tracked ground truth with whatever the pool holds. The pool must therefore hold every
+    passage on the committed queue and every record whose human grade the committed ground truth already carries.
+    Older grades kept in the ledger for passages that no page shows any more are not required.
+    """
+    queue = json.loads((qdir / "hitl_qrels_queue.v1.json").read_text(encoding="utf-8"))
+    gt_path = qdir / "qrels_independent_ground_truth.v1.json"
+    judged = json.loads(gt_path.read_text(encoding="utf-8")).get("evaluated_queries") if gt_path.is_file() else ()
+    human_graded = [
+        {
+            "query_id": q.get("query_id"),
+            "judged_candidates": [
+                c for c in q.get("judged_candidates") or () if c.get("grade_source") == "human_gold_blind_panel"
+            ],
+        }
+        for q in judged or ()
+    ]
+    failures = audit_pool_coverage(pool_data, evaluated_queries=human_graded, queue=queue)["failures"]
+    if failures:
+        raise ValueError(
+            f"QRELS_STALE_CANDIDATE_POOL: {'; '.join(failures)}. Nothing was written. "
+            "Refresh the pool with: python ops_scripts/build_qrels_benchmark.py --pools-only"
+        )
+
+
 def finalize_wave2_and_wave3(repo_root: Path) -> dict[str, Any]:
     """Wave 2 + Wave 3: Verify 70/30 out-of-sample Kappa, seal ground truth, run unclamped 4-simplex sweep."""
     qdir = repo_root / "data/qrels"
@@ -215,6 +242,7 @@ def finalize_wave2_and_wave3(repo_root: Path) -> dict[str, Any]:
     wt_path = qdir / "qrels_weight_calibration_results.v1.json"
 
     pool_data = json.loads(pool_path.read_text(encoding="utf-8"))
+    _refuse_stale_pool(qdir, pool_data)
     part_data = json.loads(part_path.read_text(encoding="utf-8"))
     ledger = load_human_label_ledger(ledger_path)
 

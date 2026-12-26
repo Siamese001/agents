@@ -316,7 +316,7 @@ def test_release_gate_per_test_limit_is_below_every_pytest_subprocess_cap(monkey
 
     calls: list[tuple[list[str], int]] = []
 
-    def fake_run(cmd: list[str], cwd: Path, timeout: int = 180) -> tuple[int, str, str, float]:
+    def fake_run(cmd: list[str], cwd: Path, timeout: int = 180, **_kw: Any) -> tuple[int, str, str, float]:
         calls.append((list(cmd), timeout))
         return 0, "", "", 0.0
 
@@ -327,6 +327,124 @@ def test_release_gate_per_test_limit_is_below_every_pytest_subprocess_cap(monkey
         assert f"--timeout={rg.RELEASE_GATE_PER_TEST_TIMEOUT_S}" in cmd
         assert rg.RELEASE_GATE_PER_TEST_TIMEOUT_S < cap
     assert rg.RELEASE_GATE_PER_TEST_TIMEOUT_S < rg.RELEASE_GATE_BUDGETS_S["full_unit_suite"]
+
+
+def test_release_gate_and_readiness_give_the_same_full_scan_the_same_cap() -> None:
+    """Both run `verify_commit.py` over the whole repository; 120s here against 300s there failed on a busy host."""
+    from tools.verify_main_readiness import VERIFY_COMMIT_ALL_TIMEOUT_S
+    from tools.verify_release_gate import RELEASE_GATE_BUDGETS_S
+
+    assert RELEASE_GATE_BUDGETS_S["tier1_precommit"] == VERIFY_COMMIT_ALL_TIMEOUT_S
+
+
+# Loaded into a collect-only pytest run: writes each collected test, its timeout marker and the time then left.
+_MARKER_PLUGIN = '''
+import json, os, time
+
+def pytest_collection_finish(session):
+    rows = []
+    for item in session.items:
+        mark = item.get_closest_marker("timeout")
+        limit = None if mark is None else (mark.args[0] if mark.args else mark.kwargs.get("timeout"))
+        rows.append({"file": str(item.path), "test": item.nodeid, "limit": limit})
+    left = float(os.environ["AG_DEADLINE_EPOCH"]) - time.time()
+    with open(os.environ["MARKER_REPORT"], "w", encoding="utf-8") as fh:
+        json.dump({"left": left, "rows": rows}, fh)
+'''
+
+
+def _collect_timeout_markers(files: list[str], tmp_path: Path, *extra_args: str) -> dict[str, Any]:
+    """Collect `files` the way the gate starts a wave suite (same runner, flag, cap and deadline), running nothing."""
+    import json
+
+    import tools.verify_release_gate as rg
+
+    (tmp_path / "marker_report_plugin.py").write_text(_MARKER_PLUGIN, encoding="utf-8")
+    report = tmp_path / "markers.json"
+    python_path = os.pathsep.join(p for p in (str(tmp_path), str(REPO_ROOT), os.environ.get("PYTHONPATH", "")) if p)
+    rc, out, err, _dur = rg.run_command_buffered(
+        [sys.executable, "-m", "pytest", "-q", "--collect-only", "-p", "marker_report_plugin",
+         "-c", str(REPO_ROOT / "pytest.ini"), f"--timeout={rg.RELEASE_GATE_PER_TEST_TIMEOUT_S}", *extra_args, *files],
+        cwd=REPO_ROOT, timeout=rg.RELEASE_GATE_BUDGETS_S["wave_suite"],
+        extra_env={"PYTHONPATH": python_path, "MARKER_REPORT": str(report)},
+    )
+    assert rc == 0, err or out
+    return json.loads(report.read_text(encoding="utf-8"))
+
+
+def _marker_nesting_violations(report: dict[str, Any]) -> list[str]:
+    """Markers that could outlive the wave-suite cap. A marker replaces the `--timeout` flag, so the flag proves nothing.
+
+    A marker may exceed the per-test flag only on the first test of its file: only there is the time left at
+    collection still the time left when the test starts.
+    """
+    import tools.verify_release_gate as rg
+
+    problems: list[str] = []
+    started: set[str] = set()
+    for row in report["rows"]:
+        first = row["file"] not in started
+        started.add(row["file"])
+        if row["limit"] is None:
+            continue
+        allowed = report["left"] if first else float(rg.RELEASE_GATE_PER_TEST_TIMEOUT_S)
+        if not 0 < float(row["limit"]) <= allowed or float(row["limit"]) >= rg.RELEASE_GATE_BUDGETS_S["wave_suite"]:
+            problems.append(f"{row['test']}: marker {row['limit']}s, allowed {allowed:.1f}s")
+    return problems
+
+
+def test_release_gate_wave_suite_markers_stay_below_the_suite_cap(tmp_path: Path) -> None:
+    import tools.verify_release_gate as rg
+
+    report = _collect_timeout_markers([str(REPO_ROOT / f) for f in rg.WAVE_TEST_FILES], tmp_path)
+    assert {Path(row["file"]).name for row in report["rows"]} == {Path(f).name for f in rg.WAVE_TEST_FILES}
+    assert any(row["limit"] is not None for row in report["rows"]), "the wave 6 gate test lost its derived limit"
+    assert _marker_nesting_violations(report) == []
+
+
+def test_a_marker_above_the_suite_cap_is_reported(tmp_path: Path) -> None:
+    """Negative control: a fixed 400s marker, and a raised marker on a later test, are both caught."""
+    planted = tmp_path / "test_planted_markers.py"
+    planted.write_text(
+        "import pytest\n\n\n@pytest.mark.timeout(400)\ndef test_first():\n    pass\n\n\n"
+        "@pytest.mark.timeout(100)\ndef test_later():\n    pass\n\n\n"
+        "@pytest.mark.timeout(30)\ndef test_short():\n    pass\n",
+        encoding="utf-8",
+    )
+    # Without the cut, pytest lists every parent folder of the planted file, the shared temp folder included (59s).
+    report = _collect_timeout_markers([str(planted)], tmp_path, f"--confcutdir={tmp_path}")
+    problems = _marker_nesting_violations(report)
+    assert len(problems) == 2
+    assert "test_first" in problems[0] and "test_later" in problems[1]
+
+
+def test_release_gate_hands_a_passed_tier1_scan_to_its_pytest_children(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """The wave 6 suite runs the gate again; a passed scan is claimed for the commit it started on, a failed one never is."""
+    import tools.verify_release_gate as rg
+
+    scanned, moved = "a" * 40, "b" * 40
+    head = scanned
+    tier1_rc = 0
+    suite_env: list[dict[str, str]] = []
+
+    def fake_run(cmd: list[str], cwd: Path, timeout: int = 180, *, extra_env: Any = None) -> tuple[int, str, str, float]:
+        nonlocal head
+        if "tools/verify_commit.py" in cmd:
+            head = moved  # a commit lands while the scan runs; it was never scanned
+            return tier1_rc, "", "", 0.0
+        if any("test_antipattern_wave6" in part for part in cmd):
+            suite_env.append(dict(extra_env or {}))
+        return 0, head + "\n", "", 0.0
+
+    ok = rg.CheckResult("parity", "PASSED", 0.0, "", [])
+    monkeypatch.delenv(rg.TIER1_VERIFIED_HEAD_ENV, raising=False)
+    monkeypatch.setattr(rg, "run_command_buffered", fake_run)
+    monkeypatch.setattr(rg, "run_outreach_rigor_parity_gate", lambda _root: ok)
+    wave6 = [f for f in rg.WAVE_TEST_FILES if "wave6" in f]
+    assert rg.execute_release_gate(REPO_ROOT, wave_suites=wave6)["all_passed"] is True
+    head, tier1_rc = scanned, 1
+    assert rg.execute_release_gate(REPO_ROOT, wave_suites=wave6)["all_passed"] is False
+    assert suite_env == [{rg.TIER1_VERIFIED_HEAD_ENV: scanned}, {}]
 
 
 def test_release_gate_tier1_delegation_runs_bounded_under_readiness_env(monkeypatch: pytest.MonkeyPatch) -> None:

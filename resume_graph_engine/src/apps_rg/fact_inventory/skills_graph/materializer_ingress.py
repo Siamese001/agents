@@ -129,6 +129,7 @@ def run_materializer_ingress(
     build_inputs = build_inputs_from_manifest(build_run_id, input_manifest)
     semantic_contract_v2 = load_edge_semantic_contract_v2(root)
 
+    employment_table = dict(EMPLOYMENT_DATES_AND_TITLES.items())  # one read of the resume for this step
     node_rows: dict[str, dict[str, Any]] = {}
     for raw in payload.get("graph_nodes") or []:
         if not isinstance(raw, dict):
@@ -215,8 +216,8 @@ def run_materializer_ingress(
             "created_at": ts,
             "updated_at": ts,
         }
-        if ntype == "employment" and nid in EMPLOYMENT_DATES_AND_TITLES:
-            node_rows[nid].update(EMPLOYMENT_DATES_AND_TITLES[nid])
+        if ntype == "employment" and nid in employment_table:
+            node_rows[nid].update(employment_table[nid])
 
     _ensure_policy_nodes(node_rows, payload, ts=ts)
 
@@ -333,8 +334,8 @@ def run_materializer_ingress(
                 "created_at": ts,
                 "updated_at": ts,
             }
-            if ntype == "employment" and eid_s in EMPLOYMENT_DATES_AND_TITLES:
-                node_rows[eid_s].update(EMPLOYMENT_DATES_AND_TITLES[eid_s])
+            if ntype == "employment" and eid_s in employment_table:
+                node_rows[eid_s].update(employment_table[eid_s])
 
         _ensure_endpoint(src)
         _ensure_endpoint(tgt)
@@ -763,7 +764,7 @@ def run_materializer_ingress(
             _emps.add(_primary_emp)
         for _me in MULTI_EMPLOYMENT_FACTS_MAP.get(_fid, ()):
             _emps.add(_me)
-        if _fid.startswith("employment_exp_") and _fid in EMPLOYMENT_DATES_AND_TITLES:
+        if _fid.startswith("employment_exp_") and _fid in employment_table:
             _emps.add(_fid)
         for _emp_id in _emps:
             if _emp_id in node_rows:
@@ -807,7 +808,7 @@ def run_materializer_ingress(
 
         _emp_entries: list[dict[str, Any]] = []
         for _emp_id in sorted(_emp_ids):
-            _emeta = EMPLOYMENT_DATES_AND_TITLES.get(_emp_id) or {}
+            _emeta = employment_table.get(_emp_id) or {}
             _fc = skill_emp_fact_counts.get((_sid, _emp_id), 0)
             _ec = skill_emp_eng_counts.get((_sid, _emp_id), 0)
             _sdate = str(_emeta.get("start_date") or "")

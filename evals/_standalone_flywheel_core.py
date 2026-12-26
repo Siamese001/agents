@@ -31,7 +31,7 @@ except ImportError:
                 elif msvcrt is not None: msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
             with suppress(OSError): os.close(fd)
 
-CORE_GOVERNANCE_BUNDLE_SHA256 = "5029fd3988235185e627ab806a011612e3782a13285b4716c8ec15364acaeae2"
+CORE_GOVERNANCE_BUNDLE_SHA256 = "1efb28c8887467c6300c264529712895e9d5c44edb0cea494f693f4abdac9ea1"
 FORBIDDEN_BLIND_KEYS: frozenset[str] = frozenset({
     "fused_rank", "fused_score", "dense_rank", "dense_score", "sparse_rank", "sparse_score",
     "colbert_rank", "colbert_score", "bm25_rank", "bm25_score", "is_verified_target",
