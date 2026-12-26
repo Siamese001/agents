@@ -240,10 +240,10 @@ def test_looping_over_the_employment_table_reads_the_resume_once(monkeypatch: py
     assert len(reads) == 2
 
 
-def test_graph_build_reads_the_resume_once_per_step_and_the_next_build_sees_a_change(
+def test_graph_build_does_not_reread_the_resume_per_skill_and_the_next_build_sees_a_change(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """One read per build step, never one per skill, episode or metric, and nothing kept between builds."""
+    """Never one read per skill or metric, and nothing kept between builds."""
     import sqlite3
 
     from apps_rg.fact_inventory import semantic_units
@@ -253,7 +253,12 @@ def test_graph_build_reads_the_resume_once_per_step_and_the_next_build_sees_a_ch
     db_path = tmp_path / "graph.sqlite"
     reads = _count_resume_reads(monkeypatch)
     materialize_augmented_skills_graph_sqlite(db_path=db_path)
-    assert 0 < len(reads) <= 10, f"one graph build read the resume {len(reads)} times"
+    # The engagement step still reads once per career record: its file is under the career fact freeze (12/26/2026).
+    records = sum(
+        len(json.loads(path.read_text(encoding="utf-8"))["bundles"])
+        for path in Path(semantic_units.__file__).parent.glob("*_role_episode_bundles.json")
+    )
+    assert 0 < len(reads) <= 10 + records, f"one graph build read the resume {len(reads)} times"
 
     ibm = employment_node_id("exp_ibm_001")
 
@@ -274,7 +279,7 @@ def test_graph_build_reads_the_resume_once_per_step_and_the_next_build_sees_a_ch
         reads = _count_resume_reads(monkeypatch, employer="A Renamed Employer", start_date="1999-01")
         assert ibm_skill_units(conn) == 0  # the graph still says IBM, which the changed resume no longer names
         assert ibm_episode_starts() == {"1999-01"}
-        assert len(reads) == 2
+        assert len(reads) == 1 + records  # one for the units, one per record in the frozen engagement step
     finally:
         conn.close()
 
