@@ -333,10 +333,31 @@ class PostMergeCleanupTests(unittest.TestCase):
                     return_value="resume_graph_engine/artifacts/apps_rg/fact_inventory/slalom_role_episode_bundles.json\n",
                 ),
                 mock.patch("tools.pr_governance_core.lifecycle.subprocess.run", return_value=fake_proc) as mock_run,
+                mock.patch(
+                    "tools.pr_governance_core.lifecycle.career_fact_freeze_working_tree_check",
+                    return_value=(True, []),
+                ) as tree_check,
             ):
                 refreshed = _refresh_skills_graph_sqlite_if_changed(repo, "abc123")
                 self.assertTrue(refreshed)
+                tree_check.assert_called_once_with(repo)
                 mock_run.assert_called_once()
+
+            # 3. A frozen fact file edited in the working tree -> refused before the materializer is started
+            with (
+                mock.patch(
+                    "tools.pr_governance_core.lifecycle.run_git",
+                    return_value="resume_graph_engine/artifacts/apps_rg/fact_inventory/slalom_role_episode_bundles.json\n",
+                ),
+                mock.patch("tools.pr_governance_core.lifecycle.subprocess.run", return_value=fake_proc) as mock_run,
+                mock.patch(
+                    "tools.pr_governance_core.lifecycle.career_fact_freeze_working_tree_check",
+                    return_value=(False, ["frozen file edited: bundles.json"]),
+                ),
+            ):
+                with self.assertRaisesRegex(RuntimeError, "Graph refresh refused: frozen file edited: bundles.json"):
+                    _refresh_skills_graph_sqlite_if_changed(repo, "abc123")
+                mock_run.assert_not_called()
 
 
 if __name__ == "__main__":

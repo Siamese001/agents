@@ -20,12 +20,15 @@ from apps_lic.judges.evaluator import ExecutiveOutreachJudgePanel
 from apps_lic.pipeline.orchestrator import OutreachOrchestrator
 
 
-def test_wave1_cli_under_400_lines_and_no_silent_pass() -> None:
+def test_wave1_cli_has_no_silent_pass() -> None:
+    # This test also capped the file at 400 lines until 12/25/2026. File-size caps were retired on 11/16/2026
+    # (INV-BUDGET-FILE-LINES = 0 in config/governance/policy_registry.yaml, held at 0 by
+    # tools/zero_bugfix_constraint_gate.py), so the cap went and the silent-pass check stays.
     repo_root = Path(__file__).resolve().parents[2]
     cli_path = repo_root / "resume_engine" / "cli.py"
-    lines = cli_path.read_text(encoding="utf-8").splitlines()
-    assert len(lines) < 400
-    assert "except Exception:\n        pass" not in cli_path.read_text(encoding="utf-8")
+    text = cli_path.read_text(encoding="utf-8")
+    assert text.strip(), "resume_engine/cli.py is empty"
+    assert "except Exception:\n        pass" not in text
 
 
 def test_wave2_privacy_validator_and_normalized_dollar_matching() -> None:

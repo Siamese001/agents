@@ -13,6 +13,39 @@ from pathlib import Path
 from typing import Any
 
 
+_PROTECTED_MODULE_PREFIXES: tuple[str, ...] = ("agents.", "apps_eval.", "apps_rg.", "apps_lic.", "apps_research.")
+
+
+def _is_native_test_module(mod_obj: Any) -> bool:
+    """True for a module that is itself a test file (``test_*.py`` / ``conftest.py``) on disk."""
+    mod_file = getattr(mod_obj, "__file__", None)
+    if not isinstance(mod_file, str) or not mod_file.strip():
+        return False
+    file_name = Path(mod_file).name
+    return file_name.startswith("test_") or file_name == "conftest.py"
+
+
+def _protected_runtime_module_names() -> tuple[str, ...]:
+    """Loaded production modules under the protected prefixes, as exact names for the central guard.
+
+    Test files that live inside a protected package (for example ``apps_eval/tests/test_*.py``)
+    are test code, not a stub patched onto production code. Passing the broad prefixes made the
+    guard report every such test function as a MonkeyPatch stub, so its verdict depended on which
+    test files pytest had collected. The guard matches by ``startswith``, so any name that is a
+    string prefix of a test module (its parent ``tests`` packages) is left out too. Every
+    production module stays in the list, so a stub patched onto production code is still caught.
+    """
+    loaded = {
+        name: mod
+        for name, mod in list(sys.modules.items())
+        if mod is not None and name.startswith(_PROTECTED_MODULE_PREFIXES)
+    }
+    test_names = [name for name, mod in loaded.items() if _is_native_test_module(mod)]
+    return tuple(
+        sorted(name for name in loaded if not any(test_name.startswith(name) for test_name in test_names))
+    )
+
+
 def verify_unmocked_runtime_environment() -> tuple[bool, str]:
     """Fail closed via centralized core-governance unmocked runtime guard."""
     from apps_eval._core_governance_bridge import (
@@ -21,7 +54,7 @@ def verify_unmocked_runtime_environment() -> tuple[bool, str]:
 
     try:
         _central_verify_unmocked(
-            ("agents.", "apps_eval.", "apps_rg.", "apps_lic.", "apps_research."),
+            _protected_runtime_module_names(),
             forbid_mock_env=True,
         )
     except RuntimeError as exc:

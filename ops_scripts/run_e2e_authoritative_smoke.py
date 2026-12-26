@@ -14,6 +14,10 @@ from pathlib import Path
 from typing import Any
 
 _DEFAULT_REPO_ROOT = Path(__file__).resolve().parent.parent
+if str(_DEFAULT_REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(_DEFAULT_REPO_ROOT))
+
+from infrastructure.config.env_loader import LEARNING_RUNTIME_ROOT_ENV, snapshot_process_env
 
 
 def compute_sha256(path: Path) -> str:
@@ -280,6 +284,15 @@ def run_smoke(
             e2e_out.mkdir(parents=True, exist_ok=True)
             cmd.extend(["--artifact-dir", str(e2e_out)])
 
+        # Read-only runs must not add their synthetic demo PASS rows to the real learning ledger:
+        # every learning writer in the child process is redirected into the throwaway directory.
+        child_env = snapshot_process_env()
+        if temp_root is not None:
+            isolated_learning = temp_root / "learning"
+            isolated_learning.mkdir(parents=True, exist_ok=True)
+            child_env[LEARNING_RUNTIME_ROOT_ENV] = str(isolated_learning)
+            child_env.pop("AGENTS_LEARNING_STORE_PATH", None)
+
         if not quiet:
             print(f"[run_e2e_authoritative_smoke] Executing: {' '.join(cmd)}")
         from agents._cli_helpers import LIVE_E2E_TIMEOUT_S
@@ -291,6 +304,7 @@ def run_smoke(
             text=True,
             shell=False,
             timeout=LIVE_E2E_TIMEOUT_S if live_resume else 180,
+            env=child_env,
         )
 
         if proc.returncode != 0:

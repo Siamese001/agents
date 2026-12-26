@@ -9,6 +9,9 @@ Orchestrates deep validation before merging local feature branches into local ma
 5. Governed PR Merge Queue & Trunk Lock Suite
 ...
 12. Drift Scanners & Planted-Defect Proof (tools/run_drift_gate.py)
+13. Resume Model-Free Preflight (tools/resume_model_free_preflight_gate.py)
+14. Resume Regression Tests (tools/resume_regression_tests_gate.py)
+15. Changed-Path Tests: runtime, research, cost and outreach groups, children denied network (tools/changed_path_tests_gate.py)
 """
 
 from __future__ import annotations
@@ -59,7 +62,14 @@ READINESS_STAGE_BUDGETS_S: dict[str, int] = {
     "11. Live Keyless Canary, MCP Vector DB, Graph Portal & Release Gate": 900,
     "12. Drift Scanners & Planted-Defect Proof": 900,
     "13. Resume Model-Free Preflight": 600,
-    "14. Resume Regression Tests": 600,
+    # 33 files (31 when measured) in a pool of five; measured 141s, 149s and 207s on 12/25/2026 at loads of 15 to 29. The cap is the
+    # worst case, not the expected time: seven waves at the gate's 240s per-file limit
+    # (tools/resume_regression_tests_gate.py), so the stage budget never undercuts a file.
+    "14. Resume Regression Tests": 1800,
+    # Hard ceiling of tools/changed_path_tests_gate.py; every group together measured 76s (load 13 to 18) and 157s
+    # (load 23 to 25) on 12/25/2026 under the network rule. With the outreach group (39 files) added on 12/25/2026
+    # every group together measured 298s (load 19 to 21), 58/58 green.
+    "15. Changed-Path Tests": 600,
     "8. Diff-Scoped Unmocked Domain Eval Shield": 180,
 }
 READINESS_WALL_CLOCK_MARGIN_S = 120
@@ -278,7 +288,7 @@ PARALLEL_STAGE_WORKERS = 4
 # Stages allowed to run concurrently with each other. Anything not listed runs afterwards, one at a time,
 # in stage_defs order (so "8. Diff-Scoped Unmocked Domain Eval Shield" keeps its solo post-pytest slot).
 # Chosen so the long live-canary/release stage (11) overlaps the short linters and audits. Excluded on purpose:
-# pytest stages 2/3/5/14 (don't stack suites), 6 (writes artifacts/eval_harness/), 12 (runs its own check pool),
+# pytest stages 2/3/5/14/15 (don't stack suites), 6 (writes artifacts/eval_harness/), 12 (runs its own check pool),
 # 8 (solo post-pytest). None of the members write shared files: stage 10 only writes with --output, and
 # stage 11 runs the release gate with --no-write.
 PARALLEL_SAFE_STAGES: frozenset[str] = frozenset(
@@ -552,6 +562,18 @@ def verify_main_readiness(
             ],
             "Resume Regression Tests (planner, judge contract, packaging and entry tests, zero model calls)",
             READINESS_STAGE_BUDGETS_S["14. Resume Regression Tests"],
+        ),
+        (
+            "15. Changed-Path Tests",
+            [
+                str(python_bin),
+                "tools/changed_path_tests_gate.py",
+                "--repo-root",
+                str(repo_root),
+                *(["--all"] if full else []),
+            ],
+            "Changed-Path Tests (runtime, research, cost and outreach groups fired by the branch diff; children denied network)",
+            READINESS_STAGE_BUDGETS_S["15. Changed-Path Tests"],
         ),
         (
             "8. Diff-Scoped Unmocked Domain Eval Shield",

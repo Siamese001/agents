@@ -9,11 +9,14 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+from typing import Any, Callable
+
+import pytest
 
 from tools.agent_runtime_auditor import run_agent_runtime_audit
 from tools.prompt_scope_isolation import validate_stage_ownership_disjointness
 from tools.prune_merged_chat_worktrees import prune_merged_worktrees
-from tools.retrieval_surface_auditor import run_retrieval_surface_audit
+from tools.retrieval_surface_auditor import run_retrieval_surface_audit, summarize_pillars
 from tools.ssot_boundary_auditor import run_ssot_boundary_audit
 from tools.validate_sidecar_separation import (
     EXPECTED_AGENTS_SIDECARS,
@@ -92,7 +95,7 @@ def test_sidecar_project_id_resolution_and_access_grants(tmp_path: Path) -> None
     (cfg_root / "config.json").write_text(json.dumps(cfg_after), encoding="utf-8")
     retired = validate_sidecar_separation(repo_root=REPO_ROOT, sidecars_root=sidecars_root)
     assert retired["retired_antigravity_launchers"] == [f"{first_id} (agentapi --model=pro)"]
-    assert retired["agents_catalog_count"] == len(EXPECTED_AGENTS_SIDECARS) - 1
+    assert retired["retired_surface"]["leftover_launcher_folder_count"] == len(EXPECTED_AGENTS_SIDECARS) - 1
     gemini_launcher.write_text(good_launcher, encoding="utf-8")
 
     # Read-only validate_sidecar_separation must fail closed on regressed projectId or missing access_grants
@@ -130,13 +133,95 @@ def test_ssot_boundary_audit_passes_all_ten_dimensions() -> None:
     assert ssot_elapsed < 55.0, f"ssot_boundary_auditor exceeded 55s budget: {ssot_elapsed:.2f}s"
 
 
+def _is_git_ignored(path: Path) -> bool:
+    proc = subprocess.run(
+        ["git", "-C", str(REPO_ROOT), "check-ignore", "-q", str(path)],
+        capture_output=True,
+        text=True,
+        shell=False,
+        timeout=30,
+        check=False,
+    )
+    return proc.returncode == 0
+
+
+def _absent_inputs_or_fail(ret_rep: dict[str, Any], *, is_ignored: Callable[[Path], bool] = _is_git_ignored) -> list[str]:
+    """Fail on any real gap; return the names of inputs this checkout verifiably does not hold.
+
+    An input counts as absent only when the auditor names its path, the path is really not on disk, and git
+    ignores it (a tracked file that is gone is a real gap). Every failing pillar and every gap line must be
+    accounted for by such an input, so nothing else can ride along.
+    """
+    assert ret_rep["defect_gaps"] == [], f"Retrieval audit gaps: {ret_rep['defect_gaps']}"
+    missing = ret_rep["missing_inputs"]
+    assert ret_rep["total_gaps"] == len(ret_rep["gaps"]) == len(missing), f"Unexplained gaps: {ret_rep['gaps']}"
+    failing = sorted(name for name, res in ret_rep["pillars"].items() if not res["passed"])
+    assert failing == sorted({m["pillar"] for m in missing}), f"Pillars failing without a missing input: {failing}"
+    for item in missing:
+        path = Path(item["path"])
+        assert not path.exists(), f"Auditor reported an input that is present as missing: {path}"
+        assert is_ignored(path), f"A tracked input is missing, which is a real gap: {path}"
+    assert ret_rep["status"] == ("NOT_CHECKED" if missing else "PASS"), ret_rep["status"]
+    assert ret_rep["is_clean"] is (not missing)
+    return [str(item["input"]) for item in missing]
+
+
 def test_retrieval_surface_audit_passes_all_pillars_within_budget() -> None:
-    """The budget is CPU time of this process and its children: waiting for other programs does not count."""
+    """The budget is CPU time of this process and its children: waiting for other programs does not count.
+
+    Any real gap fails. When the only open items are gitignored inputs this checkout does not hold, the
+    audit could not be completed here, and the test says so by skipping with those inputs named.
+    """
     t2 = sum(os.times()[:4])
     ret_rep = run_retrieval_surface_audit(REPO_ROOT, read_only=True)
     ret_elapsed = sum(os.times()[:4]) - t2
-    assert ret_rep["is_clean"] is True, f"Retrieval audit gaps: {ret_rep['gaps']}"
+    absent = _absent_inputs_or_fail(ret_rep)
     assert ret_elapsed < 50.0, f"retrieval_surface_auditor exceeded 50s cold BGE-M3 budget: {ret_elapsed:.2f}s"
+    if absent:
+        pytest.skip(reason=f"No real gap found, but gitignored inputs are absent in this checkout: {absent}")
+    assert ret_rep["is_clean"] is True, f"Retrieval audit gaps: {ret_rep['gaps']}"
+
+
+def test_retrieval_audit_gate_tells_an_absent_input_from_a_real_gap(tmp_path: Path) -> None:
+    absent_path = tmp_path / "data" / "qrels" / "pool.json"
+    missing = {"input": "qrels_candidate_pool", "path": str(absent_path), "reason": "file_missing"}
+    clean = {"passed": True, "gaps": []}
+    absent_pillar = {"passed": False, "gaps": [], "missing_inputs": [missing]}
+
+    def report(pillars: dict[str, dict[str, Any]]) -> dict[str, Any]:
+        return {**summarize_pillars(pillars), "pillars": pillars}
+
+    def ignored(_path: Path) -> bool:
+        return True
+
+    # Only a gitignored input that is really absent: no failure, and the input is named.
+    only_absent = report({"p1": clean, "p8": absent_pillar})
+    assert _absent_inputs_or_fail(only_absent, is_ignored=ignored) == ["qrels_candidate_pool"]
+    assert _absent_inputs_or_fail(report({"p1": clean}), is_ignored=ignored) == []
+
+    # A real gap beside the absent input still fails.
+    with_gap = report({"p3": {"passed": False, "gaps": ["duplicate entity label clusters"]}, "p8": absent_pillar})
+    with pytest.raises(AssertionError, match="duplicate entity label clusters"):
+        _absent_inputs_or_fail(with_gap, is_ignored=ignored)
+
+    # A pillar that fails without naming a gap or an input still fails.
+    with pytest.raises(AssertionError):
+        _absent_inputs_or_fail(report({"p1": {"passed": False, "gaps": []}, "p8": absent_pillar}), is_ignored=ignored)
+
+    # An input the auditor calls missing but that is on disk is a real gap.
+    absent_path.parent.mkdir(parents=True)
+    absent_path.write_text("{}", encoding="utf-8")
+    with pytest.raises(AssertionError, match="present as missing"):
+        _absent_inputs_or_fail(only_absent, is_ignored=ignored)
+    absent_path.unlink()
+
+    # A missing file that git tracks is a real gap, not an absent local input.
+    with pytest.raises(AssertionError, match="tracked input is missing"):
+        _absent_inputs_or_fail(only_absent, is_ignored=lambda _p: False)
+
+    # The real ignore check: the gitignored pool is ignored, a tracked partitions file is not.
+    assert _is_git_ignored(REPO_ROOT / "data" / "qrels" / "qrels_authentic_candidate_pool.v1.json") is True
+    assert _is_git_ignored(REPO_ROOT / "data" / "qrels" / "qrels_partitions.v1.json") is False
 
 
 def test_core_auditors_pass_fast_and_fail_closed_on_negative_controls(tmp_path: Path) -> None:

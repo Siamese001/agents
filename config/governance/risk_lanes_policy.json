@@ -32,6 +32,10 @@
     "tools/resume_model_free_preflight_gate.py",
     "ops_scripts/resume_model_free_preflight.py",
     "tools/resume_regression_tests_gate.py",
+    "tools/changed_path_tests_gate.py",
+    "tools/bounded_child_rule.py",
+    "tools/bounded_execution.py",
+    "tools/_standalone_bounded_execution.py",
     "config/governance/resume_preflight_new_gate_acknowledgments.json",
     "config/governance/resume_preflight_corrected_check_acknowledgments.json",
     "config/governance/resume_preflight_withdrawn_result_acknowledgments.json",
@@ -56,7 +60,8 @@
         "8. Diff-Scoped Unmocked Domain Eval Shield",
         "9. Governance Harmonization & SSOT Drift Audit",
         "12. Drift Scanners & Planted-Defect Proof",
-        "14. Resume Regression Tests"
+        "14. Resume Regression Tests",
+        "15. Changed-Path Tests"
       ],
       "globs": [
         "docs/**",
@@ -87,7 +92,8 @@
         "10. Testing Gaps, Handoff Contracts & Mock Reachability",
         "12. Drift Scanners & Planted-Defect Proof",
         "13. Resume Model-Free Preflight",
-        "14. Resume Regression Tests"
+        "14. Resume Regression Tests",
+        "15. Changed-Path Tests"
       ],
       "globs": [
         "agents/**",
@@ -123,7 +129,8 @@
         "11. Live Keyless Canary, MCP Vector DB, Graph Portal & Release Gate",
         "12. Drift Scanners & Planted-Defect Proof",
         "13. Resume Model-Free Preflight",
-        "14. Resume Regression Tests"
+        "14. Resume Regression Tests",
+        "15. Changed-Path Tests"
       ],
       "globs": [
         "AGENTS.md",

@@ -234,6 +234,10 @@ def test_preflight_dry_run_parks_human_only_items_without_worktree_and_writes_re
                 "summary": "AWAITING_HUMAN_ADJUDICATION",
                 "payload": {"status": "AWAITING_HUMAN_ADJUDICATION", "gold_candidates_verified": 12},
             }
+        if chk.kind == "pytest":
+            # A pytest check is believed on pytest's own summary line, not on a payload.
+            return {"name": chk.name, "status": "PASS", "exit_code": 0, "duration_s": 0.01, "summary": "ok",
+                    "stdout_text": "....\n4 passed in 0.10s\n"}
         return {
             "name": chk.name,
             "status": "PASS",
@@ -297,6 +301,9 @@ def test_resolve_repo_roots_and_cli_fail_closed_outside_agents(tmp_path: Path) -
             "--phase",
             "detect",
             "--json",
+            # The blocked launch leaves a receipt; keep it out of the real `.local/sidecar_runs`.
+            "--receipts-root",
+            str(tmp_path / "receipts"),
         ],
         cwd=str(other_repo),
         capture_output=True,

@@ -7,6 +7,28 @@ UPDATES="$(cat)"
 # in tools/_standalone_dsse_merge_authority.py. Feature-branch, HEAD and rebase updates exit here.
 printf '%s\n' "$UPDATES" | grep -Eq ' refs/heads/(main|master)$| refs/tags/' || exit 0
 COMMON_DIR="$(git rev-parse --git-common-dir 2>/dev/null || true)"
+# Career fact freeze. Inert until the owner runs tools/career_fact_freeze_admin.py install, which writes the
+# marker $COMMON_DIR/fact_freeze_enforced holding the absolute path of the state folder outside the repo.
+# The check is the installed copy in that folder, never a file from this checkout or from a branch. It runs
+# before the signed-merge check, and a marker without a usable check refuses.
+FREEZE_MARKER="$COMMON_DIR/fact_freeze_enforced"
+if [ -n "$COMMON_DIR" ] && [ -f "$FREEZE_MARKER" ]; then
+    FREEZE_STATE=""
+    IFS= read -r FREEZE_STATE <"$FREEZE_MARKER" || true
+    FREEZE_CHECK="$FREEZE_STATE/freeze_check.sh"
+    case "$FREEZE_STATE" in
+        /*) ;;
+        *)
+            echo "[reference-transaction] FAIL CLOSED: the career fact freeze marker names no state folder." >&2
+            exit 2
+            ;;
+    esac
+    if [ ! -f "$FREEZE_CHECK" ]; then
+        echo "[reference-transaction] FAIL CLOSED: career fact freeze is on but $FREEZE_CHECK is missing." >&2
+        exit 2
+    fi
+    printf '%s\n' "$UPDATES" | /bin/sh "$FREEZE_CHECK" ref-update "$FREEZE_STATE" || exit $?
+fi
 # Enforcement is opt-in per clone via the sentinel; without it the gate would return dsse_not_enforced.
 if [ -n "$COMMON_DIR" ] && [ ! -f "$COMMON_DIR/governed_dsse_enforced" ]; then
     exit 0

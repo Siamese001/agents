@@ -104,9 +104,13 @@ def _bounded_cap(cap_s: float) -> float:
     return remaining_budget(float(cap_s), margin_s=CANARY_REPORT_MARGIN_S)
 
 
+# Tag a reader files a gap under by its structure, not by its wording (`tools/run_sidecar.py` INFRA_ITEM_TAGS).
+TIMEOUT_GAP_TAG = "timeout:"
+
+
 def _timeout_gap(label: str, res: BoundedResult) -> str:
     return (
-        f"{label} timed out after {res.duration_s:.0f}s (rc {res.rc}); process group killed, stack tail recorded; "
+        f"{TIMEOUT_GAP_TAG} {label} timed out after {res.duration_s:.0f}s (rc {res.rc}); process group killed, stack tail recorded; "
         f"host {describe_host_load(host_load_snapshot())}"
     )
 

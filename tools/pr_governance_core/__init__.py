@@ -18,6 +18,9 @@ from .common import (
     slugify_branch,
 )
 from .inspection import (
+    career_fact_freeze_merge_precheck,
+    career_fact_freeze_precheck,
+    career_fact_freeze_working_tree_check,
     cmd_doctor,
     cmd_list,
     get_feature_branches,
@@ -103,6 +106,9 @@ __all__ = [
     "StaleLockRecoveredError",
     "atomic_rollback_main_to_sha",
     "check_diff_syntax",
+    "career_fact_freeze_merge_precheck",
+    "career_fact_freeze_precheck",
+    "career_fact_freeze_working_tree_check",
     "check_merge_conflict",
     "cmd_consolidate_host",
     "cmd_dehydrate",

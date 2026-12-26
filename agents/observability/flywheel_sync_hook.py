@@ -25,7 +25,7 @@ from apps_eval.contracts.schemas import RunTrace, utc_now_iso
 from apps_eval.longitudinal import LongitudinalEvalEntry, LongitudinalEvaluationTracker
 from apps_eval.online_grader import backfill_online_grades, load_online_eval_records
 from apps_eval.triage_promoter import promote_golden_cases
-from infrastructure.config.env_loader import get_env_str
+from infrastructure.config.env_loader import get_env_str, get_learning_runtime_root_override
 
 logger = logging.getLogger(__name__)
 _SYNC_LOCK = threading.Lock()
@@ -146,7 +146,13 @@ def sync_flywheel_after_run(
 
     t0 = time.perf_counter()
     base = Path(repo_root).resolve() if repo_root is not None else Path(__file__).resolve().parents[2]
-    rt_root = Path(runtime_root).resolve() if runtime_root is not None else (base / "artifacts" / "learning")
+    isolated_root = get_learning_runtime_root_override() if runtime_root is None else None
+    if runtime_root is not None:
+        rt_root = Path(runtime_root).resolve()
+    elif isolated_root is not None:
+        rt_root = isolated_root
+    else:
+        rt_root = base / "artifacts" / "learning"
     if "output" in [p.lower() for p in rt_root.parts]:
         raise ValueError(f"Refusing to sync flywheel under production output/: {rt_root}")
 
@@ -182,14 +188,20 @@ def sync_flywheel_after_run(
             if r.get("passed") is False and r.get("trace_id")
         ]
 
-        hitl_db = base / "artifacts" / "governance" / "hitl_decisions.sqlite"
+        # An isolated (read-only audit) sync consolidates only its own throwaway surfaces, never
+        # the repository's real HITL ledger or triage packets.
+        hitl_db = (
+            rt_root / "hitl_decisions.sqlite"
+            if isolated_root is not None
+            else base / "artifacts" / "governance" / "hitl_decisions.sqlite"
+        )
         consol_res = consolidate_all_findings(
             source_root=rt_root,
             output_root=rt_root,
             online_ledger_path=online_ledger,
             hitl_db_path=hitl_db if hitl_db.is_file() else None,
             feedback_db_path=rt_root / "feedback_learning.sqlite",
-            triage_root=base / "data" / "eval" / "triage",
+            triage_root=(rt_root / "triage") if isolated_root is not None else (base / "data" / "eval" / "triage"),
         )
 
         q = SqliteFindingsQueueStore(rt_root / "remediation_queue.sqlite")

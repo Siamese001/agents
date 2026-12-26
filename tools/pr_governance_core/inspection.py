@@ -146,13 +146,237 @@ def inspect_branch_status(branch: str, repo_root: Optional[Path] = None) -> Dict
     }
 
 
+CAREER_FACT_FREEZE_MARKER = "fact_freeze_enforced"
+CAREER_FACT_FREEZE_CHECK = "freeze_check.sh"
+CAREER_FACT_FREEZE_HOOKS = "hooks"
+CAREER_FACT_FREEZE_SOURCE = "tools/career_fact_freeze.sh"
+CAREER_FACT_FREEZE_TIMEOUT_S = 90.0
+
+
+def _freeze_git(args: List[str], cwd: Path) -> "subprocess.CompletedProcess[bytes]":
+    return subprocess.run(["git", *args], cwd=str(cwd), shell=False, capture_output=True, timeout=30)
+
+
+def _career_fact_freeze_layout(root: Path) -> Optional[tuple[Path, Path, Path]]:
+    """(shared git folder, primary checkout, marker) of the repository holding ``root``; None outside a repo."""
+    try:
+        proc = _freeze_git(["rev-parse", "--path-format=absolute", "--git-common-dir"], root)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    if proc.returncode != 0 or not proc.stdout.strip():
+        return None
+    common = Path(proc.stdout.decode("utf-8", "replace").strip()).resolve()
+    return common, common.parent, common / CAREER_FACT_FREEZE_MARKER
+
+
+def _career_fact_freeze_state_dir(marker: Path) -> Optional[Path]:
+    """The state folder the marker names (its first line, an absolute path); None when it names none."""
+    try:
+        first = marker.read_text(encoding="utf-8").splitlines()[:1]
+    except OSError:
+        return None
+    return Path(first[0]) if first and first[0].startswith("/") else None
+
+
+def _career_fact_freeze_pinned_hooks_path(root: Path) -> Optional[str]:
+    """The hooks folder every worktree must use once the freeze is installed; None while it is not.
+
+    It lives in the state folder, outside every checkout: git runs hooks from the working tree, and a merge
+    writes the merged files there before it moves main, so an in-tree hook can be removed by the merge it guards.
+    """
+    layout = _career_fact_freeze_layout(root)
+    if layout is None or not layout[2].is_file():
+        return None
+    state_dir = _career_fact_freeze_state_dir(layout[2])
+    return str((state_dir or Path("/nonexistent-career-fact-freeze-state")) / CAREER_FACT_FREEZE_HOOKS)
+
+
+def _career_fact_freeze_wiring_notes(common: Path, primary: Path, pinned: Path) -> List[str]:
+    """Worktrees whose own hooks setting runs neither the installed hooks nor the primary checkout's tracked ones.
+
+    An override naming the primary checkout's ``.githooks`` still reaches the check through the tracked hook, so
+    it is not reported.
+    """
+    reaches_check = {pinned.resolve(), (primary / ".githooks").resolve()}
+    notes: List[str] = []
+    worktrees_dir = common / "worktrees"
+    for entry in sorted(worktrees_dir.iterdir()) if worktrees_dir.is_dir() else []:
+        override = entry / "config.worktree"
+        if not override.is_file():
+            continue
+        try:
+            proc = _freeze_git(["config", "--file", str(override), "--get", "core.hooksPath"], primary)
+        except (OSError, subprocess.TimeoutExpired):
+            notes.append(f"worktree {entry.name}: its hooks setting could not be read")
+            continue
+        value = proc.stdout.decode("utf-8", "replace").strip()
+        if proc.returncode != 0 or not value:
+            continue
+        if not Path(value).is_absolute() or Path(value).resolve() not in reaches_check:
+            notes.append(
+                f"worktree {entry.name} sets its own hooks path '{value}': an update of main from there skips the "
+                "career fact freeze check"
+            )
+    return notes
+
+
+def career_fact_freeze_precheck(candidate_rev: str, repo_root: Optional[Path] = None) -> tuple[bool, List[str]]:
+    """Start-of-merge career fact freeze check. Returns (may the merge go on, lines to print).
+
+    Inert unless the owner installed the freeze: with no ``.git/fact_freeze_enforced`` marker it returns
+    ``(True, [])`` and touches nothing. With the marker it refuses when
+
+    * the state folder or the installed check is missing, or the installed check differs from main's tracked
+      ``tools/career_fact_freeze.sh`` (so a neutered copy cannot pass);
+    * the primary checkout's hooks path is not the installed hooks folder outside the repo (an in-tree hook
+      can be removed by the very merge it guards);
+    * the frozen files of ``candidate_rev`` (the commit or tree the merge would put on main) match no state
+      the owner accepted;
+    * a frozen file is modified, deleted or newly untracked in the primary checkout's working tree, since the
+      graph rebuild after a merge reads working files, not the commit.
+
+    Worktrees whose own hooks setting bypasses the check, and a main that already differs from every accepted
+    state, are reported as lines but do not refuse: a refusal there would also block the merge that repairs it.
+    The check itself is the installed copy outside the repo; no file from the candidate is run.
+    """
+    layout = _career_fact_freeze_layout(repo_root or ROOT)
+    if layout is None:
+        return True, []
+    common, primary, marker = layout
+    if not marker.is_file():
+        return True, []
+
+    def refused(reason: str) -> tuple[bool, List[str]]:
+        return False, [f"Career fact freeze: {reason}"]
+
+    state_dir = _career_fact_freeze_state_dir(marker)
+    if state_dir is None or not state_dir.is_dir():
+        return refused(f"the enforcement marker is present but the state folder ({state_dir or 'unnamed'}) is missing.")
+    if (state_dir / "lifted").exists():
+        return True, ["Career fact freeze: lifted by the owner; nothing was checked."]
+    check = state_dir / CAREER_FACT_FREEZE_CHECK
+    if not check.is_file():
+        return refused(f"the installed check {check} is missing.")
+
+    def run_check(mode: str, target: str) -> tuple[int, str]:
+        try:
+            proc = subprocess.run(
+                ["/bin/sh", str(check), mode, str(state_dir), target],
+                cwd=str(primary),
+                shell=False,
+                capture_output=True,
+                timeout=CAREER_FACT_FREEZE_TIMEOUT_S,
+            )
+        except subprocess.TimeoutExpired:
+            return 124, f"the check did not finish in {int(CAREER_FACT_FREEZE_TIMEOUT_S)}s"
+        except OSError as exc:
+            return 126, f"the check could not be started ({exc})"
+        text = (proc.stderr.decode("utf-8", "replace") + proc.stdout.decode("utf-8", "replace")).strip()
+        return proc.returncode, text
+
+    try:
+        tracked = _freeze_git(["show", f"main:{CAREER_FACT_FREEZE_SOURCE}"], primary)
+        hooks = _freeze_git(["config", "--get", "core.hooksPath"], primary)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return refused(f"git could not be read ({exc}).")
+    if tracked.returncode != 0 or tracked.stdout != check.read_bytes():
+        return refused(
+            f"the installed check differs from main's {CAREER_FACT_FREEZE_SOURCE}. "
+            "The owner must run: python tools/career_fact_freeze_admin.py install"
+        )
+    hooks_value = hooks.stdout.decode("utf-8", "replace").strip()
+    pinned = state_dir / CAREER_FACT_FREEZE_HOOKS
+    if hooks_value != str(pinned) or not (pinned / "reference-transaction").is_file():
+        return refused(
+            f"the primary checkout's hooks path is '{hooks_value or 'unset'}', not the installed '{pinned}', so a "
+            "merge could switch the check off. The owner must run: python tools/career_fact_freeze_admin.py install"
+        )
+
+    rc, text = run_check("rev", candidate_rev)
+    if rc != 0:
+        return refused(f"the merge result is refused.\n{text}")
+    rc, text = run_check("worktree", str(primary))
+    if rc != 0:
+        return refused(f"the primary checkout has uncommitted changes to frozen files.\n{text}")
+
+    lines = [f"Career fact freeze: warning: {note}." for note in _career_fact_freeze_wiring_notes(common, primary, pinned)]
+    rc, text = run_check("rev", "main")
+    if rc != 0:
+        lines.append(f"Career fact freeze: warning: main itself matches no accepted state.\n{text}")
+    return True, lines
+
+
+def career_fact_freeze_merge_precheck(branch: str, repo_root: Optional[Path] = None) -> tuple[bool, List[str]]:
+    """Run ``career_fact_freeze_precheck`` on what merging ``branch`` into main would put on main.
+
+    The candidate is the tree of a trial merge (computed by git without touching any checkout); when the trial
+    merge conflicts, the branch's own tree is judged instead. Inert, with no git call beyond finding the shared
+    git folder, while the freeze is not installed.
+    """
+    root = repo_root or ROOT
+    layout = _career_fact_freeze_layout(root)
+    if layout is None or not layout[2].is_file():
+        return True, []
+    candidate = branch
+    try:
+        trial = _freeze_git(["merge-tree", "--write-tree", "main", branch], layout[1])
+    except (OSError, subprocess.TimeoutExpired):
+        trial = None
+    if trial is not None and trial.returncode == 0:
+        first = trial.stdout.decode("utf-8", "replace").splitlines()[:1]
+        if first and first[0].strip():
+            candidate = first[0].strip()
+    return career_fact_freeze_precheck(candidate, repo_root=root)
+
+
+def career_fact_freeze_working_tree_check(repo_root: Optional[Path] = None) -> tuple[bool, List[str]]:
+    """Refuse when a frozen file is modified, deleted or newly untracked in the primary checkout right now.
+
+    For steps that read working files long after the start-of-merge precheck, such as the graph rebuild after a
+    merge. Inert while the freeze is not installed; passes while it is lifted.
+    """
+    layout = _career_fact_freeze_layout(repo_root or ROOT)
+    if layout is None or not layout[2].is_file():
+        return True, []
+    _common, primary, marker = layout
+    state_dir = _career_fact_freeze_state_dir(marker)
+    check = (state_dir / CAREER_FACT_FREEZE_CHECK) if state_dir is not None else None
+    if state_dir is None or check is None or not check.is_file():
+        return False, ["Career fact freeze: the enforcement marker is present but the installed check is missing."]
+    try:
+        proc = subprocess.run(
+            ["/bin/sh", str(check), "worktree", str(state_dir), str(primary)],
+            cwd=str(primary),
+            shell=False,
+            capture_output=True,
+            timeout=CAREER_FACT_FREEZE_TIMEOUT_S,
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return False, [f"Career fact freeze: the working tree check could not finish ({exc})."]
+    if proc.returncode != 0:
+        text = proc.stderr.decode("utf-8", "replace").strip()
+        return False, [f"Career fact freeze: the primary checkout has uncommitted changes to frozen files.\n{text}"]
+    return True, []
+
+
 def _audit_git_hooks(audit_root: Optional[Path] = None) -> bool:
     """Verifies core.hooksPath and required hook scripts."""
     target_root = audit_root or (CHECKOUT_ROOT if (CHECKOUT_ROOT / ".githooks").is_dir() else ROOT)
     all_healthy = True
     try:
         hooks_path = run_git(["config", "core.hooksPath"], cwd=target_root, check=False).strip()
-        if hooks_path == ".githooks":
+        pinned = _career_fact_freeze_pinned_hooks_path(target_root)
+        if pinned is not None:
+            # The career fact freeze is installed: git must run the hooks folder outside the repo.
+            if hooks_path == pinned:
+                print(f"✅ Git core.hooksPath is pinned to the installed career fact freeze hooks ({pinned}).")
+            else:
+                print(
+                    f"❌ Git core.hooksPath is '{hooks_path}' (expected the pinned '{pinned}'). "
+                    "Fix with: python tools/career_fact_freeze_admin.py install"
+                )
+                all_healthy = False
+        elif hooks_path == ".githooks":
             print("✅ Git core.hooksPath is correctly set to '.githooks'.")
         else:
             print(

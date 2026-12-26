@@ -30,6 +30,8 @@ VALID_VERIFIED_SUPPORT_LEVELS = frozenset(
     {"verified_base_resume", "verified_operator_confirmed"}
 )
 QUARANTINED_SUPPORT_LEVEL = "quarantined_unverified_synthetic"
+NOT_CHECKED_STATUS = "NOT_CHECKED"
+NOT_CHECKED_EXIT_CODE = 3
 
 FORBIDDEN_UNVERIFIED_TOKENS_RE = re.compile(
     r"\b(?:confluent|kafka)\b|"
@@ -148,7 +150,7 @@ def _load_canonical_source_corpus_numbers(repo_root: Path) -> set[str]:
     return nums
 
 
-def audit_fact_provenance(repo_root: Path) -> dict[str, Any]:
+def audit_fact_provenance(repo_root: Path, *, strict: bool = False) -> dict[str, Any]:
     root = repo_root.resolve()
     known_ids, base_rel = _load_canonical_source_ids(root)
     canonical_numbers = _load_canonical_source_corpus_numbers(root)
@@ -348,6 +350,7 @@ def audit_fact_provenance(repo_root: Path) -> dict[str, Any]:
 
     sqlite_provenance: dict[str, Any] = {
         "checked": False,
+        "not_checked_reason": "graph_db_missing",
         "quoted_edge_evidence_count": 0,
         "legacy_approved_by_graph_presence_edges": 0,
         "quarantined_high_confidence_leaks": 0,
@@ -368,7 +371,12 @@ def audit_fact_provenance(repo_root: Path) -> dict[str, Any]:
                 str(r[0])
                 for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()
             }
-            sqlite_provenance["checked"] = True
+            # Only a graph that holds both tables was actually inspected by the queries below.
+            missing_tables = sorted({"graph_nodes", "graph_edges"} - tables)
+            sqlite_provenance["checked"] = not missing_tables
+            sqlite_provenance["not_checked_reason"] = (
+                f"graph_db_missing_tables:{','.join(missing_tables)}" if missing_tables else ""
+            )
             if "edge_evidence" in tables:
                 ev_cols = {str(r[1]) for r in conn.execute("PRAGMA table_info(edge_evidence)").fetchall()}
                 if "quote_sha256" in ev_cols:
@@ -444,13 +452,41 @@ def audit_fact_provenance(repo_root: Path) -> dict[str, Any]:
         finally:
             conn.close()
 
+    sqlite_provenance["db_path"] = str(db_path)
+    unchecked_inputs = [] if sqlite_provenance["checked"] else ["sqlite_provenance"]
+    # The graph DB is gitignored, so a checkout may simply not hold it. That is a missing input, reported
+    # apart from violations so a caller can treat the run as blocked instead of as a code defect.
+    missing_inputs: list[dict[str, str]] = []
+    if unchecked_inputs and sqlite_provenance["not_checked_reason"] == "graph_db_missing":
+        missing_inputs.append({"input": "graph_db", "path": str(db_path), "reason": "graph_db_missing"})
+    elif strict and unchecked_inputs:
+        # The file exists but could not be audited: a defect in an input that is present.
+        violations.append(
+            {
+                "code": "SQLITE_GRAPH_PROVENANCE_NOT_CHECKED",
+                "file": str(db_path.relative_to(root)),
+                "entity_id": "augmented_skills_graph.sqlite",
+                "message": f"Graph provenance was not checked ({sqlite_provenance['not_checked_reason']}).",
+            }
+        )
+
+    if violations:
+        status = "FAIL"
+    elif strict and missing_inputs:
+        # A graph that was never read is not a verified graph: strict mode never reports it as a pass.
+        status = NOT_CHECKED_STATUS
+    else:
+        status = "PASS"
+
     return {
         "schema_version": "agents.fact_graph_provenance_audit.v1",
-        "status": "PASS" if not violations else "FAIL",
+        "status": status,
+        "missing_inputs": missing_inputs,
         "base_resume_source": base_rel,
         "bundle_files_scanned": len(bundle_files),
         "graph_presence_count": graph_presence_count,
         "sqlite_provenance": sqlite_provenance,
+        "unchecked_inputs": unchecked_inputs,
         "counts": {
             "total_bundles": len(bundle_rows),
             "verified_base_resume_bundles": verified_base_bundles,
@@ -514,10 +550,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--repo-root", type=Path, default=Path(__file__).resolve().parents[1])
     parser.add_argument("--report", type=Path, default=None, help="Optional path to write Markdown audit report.")
     parser.add_argument("--json", action="store_true", help="Emit JSON summary to stdout.")
-    parser.add_argument("--strict", action="store_true", help="Fail with exit code 1 on any violation.")
+    parser.add_argument("--strict", action="store_true", help="Exit 1 on any violation, including a graph DB that cannot be audited; exit 3 (NOT_CHECKED) when the graph DB is absent.")
     args = parser.parse_args(argv)
 
-    result = audit_fact_provenance(args.repo_root)
+    result = audit_fact_provenance(args.repo_root, strict=bool(args.strict))
     if args.report is not None:
         args.report.parent.mkdir(parents=True, exist_ok=True)
         args.report.write_text(render_markdown_report(result), encoding="utf-8")
@@ -531,14 +567,16 @@ def main(argv: list[str] | None = None) -> int:
             f"graph_presence={result['graph_presence_count']} "
             f"verified_metrics={result['counts']['verified_base_resume_metrics'] + result['counts']['verified_operator_confirmed_metrics']} "
             f"quarantined_metrics={result['counts']['quarantined_unverified_synthetic_metrics']} "
-            f"violations={result['violation_count']}"
+            f"violations={result['violation_count']} "
+            f"sqlite_checked={result['sqlite_provenance']['checked']}"
         )
         for v in result["violations"][:20]:
             print(f"  - [{v['code']}] {v['file']} :: {v['entity_id']} -> {v['message']}")
 
-    if result["status"] != "PASS":
-        return 1
-    return 0
+    if result["status"] == "PASS":
+        return 0
+    # No violation found but the graph DB is absent: its own exit code, so the caller routes it as blocked.
+    return NOT_CHECKED_EXIT_CODE if result["status"] == NOT_CHECKED_STATUS else 1
 
 
 if __name__ == "__main__":

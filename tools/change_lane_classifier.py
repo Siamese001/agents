@@ -54,6 +54,7 @@ DEFAULT_CHECKER_LOCKED_PATTERNS: tuple[str, ...] = (
     "tools/resume_model_free_preflight_gate.py",
     "ops_scripts/resume_model_free_preflight.py",
     "tools/resume_regression_tests_gate.py",
+    "tools/changed_path_tests_gate.py",
     "config/governance/resume_preflight_new_gate_acknowledgments.json",
     "config/governance/resume_preflight_corrected_check_acknowledgments.json",
     "config/governance/resume_preflight_withdrawn_result_acknowledgments.json",
@@ -316,19 +317,24 @@ def collect_git_changed_paths(
     staged: bool = False,
     base_ref: str = "main",
 ) -> tuple[list[str], int]:
-    """Collect changed file paths and approximate churn LOC from git."""
+    """Collect changed file paths and approximate churn LOC from git.
+
+    A moved file is reported as both of its paths: the path it left is a deletion, and every rule that watches
+    that path must see it. (Git's default lists a move under the new name only.)
+    """
+    git = ["git", "-c", "core.quotePath=false"]
     if staged:
-        cmd = ["git", "diff", "--cached", "--name-only"]
+        cmd = [*git, "diff", "--no-renames", "--cached", "--name-only"]
         stat_cmd = ["git", "diff", "--cached", "--numstat"]
     else:
-        cmd = ["git", "diff", "--name-only", f"{base_ref}...HEAD"]
+        cmd = [*git, "diff", "--no-renames", "--name-only", f"{base_ref}...HEAD"]
         stat_cmd = ["git", "diff", "--numstat", f"{base_ref}...HEAD"]
     res = subprocess.run(cmd, cwd=repo_root, capture_output=True, text=True, shell=False, timeout=15)
     paths = [ln.strip() for ln in res.stdout.splitlines() if ln.strip()] if res.returncode == 0 else []
     if not paths and not staged:
         # Fallback to working tree + staged changes when already on main or single-commit repo.
         fallback = subprocess.run(
-            ["git", "status", "--porcelain"],
+            [*git, "status", "--porcelain"],
             cwd=repo_root,
             capture_output=True,
             text=True,
@@ -339,10 +345,7 @@ def collect_git_changed_paths(
             for line in fallback.stdout.splitlines():
                 if len(line) >= 4:
                     entry = line[3:].strip()
-                    if " -> " in entry:
-                        entry = entry.split(" -> ", 1)[1].strip()
-                    if entry:
-                        paths.append(entry)
+                    paths.extend(part.strip() for part in entry.split(" -> ", 1) if part.strip())
 
     churn_loc = 0
     stat_res = subprocess.run(stat_cmd, cwd=repo_root, capture_output=True, text=True, shell=False, timeout=15)

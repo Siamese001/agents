@@ -338,6 +338,20 @@ def test_nothing_else_calls_the_command_or_names_its_decisions_file() -> None:
     own = {REPO_ROOT / "ops_scripts/resume_voice_signoff.py"}
     package = REPO_ROOT / "resume_graph_engine/src/apps_rg/runtime/operator_voice_signoff"
     marks = ("operator_voice_signoff", "resume_voice_signoff", rules.DECISIONS_SCHEMA)
+    # The assurance agents' catalogs (which agent owns each production file, and which test files its preflight runs) and the
+    # merge stage that lists the test files it runs.
+    catalogs = {
+        "tools/resume_regression_tests_gate.py",
+        "tools/prompt_scope_isolation.py",
+        "tools/run_sidecar.py",
+        "tools/validate_sidecar_separation.py",
+        "automations/prompts/agents_domain_synthesis_pipelines_agent.md",
+    }
+    listed_paths = (
+        "ops_scripts/resume_voice_signoff.py",
+        "resume_graph_engine/tests/unit/apps_rg/runtime/test_operator_voice_signoff.py",
+        "resume_graph_engine/tests/end_to_end/test_operator_voice_signoff_e2e.py",
+    )
     found = []
     roots = ("agents", "apps_eval", "apps_model_telemetry", "apps_research", "outreach_engine", "resume_engine", "resume_graph_engine", "infrastructure", "ops_scripts", "scripts", "tools", "automations", ".githooks")
     for root in roots:
@@ -347,7 +361,13 @@ def test_nothing_else_calls_the_command_or_names_its_decisions_file() -> None:
             relative = path.relative_to(REPO_ROOT)
             if path in own or package in path.parents or {"tests", "artifacts", "__pycache__", ".pytest_cache"} & set(relative.parts):
                 continue
-            if any(mark in path.read_text(encoding="utf-8", errors="replace") for mark in marks):
+            text = path.read_text(encoding="utf-8", errors="replace")
+            if relative.as_posix() in catalogs:
+                # An ownership or check list may name the command and its two test files by path; it still may not import, call or
+                # name anything else of it, and never its decisions file.
+                for listed in listed_paths:
+                    text = text.replace(listed, "")
+            if any(mark in text for mark in marks):
                 found.append(str(relative))
     assert found == []
 

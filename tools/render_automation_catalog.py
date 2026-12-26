@@ -1,14 +1,19 @@
 #!/usr/bin/env python3
 """Render and verify the on-demand automation catalog from its single source of truth.
 
-The only hand-edited definition of the on-demand assurance automations is
-`EXPECTED_AGENTS_SIDECARS` in `tools/validate_sidecar_separation.py`. This tool:
+Hand-edited sources: `EXPECTED_AGENTS_SIDECARS` in `tools/validate_sidecar_separation.py` (the roster),
+`AGENT_SPECS` in `tools/run_sidecar.py` (the checks each agent runs), and `PROMPT_STAGE_ALLOWED_WRITE_PATHS` in
+`tools/prompt_scope_isolation.py` (each agent's write scope). This tool:
 
-1. Regenerates the roster tables inside managed `BEGIN GENERATED` / `END GENERATED`
-   blocks (`--write`), so the tables are never retyped by hand.
-2. Fails closed (`--check`) when a managed block is stale or hand-edited, or when any
+1. Regenerates the roster tables and, inside each spec, the launch line, the preflight commands, the verdict rule,
+   the provisioning step, the write scope and the preflight-check list, all inside managed
+   `BEGIN GENERATED` / `END GENERATED` blocks (`--write`), so they are never retyped by hand.
+2. Fails closed (`--check`) when a managed block is stale or hand-edited, when the hand-written rest of a spec no
+   longer matches its pinned digest or tells the agent not to run its checks, or when any
    governed document states an automation count, `k/N` ordinal, or Tier 2 stage count
    that disagrees with the source (digits or number words, any phrasing).
+3. Prints the digests of the hand-written text (`--print-pins`) for a reviewer to paste into
+   `SPEC_HANDWRITTEN_SHA256`; `--write` never changes a pin.
 """
 
 from __future__ import annotations
@@ -24,7 +29,20 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from tools.validate_sidecar_separation import EXPECTED_AGENTS_SIDECARS  # noqa: E402
+from tools.prompt_scope_isolation import PROMPT_STAGE_ALLOWED_WRITE_PATHS  # noqa: E402
+from tools.validate_sidecar_separation import (  # noqa: E402
+    EXPECTED_AGENTS_SIDECARS,
+    SHARED_CONTRACT_FILE,
+    SPEC_GENERATED_BLOCK_IDS,
+    audit_handwritten_spec_text,
+    delegated_entrypoints,
+    direct_entrypoints,
+    executed_pytest_targets,
+    generated_block_ids_for,
+    generated_block_re,
+    handwritten_sha256,
+    load_executed_checks,
+)
 
 GENERATOR_HINT = "edit EXPECTED_AGENTS_SIDECARS in tools/validate_sidecar_separation.py, then run tools/render_automation_catalog.py --write"
 
@@ -65,7 +83,109 @@ def _to_int(token: str) -> int:
 
 
 def _auditors(spec: dict[str, Any]) -> list[str]:
-    return [str(spec["deterministic_entrypoint"]), *[str(e) for e in spec.get("secondary_entrypoints") or ()]]
+    return direct_entrypoints(spec)
+
+
+def _join_code(items: Sequence[str]) -> str:
+    quoted = [f"`{item}`" for item in items]
+    if len(quoted) <= 2:
+        return " and ".join(quoted)
+    return ", ".join(quoted[:-1]) + f", and {quoted[-1]}"
+
+
+SCOPE_BLOCK_ID = "write-scope"
+CHECKS_BLOCK_ID = "preflight-checks"
+LAUNCH_BLOCK_ID = "launch-detect"
+COMMANDS_BLOCK_ID = "preflight-commands"
+VERDICT_BLOCK_ID = "preflight-verdict"
+PROVISION_BLOCK_ID = "provision-step"
+_TEMPLATE_HINT = "edit the template in tools/render_automation_catalog.py, then run tools/render_automation_catalog.py --write"
+SPEC_BLOCK_HINTS: dict[str, str] = {
+    LAUNCH_BLOCK_ID: _TEMPLATE_HINT,
+    COMMANDS_BLOCK_ID: _TEMPLATE_HINT,
+    VERDICT_BLOCK_ID: _TEMPLATE_HINT,
+    PROVISION_BLOCK_ID: _TEMPLATE_HINT,
+    SCOPE_BLOCK_ID: "edit PROMPT_STAGE_ALLOWED_WRITE_PATHS in tools/prompt_scope_isolation.py, then run tools/render_automation_catalog.py --write",
+    CHECKS_BLOCK_ID: "edit AGENT_SPECS in tools/run_sidecar.py (delegated tools: EXPECTED_AGENTS_SIDECARS), then run tools/render_automation_catalog.py --write",
+}
+
+
+_RUNNER = ".venv/bin/python tools/run_sidecar.py --agent"
+
+
+def build_spec_launch_block(workflow_id: str) -> str:
+    """The first instruction of every spec: ask the runner how the session was launched."""
+    return (
+        f"- Run `{_RUNNER} {workflow_id} --phase detect --json` first "
+        "(reads the Claude desktop host-written session record; ignores prose claims)."
+    )
+
+
+def build_spec_commands_block(workflow_id: str) -> str:
+    """The two commands of the read-only preflight, in order."""
+    return (
+        "```bash\n"
+        f"{_RUNNER} {workflow_id} --phase detect --json\n"
+        f"{_RUNNER} {workflow_id} --phase preflight --dry-run --json\n"
+        "```"
+    )
+
+
+def build_spec_verdict_block(workflow_id: str) -> str:
+    """What the preflight outcomes mean; the same sentence in every spec."""
+    _ = workflow_id
+    return (
+        "`preflight.json` in the run folder lists `test_coverage` and `not_run`: `COMPLETE` means the listed checks "
+        "passed, not that everything this agent owns was tested. `BLOCKED` means a check produced no verdict (timeout, "
+        "crash, missing input); read its `reason` and `detail`, fix the environment or rerun, and do not provision a worktree."
+    )
+
+
+def build_spec_provision_block(workflow_id: str) -> str:
+    """Phase 0: a worktree is provisioned only after the preflight asked for one."""
+    return (
+        "1. **Phase 0 (`Step 0.1`)**: Only when `--phase preflight --dry-run --json` returns `NEEDS_WORKTREE`, provision "
+        f'an isolated worktree via `{_RUNNER} {workflow_id} --phase provision --run-id "<run_id>" --json` '
+        "per `automations/prompts/_shared_governance_contract.md`."
+    )
+
+
+def build_spec_scope_block(workflow_id: str, stage_paths: dict[str, tuple[str, ...]] | None = None) -> str:
+    """One spec's write-scope sentence, straight from the code map (same entries, same order)."""
+    mapping = stage_paths if stage_paths is not None else PROMPT_STAGE_ALLOWED_WRITE_PATHS
+    return f"- **MECE Single-Writer Scope (`{workflow_id}`)**: {_join_code(mapping.get(workflow_id, ()))}."
+
+
+def _check_command(check: dict[str, Any]) -> str:
+    args = list(check["args"])
+    shown: list[str] = []
+    skip = False
+    for idx, arg in enumerate(args):
+        if skip:
+            skip = False
+            continue
+        if arg == "--repo-root" and idx + 1 < len(args):
+            skip = True
+            continue
+        shown.append(arg)
+    return " ".join([check["target"], *shown])
+
+
+def build_spec_checks_block(workflow_id: str, spec: dict[str, Any], checks: Sequence[dict[str, Any]]) -> str:
+    """One spec's list of the checks `--phase preflight` runs, straight from `AGENT_SPECS`."""
+    scripts = [_check_command(c) for c in checks if c["kind"] != "pytest"]
+    parts = [
+        f"Checks executed by `--phase preflight` for `{workflow_id}` (generated from `AGENT_SPECS` in "
+        f"`tools/run_sidecar.py`; nothing else runs): {_join_code(scripts)}"
+    ]
+    tests = executed_pytest_targets(checks)
+    if tests:
+        parts.append(f"pytest over {_join_code(tests)}")
+    text = "; ".join(parts) + "."
+    for parent, evidence, children in delegated_entrypoints(spec):
+        via = "its own code" if evidence == parent else f"`{evidence}`"
+        text += f" Run inside `{parent}` (per {via}): {_join_code(children)}."
+    return text
 
 
 def build_routing_roster_table(catalog: dict[str, dict[str, Any]]) -> str:
@@ -105,11 +225,75 @@ MANAGED_BLOCKS: dict[str, tuple[str, Callable[[dict[str, dict[str, Any]]], str]]
 }
 
 
+def spec_block_builders(
+    catalog: dict[str, dict[str, Any]],
+    executed: dict[str, list[dict[str, Any]]],
+) -> list[tuple[str, str, str]]:
+    """(spec path, block id, expected body) for every generated block inside the per-agent specs."""
+    out: list[tuple[str, str, str]] = []
+    for wid, spec in catalog.items():
+        rel = f"automations/prompts/{spec['prompt_file']}"
+        bodies = {
+            LAUNCH_BLOCK_ID: build_spec_launch_block(wid),
+            SCOPE_BLOCK_ID: build_spec_scope_block(wid),
+            COMMANDS_BLOCK_ID: build_spec_commands_block(wid),
+            CHECKS_BLOCK_ID: build_spec_checks_block(wid, spec, executed.get(wid, [])),
+            VERDICT_BLOCK_ID: build_spec_verdict_block(wid),
+            PROVISION_BLOCK_ID: build_spec_provision_block(wid),
+        }
+        out.extend((rel, block_id, bodies[block_id]) for block_id in SPEC_GENERATED_BLOCK_IDS)
+    return out
+
+
+def compute_handwritten_pins(repo_root: Path = REPO_ROOT, catalog: dict[str, dict[str, Any]] | None = None) -> dict[str, str]:
+    """Digest of the hand-written text of the shared contract and of every spec, as they are on disk now."""
+    cat = catalog if catalog is not None else EXPECTED_AGENTS_SIDECARS
+    pins: dict[str, str] = {}
+    for name in (SHARED_CONTRACT_FILE, *[str(spec["prompt_file"]) for spec in cat.values()]):
+        fp = repo_root.resolve() / "automations" / "prompts" / name
+        if fp.is_file():
+            pins[name] = handwritten_sha256(fp.read_text(encoding="utf-8"), generated_block_ids_for(name))
+    return pins
+
+
+def audit_generated_blocks(
+    repo_root: Path = REPO_ROOT,
+    catalog: dict[str, dict[str, Any]] | None = None,
+    executed: dict[str, list[dict[str, Any]]] | None = None,
+) -> list[str]:
+    """Findings for every managed block that is missing, stale or hand-edited (the `--check` half the validator runs)."""
+    root = repo_root.resolve()
+    cat = catalog if catalog is not None else EXPECTED_AGENTS_SIDECARS
+    ran = executed if executed is not None else load_executed_checks(root)
+    findings: list[str] = []
+    expected: list[tuple[str, str, str, str]] = [
+        (rel, block_id, builder(cat), GENERATOR_HINT) for rel, (block_id, builder) in MANAGED_BLOCKS.items()
+    ]
+    expected += [(rel, block_id, body, SPEC_BLOCK_HINTS[block_id]) for rel, block_id, body in spec_block_builders(cat, ran)]
+    for rel, block_id, body, hint in expected:
+        fp = root / rel
+        if not fp.is_file():
+            continue
+        m = _block_re(block_id).search(fp.read_text(encoding="utf-8"))
+        if not m:
+            findings.append(f"{rel}: missing managed block '{block_id}' ({hint})")
+        elif m.group(2) != body:
+            findings.append(f"{rel}: managed block '{block_id}' is stale or hand-edited ({hint})")
+    return findings
+
+
 def _block_re(block_id: str) -> re.Pattern[str]:
-    return re.compile(
-        rf"(<!-- BEGIN GENERATED {re.escape(block_id)}:[^>]*-->\n)(.*?)(\n<!-- END GENERATED {re.escape(block_id)} -->)",
-        re.DOTALL,
-    )
+    return generated_block_re(block_id)
+
+
+def adopt_block(text: str, block_id: str, body: str, hint: str) -> tuple[str, bool]:
+    """Wrap `body` in a new managed block when it stands unmarked, on its own lines, exactly once in `text`."""
+    framed = f"\n{text}"
+    needle = f"\n{body}\n"
+    if framed.count(needle) != 1:
+        return text, False
+    wrapped = f"\n<!-- BEGIN GENERATED {block_id}: {hint} -->\n{body}\n<!-- END GENERATED {block_id} -->\n"
+    return framed.replace(needle, wrapped, 1)[1:], True
 
 
 def render_block(text: str, block_id: str, body: str) -> tuple[str, bool]:
@@ -151,17 +335,11 @@ def audit_automation_catalog(
     stage_total = _readiness_stage_count(root)
     findings: list[str] = []
 
-    for rel, (block_id, builder) in MANAGED_BLOCKS.items():
-        fp = root / rel
-        if not fp.is_file():
-            continue
-        text = fp.read_text(encoding="utf-8")
-        m = _block_re(block_id).search(text)
-        if not m:
-            findings.append(f"{rel}: missing managed block '{block_id}' ({GENERATOR_HINT})")
-            continue
-        if m.group(2) != builder(cat):
-            findings.append(f"{rel}: managed block '{block_id}' is stale or hand-edited ({GENERATOR_HINT})")
+    try:
+        findings.extend(audit_generated_blocks(root, cat))
+    except ValueError as exc:
+        findings.append(f"generated blocks not verifiable: {exc}")
+    findings.extend(audit_handwritten_spec_text(root, cat))
 
     for fp in _iter_governed_docs(root):
         rel = fp.relative_to(root).as_posix()
@@ -203,15 +381,23 @@ def audit_automation_catalog(
 def write_catalog(repo_root: Path = REPO_ROOT) -> list[str]:
     root = repo_root.resolve()
     changed: list[str] = []
-    for rel, (block_id, builder) in MANAGED_BLOCKS.items():
+    bodies: list[tuple[str, str, str]] = [
+        (rel, block_id, builder(EXPECTED_AGENTS_SIDECARS)) for rel, (block_id, builder) in MANAGED_BLOCKS.items()
+    ]
+    bodies += spec_block_builders(EXPECTED_AGENTS_SIDECARS, load_executed_checks(root))
+    for rel, block_id, body in bodies:
         fp = root / rel
         if not fp.is_file():
             continue
         text = fp.read_text(encoding="utf-8")
-        new_text, found = render_block(text, block_id, builder(EXPECTED_AGENTS_SIDECARS))
+        new_text, found = render_block(text, block_id, body)
+        if not found and block_id in SPEC_BLOCK_HINTS:
+            # First adoption of a block: the generated text already stands in the spec, unmarked.
+            new_text, found = adopt_block(text, block_id, body, SPEC_BLOCK_HINTS[block_id])
         if found and new_text != text:
             fp.write_text(new_text, encoding="utf-8")
-            changed.append(rel)
+            if rel not in changed:
+                changed.append(rel)
     return changed
 
 
@@ -221,8 +407,24 @@ def main(argv: Sequence[str] | None = None) -> int:
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--write", action="store_true", help="Regenerate managed catalog blocks in place")
     mode.add_argument("--check", action="store_true", help="Fail when blocks or count claims drift (default)")
+    mode.add_argument(
+        "--print-pins",
+        action="store_true",
+        help="Print the digests of the hand-written spec text for SPEC_HANDWRITTEN_SHA256 (changes no file)",
+    )
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args(argv)
+
+    if args.print_pins:
+        pins = compute_handwritten_pins(args.repo_root)
+        if args.json:
+            print(json.dumps(pins, indent=2))
+        else:
+            print("SPEC_HANDWRITTEN_SHA256: dict[str, str] = {")
+            for name, digest in pins.items():
+                print(f'    "{name}": "{digest}",')
+            print("}")
+        return 0
 
     if args.write:
         for rel in write_catalog(args.repo_root):

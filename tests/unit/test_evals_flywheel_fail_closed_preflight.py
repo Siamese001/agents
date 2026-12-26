@@ -1,7 +1,12 @@
 """Counterfactual rigor tests for Agent 5 (Fail-Closed Judge Drift, Flywheel Pending Exit, Grounding Tier & Coverage)."""
 from __future__ import annotations
 
+import importlib.util
+import sqlite3
+import sys
 from pathlib import Path
+
+import pytest
 
 from agents.eval_flywheel_cli import register_eval_flywheel_subparser, run_eval_flywheel
 from ops_scripts.run_ide_judge_drift import main as run_ide_judge_drift_main
@@ -15,6 +20,61 @@ from tools.eval_shield_core.domain_eval_checks import (
 from tools.run_eval_flywheel_cycle import run_eval_flywheel_cycle
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
+_REAL_STATE_DIRS = (REPO_ROOT / "artifacts", REPO_ROOT / "data" / "eval" / "triage")
+
+
+@pytest.fixture
+def real_store_opens(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """Record every SQLite open that lands in the repository's real learning/governance state."""
+    opened: list[str] = []
+    original_connect = sqlite3.connect
+
+    def _recording_connect(database: object, *args: object, **kwargs: object) -> sqlite3.Connection:
+        target = Path(str(database)).resolve() if str(database) != ":memory:" else None
+        if target is not None and any(target.is_relative_to(d) for d in _REAL_STATE_DIRS):
+            opened.append(target.as_posix())
+        return original_connect(database, *args, **kwargs)
+
+    monkeypatch.setattr(sqlite3, "connect", _recording_connect)
+    return opened
+
+
+def _stub_defined_in_a_test_file() -> tuple[bool, str]:
+    return True, "stub"
+
+
+def test_unmocked_guard_ignores_collected_test_modules_but_still_catches_stubs(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A test file living inside a protected package is not a stub; a patched production function is."""
+    import apps_eval.online_grader as production_module
+
+    assert verify_unmocked_runtime_environment() == (True, "unmocked_runtime_verified")
+
+    # Same shape pytest creates when it collects apps_eval/tests/test_*.py next to this file.
+    pkg_dir = tmp_path / "apps_eval" / "tests"
+    pkg_dir.mkdir(parents=True)
+    (pkg_dir / "__init__.py").write_text("", encoding="utf-8")
+    test_file = pkg_dir / "test_collected_probe.py"
+    test_file.write_text("def test_probe() -> None:\n    assert True\n", encoding="utf-8")
+    for mod_name, mod_path in (
+        ("apps_eval.tests_probe_pkg", pkg_dir / "__init__.py"),
+        ("apps_eval.tests_probe_pkg.test_collected_probe", test_file),
+    ):
+        spec = importlib.util.spec_from_file_location(mod_name, mod_path)
+        assert spec is not None and spec.loader is not None
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        monkeypatch.setitem(sys.modules, mod_name, module)
+
+    ok_with_test_module, msg = verify_unmocked_runtime_environment()
+    assert ok_with_test_module is True, msg
+
+    # The guard must keep failing closed when production code really is stubbed from a test file.
+    monkeypatch.setattr(production_module, "backfill_online_grades", _stub_defined_in_a_test_file)
+    ok_stubbed, stub_msg = verify_unmocked_runtime_environment()
+    assert ok_stubbed is False
+    assert "apps_eval.online_grader.backfill_online_grades" in stub_msg
 
 
 def test_ide_judge_drift_require_sealed_receipt_fails_closed_when_unsealed() -> None:
@@ -27,11 +87,13 @@ def test_ide_judge_drift_require_sealed_receipt_fails_closed_when_unsealed() -> 
         assert run_ide_judge_drift_main(["--check-preflight", "--require-sealed-receipt"]) == 3
 
 
-def test_flywheel_cycle_fail_on_pending_action_and_construct_validity(tmp_path: Path) -> None:
+def test_flywheel_cycle_fail_on_pending_action_and_construct_validity(
+    tmp_path: Path, real_store_opens: list[str]
+) -> None:
     assert callable(register_eval_flywheel_subparser)
     assert callable(run_eval_flywheel)
-    ok_env, _ = verify_unmocked_runtime_environment()
-    assert ok_env is True
+    ok_env, env_msg = verify_unmocked_runtime_environment()
+    assert ok_env is True, env_msg
     assert callable(check_resume_graph_engine_domain)
     assert callable(check_outreach_engine_domain)
     assert callable(check_apps_research_domain)
@@ -53,6 +115,7 @@ def test_flywheel_cycle_fail_on_pending_action_and_construct_validity(tmp_path: 
     )
     assert code == 0
     assert receipt["auto_apply_dispatch"]["pending_hitl_count"] == 0
+    assert real_store_opens == []
 
 
 def test_flywheel_sandbox_isolates_custom_source_root_from_repo_triage_and_preserves_canonical(
@@ -111,7 +174,7 @@ def test_flywheel_sandbox_isolates_custom_source_root_from_repo_triage_and_prese
 
 
 def test_flywheel_sandbox_preserves_verified_watermarks_and_reopens_post_watermark_regressions(
-    tmp_path: Path,
+    tmp_path: Path, real_store_opens: list[str]
 ) -> None:
     """Sandbox mode must snapshot source remediation_queue.sqlite so VERIFIED watermarks hold while newer regressions reopen."""
     from agents.observability.trace_collector import RunTraceCollector, build_run_trace
@@ -143,6 +206,8 @@ def test_flywheel_sandbox_preserves_verified_watermarks_and_reopens_post_waterma
         output_root=src,
         sandbox=False,
         fail_on_pending_action=True,
+        # A live (non-sandbox) cycle defaults to the repository's real learning ledger; keep it in tmp.
+        ledger_db_path=src / "learning_ledger.sqlite",
     )
     assert code_init == 3
 
@@ -194,3 +259,4 @@ def test_flywheel_sandbox_preserves_verified_watermarks_and_reopens_post_waterma
     )
     assert code_reopen == 3
     assert rec_reopen["auto_apply_dispatch"]["pending_hitl_count"] == 1
+    assert real_store_opens == []
