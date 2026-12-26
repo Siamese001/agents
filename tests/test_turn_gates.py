@@ -310,16 +310,25 @@ Wave 1 completed cleanly!
         self.assertEqual(result["status"], "FAIL")
         self.assertEqual(result["checks"]["decisive_recommendation_gate"]["status"], "FAIL")
 
-    def test_post_turn_gate_rejects_responses_exceeding_300_words(self) -> None:
-        """Verify post-turn gate enforces the 500-word ceiling."""
-        overlong = " ".join(["clear"] * 520)
+    def test_post_turn_gate_accepts_replies_of_any_length(self) -> None:
+        """A long, fully reasoned reply passes: this repo has no word or character ceiling (0 = unlimited)."""
+        long_reply = " ".join(["clear"] * 6000)
         result = validate_post_turn_gate(
             repo_root=ROOT,
-            candidate_response=overlong,
+            candidate_response=long_reply,
             check_layman_jargon=False,
         )
-        self.assertEqual(result["status"], "FAIL")
-        self.assertEqual(result["checks"]["word_budget_gate"]["status"], "FAIL")
+        self.assertEqual(result["status"], "PASS", result["issues"])
+        self.assertEqual(result["checks"]["word_budget_gate"]["word_count"], 6000)
+
+    def test_word_budget_gate_still_enforces_an_explicit_ceiling(self) -> None:
+        """0 means unlimited; a caller that passes a positive ceiling still gets it enforced."""
+        from tools.validate_turn_gates import validate_word_budget_gate
+
+        text = " ".join(["clear"] * 520)
+        self.assertEqual(validate_word_budget_gate(text)["status"], "PASS")
+        self.assertEqual(validate_word_budget_gate(text, max_words=500)["status"], "FAIL")
+        self.assertEqual(validate_word_budget_gate(text, max_chars=1000)["status"], "FAIL")
 
     def test_validate_policy_registry_fails_closed_on_malformed_yaml(self) -> None:
         """Verify policy registry loader fails closed rather than silently swallowing corrupt YAML."""

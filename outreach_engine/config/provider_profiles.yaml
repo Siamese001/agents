@@ -74,8 +74,8 @@ profiles:
     provider_class: host_cli
     transport: claude_cli
     model: claude-sonnet-5-6
-    reasoning_effort: medium
-    thinking_budget_tokens: 2048
+    reasoning_effort: high
+    thinking_budget_tokens: 16384
     max_output_tokens: 4096
     advisory_only: false
     proof_eligible: false
@@ -89,8 +89,8 @@ profiles:
     provider_class: host_cli
     transport: claude_cli
     model: claude-sonnet-5-6
-    reasoning_effort: medium
-    thinking_budget_tokens: 2048
+    reasoning_effort: high
+    thinking_budget_tokens: 16384
     max_output_tokens: 4096
     advisory_only: false
     proof_eligible: false

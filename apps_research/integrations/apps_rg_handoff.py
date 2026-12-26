@@ -45,6 +45,7 @@ from apps_research.types.apps_rg_targeting_brief_contract import (
     validate_targeting_brief_text,
 )
 from apps_research.integrations.provider_gateway import (
+    DEFAULT_IDE_CLI_TIMEOUT_S,
     GATEWAY_ID,
     PROVIDER_RECEIPT_SCHEMA,
     AppsResearchProviderGatewayError,
@@ -430,7 +431,7 @@ def build_apps_rg_targeting_brief_x2_prompt(
 class _AppsRgTargetingBriefJudge:
     """The X2 briefing-contract judge: the pinned apps_rg handoff judge on the keyless headless OpenAI CLI."""
 
-    def __init__(self, *, model: str, timeout: float = 120.0, usage_artifact_dir: Path | None = None) -> None:
+    def __init__(self, *, model: str, timeout: float = DEFAULT_IDE_CLI_TIMEOUT_S, usage_artifact_dir: Path | None = None) -> None:
         self._model = model
         self._timeout = timeout
         self._usage_artifact_dir = usage_artifact_dir
@@ -573,7 +574,6 @@ def run_apps_rg_handoff_x2_judge(
     }
     resolved_judge = judge or _AppsRgTargetingBriefJudge(
         model=APPS_RG_HANDOFF_JUDGE_MODEL,
-        timeout=120.0,
         usage_artifact_dir=usage_artifact_dir,
     )
     response = None

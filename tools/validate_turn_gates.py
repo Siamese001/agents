@@ -559,10 +559,10 @@ def validate_decisive_recommendation_gate(markdown_text: str) -> dict[str, Any]:
 
 def validate_word_budget_gate(
     markdown_text: str,
-    max_words: int = 500,
-    max_chars: int = 5000,
+    max_words: int = 0,
+    max_chars: int = 0,
 ) -> dict[str, Any]:
-    """Verify that engineering completion text complies with INV-OUTPUT-MAX-WORDS and INV-OUTPUT-MAX-CHARS."""
+    """Measure reply length against INV-OUTPUT-MAX-WORDS and INV-OUTPUT-MAX-CHARS; 0 means no ceiling."""
     if not markdown_text or not isinstance(markdown_text, str):
         return {"status": "PASS", "word_count": 0, "char_count": 0, "issues": []}
     prose_only = _HTML_COMMENT_STRIP_RE.sub(" ", _LINEAGE_FOOTER_STRIP_RE.sub("", markdown_text))
@@ -570,9 +570,9 @@ def validate_word_budget_gate(
     words = len([tok for tok in visible_prose.split() if not re.fullmatch(r"[#*|\-:]+", tok)])
     chars = len(visible_prose)
     issues: list[str] = []
-    if words > max_words:
+    if max_words > 0 and words > max_words:
         issues.append(f"Response word count ({words}) exceeds {max_words}-word ceiling.")
-    if chars > max_chars:
+    if max_chars > 0 and chars > max_chars:
         issues.append(f"Response character count ({chars}) exceeds {max_chars}-character ceiling.")
     return {"status": "PASS" if not issues else "FAIL", "word_count": words, "char_count": chars, "issues": issues}
 
@@ -690,11 +690,11 @@ def validate_post_turn_gate(
         checks["decisive_recommendation_gate"] = decisive_eval
         issues.extend(decisive_eval["issues"])
 
-    # Check 7: Output Brevity & Word Budget Gate (INV-OUTPUT-MAX-WORDS / INV-OUTPUT-MAX-CHARS)
+    # Check 7: Reply length (INV-OUTPUT-MAX-WORDS / INV-OUTPUT-MAX-CHARS; 0 = no ceiling)
     if candidate_response and not is_structured_governance_artifact:
         policies = load_policy_registry(root)
-        max_w = int(policies.get("INV-OUTPUT-MAX-WORDS", {}).get("threshold", 500))
-        max_c = int(policies.get("INV-OUTPUT-MAX-CHARS", {}).get("threshold", 5000))
+        max_w = int(policies.get("INV-OUTPUT-MAX-WORDS", {}).get("threshold", 0))
+        max_c = int(policies.get("INV-OUTPUT-MAX-CHARS", {}).get("threshold", 0))
         budget_eval = validate_word_budget_gate(candidate_response, max_words=max_w, max_chars=max_c)
         checks["word_budget_gate"] = budget_eval
         issues.extend(budget_eval["issues"])

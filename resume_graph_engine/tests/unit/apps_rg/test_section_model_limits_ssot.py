@@ -29,12 +29,12 @@ def test_generation_profiles_have_no_default_model() -> None:
 
 def test_explicit_section_effort_map() -> None:
     expected = {
-        "competencies": "medium",
-        "slalom_bullets": "medium",
-        "unify_bullets": "medium",
-        "ibm_bullets": "medium",
-        "insurtech_bullets": "medium",
-        "headline": "medium",
+        "competencies": "high",
+        "slalom_bullets": "high",
+        "unify_bullets": "high",
+        "ibm_bullets": "high",
+        "insurtech_bullets": "high",
+        "headline": "high",
         "executive_summary": "high",
         "slalom_narrative": "high",
         "unify_narrative": "high",

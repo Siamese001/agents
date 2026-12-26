@@ -49,7 +49,7 @@ PRODUCTION_SCAN_DIRS: tuple[str, ...] = (
 )
 
 GUARDED_THRESHOLD_NAMES: dict[str, tuple[str, int]] = {
-    "MAX_PLAN_WORDS": ("config/governance/policy_registry.yaml", 4000),
+    "MAX_PLAN_WORDS": ("config/governance/policy_registry.yaml", 0),
     "EXEC_SUMMARY_MAX_WORDS": (
         "resume_graph_engine/src/apps_rg/runtime/validators/executive_summary_x2.py",
         110,

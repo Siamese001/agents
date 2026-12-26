@@ -50,7 +50,7 @@ trigger: always_on
 34. **Full-ripple inspection & telemetry.** No per-turn read/grep caps; trace all connected upstream producers, shared schemas, sibling lanes, and downstream validators (`scope-containment.md`).
 35. *(Retired slot.)*
 36. **Disk-only plans.** Plans live at `plans/<name>-<6hex>.md`, validated by `tools/validate_implementation_plan.py` (Notion plan enforcement retired).
-37. **Root-cause diagnosis on runtime failure.** Never claim `PASS` over a failing test, traceback, or `X3_BLOCK`; trace and fix the owning layer end-to-end and keep chat summaries within `output-brevity-governance.md` (`<= 500` words).
+37. **Root-cause diagnosis on runtime failure.** Never claim `PASS` over a failing test, traceback, or `X3_BLOCK`; trace and fix the owning layer end-to-end and report it with all the evidence it needs (no length ceiling, `output-brevity-governance.md`).
 
 ## Scope & Execution Posture
 

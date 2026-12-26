@@ -231,7 +231,7 @@ class OutreachProviderGateway:
         if not requested_effort:
             return pin.reasoning_effort or "low"
         eff = str(requested_effort).strip().lower()
-        return eff if eff in {"low", "medium"} else (pin.reasoning_effort or "low")
+        return eff if eff in {"low", "medium", "high", "xhigh"} else (pin.reasoning_effort or "low")
 
     def verify_x1d_judge_orthogonality(
         self, drafter_family: str, judge_lane: str = "x1d_proof_judge_primary"

@@ -355,7 +355,7 @@ class TestExecutiveVoiceRepairAgent(unittest.TestCase):
         self.assertEqual(openai_cli_calls[0]["model"], slot2.model)
         self.assertFalse(str(openai_cli_calls[0]["model"]).startswith("claude"))
         self.assertEqual(draft, {"repaired_text": "New draft."})
-        self.assertEqual(claude_calls, [{"model": DEFAULT_REPAIR_MODEL, "effort": "medium"}])
+        self.assertEqual(claude_calls, [{"model": DEFAULT_REPAIR_MODEL, "effort": "high"}])
         self.assertTrue(DEFAULT_REPAIR_MODEL.startswith("claude-"))
 
     def test_auditor_refuses_a_claude_slot_two_without_calling_openai_cli(self) -> None:

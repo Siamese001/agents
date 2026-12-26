@@ -282,13 +282,15 @@ def run_smoke(
 
         if not quiet:
             print(f"[run_e2e_authoritative_smoke] Executing: {' '.join(cmd)}")
+        from agents._cli_helpers import LIVE_E2E_TIMEOUT_S
+
         proc = subprocess.run(
             cmd,
             cwd=str(root),
             capture_output=True,
             text=True,
             shell=False,
-            timeout=900 if live_resume else 180,
+            timeout=LIVE_E2E_TIMEOUT_S if live_resume else 180,
         )
 
         if proc.returncode != 0:

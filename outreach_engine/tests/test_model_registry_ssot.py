@@ -33,15 +33,15 @@ def test_model_registry_role_lookups() -> None:
     assert pin.transport == "claude_cli"
     assert pin.backup_provider == ""
     assert pin.backup_model == ""
-    assert pin.reasoning_effort == "medium"
-    assert pin.thinking_budget_tokens == 2048
+    assert pin.reasoning_effort == "high"
+    assert pin.thinking_budget_tokens == 16384
     assert pin.proof_eligible is False
 
     # Convenience accessors
     assert OutreachModelRegistry.get_model_for_role("executive_outreach_generator") == "claude-sonnet-5-6"
     assert OutreachModelRegistry.get_provider_for_role("executive_outreach_generator") == "anthropic"
-    assert OutreachModelRegistry.get_effort_for_role("executive_outreach_generator") == "medium"
-    assert OutreachModelRegistry.get_thinking_budget_for_role("executive_outreach_generator") == 2048
+    assert OutreachModelRegistry.get_effort_for_role("executive_outreach_generator") == "high"
+    assert OutreachModelRegistry.get_thinking_budget_for_role("executive_outreach_generator") == 16384
 
     # apps_research owns and executes the research lanes, so outreach keeps no copy of their pins.
     for research_role in ("company_brief_generation", "handoff_judge"):

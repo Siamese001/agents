@@ -78,7 +78,7 @@ def test_provider_and_judge_profiles_are_the_only_requested_pin_sources() -> Non
     approved_drafting_model_label(generation.model)
     assert (generation.provider_key, generation.provider) == (GENERATION_PROVIDER, GENERATION_PROVIDER)
     assert GENERATION_PROVIDER == "claude_cli"
-    assert generation.reasoning_effort == "medium"
+    assert generation.reasoning_effort == "high"
     assert generation.pairing_role == ""
 
     assert handoff.role == "apps_rg_handoff_judge"

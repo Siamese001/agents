@@ -204,7 +204,7 @@ def test_provider_gateway_model_pins_and_judge_orthogonality() -> None:
     assert drafter_pin.transport == "claude_cli"
     assert drafter_pin.backup_model == ""
     assert drafter_pin.backup_provider == ""
-    assert drafter_pin.thinking_budget_tokens == 2048
+    assert drafter_pin.thinking_budget_tokens == 16384
 
     # Advisory rubric panel on the OpenAI CLI (advisory_only=True, proof_eligible=False): pairing Slot 1, standard tier
     selector_pin = gateway.resolve_lane_pin("rubric_judge_panel")
@@ -283,19 +283,23 @@ def test_provider_gateway_thinking_budget_cap_enforcement() -> None:
     """Verify thinking_budget_tokens cap clamping, strict validation rejection, and low-effort judge lock."""
     gateway = OutreachProviderGateway()
 
-    # Non-strict mode clamps excessive budget to the lane cap (2048 for drafter, 1024 for judge)
-    assert gateway.enforce_thinking_budget("executive_outreach_generator", 8192, strict=False) == 2048
+    # Non-strict mode clamps excessive budget to the lane cap (16384 for drafter, 1024 for judge)
+    assert gateway.enforce_thinking_budget("executive_outreach_generator", 32768, strict=False) == 16384
     assert gateway.enforce_thinking_budget("x1d_proof_judge_primary", 4096, strict=False) == 1024
 
     # Strict validation raises OutreachProviderGatewayError when exceeding cap or <= 0
     with pytest.raises(OutreachProviderGatewayError, match="exceeds cap"):
-        gateway.validate_thinking_budget("executive_outreach_generator", 4096)
+        gateway.validate_thinking_budget("executive_outreach_generator", 32768)
 
     with pytest.raises(OutreachProviderGatewayError, match="exceeds cap"):
         gateway.enforce_thinking_budget("x1d_proof_judge_primary", 2048, strict=True)
 
     with pytest.raises(OutreachProviderGatewayError, match="must be positive"):
         gateway.validate_thinking_budget("rubric_judge_panel", 0)
+
+    # Writer lanes run at the configured high effort and accept a request for more
+    assert gateway.resolve_reasoning_effort("executive_outreach_generator") == "high"
+    assert gateway.resolve_reasoning_effort("executive_outreach_generator", "xhigh") == "xhigh"
 
     # Judge and selector lanes remain locked to reasoning_effort='low' even if 'high' is requested
     assert gateway.resolve_reasoning_effort("x1d_proof_judge_primary", "high") == "low"

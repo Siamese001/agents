@@ -619,7 +619,7 @@ def run_role_episode_generation_stage(
             ]
             rw_res = call_section_model_provider(
                 str(args.provider),
-                tag_reasoning_lane({**provider_payload, "messages": rewrite_msgs, "reasoning_effort": "low"}, sid),
+                tag_reasoning_lane({**provider_payload, "messages": rewrite_msgs}, sid),
                 artifact_dir=artifact_dir,
                 run_id=run_id,
             )
