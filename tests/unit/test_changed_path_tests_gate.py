@@ -403,14 +403,21 @@ def test_the_stage_is_registered_after_stage_14_with_its_ceiling_as_budget() -> 
 
 
 def test_every_child_at_its_cap_still_fits_the_stage_ceiling() -> None:
-    # The all-children-at-cap bound holds for the groups that carry an auditor; the outreach folder (39 files)
+    # The all-children-at-cap bound holds for the groups that carry an auditor; the outreach folder
     # is held by the stage deadline instead (tests/unit/test_final_review_and_outreach_stage_enrolment.py).
     capped = [g for g in gate.GROUPS if g.name in gate.CAPPED_GROUPS]
     children, problems = gate.plan_children(REPO_ROOT, capped)
     assert problems == []
     waves = -(-len(children) // gate.MAX_WORKERS)
     assert waves * gate.FILE_TIMEOUT_S <= gate.STAGE_CEILING_S - gate.STAGE_MARGIN_S
-    assert [(g.name, len(gate.group_test_files(REPO_ROOT, g))) for g in gate.GROUPS] == [("runtime", 7), ("research", 9), ("cost", 0), ("outreach", 39)]
+    # Outreach gains test files often, so its count comes from git: the group must hold every tracked one.
+    listed = subprocess.run(
+        ["git", "ls-files", "outreach_engine/tests"], cwd=REPO_ROOT, capture_output=True, text=True, timeout=30, check=True
+    ).stdout.splitlines()
+    tracked_outreach = [p for p in listed if Path(p).name.startswith("test_") or p.endswith("_test.py")]
+    assert [(g.name, len(gate.group_test_files(REPO_ROOT, g))) for g in gate.GROUPS] == [("runtime", 7), ("research", 9), ("cost", 0), ("outreach", len(tracked_outreach))]
+    outreach = next(g for g in gate.GROUPS if g.name == "outreach")
+    assert len(tracked_outreach) >= outreach.min_test_files
 
 
 def test_the_gate_file_is_checker_locked() -> None:
